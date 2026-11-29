@@ -7,7 +7,8 @@ extends RefCounted
 ## the story farm, the day's fee paid once, behind it in locked first person, a customer walking up
 ## with an offer above their own top price face to face, the fibre they're after first and worth
 ## more, another sweater shown, a no, a sale (worn, the ledger's "stall" channel, one a day each),
-## asking for more both ways, Esc, the closing hour, and a save. Saves 85_stall_row.png,
+## asking for more both ways, someone walking up by themselves, a story scene packing her up, Esc, the
+## closing hour, and a save. Saves 85_stall_mailbox.png, 85_stall_row.png,
 ## 85_stall_behind.png, 85_stall_offer.png and 85_stall_sold.png. Leaves the game as it found it.
 
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
@@ -38,7 +39,7 @@ func _today(channel: String) -> int:
 func run(main: Node) -> void:
 	m = main
 	var st: MarketStall = m.stall
-	var who := ["rowan", "barbara", "wren", "rebecca"]
+	var who := ["rowan", "barbara", "wren", "rebecca", "sabrina", "lars"]
 	var keep := {"flags": Game.flags.duplicate(true), "coins": Game.coins, "s": Game.sweaters.duplicate(), "d": Game.sweater_designs.duplicate(),
 		"f": Game.sweater_fibres.duplicate(), "inv": Game.inv.duplicate(true), "day": Game.day, "hour": Game.hour, "clock": Game.time_running,
 		"friends": Game.friends.duplicate(true), "goals_on": EmpireGoals.on, "fibre_on": SweaterSale.fibre_on, "wd": Game.worn_design, "wq": Game.worn_quality,
@@ -74,6 +75,12 @@ func run(main: Node) -> void:
 	m._check("no computer: the mailbox's shipping row is greyed and says why ('%s': %s), and shipping pays nothing (coins %d, sweaters %d)" % [str(ship["label"]), str(ship.get("hint", "")), Game.coins, Game.count("sweater")],
 		str(ship["id"]) == "ship_sweater" and not bool(ship["enabled"]) and str(ship.get("hint", "")).contains("computer") and not str(ship["label"]).contains("Etsy")
 		and Game.coins == 500 and Game.count("sweater") == 1 and not m.shipping_open())
+	m.cam_glide = {"pos": m.mail.box.global_position, "dist": 9.0, "pitch": 42.0}
+	await m._wait(1.0)
+	m.hud.pie.open(m.get_viewport().get_visible_rect().size * 0.5, "Mailbox", rows, func(_id): pass)
+	await m._wait(0.4)
+	await m._shot("85_stall_mailbox.png")
+	m.hud.pie.close()
 	# --- the goal to save up for it
 	EmpireGoals.on = true
 	var g: EmpireGoals = m.goals
@@ -266,6 +273,25 @@ func run(main: Node) -> void:
 	m._check("nobody who's been up comes again, and Rosa never does (who could come now: %s)" % str(pool),
 		not pool.has("rowan") and not pool.has("barbara") and not pool.has("wren") and not pool.has("rebecca") and not pool.has("rosa"))
 
+	# --- customers come up by themselves, and a story scene packs her up
+	st.auto = true
+	st.next_customer_t = 0.5
+	t = await _wait_for(func(): return st.waiting(), 50.0)
+	var came := str(st.customer.get("vid", ""))
+	var came_offer: int = int(st.current()[4]) if st.waiting() else 0
+	m._check("left to itself, someone from the pool walks up and makes an offer (%s after %.1f s, %dc)" % [came, t, came_offer],
+		pool.has(came) and st.waiting() and came_offer > 0)
+	st.auto = false
+	var scene_was: String = m.story.playing
+	m.story.playing = "stall_check" # as a scene starting would (a sale in Act 1 starts Rowan's next one)
+	await m._wait(0.4)
+	var shut: bool = not st.active and not m.fps.locked and not m.fps.active and st.customer.is_empty()
+	m.story.playing = scene_was
+	await m._wait(0.2)
+	m._check("a story scene starting packs her up: out from behind the stall, first person off, on open ground (%s, walkable %s)" % [shut, m._walkable(m._cell(m.player.position))],
+		shut and m._walkable(m._cell(m.player.position)))
+	st.open()
+	await m._wait(0.4)
 	# --- a save, and the closing hour
 	var d := JSON.parse_string(JSON.stringify(Game.to_dict())) as Dictionary
 	var stall_today: int = _today("stall")

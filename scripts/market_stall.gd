@@ -79,14 +79,17 @@ class StallSpot extends Node3D:
 	func display_name() -> String:
 		return "Market stall"
 
-	func ke_actions() -> Array:
-		return stall.rows()
+	func ke_actions() -> Array: # a copy the world editor made of the stall carries the box without its stall
+		return stall.rows() if stall != null else []
 
 	func ke_action(id: String) -> void:
-		if id == "stall_open":
+		if id == "stall_open" and stall != null:
 			stall.open()
 
 	func stand_point() -> Vector3:
+		if stall == null:
+			var p := to_global(STEP_OUT)
+			return Vector3(p.x, 0.0, p.z)
 		return stall.open_ground(STEP_OUT)
 
 

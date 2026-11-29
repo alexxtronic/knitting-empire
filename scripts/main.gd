@@ -3241,8 +3241,8 @@ func shipping_open() -> bool:
 func ship_rows() -> Array:
 	var sw := Game.count("sweater")
 	if not shipping_open():
-		var locked := _act("ship_sweater", "Ship sweaters  (needs a computer)", false)
-		locked["hint"] = "You need a computer to sell online. Until then, sell in town or at the market stall."
+		var locked := _act("ship_sweater", "Ship sweaters", false)
+		locked["hint"] = "Needs a computer: sell in town or at the stall until then" # the pie menu's second line: short
 		return [locked]
 	# only sweaters (Alex, 2026-11-15: sweaters are the economy): crops are to eat, wool and wild fibre to knit
 	return [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, Game.sweater_worth(Game.SELL_PRICES["sweater"])], sw > 0)]
