@@ -710,6 +710,11 @@ func undo() -> void:
 		"remove_world":
 			unclear(str(u["world"]))
 			main.hud.show_toast("Put it back.")
+		"house": # a wall, opening, floor or paint stroke from house_builder.gd: its flags, coins and wood back
+			if main.builder.undo_record(u):
+				main.hud.show_toast("Undid the %s." % {"place": "wall", "remove": "wall coming down", "set_opening": "opening", "lay_floor": "floor", "paint": "paint"}.get(str(u["what"]), "build"))
+			else:
+				undo_stack.append(u)
 
 
 ## The piece an undo record is about, if it's still hers.

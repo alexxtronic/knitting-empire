@@ -7,6 +7,8 @@ var _bar: PanelContainer # bottom centre while the pen builder is on
 var _bar_text: Label
 var _fence_btn: Button
 var _gate_btn: Button
+var _takeup_btn: Button
+var _undo_btn: Button
 var _craft: PanelContainer
 var _craft_list: VBoxContainer
 var _note: PanelContainer
@@ -34,6 +36,12 @@ func _ready() -> void:
 	_gate_btn = hud._button("Gate", func(): _pick("gate"))
 	row.add_child(_fence_btn)
 	row.add_child(_gate_btn)
+	_takeup_btn = hud._button("Take up", func(): home.takeup = not home.takeup; refresh())
+	_takeup_btn.tooltip_text = "Click a panel or gate to take it up and get all its wood (or the gate) back. Right click does the same."
+	row.add_child(_takeup_btn)
+	_undo_btn = hud._button("Undo", func(): home.undo())
+	_undo_btn.tooltip_text = "Take back your last panel, gate or take-up (Ctrl/Cmd+Z)."
+	row.add_child(_undo_btn)
 	row.add_child(hud._button("Done (F)", func(): home.set_builder(false)))
 	root.add_child(_bar)
 	hud._place(_bar, 0.5, 1.0, Vector2(0, 132))
@@ -96,6 +104,7 @@ func _pick(kind: String) -> void:
 		home.main.hud.show_toast("No gate yet. Craft one (G): it takes 2 wood.")
 		return
 	home.tool = kind
+	home.takeup = false
 	refresh()
 
 
@@ -127,8 +136,9 @@ func refresh() -> void:
 	var hud = home.main.hud
 	_bar.visible = home.building
 	_bar_text.text = "Wood: %d   Gates: %d   (T switches)" % [Game.count("wood"), Game.count("gate")]
-	_fence_btn.modulate = Color.WHITE if home.tool == "fence" else Color(1, 1, 1, 0.55)
-	_gate_btn.modulate = Color.WHITE if home.tool == "gate" else Color(1, 1, 1, 0.55)
+	_takeup_btn.modulate = Color.WHITE if home.takeup else Color(1, 1, 1, 0.55)
+	_fence_btn.modulate = Color.WHITE if home.tool == "fence" and not home.takeup else Color(1, 1, 1, 0.55)
+	_gate_btn.modulate = Color.WHITE if home.tool == "gate" and not home.takeup else Color(1, 1, 1, 0.55)
 	for c in _craft_list.get_children():
 		c.queue_free()
 	for r in home.recipes():

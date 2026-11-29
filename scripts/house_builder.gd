@@ -615,9 +615,18 @@ func _blocked(r: Rect2) -> String:
 	return ""
 
 
+## place, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
+func place(k: String, kind := "wall") -> bool:
+	var before := _snap()
+	var ok: bool = _place(k, kind)
+	if ok:
+		_record(before, "place")
+	return ok
+
+
 ## Puts a wall up on an edge, with an opening of `kind` in it unless it's a plain "wall", and takes
 ## its price: in wood if she has enough for it all, else coins. False if it can't go there.
-func place(k: String, kind := "wall") -> bool:
+func _place(k: String, kind := "wall") -> bool:
 	var c := check(k, kind)
 	if not c["ok"]:
 		main.hud.show_toast(str(c["why"]))
@@ -651,9 +660,18 @@ func _room_by(k: String) -> Dictionary:
 	return {}
 
 
+## remove, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
+func remove(k: String) -> bool:
+	var before := _snap()
+	var ok: bool = _remove(k)
+	if ok:
+		_record(before, "remove")
+	return ok
+
+
 ## Takes a wall she built down again, with whatever is in it, for half of what it cost, given
 ## back in what it was paid with.
-func remove(k: String) -> bool:
+func _remove(k: String) -> bool:
 	var d: Dictionary = edges().duplicate()
 	if not d.has(k):
 		return false
@@ -727,9 +745,18 @@ func _furniture_in_doorway(k: String) -> String:
 	return ""
 
 
+## set_opening, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
+func set_opening(k: String, kind: String) -> bool:
+	var before := _snap()
+	var ok: bool = _set_opening(k, kind)
+	if ok:
+		_record(before, "set_opening")
+	return ok
+
+
 ## Puts an opening of `kind` in the wall on edge k, or takes it out if that's what's there. What
 ## was in it before comes out first, half paid back in what it was paid with.
-func set_opening(k: String, kind: String) -> bool:
+func _set_opening(k: String, kind: String) -> bool:
 	var c := opening_check(k, kind)
 	if c.is_empty():
 		return false
@@ -806,6 +833,51 @@ func line_edits(side: String) -> Dictionary:
 		if s == side:
 			out[roundi(a.x if e[2] else a.y)] = str(h[k])
 	return out
+
+
+# --- undo ------------------------------------------------------------------------------------------
+
+const UNDO_FLAGS := ["built_walls", "built_paid", "house_openings", "floors", "floors_paid", "wall_paint"]
+
+
+## What undo needs to put a build action back: the flags the tools write, and her coins and wood.
+func _snap() -> Dictionary:
+	var f := {}
+	for n in UNDO_FLAGS:
+		f[n] = (Game.flags[n].duplicate(true) if Game.flags.has(n) else null)
+	return {"flags": f, "coins": Game.coins, "wood": Game.count("wood")}
+
+
+## Pushes the action just done onto Build & Buy's undo stack, with what it cost (or gave back) in
+## coins and in wood, so undoing it gives back exactly that.
+func _record(before: Dictionary, what: String) -> void:
+	if main.buildplus == null:
+		return
+	main.buildplus.push_undo("house", {"flags": before["flags"], "coins": int(before["coins"]) - Game.coins,
+		"wood": int(before["wood"]) - Game.count("wood"), "what": what})
+
+
+## Puts the actions' flags back and its coins and wood as they were. False (and nothing changed) if
+## she can no longer afford to give back what it refunded.
+func undo_record(u: Dictionary) -> bool:
+	var dc := int(u["coins"]) # coins the action cost: negative if it paid her
+	var dw := int(u["wood"])
+	if Game.coins + dc < 0 or Game.count("wood") + dw < 0:
+		main.hud.show_toast("You'd need %s back to undo that." % _back_text([maxi(-dc, 0), maxi(-dw, 0)]).replace("+", ""))
+		return false
+	Game.coins += dc
+	if dw > 0:
+		Game.add_item("wood", dw)
+	elif dw < 0:
+		Game.take_item("wood", -dw)
+	var f: Dictionary = u["flags"]
+	for n in UNDO_FLAGS:
+		if f[n] == null:
+			Game.flags.erase(n)
+		else:
+			Game.set_flag(n, (f[n] as Dictionary).duplicate(true))
+	refresh_world()
+	return true
 
 
 # --- paying ----------------------------------------------------------------------------------------
@@ -1058,9 +1130,18 @@ func floor_check(cells: Array, kind: String) -> Dictionary:
 	return out
 
 
+## lay_floor, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
+func lay_floor(cells: Array, kind: String) -> bool:
+	var before := _snap()
+	var ok: bool = _lay_floor(cells, kind)
+	if ok:
+		_record(before, "lay_floor")
+	return ok
+
+
 ## Lays `kind` over the cells (a room), paying for each cell it changes; what it covers comes up
 ## for half back in what paid for it. "planks" just takes them up.
-func lay_floor(cells: Array, kind: String) -> bool:
+func _lay_floor(cells: Array, kind: String) -> bool:
 	var chk := floor_check(cells, kind)
 	if not bool(chk["ok"]):
 		main.hud.show_toast(str(chk["why"]))
@@ -1289,8 +1370,17 @@ func paint_faces(k: String) -> Array:
 	return run.map(func(x): return str(x) + side)
 
 
-## Paints the faces (paint_faces()) for coins; "none" washes them back for nothing.
+## paint, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
 func paint(faces: Array, kind: String) -> bool:
+	var before := _snap()
+	var ok: bool = _paint(faces, kind)
+	if ok:
+		_record(before, "paint")
+	return ok
+
+
+## Paints the faces (paint_faces()) for coins; "none" washes them back for nothing.
+func _paint(faces: Array, kind: String) -> bool:
 	var pp: Dictionary = paints().duplicate()
 	var todo := faces.filter(func(f): return str(pp.get(f, "none")) != kind and not (kind == "none" and not pp.has(f)))
 	if faces.is_empty():
@@ -1416,6 +1506,9 @@ func hover_at(g: Variant) -> void:
 		_ghost.visible = false
 		hover = ""
 		return
+	if tool == "deconstruct":
+		_hover_deconstruct(g)
+		return
 	hover = edge_at(g)
 	var e := ends(hover)
 	var a: Vector2 = e[0]
@@ -1461,6 +1554,57 @@ func hover_at(g: Variant) -> void:
 	main.hud.set_wall_note(hover_note)
 
 
+## What the Take down tool would do at the pointer: a wall she built or an opening in her house's
+## own (the edge nearest), else the laid floor of the room under it. Sets `hover`, the ghost and the note.
+func _hover_deconstruct(g: Variant) -> void:
+	hover = ""
+	hover_cells = []
+	_ghost.visible = false
+	if g == null:
+		return
+	var q := Vector2((g as Vector3).x, (g as Vector3).z)
+	var k := edge_at(g)
+	var back := [0, 0]
+	var what := ""
+	if edges().has(k):
+		var kind := str(edges()[k])
+		for part in ["wall", "open"]:
+			if part == "open" and kind == "wall":
+				continue
+			var b := _refund_preview(_paid_part(k, part, kind))
+			back = [back[0] + b[0], back[1] + b[1]]
+		what = "the wall" if kind == "wall" else "the wall and its %s" % label(kind).to_lower()
+	elif house_openings().has(k):
+		what = "the %s" % label(str(house_openings()[k])).to_lower()
+		back = _refund_preview(_paid_part(k, "open", str(house_openings()[k])))
+	if what != "":
+		hover = k
+		var e := ends(k)
+		var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
+		var h: bool = e[2]
+		(_ghost.mesh as BoxMesh).size = Vector3(STEP, main.WALL_H, 0.24) if h else Vector3(0.24, main.WALL_H, STEP)
+		_ghost.position = Vector3(mid.x, main.WALL_H * 0.5, mid.y)
+		_ghost.material_override = _mats["down"]
+		_ghost.visible = true
+		hover_ok = true
+		hover_note = "Click to take down %s (%s back, in what you paid with)." % [what, _back_text(back)]
+	else:
+		var cells := floor_cells_at(q)
+		if not cells.is_empty() and _floor_now(cells[0]) != "planks":
+			hover_cells = cells
+			hover_ok = true
+			hover_note = "Click to take up this floor (half back, in what you paid with)."
+		else:
+			hover_ok = false
+			hover_note = "Nothing of yours to take down here. Point at a wall or opening you built, or a laid floor."
+	main.hud.set_wall_note(hover_note)
+
+
+func _refund_preview(paid: Array) -> Array:
+	var share := float(econ().get("refund", 0.5))
+	return [int(round(int(paid[0]) * share)), int(floor(int(paid[1]) * share))]
+
+
 ## A click in build mode with a wall tool: the Wall tool builds on the edge or takes one of her walls
 ## down; the others put their opening in a standing wall (hers or the house's), take it out again,
 ## or build a new wall with it in.
@@ -1471,7 +1615,17 @@ func click(g: Variant) -> void:
 		main.buildplus.paint_begin(g)
 		return
 	hover_at(g)
-	if tool == "floor":
+	if tool == "deconstruct":
+		if hover != "" and edges().has(hover):
+			remove(hover)
+		elif hover != "" and house_openings().has(hover):
+			set_opening(hover, str(house_openings()[hover])) # the same kind again takes it out
+		elif not hover_cells.is_empty():
+			lay_floor(hover_cells, "planks")
+		else:
+			main.hud.show_toast(hover_note)
+		hover_cells = []
+	elif tool == "floor":
 		lay_floor(floor_cells_at(Vector2((g as Vector3).x, (g as Vector3).z)), floor_kind)
 		hover_cells = []
 	elif tool == "paint":

@@ -1161,6 +1161,11 @@ func _build_catalog() -> void:
 			else "Click any wall, your house's too, to put a %s in it, or an empty edge for a new wall with one. Click it again to take it out, half back. Paid in wood if you have enough, else coins." % HB.label(k).to_lower()
 		wall_btns[k] = b
 		wrow.add_child(b)
+	var db := _button("Take down", func(): wall_tool_chosen.emit("deconstruct" if wall_btns["deconstruct"].button_pressed else ""))
+	db.toggle_mode = true
+	db.tooltip_text = "Click a wall or opening you built, or a laid floor, to take it down. Half of what it cost comes back, in what you paid with (wood as wood). Ctrl/Cmd+Z undoes it."
+	wall_btns["deconstruct"] = db
+	wrow.add_child(db)
 	wall_btn = wall_btns["wall"]
 	door_btn = wall_btns["door"]
 	vb.add_child(wrow)

@@ -4511,12 +4511,12 @@ func _act1_checks() -> void:
 	_villager_action(steve, "buy_wood")
 	_villager_action(steve, "buy_wood")
 	hud.hide_dialogue()
-	_check("three packs of wood (%d wood, coins %d→%d)" % [Game.count("wood"), coins1, Game.coins], Game.count("wood") == 15 and Game.coins == coins1 - 45)
+	_check("three packs of wood: ten each at 30c (%d wood, coins %d→%d)" % [Game.count("wood"), coins1, Game.coins], Game.count("wood") == 30 and Game.coins == coins1 - 90)
 	# craft the gate, then build a 3 by 3 pen near the strays
 	homestead.ui.toggle_craft()
 	await _wait(0.3)
 	await _shot("26_act1_crafting.png")
-	_check("crafting a gate takes 2 wood", homestead.craft("gate") and Game.count("gate") == 1 and Game.count("wood") == 13)
+	_check("crafting a gate takes 2 wood", homestead.craft("gate") and Game.count("gate") == 1 and Game.count("wood") == 28)
 	homestead.ui.close_all()
 	homestead.set_builder(true)
 	var origin := _act1_pen_spot()
@@ -4564,7 +4564,7 @@ func _act1_checks() -> void:
 		t += 0.1
 	_check("the gate closes the pen: 'pen_built' (%s), a 3 by 3 pen (%s), the sheep's pen moved there, the builder off" % [story.playing, str(homestead.pen_inner)],
 		story.playing == "act1_pen" and homestead.has_pen() and homestead.pen_cells.size() == 9 and not homestead.building
-		and pen_rect.has_point(Vector2(o.x + 1.5, o.y + 1.5)) and Game.count("wood") == 2 and Game.count("gate") == 0)
+		and pen_rect.has_point(Vector2(o.x + 1.5, o.y + 1.5)) and Game.count("wood") == 17 and Game.count("gate") == 0)
 	_check("the gate lets her through", _walkable(_cell(Vector3(o.x, 0, o.y + 1.5))))
 	await _act1_until_done(30.0)
 	await _wait(0.6)
@@ -4576,6 +4576,23 @@ func _act1_checks() -> void:
 	_check("with the pen built the dog can herd, but only while she plays him: following her he leaves the strays be (can %s, herding now %s, strays %d, %d already in)" % [dog_herds(), homestead.herders.has(dog), homestead.strays.size(), sheep_list.size()],
 		dog_herds() and not homestead.herders.has(dog) and homestead.strays.size() >= 1 and homestead.strays.size() + sheep_list.size() == homestead.econ("strays", 2)
 		and hud.goal_label.text.begins_with("Rowan 2/4"))
+	# undo (Ctrl/Cmd+Z in the pen builder) and the Take up tool (2026-11-29, Alex)
+	homestead.undo_stack.clear()
+	var u_ok := homestead.place(spare, "fence") == "" and Game.count("wood") == wood_before - 1
+	homestead.undo()
+	_check("pen undo: Undo takes the panel it just put down back up, all its wood back as wood (%d→%d)" % [wood_before, Game.count("wood")], u_ok and not homestead.fences.has(spare) and Game.count("wood") == wood_before)
+	homestead.place(spare, "fence")
+	homestead.undo_stack.clear()
+	homestead.remove(spare)
+	homestead.undo()
+	_check("pen undo: undoing a take-up puts the panel back and takes its wood out of her bag again (%d)" % Game.count("wood"), homestead.fences.has(spare) and Game.count("wood") == wood_before - 1)
+	homestead.takeup = true
+	homestead._hover = spare
+	homestead.remove(homestead._hover)
+	homestead.takeup = false
+	_check("pen deconstruct: taking a panel up refunds the full wood (%d→%d), the Take up button exists" % [wood_before - 1, Game.count("wood")],
+		not homestead.fences.has(spare) and Game.count("wood") == wood_before and homestead.ui._takeup_btn != null and homestead.ui._undo_btn != null)
+	homestead.undo_stack.clear()
 	# herding: the strays move off from her
 	var s0 = homestead.strays[0]
 	s0.position = Vector3(o.x - 2.0, 0, o.y + 1.5)
@@ -12455,8 +12472,8 @@ func _villager_actions(v) -> Array:
 			if Game.flag("max_report_open") == true and Game.flag("max_reported") != true and Game.flag("max_arrested") != true:
 				acts.append(_act("report_max", "Report Max"))
 		"steve": # Builder's Delight: wood, tools and seeds, anything for the house that isn't wool, food or coffee
-			var n := homestead.econ("wood_pack", 5)
-			var wp := homestead.econ("wood_pack_price", 15)
+			var n := homestead.econ("wood_pack", 10)
+			var wp := homestead.econ("wood_pack_price", 30)
 			acts.append(_act("buy_wood", "Buy %d wood  (%dc)" % [n, wp], Game.coins >= wp))
 			var store := _store()
 			var tools: Dictionary = store.get("tools", {})
@@ -12632,11 +12649,11 @@ func _villager_action(v, id: String) -> void:
 				_say(v, "Three bundles, love, my best oatmeal. Enough for one sweater, if you don't drop stitches.")
 				_story_event_soon("yarn_bought")
 		"buy_wood":
-			if Game.spend(homestead.econ("wood_pack_price", 15)):
-				Game.add_item("wood", homestead.econ("wood_pack", 5))
+			if Game.spend(homestead.econ("wood_pack_price", 30)):
+				Game.add_item("wood", homestead.econ("wood_pack", 10))
 				var said: Array = ["Straight lengths. Panel each. Two for a gate.", "Mind your thumbs.", "Sheep lean. Build it like you mean it."]
 				_say(v, said[(Game.day + int(f["n"])) % said.size()])
-				hud.show_toast("+%d wood" % homestead.econ("wood_pack", 5))
+				hud.show_toast("+%d wood" % homestead.econ("wood_pack", 10))
 				homestead.ui.refresh()
 				_story_event_soon("wood_bought")
 		"buy_sheep":
@@ -13104,6 +13121,7 @@ func _build_checks() -> void:
 	var rooms_n := builder.rooms.size()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
 	Game.flags.erase("built_walls")
+	await _undo_checks(room)
 	Game.flags.erase("plots_owned")
 	builder.refresh_world()
 	var cleared := builder.rooms.size()
@@ -13382,6 +13400,54 @@ func _edge_mid(k: String) -> Vector3:
 	var e := HouseBuilder.ends(k)
 	var m: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
 	return Vector3(m.x, 0, m.y)
+
+
+## Undo and deconstruct for the wall tools (2026-11-29, Alex): a wall taken down comes back with its
+## coins, a wall built from wood is undone in wood, and the Take down tool refunds in what was paid.
+func _undo_checks(room: Array) -> void:
+	builder.set_tool("")
+	var k: String = room[3]
+	buildplus.undo_stack.clear()
+	Game.coins = 5000
+	var wood0 := Game.count("wood")
+	Game.add_item("wood", 20 - wood0)
+	var walls0: Dictionary = builder.edges().duplicate()
+	var paid0: Dictionary = (Game.flag("built_paid", {}) as Dictionary).duplicate(true)
+	# 1. a wall taken down (half back in coins), then undone: edge, record and every coin as before
+	var c0 := Game.coins
+	builder.set_tool("wall")
+	builder.click(_edge_mid(k))
+	var got := Game.coins - c0
+	_check("undo: taking a wall down pays half back (%dc) and drops the edge" % got, got == int(round(HouseBuilder.price("wall") * 0.5)) and not builder.edges().has(k))
+	buildplus.undo()
+	_check("undo: Ctrl/Cmd+Z puts that wall back with its record and takes the refund out of her purse again (edges %s, coins %d→%d)" % [str(builder.edges().size()), c0, Game.coins],
+		builder.edges() == walls0 and Game.coins == c0 and (Game.flag("built_paid", {}) as Dictionary) == paid0 and buildplus.undo_stack.is_empty())
+	# 2. a wall built from wood and undone: the wood comes back as wood, no coins move
+	builder.click(_edge_mid(k)) # down again
+	var c1 := Game.coins
+	var w1 := Game.count("wood")
+	builder.click(_edge_mid(k)) # up again: paid in wood (she has 20, a wall takes wall_wood)
+	var spent_w := w1 - Game.count("wood")
+	_check("undo: a wall built with wood takes wood, not coins (%d wood, %dc)" % [spent_w, c1 - Game.coins], spent_w > 0 and Game.coins == c1 and builder.edges().has(k))
+	buildplus.undo()
+	_check("undo: ...and undoing it gives the wood back as wood (%d→%d), no coins, wall gone" % [w1, Game.count("wood")], Game.count("wood") == w1 and Game.coins == c1 and not builder.edges().has(k))
+	# 3. the Take down tool: a wood-paid wall comes back as half its wood, and Undo restores it
+	builder.click(_edge_mid(k)) # wood again
+	var w2 := Game.count("wood")
+	builder.set_tool("deconstruct")
+	hud.set_wall_tool("deconstruct")
+	builder.click(_edge_mid(k))
+	var back_w := Game.count("wood") - w2
+	_check("deconstruct: the Take down tool removes the wall and refunds half its wood as wood (+%d wood, button lit %s)" % [back_w, hud.wall_btns["deconstruct"].button_pressed],
+		not builder.edges().has(k) and back_w == int(floor(spent_w * 0.5)) and hud.wall_btns["deconstruct"].button_pressed)
+	buildplus.undo()
+	_check("deconstruct: undo puts it back and takes that wood out again (wood %d→%d)" % [w2, Game.count("wood")], builder.edges().has(k) and Game.count("wood") == w2)
+	buildplus.undo_stack.clear()
+	builder.set_tool("")
+	Game.take_item("wood", Game.count("wood"))
+	if wood0 > 0:
+		Game.add_item("wood", wood0)
+	builder.refresh_world()
 
 
 ## Whether a roof over this ground point is showing now.

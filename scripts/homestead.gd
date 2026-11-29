@@ -55,6 +55,9 @@ Gran x"""
 
 var main: Node
 var ui: PlayUi
+const UNDO_MAX := 40
+var undo_stack: Array = [] # {"op": "place"|"remove", "key", "kind"}: the pen builder's undo
+var takeup := false # the Take up tool: a left click removes the piece too (right click always does)
 var fences := {} # "x,z,h" (from x,z to x+1,z) or "x,z,v" (to x,z+1) -> "fence" or "gate"
 var pen_cells := {} # Vector2i -> true: the 1 m cells inside the pen ({} = no pen yet)
 var pens: Array = [] # every pen's inner Rect2, the biggest (the pen, where the sheep live) first
@@ -239,7 +242,7 @@ func edge_problem(key: String) -> String:
 
 
 ## Puts a fence panel (1 wood) or a gate (a crafted gate) on an edge. Returns what went wrong, or "".
-func place(key: String, kind: String) -> String:
+func place(key: String, kind: String, record := true) -> String:
 	if fences.has(key):
 		return "There's already a %s there." % fences[key]
 	var why := edge_problem(key)
@@ -251,17 +254,55 @@ func place(key: String, kind: String) -> String:
 	elif not Game.take_item("wood", econ("fence_wood", 1)):
 		return "You need wood. Steve at Builder's Delight sells it."
 	fences[key] = kind
+	if record:
+		_push_undo({"op": "place", "key": key, "kind": kind})
 	_changed()
 	return ""
 
 
-## Takes a panel or gate back up, and gives back what it cost.
-func remove(key: String) -> bool:
+## Takes a panel or gate back up, and gives back what it cost in full: a panel's wood as wood, a
+## gate as the gate (Alex, 2026-11-29: she made mistakes and couldn't delete them).
+func remove(key: String, record := true, toast := true) -> bool:
 	if not fences.has(key):
 		return false
-	Game.add_item("gate" if fences[key] == "gate" else "wood", 1 if fences[key] == "gate" else econ("fence_wood", 1))
+	var kind := str(fences[key])
+	Game.add_item("gate" if kind == "gate" else "wood", 1 if kind == "gate" else econ("fence_wood", 1))
 	fences.erase(key)
+	if record:
+		_push_undo({"op": "remove", "key": key, "kind": kind})
 	_changed()
+	if toast and main.hud != null:
+		main.hud.show_toast("Took the gate up: it's back in your bag." if kind == "gate" else "Took the panel up: +%d wood back (all of it)." % econ("fence_wood", 1))
+	return true
+
+
+## Her last UNDO_MAX placements and removals in the pen builder, newest last.
+func _push_undo(d: Dictionary) -> void:
+	undo_stack.append(d)
+	while undo_stack.size() > UNDO_MAX:
+		undo_stack.pop_front()
+
+
+## Takes back her last fence piece or removal (Ctrl/Cmd+Z, or the bar's Undo), with exactly what
+## it cost: the wood (or gate) back after a placement, taken out of her bag again after a removal.
+func undo() -> bool:
+	if undo_stack.is_empty():
+		main.hud.show_toast("Nothing to undo.")
+		return false
+	var u: Dictionary = undo_stack.pop_back()
+	var key := str(u["key"])
+	var kind := str(u["kind"])
+	if str(u["op"]) == "place":
+		if remove(key, false, false):
+			main.hud.show_toast("Undid the %s." % ("gate" if kind == "gate" else "panel"))
+			return true
+		return false
+	var why := place(key, kind, false)
+	if why != "":
+		undo_stack.append(u)
+		main.hud.show_toast(why)
+		return false
+	main.hud.show_toast("Put the %s back." % ("gate" if kind == "gate" else "panel"))
 	return true
 
 
@@ -478,7 +519,7 @@ func set_builder(on: bool) -> void:
 	_ghost.visible = false
 	_hover = null
 	if on:
-		main.hud.show_toast("Pen builder: click to put a panel down (1 wood), right-click to take one up. F or Esc when you're done.")
+		main.hud.show_toast("Pen builder: click to put a panel down (1 wood), right-click or the Take up button to take one up for all its wood back, Ctrl/Cmd+Z to undo. F or Esc when you're done.")
 		if tool == "gate" and Game.count("gate") == 0:
 			tool = "fence"
 	ui.refresh()
@@ -533,6 +574,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				if story_farm():
 					ui.toggle_craft()
 					get_viewport().set_input_as_handled()
+			KEY_Z:
+				if building and (e as InputEventKey).is_command_or_control_pressed():
+					undo()
+					get_viewport().set_input_as_handled()
 			KEY_T:
 				if building:
 					tool = "gate" if tool == "fence" else "fence"
@@ -552,13 +597,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion:
 		_update_ghost((e as InputEventMouseMotion).position)
-		if (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT and _hover != null and not fences.has(_hover):
+		if (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT and _hover != null and not takeup and not fences.has(_hover):
 			place(_hover, tool) # drag to lay a run of panels
 	elif e is InputEventMouseButton and e.pressed:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_update_ghost(mb.position)
-			if _hover != null:
+			if _hover != null and takeup:
+				if not remove(_hover):
+					main.hud.show_toast("Nothing to take up there.")
+			elif _hover != null:
 				var why := place(_hover, tool)
 				if why != "" and not fences.has(_hover):
 					main.hud.show_toast(why)
