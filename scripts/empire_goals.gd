@@ -31,8 +31,8 @@ const TEXT := Color(0.97, 0.93, 0.85)
 const SHOWN := 3 # goals on screen at once
 const SEEN_RANGE := 15.0
 const CARD_SECS := 14.0
-const CHANNELS := ["face", "rosa", "mailbox", "mail", "store", "request"]
-const CHANNEL_NAMES := {"face": "Face to face", "rosa": "Rosa", "mailbox": "The mailbox", "mail": "Mail orders",
+const CHANNELS := ["face", "stall", "rosa", "mailbox", "mail", "store", "request"]
+const CHANNEL_NAMES := {"face": "Face to face", "stall": "Market stall", "rosa": "Rosa", "mailbox": "The mailbox", "mail": "Mail orders",
 	"store": "Online store", "request": "Requests"} # drafts
 ## Stats the goals count, kept in Game.flags["empire_stats"].
 const STATS := ["caught", "combed", "fibre_knits", "face_sales"]
@@ -45,6 +45,9 @@ var main: Node # main.gd
 ## The goals of the act she's in (data/goals.json, each goal's "act", 1 when it has none; scripts/acts.gd).
 var defs: Array = []
 var all_defs: Array = [] # every act's
+## Long goals that stay on the list beside the three (a goal's "pin": true in the data; the computer
+## she saves up for, Alex 2026-11-29), in every act until they're done. They don't hold up "ready".
+var pins: Array = []
 var _act := 0 # the act `defs` was taken for
 var guide: FieldGuide
 var lookbook: Lookbook
@@ -59,7 +62,9 @@ var _card_t := 0.0
 
 func _ready() -> void:
 	name = "EmpireGoals"
-	all_defs = Data.load_json("goals").get("goals", [])
+	var every: Array = Data.load_json("goals").get("goals", [])
+	all_defs = every.filter(func(g): return g.get("pin", false) != true)
+	pins = every.filter(func(g): return g.get("pin", false) == true)
 	sync_act()
 	Game.day_started.connect(_on_day_started)
 
@@ -137,7 +142,7 @@ static func took(channel: String, coins: int) -> void:
 		m[channel] = int(m.get(channel, 0)) + coins
 		d[part] = m
 	d["best"] = maxi(int(d.get("best", 0)), sum(d["today"]))
-	if channel == "face":
+	if channel == "face" or channel == "stall": # over the stall's counter is face to face too (market_stall.gd)
 		note("face_sales")
 
 
@@ -311,6 +316,19 @@ func window() -> Array:
 	return out
 
 
+## The pinned goals still to do (shown under the three once the list runs).
+func pinned() -> Array:
+	return pins.filter(func(g): return not is_done(str(g["id"])))
+
+
+## The computer's price in the catalogue (data/furniture.json).
+static func computer_price() -> int:
+	for f in Data.load_json("furniture").get("items", []):
+		if f is Dictionary and str(f.get("id", "")) == "computer":
+			return int(f.get("price", 0))
+	return 0
+
+
 ## The number the goal's check reads now.
 func metric(g: Dictionary) -> int:
 	match str(g.get("check", "")):
@@ -342,6 +360,8 @@ func metric(g: Dictionary) -> int:
 			return 1 if main and main.builder and main.builder.owns_large() else 0
 		"best_day":
 			return maxi(int(ledger().get("best", 0)), sum(ledger()["today"]))
+		"computer": # a computer stands in her house (online_store.gd owns()): her online shop is open
+			return 1 if main and main.store and main.store.owns() else 0
 		"ready":
 			return 1
 	return 0
@@ -366,6 +386,9 @@ func label(g: Dictionary) -> String:
 		prog = "  %d/%d" % [mini(n, metric(g) - base), n]
 	elif str(g["check"]) == "best_day":
 		prog = "  (best %dc)" % metric(g)
+	elif str(g["check"]) == "computer": # her coins toward its price
+		var cost := computer_price()
+		prog = "  (%dc of %dc)" % [mini(Game.coins, cost), cost]
 	var r := int(g.get("reward", 0))
 	return "%s%s%s" % [str(g["line"]), prog, "  +%dc" % r if r > 0 else ""]
 
@@ -393,7 +416,7 @@ func check_now() -> void:
 	var base: Dictionary = state()["base"]
 	for _pass in defs.size(): # one met goal can bring on another that is met already
 		var any := false
-		for g in window():
+		for g in window() + pinned():
 			var id := str(g["id"])
 			if _counted(g) and not base.has(id):
 				base[id] = metric(g)
@@ -409,8 +432,9 @@ func _refresh() -> void:
 	if _panel == null:
 		return
 	var w := window()
+	var pin := pinned()
 	var next: Array = Coach.next_step(main)
-	var key := ",".join(w.map(func(g): return label(g))) + "|" + str(next[1])
+	var key := ",".join((w + pin).map(func(g): return label(g))) + "|" + str(next[1])
 	if key == _shown:
 		return
 	_shown = key
@@ -431,6 +455,12 @@ func _refresh() -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(330, 0)
 		_rows.add_child(l)
+	for g in pin: # the long ones, under the three
+		var pl: Label = main.hud._label("- " + label(g), 14, GOLD)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pl.custom_minimum_size = Vector2(330, 0)
+		pl.name = "Pinned_" + str(g["id"])
+		_rows.add_child(pl)
 	if w.is_empty(): # every goal is done, "ready" included: the skip is hers to start (scripts/acts.gd)
 		_rows.add_child(main.hud._label("Ready for the next chapter", 14, GOLD))
 		var how: Label = main.hud._label("Begin it from your bed, or the menu (Esc)", 13, TEXT)

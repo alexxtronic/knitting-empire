@@ -156,6 +156,17 @@ Alex's answers to the review of 16 November (`docs/REVIEW_2026-11-16.md`). Where
 
 - They never come while she's asleep. A night slept through costs nothing; they only come when she's awake to see them off. Barn stalls stay safe as before.
 
+## Selling before the computer (Alex, 2026-11-29)
+
+Alex, after playing Act 1 and finding "Ship sweaters" on the mailbox on day 5. Where this differs from anything above, this wins.
+
+> you shouldn't be able to ship sweaters until you buy a computer + desk and open an etsy shop (sometime around 5 hours of gameplay, set it as an objective to earn enough $$ to buy a computer). until then you must either sell to people in town or sell at the market stall (pay small daily fee but npcs come to you with better offers, you stand behind stall in first person mode similar to what we did with the coffee shop job.
+
+- **Early game:** she sells face to face, to Rosa, or at the market stall.
+- **The market stall** is the mid-game channel: a small daily fee, she stands behind it in first person, and people come to her one at a time with offers better than they'd make in the street.
+- **The computer** (about 5 hours in) opens selling online: the online shop's orders, and shipping from the mailbox. Saving for it is a goal on screen.
+- Built 2026-11-29 (`scripts/market_stall.gd`, `AGENTS.md` "The market stall"). Drafts for Alex to settle: the stall is hers from noon to six (Rosa keeps it in the mornings), the fee is 12c, offers are 12% over the buyer's own top price, the computer costs 2,000c, mail orders by post still work without a computer, and with a computer the mailbox's "Ship sweaters" stays as the lazy option. The shop is never called "Etsy" in the game.
+
 ## Advice given with this direction
 
 - **The loop is a good one.** Each step feeds the next and every purchase makes the next sweater better or the next trip longer. The risk is balance: if rare fibre isn't worth much more than wool, nobody leaves town.

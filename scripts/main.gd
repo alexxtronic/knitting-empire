@@ -70,6 +70,7 @@ const CafeVisits = preload("res://scripts/cafe_visits.gd")
 const ReadingPose = preload("res://scripts/reading_pose.gd")
 const Barista = preload("res://scripts/barista.gd")
 const OnlineStore = preload("res://scripts/online_store.gd")
+const MarketStall = preload("res://scripts/market_stall.gd")
 const HouseBuilder = preload("res://scripts/house_builder.gd")
 const BuildPlus = preload("res://scripts/build_plus.gd")
 const BuildPlusCheck = preload("res://scripts/build_plus_check.gd")
@@ -145,6 +146,7 @@ var _flock_seen := false
 var wardrobe_ui: WardrobePanel # Nora's wardrobe: which of her sweaters she wears (wardrobe_panel.gd)
 var barista: Barista # working the Coffee Shop's counter in first person (barista.gd)
 var store: OnlineStore # the online sweater store on her computer (online_store.gd)
+var stall: MarketStall # selling at the market stall, behind it in first person (market_stall.gd)
 var bonfire: Bonfire # the bonfires she lights after dark, burning till dawn (bonfire.gd)
 var explore: Explore # treasure patches, huts with chests, waders and the tent (explore.gd)
 var horse: Horse # her horse, a stand-in from Lars: G to ride (horse.gd)
@@ -417,6 +419,10 @@ func _ready() -> void:
 	store = OnlineStore.new() # after first person too: it steers her view to the screen
 	store.main = self
 	add_child(store)
+	stall = MarketStall.new() # after first person too; its click box goes on the town's market stall
+	stall.main = self
+	add_child(stall)
+	stall.build()
 	Interiors.WorkSpot.main = self
 	Interiors.StairSpot.main = self
 	player.steer_ok = func(q: Vector3) -> bool:
@@ -1884,6 +1890,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if store.active:
 		store.handle_mouse(e)
 		return
+	if stall.active:
+		stall.handle_mouse(e)
+		return
 	if fps.active:
 		fps.handle_mouse(e)
 		return
@@ -1997,6 +2006,9 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if store.active and store.handle_key(kc):
+		get_viewport().set_input_as_handled()
+		return
+	if stall.active and stall.handle_key(kc):
 		get_viewport().set_input_as_handled()
 		return
 	if fps.active and fps.handle_key(kc):
@@ -2499,13 +2511,13 @@ func _wear_price(rarity: int) -> int:
 
 ## She sells the villager her i-th sweater for `price` (agreed in sweater_sale.gd); they pay and
 ## keep it, and anyone with a sweater fitted to them puts it on.
-func sell_sweater_to(v, i: int, price: int) -> bool:
+func sell_sweater_to(v, i: int, price: int, channel := "face") -> bool: # "stall": over the market stall's counter (market_stall.gd)
 	if i < 0 or i >= Game.sweaters.size():
 		return false
 	var sw := Game.remove_sweater(i)
 	var d := Sweaters.design(str(sw.get("design", "")))
 	Game.coins += price
-	EmpireGoals.took("face", price)
+	EmpireGoals.took(channel, price)
 	if Sweaters.fits(v.vid) and not d.is_empty():
 		var bought: Dictionary = Game.flag("npc_sweaters", {}).duplicate()
 		bought[v.vid] = str(d["id"])
@@ -3215,16 +3227,32 @@ func _finish_pet(s) -> void:
 	hud.show_toast("Baa! Your sheep looks happy.")
 
 
-## The mailbox's shipping rows (it took over from the shipping bin, Alex 2026-11-15): what she can
-## send off for the plain price, paid at once. scripts/mail.gd adds them to the mailbox's menu.
+## Whether she can ship sweaters yet (Alex, 2026-11-29: "you shouldn't be able to ship sweaters until
+## you buy a computer + desk and open [an online] shop"): only once a computer stands in her house
+## (online_store.gd owns()). Until then she sells in town, face to face or at the market stall.
+func shipping_open() -> bool:
+	return store != null and store.owns()
+
+
+## The mailbox's shipping row (it took over from the shipping bin, Alex 2026-11-15): with a computer,
+## every sweater in her bag sent off through her online shop for the plain price, paid at once (the
+## lazy option: less than Rosa pays). Without one the row is greyed and says why.
+## scripts/mail.gd adds it to the mailbox's menu. Every line is a draft.
 func ship_rows() -> Array:
 	var sw := Game.count("sweater")
+	if not shipping_open():
+		var locked := _act("ship_sweater", "Ship sweaters  (needs a computer)", false)
+		locked["hint"] = "You need a computer to sell online. Until then, sell in town or at the market stall."
+		return [locked]
 	# only sweaters (Alex, 2026-11-15: sweaters are the economy): crops are to eat, wool and wild fibre to knit
-	return [_act("ship_sweater", "Ship sweaters (%d, %dc)" % [sw, Game.sweater_worth(Game.SELL_PRICES["sweater"])], sw > 0)]
+	return [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, Game.sweater_worth(Game.SELL_PRICES["sweater"])], sw > 0)]
 
 
 func _ship(kind: String) -> void:
 	var earned := 0
+	if kind == "ship_sweater" and not shipping_open():
+		hud.show_toast("You need a computer to sell online. Until then, sell in town or at the market stall.")
+		return
 	if kind == "ship_sweater": # sweaters sell by rarity, at the plain price: less than in person
 		earned = Game.sweater_worth(int(Game.SELL_PRICES["sweater"]))
 		Game.take_item("sweater", Game.count("sweater"))
@@ -3705,7 +3733,7 @@ func _tips() -> Array:
 		["click", after_act1, "Click anything (sheep, the rocking chair, soil, people) to see what you can do with it."],
 		["shear", after_act1 and Game.count("wool") < 3, "Sheep grow wool every day. Click a woolly one to shear it: three wool knit one sweater."],
 		["knit", after_act1 and Game.has_item("wool", 3), "Enough wool for a sweater. Click the rocking chair and choose Knit Sweater."],
-		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price, and the mailbox ships for less."],
+		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. Every pen keeps four animals: press F to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
@@ -6380,6 +6408,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=stall" in OS.get_cmdline_user_args(): # selling at the market stall, and no shipping before the computer (stall_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/stall_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=coach" in OS.get_cmdline_user_args(): # Play as the dog, the Dog button, the Next line (coach_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/coach_check.gd").new().run(self)
@@ -6638,10 +6672,24 @@ func _autotest() -> void:
 	_check("harvested turnips (turnips=%d)" % Game.count("turnip"), Game.count("turnip") == 4)
 	await _shot("03_farm.png")
 
+	# no shipping before the computer (Alex, 2026-11-29); with one in the house the mailbox ships
 	var coins1 := Game.coins
+	var sw_before := Game.count("sweater")
+	var store_was: Variant = Game.flags.get("store", null)
+	var locked_row: Dictionary = ship_rows()[0]
+	_ship("ship_sweater")
+	_check("without a computer the mailbox ships nothing (row '%s' enabled %s, coins +%d, sweaters %d of %d)" % [str(locked_row["label"]), str(locked_row["enabled"]), Game.coins - coins1, Game.count("sweater"), sw_before],
+		not shipping_open() and not bool(locked_row["enabled"]) and Game.coins == coins1 and Game.count("sweater") == sw_before)
+	var ship_pc := _spawn_furniture("computer", Vector3(5.6, 0, 5.3), 2)
 	_do_action(mail.box, "ship_sweater")
 	await _wait(5.0)
-	_check("shipped sweater (+%d)" % (Game.coins - coins1), Game.coins == coins1 + int(Game.SELL_PRICES["sweater"]))
+	_check("with a computer, shipped sweater (+%d)" % (Game.coins - coins1), Game.coins == coins1 + int(Game.SELL_PRICES["sweater"]))
+	furniture.erase(ship_pc)
+	ship_pc.queue_free()
+	if store_was == null:
+		Game.flags.erase("store")
+	else:
+		Game.flags["store"] = store_was
 
 	set_mode(Mode.BUILD)
 	cam_target = Vector3(4, 0, 3)
@@ -9442,6 +9490,36 @@ func _sale_checks() -> void:
 	var pays: Array = Jobs.defs().values().map(func(d): return int(d["pay"]))
 	_check("only sweaters earn money: the mailbox ships %s, Rosa's menu has no crops to buy (%s), and a job pays petty cash (%s)" % [str(ship_ids), str(rosa_ids.has("sell_crops")), str(pays)],
 		ship_ids == ["ship_sweater"] and not rosa_ids.has("sell_crops") and rosa_ids.has("sell_sweater") and pays.all(func(p): return p <= 15))
+	# no shipping before the computer (Alex, 2026-11-29)
+	var lock_keep := [Game.sweaters.duplicate(), Game.sweater_designs.duplicate(), Game.sweater_fibres.duplicate(), Game.coins]
+	Game.add_sweater(1, "")
+	var lock_c := Game.coins
+	var lock_n := Game.count("sweater")
+	var lock_store: Variant = Game.flags.get("store", null)
+	var had_pc: Array = furniture.filter(func(x): return is_instance_valid(x) and x.item_id == "computer")
+	var lock_row: Dictionary = ship_rows()[0]
+	_ship("ship_sweater")
+	_check("no computer, no shipping: the mailbox's row is greyed and says why ('%s': %s), and shipping pays nothing (+%dc, %d of %d sweaters kept)" % [str(lock_row["label"]), str(lock_row.get("hint", "")), Game.coins - lock_c, Game.count("sweater"), lock_n],
+		(not had_pc.is_empty()) or (not bool(lock_row["enabled"]) and str(lock_row.get("hint", "")).contains("computer") and Game.coins == lock_c and Game.count("sweater") == lock_n))
+	var lock_pc := _spawn_furniture("computer", Vector3(5.6, 0, 5.3), 2)
+	var open_row: Dictionary = ship_rows()[0]
+	_ship("ship_sweater")
+	_check("with a computer in the house it ships through her shop ('%s', +%dc, the ledger's mailbox channel %dc)" % [str(open_row["label"]), Game.coins - lock_c, int((EmpireGoals.ledger()["today"] as Dictionary).get("mailbox", 0))],
+		shipping_open() and bool(open_row["enabled"]) and str(open_row["label"]).contains(OnlineStore.SHOP_NAME) and Game.coins > lock_c and Game.count("sweater") == 0
+		and int((EmpireGoals.ledger()["today"] as Dictionary).get("mailbox", 0)) >= Game.coins - lock_c)
+	furniture.erase(lock_pc)
+	lock_pc.queue_free()
+	Game.sweaters = lock_keep[0] # what she carried, for the checks below
+	Game.sweater_designs = lock_keep[1]
+	Game.sweater_fibres = lock_keep[2]
+	Game.inv["sweater"] = Game.sweaters.size()
+	if Game.sweaters.is_empty():
+		Game.inv.erase("sweater")
+	Game.coins = int(lock_keep[3])
+	if lock_store == null:
+		Game.flags.erase("store")
+	else:
+		Game.flags["store"] = lock_store
 	# some days they're not looking
 	var wren := _villager("wren")
 	Game.friend("wren")["familiarity"] = 0

@@ -1478,7 +1478,7 @@ func _build_help() -> void:
 	rt.custom_minimum_size = Vector2(600, 0)
 	rt.add_theme_font_size_override("normal_font_size", 15)
 	rt.add_theme_font_size_override("bold_font_size", 15)
-	rt.text = """[b]The loop:[/b] shear your sheep → knit sweaters in the rocking chair → ship them from the mailbox → spend coins on furniture and house expansions.
+	rt.text = """[b]The loop:[/b] shear your sheep → knit sweaters in the rocking chair → sell them in town or at the market stall → spend coins on furniture and house expansions.
 
 [b]Live mode:[/b] click the ground to walk; hold [b]Shift[/b] to jog. Click things (chair, bed, kitchen, soil plots, sheep, mailbox) for a menu of actions.
 [b]Farming:[/b] plant seeds in the soil plots, water them every day, harvest when they glow. Eat crops at the kitchen: they save money on food, but nobody buys them.

@@ -18,7 +18,7 @@ static func next_step(main: Node) -> Array:
 	var wl = main.wildlife
 	var dog_key: String = Keys.key_name(Keys.bound("dog"))
 	if Game.count("sweater") > 0:
-		return ["sell", "Sell your sweater. Offer it to anyone in town: a red pin over someone's head means they want one today and will pay well, everyone else pays a little less."]
+		return ["sell", "Sell your sweater. Offer it to anyone in town: a red pin over someone's head means they want one today and will pay well, everyone else pays a little less. Or rent the market stall in the square after noon: buyers come to you there and offer more."]
 	if Game.has_item("wool", 3):
 		return ["knit", "Knit a sweater: click the rocking chair. (Wild fibre knits a rarer one.)"]
 	var ready := 0

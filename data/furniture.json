@@ -132,7 +132,7 @@
     },
     {
       "name": "Computer",
-      "price": 2400,
+      "price": 2000,
       "size": [1.4, 0.9],
       "where": "in",
       "height": 1.45,

@@ -280,6 +280,8 @@ func build_list() -> Array:
 			var w: Array = main.goals.window()
 			for g in w:
 				out.append(_goal_item(g))
+			for g in main.goals.pinned(): # the long ones: the computer she saves up for
+				out.append(_goal_item(g))
 			if w.is_empty() and not main.goals.defs.is_empty() and Game.act < 4:
 				out.append(_o("chapter", "main", "Begin the next chapter: sleep in your bed and choose \"Begin the next chapter…\"", _bed()))
 			elif main.goals.defs.is_empty() and Game.act >= 4:
@@ -316,6 +318,9 @@ func _goal_item(g: Dictionary) -> Dictionary:
 		detail = "a hidden hamlet lies somewhere out this way"
 	elif check == "ready":
 		text = str(g.get("line", "Ready for the next chapter"))
+	elif check == "computer": # bought from the catalogue at home; until she can afford it, the way is the next sale
+		var short: int = main.goals.computer_price() - Game.coins
+		detail = "you have enough: at home, open Build & Buy and look under Bed & Study" if short <= 0 else "%dc to go: sell sweaters in town or at the market stall" % short
 	return _o("goal:" + str(g["id"]), "main", text, t, detail)
 
 
@@ -565,6 +570,10 @@ func goal_target(g: Dictionary) -> Variant:
 			return main._villager("gary")
 		"hamlets":
 			return hamlet_hint()
+		"computer": # with the coins, home (Build & Buy places it in her house); short of them, the next sale
+			if Game.coins >= main.goals.computer_price():
+				return _bed()
+			return sweater_target()
 		"ready":
 			return _bed()
 	return null
@@ -637,7 +646,12 @@ func hamlet_hint() -> Variant:
 
 func _buyer_or_rosa() -> Variant:
 	var b := _buyers({})
-	return b[0] if not b.is_empty() else main._villager("rosa")
+	if not b.is_empty():
+		return b[0]
+	var st = main.stall # the market stall, of an afternoon: buyers come to her there (market_stall.gd)
+	if st != null and is_instance_valid(st.spot) and st.unlocked() and st.why_not() == "":
+		return st.spot
+	return main._villager("rosa")
 
 
 func _chair() -> Node3D:

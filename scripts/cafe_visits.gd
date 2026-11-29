@@ -48,7 +48,7 @@ func update() -> void:
 	next_at = _now() + randf_range(float(every[0]), float(every[1]))
 	var who: Array = []
 	for vid in cfg.get("who", []):
-		if can_visit(str(vid)):
+		if can_visit(str(vid)) and not (main.stall != null and str(main.stall.customer.get("vid", "")) == str(vid)): # not on their way to her market stall
 			who.append(str(vid))
 	if not who.is_empty():
 		start(who[randi() % who.size()])
