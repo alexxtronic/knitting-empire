@@ -508,6 +508,8 @@ func combed(a: Node3D) -> void:
 	Game.add_need("fitness", 1.0)
 	var t := tier_name(a.tier())
 	main.hud.show_toast("+1 %s  (%s)" % [item_name(f), t])
+	if f == "wool":
+		main._story_event_soon("sheared") # Act 1: a wild sheep shorn counts for Rowan's third task
 
 
 func watch_line(a: Node3D) -> String:

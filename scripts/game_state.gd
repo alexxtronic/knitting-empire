@@ -10,7 +10,7 @@ signal day_started(day: int)
 
 const HOUR_SECONDS := 10.0 # real seconds per in-game hour on the fast clock (the autotest's)
 ## A day is 20 real minutes (Alex, 2026-11-15): 14 of daytime, 6:00 to 20:00, and 6 of night.
-const HUNGER := 0.13 # fullness lost a real second: three good meals see her through a day
+const HUNGER := 0.0433 # fullness lost a real second: a full bar lasts about three days (Alex, 2026-11-29: "3x as long"; it was 0.13, one bar a day)
 const DAY_START := 6.0
 const DAY_END := 20.0
 const DAY_SECONDS := 840.0
@@ -172,7 +172,7 @@ func _process(delta: float) -> void:
 		return
 	if not clock_frozen:
 		hour += delta / hour_seconds()
-	fullness = maxf(0.0, fullness - delta * HUNGER) # about one full bar over a 14-minute day
+	fullness = maxf(0.0, fullness - delta * HUNGER) # about one full bar over three days
 	if fullness <= 0.0:
 		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN)
 	warmth = move_toward(warmth, warmth_target, delta * 1.2)
@@ -300,7 +300,7 @@ func sleep() -> void:
 		day += 1
 	hour = 6.0
 	energy = 100.0
-	fullness = maxf(15.0, fullness - 25.0)
+	fullness = maxf(15.0, fullness - 8.0) # a night's hunger, a third of what it was (2026-11-29)
 	happiness = clampf(happiness + 10.0, 0.0, 100.0) # a fresh morning
 	warmth = maxf(warmth, 70.0) # under the quilt all night
 	if not turned:

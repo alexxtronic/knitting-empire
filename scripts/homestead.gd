@@ -713,6 +713,7 @@ func _process(delta: float) -> void:
 
 ## Strays shy away from whoever is herding them; one that ends up inside the pen is home.
 func _herd(_delta: float) -> void:
+	_flock_from_wild()
 	for s in strays.duplicate():
 		if not is_instance_valid(s):
 			strays.erase(s)
@@ -760,6 +761,27 @@ func _crosses_fence(a: Vector3, b: Vector3) -> bool:
 		if Geometry2D.segment_intersects_segment(Vector2(a.x, a.z), Vector2(b.x, b.z), ends[0], ends[1]) != null:
 			return true
 	return false
+
+
+## Rowan's second task is animals in her pen, whichever she brought (Alex, 2026-11-29: he penned
+## three wild sheep and a rabbit, and the goal still waited for the two strays). Once she has
+## penned as many wild animals as there are strays left, the strays follow them in where there's
+## room, and the story moves on either way.
+func _flock_from_wild() -> void:
+	if strays.is_empty() or not has_pen() or main.wildlife == null:
+		return
+	if Game.flag("act1_flock") == true or Game.flag("act1_wood") != true:
+		return
+	if main.story.is_playing() or main.wildlife.penned_list().size() < strays.size():
+		return
+	for s in strays.duplicate():
+		if is_instance_valid(s) and main.wildlife.pen_room() > 0:
+			_pen_stray(s)
+			_put_in_pen(s)
+	if Game.flag("act1_flock") != true: # no room for them all: they stay loose, to bring in later
+		Game.set_flag("act1_flock")
+		start_barn_rent()
+		main.story.trigger("event", "sheep_penned")
 
 
 func _pen_stray(s) -> void:

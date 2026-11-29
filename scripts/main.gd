@@ -3608,6 +3608,7 @@ const START_WARDROBE := [Vector3(4.0, 0, 5.72), 2]
 
 
 func _new_world() -> void:
+	Game.set_flag("wardrobe_given") # a new house comes with Gran's wardrobe (see _load_game)
 	if god != null and not god.house_list.is_empty():
 		# her house as arranged in god mode (data/world_layout.json's "house" list)
 		for e in god.house_list:
@@ -3670,6 +3671,10 @@ func _load_game() -> bool:
 		_add_sheep()
 	for e in d.get("furniture", []):
 		_spawn_entry(e)
+	if Game.flag("wardrobe_given") != true: # a save from before Gran's wardrobe (2026-11-28) gets it once; sold later, it stays sold
+		Game.set_flag("wardrobe_given")
+		if _wardrobe_piece() == null:
+			_spawn_furniture("wardrobe", START_WARDROBE[0], START_WARDROBE[1])
 	var pl: Array = d.get("plots", [])
 	for i in pl.size():
 		var at = (pl[i] as Dictionary).get("tilled") # a bed she dug: it comes with its place
@@ -4604,8 +4609,22 @@ func _act1_checks() -> void:
 	_check("a stray shies away from her (%.1f → %.1f m)" % [d0, d1], d1 > d0 + 0.4)
 	_check("a fence turns her aside (%s)" % str(homestead._crosses_fence(Vector3(o.x + 1.5, 0, o.y - 0.3), Vector3(o.x + 1.5, 0, o.y + 0.3))), homestead._crosses_fence(Vector3(o.x + 1.5, 0, o.y - 0.3), Vector3(o.x + 1.5, 0, o.y + 0.3)))
 	player.position = Vector3(o.x - 4.0, 0, o.y + 1.5)
-	for s in homestead.strays.duplicate(): # herded through the gate
-		s.position = Vector3(o.x + 1.5, 0, o.y + 1.5)
+	if homestead.strays.size() > 1: # one herded through the gate
+		var in0: int = sheep_list.size()
+		homestead.strays[0].position = Vector3(o.x + 1.5, 0, o.y + 1.5)
+		await _wait(0.4)
+		_check("a stray driven in through the gate is hers (%d → %d in the pen, %d still out)" % [in0, sheep_list.size(), homestead.strays.size()], sheep_list.size() == in0 + 1 and Game.flag("act1_flock") != true)
+	# the rest by the other way in (Alex, 2026-11-29): wild animals penned count for Rowan's task, and the strays follow them in
+	var out_n: int = homestead.strays.size()
+	var fake := []
+	for i in out_n:
+		fake.append({"key": "check_sheep_%d" % i, "species": "sheep"})
+	Game.flags["penned"] = fake.slice(0, out_n - 1)
+	await _wait(0.3)
+	_check("one wild animal short of the strays left, the task waits (%d penned, %d strays)" % [out_n - 1, homestead.strays.size()], homestead.strays.size() == out_n and Game.flag("act1_flock") != true)
+	Game.flags["penned"] = fake
+	await _wait(0.3)
+	Game.flags.erase("penned")
 	t = 0.0
 	while story.playing != "act1_flock" and t < 5.0:
 		await _wait(0.1)
