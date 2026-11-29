@@ -95,8 +95,15 @@ func run(m: Node) -> void:
 	var end := Vector3(float(rt[0]), 0, float(rt[1]))
 	for k in 6:
 		pts.append(sb.centre.lerp(end, (k + 1) / 7.0))
+	# a spot counts as open if she can stand there or within a metre of it: the world layout may
+	# stand a lamp post on the line (Alex's row along the road, 2026-11-29), which she walks round
 	for p in pts:
-		if not main._walkable(main._cell(p)):
+		var open := false
+		for dz in range(-2, 3):
+			for dx in range(-2, 3):
+				if main._walkable(main._cell(p) + Vector2i(dx, dz)):
+					open = true
+		if not open:
 			shut.append("%.1f,%.1f" % [p.x, p.z])
 	main._check("the turning circle and the road in are open to walk on (%d blocked%s)" % [shut.size(), (": " + ", ".join(shut)) if shut.size() > 0 else ""], shut.is_empty())
 	# every door can be walked to from the town square
