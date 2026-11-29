@@ -67,6 +67,7 @@ at the back and `"hang"` lifts them, like the paintings. They're `flat`, as are 
 - **Floor lounger:** remade as on the sheet, as a folding floor chair (a tufted pad and a
   leaning backrest) instead of a pad and roll.
 - **Lily-bell lamp:** the sheet has bells hanging from curved stems, not tulips facing up.
+- **2026-11-29, Alex:** the floor lounger's walnut side straps came off ("arms on the green chair look terrible"). The wingback's wings came off too ("weird side pillows"), so it's now the Velvet Armchair; its id stays `wingback_chair`.
 - **Toadstool table:** taller (0.62 m).
 - **Tulip table:** its brass edge was a full disc, which turned the whole top gold. It's now a
   ring.
@@ -83,10 +84,10 @@ at the back and `"hang"` lifts them, like the paintings. They're `flat`, as are 
 | tulip_lamp | 0.64 x 0.48 x 1.33 | 2608 |
 | chaise_longue | 1.75 x 0.62 x 0.90 | 2792 |
 | papasan_chair | 1.40 x 1.33 x 0.90 | 2680 |
-| wingback_chair | 0.89 x 0.80 x 1.14 | 1240 |
+| wingback_chair | 0.89 x 0.80 x 1.14 | 1024 |
 | egg_chair | 0.84 x 0.80 x 1.98 | 4736 |
 | scallop_chair | 0.73 x 0.73 x 0.93 | 2696 |
-| floor_lounger | 1.00 x 1.15 x 0.83 | 2448 |
+| floor_lounger | 0.96 x 1.15 x 0.83 | 2232 |
 | knit_pouf | 0.63 x 0.63 x 0.37 | 480 |
 | cushion_pile | 0.75 x 0.75 x 0.39 | 2120 |
 | bunny_stool | 0.42 x 0.46 x 0.68 | 1724 |

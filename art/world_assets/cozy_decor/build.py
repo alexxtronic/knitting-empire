@@ -455,7 +455,7 @@ def build_papasan_chair():
 
 
 def build_wingback_chair():
-    """A wingback armchair: a tall back with wings, rolled arms, a box cushion and short walnut legs."""
+    """A velvet armchair: a tall rounded back, rolled arms, a box cushion and short walnut legs."""
     M["v"] = velvet("wingback_chair_velvet", "#b5562f")
     W, D = 0.82, 0.8
     for sx in (-1, 1):
@@ -467,8 +467,7 @@ def build_wingback_chair():
     bx("back", (W - 0.04, 0.16, 0.8), (0, D / 2 - 0.08, 0.66), M["v"], bevel=0.05)
     cy("back_top", 0.08, 0.08, W - 0.06, (0, D / 2 - 0.08, 1.06), M["v"], verts=18, rot=(0, 90, 0))
     for sx in (-1, 1):
-        # wings: a panel that flares out and forward from the back, and the rolled arm below it
-        bx("wing", (0.1, 0.36, 0.42), (sx * (W / 2 - 0.05), D / 2 - 0.26, 0.86), M["v"], bevel=0.04, rot=(0, 0, sx * 12))
+        # the rolled arm (the wings above it came off, 2026-11-29: Alex, "weird side pillows")
         bx("arm", (0.12, D - 0.1, 0.24), (sx * (W / 2 - 0.06), -0.02, 0.44), M["v"], bevel=0.04)
         cy("roll", 0.075, 0.075, D - 0.12, (sx * (W / 2 - 0.04), -0.04, 0.58), M["v"], verts=18, rot=(90, 0, 0))
         disc_at("roll_end", 0.07, sx * (W / 2 - 0.04), 0, 0, M["v"]).rotation_euler = (math.radians(90), 0, 0)
@@ -519,7 +518,8 @@ def build_scallop_chair():
 
 def build_floor_lounger():
     """A folding floor chair: a thick tufted seat pad on the floor and a tufted backrest leaning
-    back from it, with a strap down each side."""
+    back from it. (The wooden straps down each side came off, 2026-11-29: Alex, "arms on the
+    green chair look terrible".)"""
     M["c"] = fabric("floor_lounger_cover", "#a9be98")
     bl("pad", 0.4, (0, -0.12, 0.1), M["c"], scale=(1.2, 1.15, 0.24), u=28, v=12, boxy=0.55)
     bl("back", 0.4, (0, 0.33, 0.38), M["c"], scale=(1.2, 0.24, 1.05), u=28, v=12, boxy=0.55, rot=(-28, 0, 0))
@@ -529,8 +529,6 @@ def build_floor_lounger():
             bl("tuft", 0.018, (x, y, z), M["c"], scale=(1, 1, 0.5), u=8, v=6)
         for z in (0.3, 0.55):
             bl("tuft", 0.018, (x, 0.33 - 0.09 * (z - 0.38) / 0.4 - 0.1, z), M["c"], scale=(1, 0.5, 1), u=8, v=6)
-    for sx in (-1, 1):
-        bx("strap", (0.02, 0.05, 0.5), (sx * 0.49, 0.26, 0.3), M["walnut"], bevel=0.005, rot=(-28, 0, 0))
 
 
 # --- soft things ---------------------------------------------------------------------------------

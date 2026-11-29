@@ -4,10 +4,10 @@
   "reach": 0.6,
   "samples": 256,
   "device": "METAL",
-  "light_mean": 0.405,
+  "light_mean": 0.413,
   "light_p05": 0.0,
-  "seconds": 5.4,
-  "glb_bytes": 380468,
+  "seconds": 12.2,
+  "glb_bytes": 368288,
   "lost_nodes": [],
   "lost_materials": [],
   "lost_images": []
