@@ -39,6 +39,7 @@ const STAND := 1.2 # she builds it from this far off
 var main # main.gd
 var data := {}
 var fires: Array = [] # the Fire nodes burning now
+var extra: Array = [] # fires that aren't hers but warm her all the same: a town party's (town_events.gd)
 var _t := 0.0
 
 
@@ -194,8 +195,8 @@ func keeps_her_up() -> bool:
 ## True if `p` is within a fire's warmth.
 func warms(p: Vector3) -> bool:
 	var r := float(econ("warm_radius", 7.0))
-	for f in fires:
-		if Vector2(f.position.x - p.x, f.position.z - p.z).length() < r:
+	for f in fires + extra:
+		if is_instance_valid(f) and Vector2(f.position.x - p.x, f.position.z - p.z).length() < r:
 			return true
 	return false
 
@@ -286,7 +287,8 @@ class Fire extends Node3D:
 		away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
 		return position + away * 1.4
 
-	func build(rng: float, energy: float) -> void:
+	## `plain`: the look alone, with no click box, menu or crackle (a town party's fires, town_events.gd).
+	func build(rng: float, energy: float, plain := false) -> void:
 		name = "Bonfire"
 		_base = energy
 		var stone := StandardMaterial3D.new()
@@ -371,6 +373,8 @@ class Fire extends Node3D:
 		light = Catalog.omni(self, Vector3(0, 0.9, 0), Color(1.0, 0.58, 0.28), rng, energy, energy)
 		light.set_meta("fire", true)
 		light.omni_attenuation = 1.1
+		if plain:
+			return
 		# its crackle (Catalog.fire_sound(), as at every fireplace): louder and further-reaching
 		# outdoors, and gone with the fire (put_out() frees the node)
 		Catalog.fire_sound(self, Vector3(0, 0.5, 0), 18.0, 0.0)

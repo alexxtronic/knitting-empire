@@ -179,6 +179,8 @@ func _process(delta: float) -> void:
 ## The clock jumped (a night's sleep, a loaded save): everyone is where the new hour has them, at once.
 func place_all() -> void:
 	for p in people:
+		if str(p.state) == "party": # at a town event: town_events.gd has them
+			continue
 		_end_activity(p)
 		if should_be_out(p):
 			p.settle_at(town_spot())
@@ -432,7 +434,10 @@ func _cull() -> void:
 
 func _on_scene_started(_id: String) -> void:
 	paused = true
+	var kept: bool = main.events != null and main.events.keeps_scene() # she's at a town party: it stays round the scene
 	for p in people:
+		if kept and str(p.state) == "party":
+			continue
 		_end_activity(p)
 		p.state = "away"
 		p.visible = false
@@ -536,6 +541,8 @@ func action(p, id: String) -> void:
 	match id:
 		"talk":
 			var want := want_talk(p) # the red pin: what they're after, not the usual line
+			if want == "" and main.events != null:
+				want = main.events.talk_line(p) # at a town party: a word about the day (town_events.gd)
 			main.hud.show_dialogue(p.title, -1, want if want != "" else line_for(p), p.vid)
 		"sale":
 			if Game.count("sweater") == 0 or not SweaterSale.considers(p.vid):

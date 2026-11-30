@@ -1,0 +1,95 @@
+{
+	"_about": "Town events (scripts/town_events.gd; Alex, 2026-11-30: 'every five days there's some sort of event where people are gathered doing something ... celebrating a birthday for someone in town, or some sort of made up holiday with a silly theme'). EVERY NAME, LINE AND NUMBER HERE IS A DRAFT until Alex approves it. 'every': an event on each day that divides by it (5, 10, 15...), once Act 1's guided part is done. 'decor_from': the hour the square is dressed (banner, bunting, the disco ball, the fires laid but unlit). 'from'..'to': the party's hours (fires lit, confetti, the disco lights, everyone gathered); pick them after the cafe shuts (17) so the town's other routines are done. 'fires': how many bonfires. 'reach': metres from the middle that count as being at the party. 'happiness': what joining gives her once; 'happiness_per_hour' while she stays. 'gift_mult': a gift to the birthday person that day counts this many times. 'order': the events in turn; 'birthday' takes the next name in 'birthdays' (villager ids). Each event: 'title' (the small banner under 'Celebration!', {name} the birthday person), 'about' (the morning's toast), 'colours' (bunting, balloons, confetti), 'lines' (what guests say when talked to at the party), and for a birthday 'host_lines' (what the birthday person says).",
+	"every": 5,
+	"decor_from": 6.0,
+	"from": 17.0,
+	"to": 23.0,
+	"fires": 5,
+	"reach": 15.0,
+	"happiness": 12,
+	"happiness_per_hour": 5,
+	"gift_mult": 2,
+	"confetti": 240,
+	"banner": "Celebration!",
+	"order": ["birthday", "odd_socks", "birthday", "turnip_toast", "birthday", "unfinished", "birthday", "sheep_night", "birthday", "backwards"],
+	"birthdays": ["rosa", "wren", "rowan", "steve", "barbara", "giorgio", "sabrina", "lars", "gary", "rebecca"],
+	"birthday": {
+		"title": "Happy Birthday, {name}!",
+		"about": "It's {name}'s birthday today.",
+		"colours": ["#e2483d", "#f2b632", "#3d8fd1", "#58b368", "#e87aa4"],
+		"lines": [
+			"Nobody will say how old {name} is. I asked. I got a look.",
+			"I only came for the cake. Don't tell {name}.",
+			"We do this for everyone, you know. Yours will come round.",
+			"{name} said no fuss. So naturally, the whole town.",
+			"Have you signed the card? It's the size of a door."
+		],
+		"host_lines": [
+			"A banner. A disco ball. I said no fuss, and they heard 'more fuss'.",
+			"You came! That's my favourite present so far. Don't tell the others.",
+			"Another year in Maple Grove. I'd not swap one of them."
+		]
+	},
+	"holidays": {
+		"odd_socks": {
+			"title": "Odd Sock Day",
+			"about": "It's Odd Sock Day: nobody in Maple Grove may wear a matching pair.",
+			"colours": ["#e2483d", "#3d8fd1", "#f2b632", "#7a4fb5", "#58b368"],
+			"lines": [
+				"One stripy, one spotty. I've never felt so free.",
+				"Somebody checked my ankles at the door. They take this seriously.",
+				"The other halves are out there somewhere. Tonight we honour them.",
+				"I matched by accident once. They made me stand by the fountain.",
+				"A sock without its twin is still a sock. That's the whole message."
+			]
+		},
+		"turnip_toast": {
+			"title": "The Great Turnip Toast",
+			"about": "It's the Great Turnip Toast: a night for the vegetable that never asked for thanks.",
+			"colours": ["#b565c9", "#f4f0e6", "#58b368", "#f2b632", "#8a4fa3"],
+			"lines": [
+				"To the turnip! Humble. Round. Always there.",
+				"Nobody remembers who started this. Nobody wants it to stop.",
+				"There's a speech later. It is forty minutes long and all about soil.",
+				"I don't even like turnips. I love tonight.",
+				"Raise whatever you're holding. That counts as a toast."
+			]
+		},
+		"unfinished": {
+			"title": "Half-Finished Project Night",
+			"about": "It's Half-Finished Project Night, for every scarf, shed and letter nobody ever finished.",
+			"colours": ["#f2b632", "#e87aa4", "#3d8fd1", "#f4f0e6", "#e2483d"],
+			"lines": [
+				"I've a jumper at home with one sleeve. Tonight it's a hero.",
+				"The banner was meant to say more. That's rather the point.",
+				"Steve's shed has had three walls for nine years. We clap for it every time.",
+				"Start something tomorrow. Don't finish it. You'll fit right in.",
+				"Half a cake is still a cake. I checked."
+			]
+		},
+		"sheep_night": {
+			"title": "Sheep Appreciation Night",
+			"about": "It's Sheep Appreciation Night. The sheep aren't invited; it's the thought that counts.",
+			"colours": ["#f4f0e6", "#58b368", "#3d8fd1", "#f2b632", "#c9b79a"],
+			"lines": [
+				"Everything you're wearing started on a sheep. Think about that. Then dance.",
+				"We tried inviting them one year. Never again.",
+				"To the flock! They've no idea, and they'd not care if they did.",
+				"Somebody does the bleating at nine. It's very moving.",
+				"A town that forgets its sheep goes cold by winter."
+			]
+		},
+		"backwards": {
+			"title": "Backwards Day",
+			"about": "It's Backwards Day. Goodbye! (That's hello.)",
+			"colours": ["#3d8fd1", "#e2483d", "#58b368", "#f2b632", "#e87aa4"],
+			"lines": [
+				"Goodbye! Lovely to see you go. No, wait. Other way.",
+				"We had pudding first. It's the only rule anyone keeps.",
+				"I walked here backwards. I'd not recommend the steps.",
+				"Terrible party. Hate it. (You've got the hang of this, haven't you?)",
+				"See you yesterday!"
+			]
+		}
+	}
+}

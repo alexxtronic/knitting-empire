@@ -106,6 +106,8 @@ func can_visit(vid: String) -> bool:
 	var v = main._villager(vid)
 	if v == null or not v.visible or v.anim_override != "" or main.story.is_playing():
 		return false
+	if main.events != null and main.events.holds(vid): # at a town party (town_events.gd)
+		return false
 	if vid == "barbara" and not main.post_round_done():
 		return false
 	return free_seats().size() > 0

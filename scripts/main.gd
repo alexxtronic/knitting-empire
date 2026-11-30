@@ -83,6 +83,7 @@ const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Knitwear = preload("res://scripts/knitwear.gd")
+const TownEvents = preload("res://scripts/town_events.gd")
 const Patterns = preload("res://scripts/patterns.gd")
 const PatternDesigner = preload("res://scripts/pattern_designer.gd")
 
@@ -180,6 +181,7 @@ var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Gui
 var scarves: Scarves # the dog's knitted scarves (scarves.gd)
 var weather: Weather # rain and snow spells, winter's snow on the world (weather.gd)
 var knitwear: Knitwear # her knitted hats and gloves and what they do (knitwear.gd)
+var events: TownEvents # a party in the town square every fifth day (town_events.gd)
 var designer: PatternDesigner # the pattern book: she draws her own sweater charts (pattern_designer.gd)
 var kennel: Kennel # the dogs she buys from Lars in Act 2, and the pack following the one she plays (kennel.gd)
 var house_sale: HouseSale # Marcus's task, buying his house, and her edits to it (house_sale.gd)
@@ -548,6 +550,10 @@ func _ready() -> void:
 	weather.main = self
 	Weather.on = _autotest_dir == "" # no rain or snow by itself in the autotest but for its own check (weather_check.gd)
 	add_child(weather)
+	events = TownEvents.new()
+	events.main = self
+	TownEvents.on = _autotest_dir == "" # no parties in the autotest's town but for its own check (party_check.gd)
+	add_child(events)
 	designer = PatternDesigner.new()
 	designer.setup(hud, self)
 	hud.root.add_child(designer)
@@ -6492,7 +6498,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)
@@ -12853,6 +12859,8 @@ func _villager_action(v, id: String) -> void:
 			if scene_id == "" and argue == "" and sharp == "":
 				scene_id = Story.find_trigger("talk", v.vid)
 			var want := townsfolk.want_talk(v) if townsfolk != null and scene_id == "" and argue == "" and sharp == "" else ""
+			if want == "" and events != null and scene_id == "" and argue == "" and sharp == "":
+				want = events.talk_line(v) # at a town party: a word about the day (town_events.gd)
 			var line := "" if scene_id != "" or argue != "" else (sharp if sharp != "" else (want if want != "" else _talk_line(v)))
 			f["n"] = int(f["n"]) + 1
 			if int(f["talk"]) != Game.day:
@@ -12943,7 +12951,10 @@ func _villager_action(v, id: String) -> void:
 				Game.add_need("love", 8.0)
 				var loved: bool = item == v.loves
 				var liked: bool = item in v.likes
-				Game.add_friendship(v.vid, 25 if loved else (16 if liked else 10))
+				var birthday: int = events.gift_mult(str(v.vid)) if events != null else 1 # their birthday: it counts for more (town_events.gd)
+				Game.add_friendship(v.vid, (25 if loved else (16 if liked else 10)) * birthday)
+				if birthday > 1:
+					hud.show_toast("A birthday present! It means %s as much today." % ("twice" if birthday == 2 else "%d times" % birthday))
 				if loved or liked:
 					Game.add_stat(v.vid, "trust", 2 if loved else 1)
 				if v.romance and Game.hearts(v.vid) >= 2 and (loved or liked):

@@ -293,6 +293,10 @@ func build_list() -> Array:
 		if goal_text != "" and main.empire != null and main.empire.request().is_empty():
 			out.append(_o("story", "side", goal_text, story_target(goal_text))) # a date, or a scene's own errand
 		_post_items(out)
+		if main.events != null: # a town party today (town_events.gd)
+			var pe: Dictionary = main.events.objective()
+			if not pe.is_empty():
+				out.append(_o("party", "side", str(pe["text"]), pe["target"]))
 		_store_items(out)
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):

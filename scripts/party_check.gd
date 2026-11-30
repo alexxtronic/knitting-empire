@@ -1,0 +1,348 @@
+extends RefCounted
+## --only=party: the town's events (town_events.gd, data/town_events.json; Alex, 2026-11-30). An
+## event every fifth day and no other, the same one for the same day, birthdays in turn with silly
+## holidays between; none during Act 1's guided part, none on day 4. On day 5 the square is dressed
+## from the morning (the "Celebration!" banner with the event's name under it, the mirror ball, the
+## bonfires laid but unlit, on open ground, on the walking grid) with nobody gathered; at five the
+## fires are lit, confetti falls and the cast and the townsfolk walk over, each to a spot of their
+## own on open ground, the birthday person under the banner; the fires warm her but aren't hers
+## (not in bonfire.fires or the save, and they don't keep her up); the other routines leave a guest
+## alone; guests say something about the day and a birthday present counts double; joining makes
+## her happier once; a story scene sends everyone back as they were and they come again after; a
+## save and a load keep it; at eleven the fires are out and everyone is as they were before, so
+## Bretton Oaks takes them home from their own spots; next morning the square and the grid are as
+## they were. Saves 89_party_dressed.png, 89_party_evening.png, 89_party_night.png,
+## 89_party_ball.png and 89_party_holiday.png, and prints the frame time with and without it.
+
+const TownEvents = preload("res://scripts/town_events.gd")
+const Town = preload("res://scripts/town.gd")
+
+
+func _ms(m: Node, frames := 90) -> Array:
+	var cpu := []
+	var wall := []
+	var last := Time.get_ticks_usec()
+	for i in frames:
+		await m.get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		wall.append(float(now - last) / 1000.0)
+		last = now
+		cpu.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	cpu.sort()
+	wall.sort()
+	return [float(wall[wall.size() / 2]), float(cpu[cpu.size() / 2])]
+
+
+func _look(m: Node, at: Vector3, dist: float) -> void:
+	m.cam_target = at
+	m.cam_dist = dist
+
+
+## The hour, moved on without the events seeing a jump of the clock.
+func _hour(ev, h: float, update := true) -> void:
+	Game.hour = h
+	ev._last_now = ev.now_h()
+	ev.main.townsfolk._last_now = ev.now_h() # nor the townsfolk
+	if update:
+		ev.update()
+
+
+func _as_was(m: Node, was: Dictionary) -> Array:
+	var wrong := []
+	for id in was:
+		var v = m._villager(id)
+		var w: Dictionary = was[id]
+		if v == null or v.home.distance_to(w["home"]) > 0.05 or v.roam != w["roam"] or v.route != w["route"] or v.rest_yaw != w["rest"] or v.talk_spot != w["talk"] or v.anim_override != "" or absf(v._model.position.y) > 0.001:
+			wrong.append(id)
+	return wrong
+
+
+func run(m: Node) -> void:
+	var ev = m.events
+	var tf = m.townsfolk
+	var keep := {"flags": Game.flags.duplicate(true), "day": Game.day, "hour": Game.hour, "clock": Game.time_running, "on": TownEvents.on,
+		"friends": Game.friends.duplicate(true), "inv": Game.inv.duplicate(true), "happy": Game.happiness, "pos": m.player.position, "cd": m.cam_dist, "ct": m.cam_target}
+	m.hud.hide_dialogue()
+	m.hud.tip_panel.visible = false
+	Game.time_running = false
+	m._set_cam_lock(false)
+	TownEvents.on = true
+	Game.flags["act1_done"] = true
+
+	# --- the calendar
+	var days := []
+	for d in range(1, 31):
+		if not ev.event_for(d).is_empty():
+			days.append(d)
+	var e5: Dictionary = ev.event_for(5)
+	var e10: Dictionary = ev.event_for(10)
+	var e15: Dictionary = ev.event_for(15)
+	var e105: Dictionary = ev.event_for(105)
+	m._check("party: an event every fifth day and no other (%s); day 5 is %s for %s, day 10 %s, day 15 %s for %s; the same day gives the same event (%s); day 105 comes round to %s for %s again" % [str(days), e5.get("id"), e5.get("who"), e10.get("id"), e15.get("id"), e15.get("who"), ev.event_for(10) == e10, e105.get("id"), e105.get("who")],
+		days == [5, 10, 15, 20, 25, 30] and e5.get("id") == "birthday" and e5.get("who") == "rosa" and str(e5.get("title")) == "Happy Birthday, Rosa!" and e10.get("id") == "odd_socks"
+		and e15.get("id") == "birthday" and e15.get("who") == "wren" and ev.event_for(10) == e10 and e105.get("who") == "rosa")
+	Game.day = 5
+	Game.flags.erase("act1_done")
+	var guided: bool = ev.today().is_empty()
+	Game.flags["act1_done"] = true
+	Game.day = 4
+	Game.hour = 18.0
+	ev._last_now = -1.0
+	ev.update()
+	m._check("party: none during Act 1's guided part (%s), and on day 4 the square is as it always is (%s)" % [guided, ev.root == null], guided and ev.root == null and not ev.party)
+
+	# --- day 5, the morning: the square is dressed
+	Game.hour = 11.0
+	m.player.position = Vector3(Town.TOWN_ARRIVE)
+	tf.build()
+	await m._wait(0.6)
+	tf._last_now = tf.now_h()
+	var was := {} # the cast as they stand on an ordinary day
+	for v in m.villagers:
+		was[str(v.vid)] = {"home": v.home, "roam": v.roam, "route": v.route.duplicate(), "rest": v.rest_yaw, "talk": v.talk_spot}
+	var fires0: int = m.bonfire.fires.size()
+	var saved0: bool = Game.flags.has("bonfires")
+	Game.day = 5
+	ev._last_now = -1.0
+	ev.update()
+	await m._wait(0.6)
+	var banner = ev.root.get_node_or_null("Banner/Text") if ev.root else null
+	var title = ev.root.get_node_or_null("Title/Text") if ev.root else null
+	var ball = ev.root.get_node_or_null("MirrorBall/Ball") if ev.root else null
+	var in_town: bool = Town.TOWN.has_point(Vector2(ev.centre.x, ev.centre.z)) and m._walkable(m._cell(ev.centre))
+	m._check("party: on day 5 the square is dressed from the morning: a banner reading '%s' with '%s' under it, a mirror ball (%s), on open ground in town (%s, %.1f m clear each way)" % [banner.text if banner else "", title.text if title else "", ball != null, in_town, ev.half],
+		banner != null and banner.text == "Celebration!" and title != null and title.text == "Happy Birthday, Rosa!" and ball != null and in_town and ev.half >= TownEvents.MIN_CLEAR)
+	var unlit: bool = ev.fires.all(func(f): return f.light != null and not f.light.visible)
+	var blocked: bool = ev.fires.all(func(f): return not m._walkable(m._cell(f.position)))
+	var apart := true
+	for a in ev.fires:
+		for b in ev.fires:
+			if a != b and a.position.distance_to(b.position) < 4.0:
+				apart = false
+	m._check("party: %d bonfires laid and unlit (%s), apart from each other (%s) and solid on the walking grid (%s); nobody gathered and no confetti before five (%d guests)" % [ev.fires.size(), unlit, apart, blocked, ev.guests.size()],
+		ev.fires.size() >= 3 and ev.fires.size() <= int(ev.cfg("fires", 5)) and unlit and apart and blocked and not ev.party and ev.guests.is_empty() and not ev._confetti.emitting)
+	var ob: Dictionary = ev.objective()
+	m._check("party: the day's toast is given once and the Objectives list would point at it ('%s')" % str(ob.get("text", "")),
+		int(Game.flag("party_told", 0)) == 5 and str(ob.get("text", "")).contains("starts at 5:00 PM") and ob.get("target") == ev.centre)
+	_look(m, ev.centre, 24.0)
+	await m._wait(0.8)
+	await m._shot("89_party_dressed.png")
+
+	# --- five o'clock: the party
+	_hour(ev, 17.1)
+	await m._wait(0.3)
+	var lit: bool = ev.fires.all(func(f): return f.light.visible)
+	var by_fire: Vector3 = ev.fires[0].position + Vector3(1.6, 0, 0)
+	m.player.position = by_fire
+	var warm: bool = m.bonfire.warms(by_fire) and m.warmth_target() >= m.bonfire.warmth()
+	m._check("party: at five the fires are lit (%s), confetti falls (%s) and they warm her (%s); they aren't hers: none among her bonfires (%d) or in the save (%s), and they wouldn't keep her up at midnight (%s)" % [lit, ev._confetti.emitting, warm, m.bonfire.fires.size(), Game.flags.has("bonfires"), not m.bonfire.keeps_her_up()],
+		ev.party and lit and ev._confetti.emitting and warm and m.bonfire.fires.size() == fires0 and Game.flags.has("bonfires") == saved0 and not m.bonfire.keeps_her_up())
+	m.player.position = Vector3(Town.TOWN_ARRIVE)
+	await m._wait(4.0)
+	ev.update()
+	var walking := 0
+	for id in ev.guests:
+		if str(ev.guests[id]["state"]) == "walking":
+			walking += 1
+	var invited: int = ev.guests.size()
+	ev.gather_now()
+	await m._wait(0.6)
+	var cast_n := 0
+	var tf_n := 0
+	var placed := true
+	var seen := {}
+	for id in ev.guests:
+		var rec: Dictionary = ev.guests[id]
+		var v = rec["v"]
+		var to: Vector3 = rec["spot"]["pos"]
+		if bool(rec["tf"]):
+			tf_n += 1
+		else:
+			cast_n += 1
+		if str(rec["state"]) != "there" or Vector2(v.position.x - to.x, v.position.z - to.z).length() > 0.5 or not m._walkable(m._cell(to)) or seen.has(to) or not v.visible:
+			placed = false
+		seen[to] = true
+	var rosa = m._villager("rosa")
+	var host_ok: bool = ev.guests.has("rosa") and bool(ev.guests["rosa"]["spot"]["host"])
+	var dancers: int = ev.guests.values().filter(func(r): return bool(r["spot"]["dance"]) and r["v"].anim_override == "Talk").size()
+	m._check("party: the town walks over (%d invited, %d on the way a moment later) and gathers: %d of the cast and %d townsfolk, each at a spot of their own on open ground (%s), Rosa under the banner (%s), %d dancing" % [invited, walking, cast_n, tf_n, placed, host_ok, dancers],
+		invited >= 12 and walking >= 6 and cast_n >= 8 and tf_n == tf.people.size() and placed and host_ok and dancers >= 4)
+	var a_guest := "wren" if ev.guests.has("wren") else str(ev.guests.keys()[0])
+	var pool_ids: Array = m.stall.pool().map(func(v): return str(v.vid)) if m.stall != null else []
+	m._check("party: the town's other routines leave a guest be: not to bed (%s), not to the café (%s), not to her stall (%s)" % [not m.suburb._free_to_go(a_guest, m._villager(a_guest)), not m.cafe_visits.can_visit(a_guest), not pool_ids.any(func(i): return ev.guests.has(i))],
+		ev.holds(a_guest) and not m.suburb._free_to_go(a_guest, m._villager(a_guest)) and not m.cafe_visits.can_visit(a_guest) and not pool_ids.any(func(i): return ev.guests.has(i)))
+	_hour(ev, 18.4, false)
+	_look(m, ev.centre, 26.0)
+	await m._wait(1.2)
+	await m._shot("89_party_evening.png")
+
+	# --- talking, a present, joining in
+	var host_line: String = ev.talk_line(rosa)
+	var someone = tf.people[0]
+	var a_line: String = ev.talk_line(someone)
+	var lines: Array = (e5["lines"] as Array).map(func(l): return str(l).format({"name": "Rosa"}))
+	Game.friends["rosa"] = {"familiarity": 0, "trust": 0, "romance": 0, "talk": 0, "gift": 0, "n": 3}
+	Game.inv["turnip"] = 1
+	m._villager_action(rosa, "gift_turnip")
+	var gained: int = Game.stat("rosa", "familiarity")
+	var plain_gift := 25 if rosa.loves == "turnip" else (16 if "turnip" in rosa.likes else 10)
+	m.hud.hide_dialogue()
+	Game.day = 6
+	var plain_day: int = ev.gift_mult("rosa")
+	Game.day = 5
+	print("PARTY a guest's line: '%s'; a table: %s" % [a_line, ev.root.get_node_or_null("Table") != null])
+	m._check("party: Rosa says something of her own (%s), a guest something about the day (%s), and a present on her birthday counts double (a turnip %d, x%d on another day)" % [host_line in (e5["host_lines"] as Array), a_line in lines, gained, plain_day],
+		host_line in (e5["host_lines"] as Array) and a_line in lines and gained == plain_gift * 2 and plain_day == 1 and ev.gift_mult("wren") == 1)
+	Game.happiness = 40.0
+	Game.flags.erase("party_joined")
+	m.player.position = ev.centre + Vector3(1.2, 0, ev.half + 1.5)
+	ev.update()
+	var joined: float = Game.happiness
+	ev.update()
+	m._check("party: joining in makes her happier once (40 to %.0f, then %.0f)" % [joined, Game.happiness], is_equal_approx(joined, 40.0 + float(ev.cfg("happiness", 12))) and is_equal_approx(Game.happiness, joined))
+
+	# --- after dark
+	_hour(ev, 21.5)
+	_look(m, ev.centre, 26.0)
+	await m._wait(1.5)
+	await m._shot("89_party_night.png")
+	var with_it: Array = await _ms(m)
+	ev.root.visible = false
+	await m._wait(0.3)
+	var without: Array = await _ms(m)
+	ev.root.visible = true
+	print("PARTY frame time at night in the square (graphics level %d): %.1f ms with the party's props, lights and fires (CPU %.1f), %.1f ms with them hidden (CPU %.1f); %d guests in both" % [int(m.gfx), with_it[0], with_it[1], without[0], without[1], ev.guests.size()])
+	var cam2 := Camera3D.new()
+	m.add_child(cam2)
+	cam2.fov = 40.0
+	cam2.global_position = ev.centre + Vector3(2.5, 2.2, ev.half + 4.5)
+	cam2.look_at(ev.centre + Vector3(0, 2.9, -1.0), Vector3.UP)
+	cam2.current = true
+	await m._wait(0.8)
+	await m._shot("89_party_ball.png")
+	cam2.queue_free()
+	await m._wait(0.2)
+
+	# --- dancing: the dancers bob and turn (stills can't show it)
+	var dancer = null
+	for id in ev.guests:
+		if bool(ev.guests[id]["spot"]["dance"]) and str(ev.guests[id]["state"]) == "there":
+			dancer = ev.guests[id]["v"]
+			break
+	var ys := []
+	var yaws := []
+	for i in 40:
+		await m.get_tree().process_frame
+		if dancer:
+			ys.append(float(dancer._model.position.y))
+			yaws.append(float(dancer.rotation.y))
+	m._check("party: a dancer bobs (%.3f to %.3f m) and turns (%.2f rad) in time" % [ys.min() if dancer else 0.0, ys.max() if dancer else 0.0, (yaws.max() - yaws.min()) if dancer else 0.0],
+		dancer != null and ys.max() - ys.min() > 0.01 and ys.max() <= 0.08 and yaws.max() - yaws.min() > 0.01)
+
+	# --- a story scene somewhere else: everyone is back at their own spot for it, and comes again after
+	var wired: bool = m.story.scene_started.get_connections().any(func(c): return (c["callable"] as Callable).get_object() == ev)
+	m.player.position = Vector3(8.0, 0, 12.0) # home on the farm
+	m.story.scene_started.emit("party_check")
+	var back: Array = _as_was(m, was)
+	var at_post: bool = m.villagers.all(func(v): return v.position.distance_to(v.home) < 0.6)
+	m.story.scene_finished.emit("party_check")
+	tf._last_now = tf.now_h()
+	ev.update()
+	ev.gather_now()
+	m._check("party: a story scene on the farm sends everyone back as they were, at their own spot (%s: wrong %s, at their posts %s), and they come again after (%d guests)" % [wired, str(back), at_post, ev.guests.size()],
+		wired and back.is_empty() and at_post and ev.guests.size() >= 12)
+	# --- a scene she starts at the party (talking to a guest with a gold star): the party stays round it
+	m.player.position = ev.centre + Vector3(1.2, 0, ev.half + 1.5)
+	var n0: int = ev.guests.size()
+	var where := {}
+	for id in ev.guests:
+		where[id] = ev.guests[id]["v"].position
+	m.story.scene_started.emit("party_check")
+	var stayed := true
+	for id in where:
+		var g = ev.guests[id]["v"] if ev.guests.has(id) else null
+		if g == null or not g.visible or g.position.distance_to(where[id]) > 0.3:
+			stayed = false
+	var still: bool = ev.guests.values().all(func(r): return r["v"].anim_override == "" and absf(r["v"]._model.position.y) < 0.001)
+	var lit_still: bool = ev.root.visible and ev.fires.all(func(f): return f.light.visible)
+	m.story.scene_finished.emit("party_check")
+	tf._last_now = tf.now_h()
+	ev.update()
+	ev.update()
+	var again: int = ev.guests.values().filter(func(r): return bool(r["spot"]["dance"]) and r["v"].anim_override == "Talk").size()
+	m._check("party: a scene started at the party leaves it as it is: all %d guests where they stood (%s), the dancing stopped for it (%s), the fires lit (%s); after it %d dance again" % [ev.guests.size(), stayed, still, lit_still, again],
+		ev.guests.size() == n0 and stayed and still and lit_still and again >= 4)
+	# --- someone a scene walks off: their own post is still what they go back to
+	var taken := "rebecca" if ev.guests.has("rebecca") else str(ev.guests.keys().filter(func(i): return not bool(ev.guests[i]["tf"]))[0])
+	var tv = m._villager(taken)
+	tv.walk_to(tv.position + Vector3(3.0, 0, 0), [])
+	ev._step_guest(taken)
+	var let_go: bool = not ev.guests.has(taken) and ev._lost.has(taken)
+	ev.update()
+	var kept_post: bool = (ev._originals[taken]["home"] as Vector3).distance_to(was[taken]["home"]) < 0.05 and ev._originals[taken]["route"] == was[taken]["route"]
+	m._check("party: %s walked off by another routine is let go (%s) and asked back (%s), with her own post and round still on record, not the party's spot (%s)" % [taken, let_go, ev.guests.has(taken), kept_post],
+		let_go and ev.guests.has(taken) and kept_post)
+	ev.gather_now()
+	var n_before: int = ev.guests.size()
+	Game.from_dict(JSON.parse_string(JSON.stringify(Game.to_dict())))
+	Game.time_running = false
+	ev.update()
+	m._check("party: a save and a load in the middle of it and it's still the party (%s, %d guests, '%s'), with no bonfire of hers in the save (%s)" % [ev.party, ev.guests.size(), ev.title_text, not Game.flags.has("bonfires")],
+		ev.party and ev.guests.size() == n_before and ev.title_text == "Happy Birthday, Rosa!" and Game.flags.has("bonfires") == saved0)
+
+	# --- eleven: over
+	_hour(ev, 23.1)
+	await m._wait(0.4)
+	var out: bool = ev.fires.all(func(f): return not f.light.visible)
+	var after: Array = _as_was(m, was)
+	var tf_free: bool = tf.people.all(func(p): return str(p.state) != "party")
+	m._check("party: at eleven the fires are out (%s), nobody is held (%d) and every one of the cast is as they were before it (wrong: %s); the townsfolk have their own day back (%s); the square stays dressed till morning (%s)" % [out, ev.guests.size(), str(after), tf_free, ev.root != null],
+		not ev.party and out and ev.guests.is_empty() and after.is_empty() and tf_free and ev.root != null and m.bonfire.extra.is_empty())
+	var res := "wren"
+	var wv = m._villager(res)
+	m.suburb.go_home(wv)
+	var bed_from: Vector3 = m.suburb.sleepers[res]["home"] if m.suburb.sleepers.has(res) else Vector3.INF
+	m.suburb.wake(wv, true)
+	m._check("party: Bretton Oaks then takes Wren home from her own spot, not the square (%s)" % (bed_from.distance_to(was[res]["home"]) < 0.05), bed_from.distance_to(was[res]["home"]) < 0.05)
+
+	# --- the next morning, and a holiday
+	var cells: Array = ev._marked.duplicate()
+	Game.day = 6
+	Game.hour = 8.0
+	ev.update()
+	await m._wait(0.3)
+	var open_again: bool = cells.all(func(c): return m._walkable(c))
+	m._check("party: next morning the square is as it was: nothing of the party's left (%s) and its %d cells walkable again (%s)" % [ev.root == null and m.get_node_or_null("Party") == null, cells.size(), open_again],
+		ev.root == null and ev.fires.is_empty() and cells.size() > 0 and open_again)
+	Game.day = 10
+	Game.hour = 19.2
+	ev._last_now = -1.0
+	ev.update()
+	ev.gather_now()
+	var t10 = ev.root.get_node_or_null("Title/Text") if ev.root else null
+	m._check("party: day 10 is a holiday, '%s', come to after dark with everyone already there (%d guests)" % [t10.text if t10 else "", ev.guests.size()],
+		t10 != null and t10.text == "Odd Sock Day" and ev.party and ev.guests.size() >= 12)
+	_look(m, ev.centre, 17.0)
+	await m._wait(1.5)
+	await m._shot("89_party_holiday.png")
+	TownEvents.on = false
+	ev.update() # switched off, update() leaves things alone; clear() is what a real day change does
+	var off_today: bool = ev.today().is_empty()
+	ev.clear()
+	m._check("party: switched off there are no events (%s), and clearing it leaves the cast as they were (wrong: %s)" % [off_today, str(_as_was(m, was))], off_today and ev.root == null and _as_was(m, was).is_empty())
+
+	# as it was
+	tf.clear()
+	Game.flags = keep["flags"]
+	Game.friends = keep["friends"]
+	Game.inv = keep["inv"]
+	Game.happiness = keep["happy"]
+	Game.day = keep["day"]
+	Game.hour = keep["hour"]
+	Game.time_running = keep["clock"]
+	TownEvents.on = keep["on"]
+	ev._last_now = -1.0
+	m.player.position = keep["pos"]
+	m.cam_dist = keep["cd"]
+	m.cam_target = keep["ct"]
+	m.hud.hide_dialogue()

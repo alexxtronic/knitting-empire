@@ -594,6 +594,8 @@ func _free_to_go(id: String, v) -> bool:
 		return false
 	if main.barista and main.barista.active:
 		return false
+	if main.events != null and main.events.holds(id): # at a town party till it ends (town_events.gd)
+		return false
 	return true
 
 

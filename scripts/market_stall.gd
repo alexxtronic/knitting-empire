@@ -258,6 +258,8 @@ func pool() -> Array:
 			continue
 		if main.cafe_visits.visits.has(str(v.vid)) or Game.flag("home_" + str(v.vid), null) != null:
 			continue
+		if main.events != null and main.events.holds(str(v.vid)): # at a town party (town_events.gd)
+			continue
 		if Interiors.inside_of(v.position) != "" or main.suburb.asleep(str(v.vid)): # behind their own counter, or in bed
 			continue
 		if v.position.distance_to(at) <= reach:

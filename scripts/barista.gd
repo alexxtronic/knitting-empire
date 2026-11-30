@@ -396,7 +396,8 @@ func call_customer(vid := "") -> bool:
 		v = main._villager(vid)
 	else:
 		var free: Array = main.villagers.filter(func(x): return is_instance_valid(x) and x.visible and x.anim_override == "" \
-			and not main.cafe_visits.visits.has(str(x.vid)) and Game.flag("home_" + str(x.vid), null) == null)
+			and not main.cafe_visits.visits.has(str(x.vid)) and Game.flag("home_" + str(x.vid), null) == null \
+			and not (main.events != null and main.events.holds(str(x.vid)))) # nor anyone at a town party
 		var door := _w(Vector3(0, 0, 4.0))
 		free.sort_custom(func(a, b): return a.position.distance_to(door) < b.position.distance_to(door))
 		free = free.slice(0, 4)
