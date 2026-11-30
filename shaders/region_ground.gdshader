@@ -14,6 +14,7 @@ uniform float wet_below = -100.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0; // rain
 
 #include "res://shaders/ground_hole.gdshaderinc"
+#include "snow.gdshaderinc"
 
 // god mode's painted roads reach out here too (scripts/god_mode.gd sets roads and roads_rect)
 #include "res://shaders/painted_roads.gdshaderinc"
@@ -70,7 +71,9 @@ void fragment() {
 	float bare;
 	float speck = vnoise(p * 31.0);
 	col = painted_roads(p, col, vec3(0.4, 0.31, 0.21) * (0.82 + 0.3 * small) * (0.9 + 0.2 * speck), speck, small, fwidth(p.x) + fwidth(p.y), bare);
-	ALBEDO = col * (1.0 - 0.25 * wet);
-	ROUGHNESS = mix(mix(0.95, 0.35, max(under, wet * 0.6)), 0.85 - wet * 0.4, bare);
+	col *= 1.0 - 0.25 * wet;
+	float snow = snow_mask(1.0, p, 0.2, 0.6) * mix(1.0, 0.6, bare) * (1.0 - under) * k; // none below the tide line
+	ALBEDO = mix(col, SNOW * (0.9 + 0.1 * speck), snow);
+	ROUGHNESS = mix(mix(mix(0.95, 0.35, max(under, wet * 0.6)), 0.85 - wet * 0.4, bare), 0.78, snow);
 	SPECULAR = 0.3;
 }

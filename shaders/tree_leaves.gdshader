@@ -5,15 +5,22 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
+#include "snow.gdshaderinc"
+
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float wind = 0.18;
 uniform vec2 wind_dir = vec2(0.82, 0.57);
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 tint : source_color = vec3(1.0); // a whole stand of trees: the swamp's are dark and olive (scripts/regions.gd)
 
+varying vec3 leaf_at;
+varying float leaf_up;
+
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	leaf_at = wpos;
+	leaf_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	float h = max(wpos.y - root.y - 1.4, 0.0);
 	float t = TIME;
 	float gust = 0.5 + 0.5 * sin(dot(root.xz, wind_dir) * 0.2 - t * 0.9);
@@ -26,7 +33,8 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(albedo_tex, UV);
-	ALBEDO = c.rgb * COLOR.rgb * tint * (1.0 - wet * 0.15);
+	vec3 leaf = c.rgb * COLOR.rgb * tint * (1.0 - wet * 0.15);
+	ALBEDO = mix(leaf, SNOW, snow_mask(leaf_up, leaf_at.xz + leaf_at.yy * 0.4, 0.0, 0.75) * 0.9); // snow on the crown's top
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	// the crown's normals are bent round it on purpose: keep them on the back of a card too

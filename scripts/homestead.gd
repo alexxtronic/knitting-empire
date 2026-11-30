@@ -519,7 +519,7 @@ func set_builder(on: bool) -> void:
 	_ghost.visible = false
 	_hover = null
 	if on:
-		main.hud.show_toast("Pen builder: click to put a panel down (1 wood), right-click or the Take up button to take one up for all its wood back, Ctrl/Cmd+Z to undo. F or Esc when you're done.")
+		main.hud.show_toast("Pen builder.  Click: a panel (1 wood)  ·  Right click: take one up  ·  Ctrl/Cmd+Z: undo  ·  F: done")
 		if tool == "gate" and Game.count("gate") == 0:
 			tool = "fence"
 	ui.refresh()

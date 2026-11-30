@@ -29,6 +29,7 @@ signal cinematic_pressed # Menu > Cinematic camera (cinematic.gd)
 signal first_person_pressed # Menu > First person (first_person.gd)
 signal eat_pressed(item: String) # a food in her hand clicked (or its number key pressed) again: main.gd eat_item()
 signal wardrobe_pressed # Menu > Wardrobe (main.gd's wardrobe_panel.gd)
+signal patterns_pressed # Menu > Pattern book (main.gd's pattern_designer.gd)
 signal hud_option(option: String, on: bool) # "fps" or "camera_pad": shown or hidden (settings)
 signal item_chosen(id: String)
 signal rotate_pressed
@@ -194,6 +195,16 @@ const TEXT := Color(0.97, 0.93, 0.85)
 var root: Control
 var res_labels := {}
 var needs_meters := {} # need -> Meter
+## The needs strip is small by default (Alex, 2026-11-30: "clean the hud"): energy, hunger and warmth
+## as an icon and a short bar, the other three only when they run low. A click on the strip, or
+## Settings > "Show all six needs", opens it out with every name. main.gd keeps the choice.
+const NEEDS_CORE := ["energy", "fullness", "warmth"]
+const NEED_LOW := 30.0
+var needs_all := false
+var needs_check: CheckButton
+var _need_labels := {} # need -> its name's Label
+var _need_badges := {} # need -> its icon's Panel
+var _needs_laid := "" # what the strip last showed, so it's laid out again only when that changes
 var needs_cells := {} # need -> the cell (for tooltips)
 var _need_prev := {}
 var _need_rate := {}
@@ -626,6 +637,7 @@ func _build_game_menu() -> void:
 	vb.add_child(_button("Journal", func(): shut.call(); open_journal()))
 	vb.add_child(_button("Letters", func(): shut.call(); letters.open()))
 	vb.add_child(_button("Wardrobe", func(): shut.call(); wardrobe_pressed.emit()))
+	vb.add_child(_button("Pattern book", func(): shut.call(); patterns_pressed.emit()))
 	vb.add_child(_button("Field Guide", func(): shut.call(); if guide: guide.call("open")))
 	vb.add_child(_button("Lookbook", func(): shut.call(); if lookbook: lookbook.call("open")))
 	chapter_btn = _button("Begin the next chapter…", func(): shut.call(); chapter_pressed.emit()) # scripts/acts.gd
@@ -911,6 +923,11 @@ func set_option(option: String, on: bool) -> void:
 		"camera_pad":
 			cam_pad.visible = on
 			cam_pad_check.set_pressed_no_signal(on)
+		"all_needs":
+			needs_all = on
+			if needs_check:
+				needs_check.set_pressed_no_signal(on)
+			_layout_needs()
 
 
 ## A small bar for progress (crop growth, wool, an action), Sims-green unless given a colour.
@@ -970,9 +987,13 @@ func _build_needs() -> void:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 2)
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(_label(info[0], 12, Color(0.9, 0.85, 0.76)))
+		var name_label := _label(info[0], 13, Color(0.9, 0.85, 0.76))
+		col.add_child(name_label)
+		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var m := Meter.new(1.0, Vector2(118, 12))
 		col.add_child(m)
+		_need_labels[need] = name_label
+		_need_badges[need] = badge
 		cell.add_child(col)
 		grid.add_child(cell)
 		needs_meters[need] = m
@@ -983,6 +1004,14 @@ func _build_needs() -> void:
 	pc.add_child(vb)
 	root.add_child(pc)
 	_place(pc, 0.0, 0.0, Vector2(16, 62))
+	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	pc.tooltip_text = "Click to show or hide all six needs."
+	pc.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			click()
+			set_option("all_needs", not needs_all)
+			hud_option.emit("all_needs", needs_all))
+	_layout_needs()
 	# the action bar over her head
 	act_bubble = PanelContainer.new()
 	act_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1000,7 +1029,27 @@ func _build_needs() -> void:
 	root.add_child(act_bubble)
 
 
+## Lays the needs strip out small or opened out, and shows a need that isn't one of the three only
+## when the strip is open or it has run low.
+func _layout_needs() -> void:
+	var key := str(needs_all)
+	var shown := {}
+	for need in needs_cells:
+		shown[need] = needs_all or need in NEEDS_CORE or float(Game.get(need)) < NEED_LOW
+		key += "1" if shown[need] else "0"
+	if key == _needs_laid:
+		return
+	_needs_laid = key
+	for need in needs_cells:
+		(needs_cells[need] as Control).visible = shown[need]
+		(_need_labels[need] as Label).visible = needs_all
+		(needs_meters[need] as Control).custom_minimum_size = Vector2(118, 12) if needs_all else Vector2(76, 9)
+		(_need_badges[need] as Control).custom_minimum_size = Vector2(28, 28) if needs_all else Vector2(24, 24)
+	needs_panel.reset_size()
+
+
 func _update_needs(delta: float) -> void:
+	_layout_needs()
 	_need_t += delta
 	var sample := _need_t >= 0.5
 	for need in needs_meters:
@@ -2220,13 +2269,14 @@ func _build_settings() -> void:
 	fps_check.text = "Show frames per second"
 	cam_pad_check = CheckButton.new()
 	cam_pad_check.text = "On-screen camera buttons"
-	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"]]:
+	needs_check = CheckButton.new()
+	needs_check.text = "Show all six needs"
+	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"], [needs_check, "all_needs"]]:
 		var cb: CheckButton = pair[0]
 		var option: String = pair[1]
 		cb.focus_mode = Control.FOCUS_NONE
 		cb.toggled.connect(func(on): click(); set_option(option, on); hud_option.emit(option, on))
 		vb.add_child(cb)
-	vb.add_child(_label("Music and sounds are placeholders made in code (tools/make_audio.py).", 12, Color(TEXT, 0.55)))
 	var keys_btn := _button("Key bindings…", open_keys)
 	keys_btn.custom_minimum_size = Vector2(200, 36)
 	keys_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2271,13 +2321,13 @@ func _build_god_mode(vb: VBoxContainer) -> void:
 	var wl := _label("Weather", 16)
 	wl.custom_minimum_size = Vector2(120, 0)
 	wrow.add_child(wl)
-	for w in ["clear", "rain"]:
-		var b := _button("Clear" if w == "clear" else "Rain", func():
+	for w in ["clear", "rain", "snow"]:
+		var b := _button(str(w).capitalize(), func():
 			click()
 			god_weather.emit(w)
 			show_god_weather(w))
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(100, 34)
+		b.custom_minimum_size = Vector2(84, 34)
 		god_weather_btns[w] = b
 		wrow.add_child(b)
 	vb.add_child(wrow)
@@ -2503,7 +2553,7 @@ func _build_title_screen() -> void:
 	title_layer.add_child(vb)
 	_place(vb, 0.0, 0.5, Vector2(96, 0))
 	vb.offset_top = -190
-	var foot := _label("Prototype · Nov 2026", 12, Color(TEXT, 0.5))
+	var foot := _label("Early build 0.1", 12, Color(TEXT, 0.5))
 	title_layer.add_child(foot)
 	_place(foot, 0.0, 1.0, Vector2(24, 18))
 	title_layer.visible = false

@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
+#include "snow.gdshaderinc"
+
 instance uniform vec3 tint : source_color = vec3(0.8, 0.5, 0.2);
 uniform float wind = 0.18;
 uniform vec2 wind_dir = vec2(0.82, 0.57);
@@ -46,7 +48,9 @@ void fragment() {
 	vec3 col = tint * (0.78 + 0.32 * n) * (0.9 + 0.15 * n2);
 	col = mix(col, col * vec3(1.08, 1.04, 0.8), smoothstep(0.7, 0.9, n2) * 0.5); // sunny clusters
 	col *= mix(0.62, 1.05, clamp(wy * 0.5 + 0.5, 0.0, 1.0)); // shaded underneath
-	ALBEDO = col * (1.0 - wet * 0.15);
+	col *= 1.0 - wet * 0.15;
+	col = mix(col, SNOW, snow_mask(wy, wpos.xz + wpos.yy * 0.4, 0.05, 0.7) * 0.92); // snow on the crown's top
+	ALBEDO = col;
 	ROUGHNESS = 0.8 - wet * 0.3;
 	SPECULAR = 0.25;
 	BACKLIGHT = tint * 0.35;

@@ -15,6 +15,7 @@ uniform float wet : hint_range(0.0, 1.0) = 0.0;
 uniform float patch_strength : hint_range(0.0, 1.0) = 1.0;
 
 #include "res://shaders/grass_patches.gdshaderinc"
+#include "snow.gdshaderinc"
 
 #include "res://shaders/ground_hole.gdshaderinc"
 
@@ -107,8 +108,11 @@ void fragment() {
 	col = painted_roads(p, col, in_mask ? col : e, speck, mid, px_m, bare);
 	m *= 1.0 - bare;
 	col *= 1.0 - wet * 0.28;
+	// winter: snow over the lawn, thinner where a road is trodden
+	float snow = snow_mask(1.0, p, 0.2, 0.6) * mix(1.0, 0.6, bare);
+	col = mix(col, SNOW * (0.9 + 0.1 * speck) * (0.93 + 0.07 * mid), snow);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.82, m) * (1.0 - wet * 0.55);
+	ROUGHNESS = mix(mix(0.92, 0.82, m) * (1.0 - wet * 0.55), 0.78, snow);
 	SPECULAR = 0.3 + wet * 0.25;
 	// a little surface relief so light catches the clumps: two octaves are all that shows at this
 	// scale. Their slopes come straight from the noise (it was eight lookups for finite differences;

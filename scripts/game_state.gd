@@ -4,6 +4,7 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
+const Patterns = preload("res://scripts/patterns.gd")
 
 signal toast(text: String)
 signal day_started(day: int)
@@ -130,6 +131,11 @@ func load_tuning() -> void:
 
 
 func reset() -> void:
+	Patterns.forget()
+	Sweaters.forget_custom()
+	energy_cost_mult = 1.0
+	work_time_mult = 1.0
+	knit_warmth = 0.0
 	coins = START_COINS
 	coins_shown = coins
 	inv = START_INVENTORY.duplicate()
@@ -166,6 +172,14 @@ func reset() -> void:
 ## of what they're written as. Rest and sleep give back as before.
 const ENERGY_DRAIN := 1.0 / 1.5
 
+## What her knitted hat and gloves do while she wears them (knitwear.gd sets these every frame from
+## what she has on; 1, 1 and 0 with nothing on): every energy cost times this, hand work (the
+## activities named in work_activities) taking this share of its time, and warmth out of doors.
+var energy_cost_mult := 1.0
+var work_time_mult := 1.0
+var work_activities: Array = []
+var knit_warmth := 0.0
+
 
 func _process(delta: float) -> void:
 	if not time_running:
@@ -174,10 +188,10 @@ func _process(delta: float) -> void:
 		hour += delta / hour_seconds()
 	fullness = maxf(0.0, fullness - delta * HUNGER) # about one full bar over three days
 	if fullness <= 0.0:
-		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN)
+		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN * energy_cost_mult)
 	warmth = move_toward(warmth, warmth_target, delta * 1.2)
 	if warmth < 25.0:
-		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN) # shivering is tiring
+		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN * energy_cost_mult) # shivering is tiring
 	# happiness slips slowly, faster when she's hungry, cold, exhausted or lonely
 	var low := 0.0
 	for v in [fullness, warmth, energy, love]:
@@ -205,8 +219,13 @@ func knit_sweater(rarity := 0) -> int:
 	var q := clampi(rarity, 1, 5) if rarity > 0 else knit_quality()
 	knit_xp += 1
 	var design := Sweaters.design_for(q, randi())
+	var mine := Patterns.chosen() # a pattern of her own on the needles (patterns.gd)
+	if mine != "":
+		design = mine
+		Patterns.note_knitted(mine)
 	add_sweater(q, design)
-	wardrobe[design] = maxi(q, int(wardrobe.get(design, 0)))
+	if not Patterns.is_custom(design): # the Lookbook counts the town's fifty designs
+		wardrobe[design] = maxi(q, int(wardrobe.get(design, 0)))
 	if q > worn_quality:
 		wear(design)
 	return q
@@ -252,7 +271,13 @@ static func stars(q: int) -> String:
 
 # --- clock -------------------------------------------------------------------
 
+## The season: the act's own when data/weather.json "act_seasons" fixes one (Act 2 is winter from
+## start to finish, Alex 2026-11-30), otherwise the calendar's (a season every 28 days from autumn).
+## Snow lies whenever this says Winter (weather.gd).
 func season_name() -> String:
+	var fixed: Variant = Data.load_json("weather").get("act_seasons", {})
+	if fixed is Dictionary and str((fixed as Dictionary).get(str(act), "")) in SEASONS:
+		return str((fixed as Dictionary)[str(act)])
 	return SEASONS[(2 + int((day - 1) / 28.0)) % 4]
 
 
@@ -449,7 +474,7 @@ func take_item(id: String, n: int = 1) -> bool:
 
 
 func use_energy(amount: float) -> bool:
-	amount *= ENERGY_DRAIN
+	amount *= ENERGY_DRAIN * energy_cost_mult
 	if energy < amount:
 		toast.emit("You're too tired. Rest in a chair or sleep in your bed.")
 		return false
@@ -635,6 +660,8 @@ static func _rename_daniel(f: Dictionary) -> void:
 
 func from_dict(d: Dictionary) -> void:
 	d = migrate(d)
+	Patterns.forget() # another save's own patterns have the same ids
+	Sweaters.forget_custom()
 	coins = int(d.get("coins", START_COINS))
 	coins_shown = coins
 	inv = START_INVENTORY.duplicate()
@@ -663,7 +690,7 @@ func from_dict(d: Dictionary) -> void:
 	knit_xp = int(d.get("knit_xp", 0))
 	worn_quality = clampi(int(d.get("worn_quality", 1)), 1, 5)
 	worn_design = str(d.get("worn_design", ""))
-	if worn_quality > 1 and Sweaters.design(worn_design).is_empty(): # a save from before the designs
+	if worn_quality > 1 and not Patterns.is_custom(worn_design) and Sweaters.design(worn_design).is_empty(): # a save from before the designs
 		worn_design = Sweaters.design_for(worn_quality, knit_xp)
 	sweaters = []
 	for r in d.get("sweaters", []):
@@ -679,7 +706,7 @@ func from_dict(d: Dictionary) -> void:
 	if wd is Dictionary:
 		for k in wd:
 			wardrobe[str(k)] = clampi(int(wd[k]), 1, 5)
-	if worn_design != "" and worn_design != Sweaters.KEEPSAKE and not wardrobe.has(worn_design): # what she has knit is always in the Lookbook
+	if worn_design != "" and worn_design != Sweaters.KEEPSAKE and not Patterns.is_custom(worn_design) and not wardrobe.has(worn_design): # what she has knit is always in the Lookbook
 		wardrobe[worn_design] = worn_quality
 	sync_sweaters()
 	if worn_design != "" and not stored().has(worn_design): # a save from before the wardrobe held her sweaters: the one she has on is hers

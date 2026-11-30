@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
+#include "snow.gdshaderinc"
+
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
@@ -16,7 +18,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(atlas, cell + UV * 0.5);
-	ALBEDO = c.rgb * COLOR.rgb * (1.0 - wet * 0.3);
+	ALBEDO = mix(c.rgb * COLOR.rgb * (1.0 - wet * 0.3), SNOW, snow_cover * 0.93); // under the snow
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;

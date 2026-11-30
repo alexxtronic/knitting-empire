@@ -11,6 +11,7 @@ extends RefCounted
 ## moves, matched by position).
 
 const Data = preload("res://scripts/data.gd")
+const Patterns = preload("res://scripts/patterns.gd")
 const DIR := "res://assets/sweaters/"
 const TEX := "res://assets/sweaters/textures/"
 const SHADER := preload("res://shaders/sweater.gdshader")
@@ -53,6 +54,8 @@ static func design(id: String) -> Dictionary:
 		k["stars"] = 1
 		k["keepsake"] = true
 		return k
+	if Patterns.is_custom(id): # one she drew herself (patterns.gd)
+		return Patterns.design(id)
 	for d in designs():
 		if str(d["id"]) == id:
 			return d
@@ -88,7 +91,7 @@ static func material(id: String) -> ShaderMaterial:
 	if not _mats.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
-		m.set_shader_parameter("design", load(TEX + (KEEPSAKE_MAP if id == KEEPSAKE else id) + ".png"))
+		m.set_shader_parameter("design", Patterns.texture(id) if Patterns.is_custom(id) else load(TEX + (KEEPSAKE_MAP if id == KEEPSAKE else id) + ".png"))
 		m.set_shader_parameter("rib_mask", load(TEX + "sweater_rib_mask.png"))
 		m.set_shader_parameter("stock", load(TEX + "knit_stockinette.png"))
 		m.set_shader_parameter("stock_n", load(TEX + "knit_stockinette_n.png"))
@@ -96,6 +99,14 @@ static func material(id: String) -> ShaderMaterial:
 		m.set_shader_parameter("rib_n", load(TEX + "knit_rib_n.png"))
 		_mats[id] = m
 	return _mats[id]
+
+
+## A load or a new game: her own patterns' materials are made again (the same ids mean other
+## patterns in another save).
+static func forget_custom() -> void:
+	for id in _mats.keys():
+		if Patterns.is_custom(str(id)):
+			_mats.erase(id)
 
 
 ## The design this body is wearing, or "".

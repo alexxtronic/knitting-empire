@@ -1,0 +1,51 @@
+{
+  "_about": "Drawing her own sweater patterns (scripts/patterns.gd, scripts/pattern_designer.gd; Alex, 2026-11-30: 'incorporate the custom patterns based on how people design real sweater patterns ... draw their own pattern in the game, and then knit it themselves and then wear it'). A pattern is a knitter's colour chart: one square a stitch, a repeat `w` stitches wide and `h` rows tall, in a main colour and up to four contrast colours, repeated round the sweater with one repeat centred on the front. 'atlas', 'px', 'regions' and 'marks' are a copy of art/world_assets/sweater/layout.json (the fitted sweater's colour map: each part's size in stitches and where its rectangle starts, in pixels, row 0 at the top): if the sweater is rebuilt with a new layout, copy it here again. 'gauge' is one stitch in metres (wide, tall), which gives the chart's squares their shape. 'widths' and 'heights' are the repeat sizes on offer; 'max' how many patterns she can keep; 'float_max' the longest run of one colour in a two-colour row before the notes warn of a long float. 'placements' are where the chart goes on the sweater. 'yarns' are the colours on the shelf. Every name and line is a DRAFT until Alex approves it.",
+  "atlas": [1024, 512],
+  "px": 4,
+  "gauge": [0.009, 0.0075],
+  "regions": {
+    "collar": {"w": 57, "h": 8, "x": 560, "y": 296},
+    "torso": {"w": 135, "h": 80, "x": 8, "y": 8},
+    "hem": {"w": 126, "h": 14, "x": 8, "y": 340},
+    "sleeve": {"w": 65, "h": 69, "x": 560, "y": 8},
+    "cuff": {"w": 42, "h": 15, "x": 800, "y": 296}
+  },
+  "marks": {"yoke_top": 0, "chest": 21},
+  "widths": [4, 6, 8, 12, 16, 24],
+  "heights": [4, 6, 8, 12, 16, 24],
+  "max": 24,
+  "float_max": 5,
+  "placements": [
+    {"id": "allover", "name": "All over"},
+    {"id": "yoke", "name": "Yoke band"},
+    {"id": "chest", "name": "Chest band"},
+    {"id": "border", "name": "Hem and cuffs"},
+    {"id": "yoke_border", "name": "Yoke, hem and cuffs"}
+  ],
+  "yarns": [
+    {"name": "Cream", "hex": "#f1e3c2"},
+    {"name": "Snow", "hex": "#f7f4ec"},
+    {"name": "Oatmeal", "hex": "#d8c7a4"},
+    {"name": "Butter", "hex": "#f0d77a"},
+    {"name": "Mustard", "hex": "#d9a520"},
+    {"name": "Pumpkin", "hex": "#dd7a22"},
+    {"name": "Rust", "hex": "#a8492a"},
+    {"name": "Cranberry", "hex": "#c0261d"},
+    {"name": "Rose", "hex": "#d9697b"},
+    {"name": "Blush", "hex": "#efb8b0"},
+    {"name": "Plum", "hex": "#6f3460"},
+    {"name": "Lavender", "hex": "#a996cf"},
+    {"name": "Harbour navy", "hex": "#1f2f52"},
+    {"name": "Denim", "hex": "#4d6fa3"},
+    {"name": "Sky", "hex": "#9cc4e0"},
+    {"name": "Teal", "hex": "#2d7f86"},
+    {"name": "Mint", "hex": "#a8dcc0"},
+    {"name": "Sage", "hex": "#93a888"},
+    {"name": "Moss", "hex": "#5f7a34"},
+    {"name": "Forest", "hex": "#24492f"},
+    {"name": "Walnut", "hex": "#6b4a32"},
+    {"name": "Chocolate", "hex": "#3d2a20"},
+    {"name": "Heather grey", "hex": "#8d8c93"},
+    {"name": "Charcoal", "hex": "#2e2d33"}
+  ]
+}

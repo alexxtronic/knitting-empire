@@ -133,6 +133,8 @@ func talk(seconds := 4.0) -> void:
 
 
 func start_activity(text: String, duration: float, done: Callable, sit_pos = null, sit_rot = null) -> void:
+	if text in Game.work_activities: # hand work goes quicker in knitted gloves (knitwear.gd)
+		duration *= Game.work_time_mult
 	busy = true
 	_activity_text = text
 	_activity_t = 0.0

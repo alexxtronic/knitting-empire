@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "snow.gdshaderinc"
+
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -49,8 +51,10 @@ void fragment() {
 		tu = down;
 		tv = level;
 	}
-	ALBEDO = texture(tex, uv).rgb * tint.rgb;
-	NORMAL_MAP = texture(nrm, uv).rgb;
+	// winter: the courses' upper edges catch it first, then the whole slope
+	float snow = snow_mask(n.y, wpos.xz + wpos.yy * 0.37, 0.15, 0.7);
+	ALBEDO = mix(texture(tex, uv).rgb * tint.rgb, SNOW, snow);
+	NORMAL_MAP = mix(texture(nrm, uv).rgb, vec3(0.5, 0.5, 1.0), snow * 0.7);
 	// Godot's tangent space: TANGENT along +u, BINORMAL toward -v (the image's up), both in view space
 	TANGENT = normalize((VIEW_MATRIX * vec4(tu, 0.0)).xyz);
 	BINORMAL = normalize((VIEW_MATRIX * vec4(-tv, 0.0)).xyz);

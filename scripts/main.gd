@@ -81,6 +81,10 @@ const Hamlets = preload("res://scripts/hamlets.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
+const Weather = preload("res://scripts/weather.gd")
+const Knitwear = preload("res://scripts/knitwear.gd")
+const Patterns = preload("res://scripts/patterns.gd")
+const PatternDesigner = preload("res://scripts/pattern_designer.gd")
 
 const CELL := 0.5
 const GRID_ORIGIN := Vector2(-96.0, -100.0)
@@ -174,6 +178,9 @@ var act_frame: Acts # the four acts: Game.act, the skip to the next, its card, h
 var objectives: Objectives # the Objectives tab, and the blue line to the one she tracks (objectives.gd)
 var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Guide and the Lookbook (empire_goals.gd)
 var scarves: Scarves # the dog's knitted scarves (scarves.gd)
+var weather: Weather # rain and snow spells, winter's snow on the world (weather.gd)
+var knitwear: Knitwear # her knitted hats and gloves and what they do (knitwear.gd)
+var designer: PatternDesigner # the pattern book: she draws her own sweater charts (pattern_designer.gd)
 var kennel: Kennel # the dogs she buys from Lars in Act 2, and the pack following the one she plays (kennel.gd)
 var house_sale: HouseSale # Marcus's task, buying his house, and her edits to it (house_sale.gd)
 var shepherd: Shepherd # Rowan watching the pen for a fee, and the flags his advice waits for (shepherd.gd)
@@ -191,6 +198,7 @@ var knit: KnitGame # the knitting game (knit_game.gd), a rhythm game played to a
 var _knit_chair = null
 var _knit_fibre := "" # the wild fibre going into the sweater on the needles ("" for plain wool)
 var _knit_scarf := false # what's on the needles is a scarf for the dog (scarves.gd), not a sweater
+var _knit_wear := "" # ...or a hat or gloves for her ("hat", "gloves": knitwear.gd)
 var _knit_clock_was := true
 var audio: GameAudio
 var story: StoryPlayer
@@ -533,6 +541,17 @@ func _ready() -> void:
 	add_child(scarves)
 	kennel.sync()
 	scarves.update()
+	knitwear = Knitwear.new()
+	knitwear.main = self
+	add_child(knitwear)
+	weather = Weather.new()
+	weather.main = self
+	Weather.on = _autotest_dir == "" # no rain or snow by itself in the autotest but for its own check (weather_check.gd)
+	add_child(weather)
+	designer = PatternDesigner.new()
+	designer.setup(hud, self)
+	hud.root.add_child(designer)
+	hud.patterns_pressed.connect(func(): designer.open())
 	wolves = Wolves.new()
 	wolves.main = self
 	add_child(wolves)
@@ -628,7 +647,10 @@ func _connect_hud() -> void:
 		else:
 			god.set_active(on))
 	hud.god_time.connect(func(h: float): Game.hour = h)
-	hud.god_weather.connect(func(w: String): Game.set_flag("weather", w))
+	hud.god_weather.connect(func(w: String):
+		Game.set_flag("weather", w)
+		if weather and Weather.on:
+			weather.hold = w) # the settings' weather stays until the game is closed
 	hud.god_freeze.connect(func(on: bool): Game.clock_frozen = on)
 	hud.item_chosen.connect(_begin_place)
 	hud.color_chosen.connect(recolor_held)
@@ -928,31 +950,32 @@ func _update_lighting() -> void:
 	var sky_h := horizon
 	env.ambient_light_energy = lerpf(0.38, 0.5, dl)
 	env.fog_light_color = horizon
-	if rain > 0.001: # overcast: a dimmer, greyer, mistier day
+	var gloom := maxf(rain, weather.snowfall * 0.6 if weather else 0.0) # falling snow greys the sky as rain does, a little less
+	if gloom > 0.001: # overcast: a dimmer, greyer, mistier day
 		var grey := Color(0.52, 0.55, 0.6).lerp(Color(0.12, 0.13, 0.18), 1.0 - dl)
-		sun.light_energy *= 1.0 - 0.6 * rain
-		sun.light_color = sun.light_color.lerp(Color(0.75, 0.8, 0.9), rain * 0.7)
-		top = top.lerp(grey.darkened(0.15), rain * 0.85)
-		sky_h = horizon.lerp(grey, rain * 0.85)
+		sun.light_energy *= 1.0 - 0.6 * gloom
+		sun.light_color = sun.light_color.lerp(Color(0.75, 0.8, 0.9), gloom * 0.7)
+		top = top.lerp(grey.darkened(0.15), gloom * 0.85)
+		sky_h = horizon.lerp(grey, gloom * 0.85)
 		env.fog_light_color = sky_h
-		env.ambient_light_energy *= 1.0 - 0.25 * rain
+		env.ambient_light_energy *= 1.0 - 0.25 * gloom
 	sky_mat.set_shader_parameter("sky_top_color", top)
 	sky_mat.set_shader_parameter("sky_horizon_color", sky_h)
 	sky_mat.set_shader_parameter("ground_horizon_color", sky_h)
 	sky_mat.set_shader_parameter("ground_bottom_color", Color(0.08, 0.08, 0.1).lerp(Color(0.35, 0.3, 0.25), dl))
-	sky_mat.set_shader_parameter("cloud_cover", 0.3 + 0.62 * rain)
+	sky_mat.set_shader_parameter("cloud_cover", 0.3 + 0.62 * gloom)
 	sky_mat.set_shader_parameter("night", 1.0 - dl)
-	sky_mat.set_shader_parameter("cloud_light", Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.72, 0.5), warm * 0.7 * dl).lerp(Color(0.7, 0.72, 0.76), rain * 0.8))
-	sky_mat.set_shader_parameter("cloud_shade", Color(0.62, 0.6, 0.7).lerp(Color(0.4, 0.42, 0.48), rain))
-	_cloud_drift += Vector2(0.82, 0.57) * get_process_delta_time() * (0.012 + 0.02 * rain)
+	sky_mat.set_shader_parameter("cloud_light", Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.72, 0.5), warm * 0.7 * dl).lerp(Color(0.7, 0.72, 0.76), gloom * 0.8))
+	sky_mat.set_shader_parameter("cloud_shade", Color(0.62, 0.6, 0.7).lerp(Color(0.4, 0.42, 0.48), gloom))
+	_cloud_drift += Vector2(0.82, 0.57) * get_process_delta_time() * (0.012 + 0.02 * gloom)
 	sky_mat.set_shader_parameter("cloud_offset", _cloud_drift)
-	env.fog_density = 0.0012 + 0.0068 * rain
-	# haze only when it earns its keep: rain, and low sun at dawn and dusk (sunbeams)
-	env.volumetric_fog_density = 0.01 * rain + 0.004 * warm * warm * dl
+	env.fog_density = 0.0012 + 0.0068 * gloom
+	# haze only when it earns its keep: gloom, and low sun at dawn and dusk (sunbeams)
+	env.volumetric_fog_density = 0.01 * gloom + 0.004 * warm * warm * dl
 	env.volumetric_fog_enabled = gfx >= 1 and env.volumetric_fog_density > 0.0006
 	env.volumetric_fog_albedo = Color(0.9, 0.9, 0.95).lerp(horizon, 0.3)
-	lighting.update(rain, dl)
-	env.adjustment_saturation = 1.1 - 0.3 * rain
+	lighting.update(gloom, dl)
+	env.adjustment_saturation = 1.1 - 0.3 * gloom
 	if World.foliage_mat:
 		World.foliage_mat.set_shader_parameter("wind", 0.18 + rain * 0.3)
 		World.foliage_mat.set_shader_parameter("wet", rain)
@@ -1786,6 +1809,13 @@ func _gaze_for(a, people: Array) -> Variant:
 	return best.global_position + Vector3(0, 1.45, 0)
 
 
+## Rain waters every planted bed that's dry (weather.gd, once a second while it rains).
+func rain_on_beds() -> void:
+	for p in plots:
+		if is_instance_valid(p) and p.crop != "" and not p.watered:
+			p.water()
+
+
 ## How warm she'd get staying where she is: 0 (freezing) .. 100 (toasty).
 func warmth_target() -> float:
 	if area_at(player.position) == "cottage_inside" or interior_rect().has_point(Vector2(player.position.x, player.position.z)):
@@ -1794,7 +1824,10 @@ func warmth_target() -> float:
 	var t := 58.0 + float(season.get(Game.season_name(), 0.0))
 	t -= 22.0 * (1.0 - Game.daylight())
 	t -= 24.0 * rain
+	if weather:
+		t -= 12.0 * weather.snowfall # out in falling snow
 	t += 8.0 * (Game.worn_quality - 1) # a good hand-knit sweater beats the city coat
+	t += Game.knit_warmth # her knitted hat and gloves (knitwear.gd)
 	if bonfire != null and bonfire.warms(player.position): # by a bonfire (bonfire.gd)
 		t = maxf(t, bonfire.warmth())
 	return clampf(t, 0.0, 100.0)
@@ -1874,7 +1907,7 @@ func _pan_camera(v: Vector2) -> void:
 # --- input ------------------------------------------------------------------------------
 
 func _unhandled_input(e: InputEvent) -> void:
-	if sleeping or story.is_playing() or title_on or knit.active:
+	if sleeping or story.is_playing() or title_on or knit.active or (designer != null and designer.visible):
 		return
 	if _autotest_dir != "" and e is InputEventMouse:
 		return # the autotest calls _live_click and friends itself; a real mouse would only disturb it
@@ -1978,6 +2011,13 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if sleeping or title_on or knit.active or not (e is InputEventKey):
+		return
+	if designer != null and designer.visible and (_autotest_dir == "" or e.has_meta("ke_test")):
+		# the pattern book is open: Esc closes it, and every other key is the page's (its name field types)
+		var dk := e as InputEventKey
+		if dk.pressed and not dk.echo and (dk.keycode == KEY_ESCAPE or dk.physical_keycode == KEY_ESCAPE):
+			designer.handle_key(KEY_ESCAPE)
+			get_viewport().set_input_as_handled()
 		return
 	if _autotest_dir != "" and not e.has_meta("ke_test"):
 		get_viewport().set_input_as_handled()
@@ -2110,7 +2150,7 @@ func _input(e: InputEvent) -> void:
 ## A panel that wants the mouse is open (a book, the bag, a letter...): first person lets the mouse
 ## go while it is, and gives Esc to it (first_person.gd).
 func panel_open() -> bool:
-	return books_ui.visible or wardrobe_ui.visible or sale.visible or hud.letters.visible or hud.bag_panel.visible \
+	return books_ui.visible or wardrobe_ui.visible or sale.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible
 
@@ -2283,6 +2323,8 @@ func _update_dog() -> void:
 		kennel.update(get_process_delta_time())
 	if scarves:
 		scarves.update()
+	if knitwear:
+		knitwear.update()
 
 
 func _live_click(mpos: Vector2) -> void:
@@ -2780,7 +2822,10 @@ func _actions_for(t) -> Array:
 	if t is Furniture:
 		match t.item_id:
 			"rocking_chair", "armchair":
-				return [_act("knit", "Knit Sweater…  (3 wool)", Game.has_item("wool", 3))] + wildlife.knit_rows() + scarves.knit_rows() + [_act("rest", "Rest  (+energy)"), _act("read_book", "Read a book…")]
+				var mine := Patterns.pattern(Patterns.chosen()) # a pattern of her own on the needles (patterns.gd)
+				var knit_label: String = "Knit Sweater…  (3 wool)" if mine.is_empty() else "Knit Sweater: %s…  (3 wool)" % str(mine.get("name", ""))
+				var design_rows: Array = [_act("design_pattern", "Design a pattern…")] if Game.knit_xp > 0 else [] # once she has knitted one
+				return [_act("knit", knit_label, Game.has_item("wool", 3))] + wildlife.knit_rows() + scarves.knit_rows() + knitwear.knit_rows() + design_rows + [_act("rest", "Rest  (+energy)"), _act("read_book", "Read a book…")]
 			"sofa":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
 			"bench", "bench_short":
@@ -2801,7 +2846,7 @@ func _actions_for(t) -> Array:
 				var rows := [_act("wardrobe", "Choose a sweater…")]
 				if Game.worn_design != "": # Alex, 2026-11-30: take the one she's wearing off and put it in the wardrobe
 					rows.append(_act("wardrobe_off", "Take off your sweater and hang it up"))
-				return rows
+				return rows + knitwear.wardrobe_rows() # her hat and gloves (knitwear.gd)
 			"computer":
 				return [_act("computer", "Use the computer…  (%d orders)" % store.orders().size() if store.started() else "Use the computer…")]
 		return []
@@ -2907,6 +2952,22 @@ func _perform(t, id: String) -> void:
 	if t.has_method("ke_action"):
 		t.ke_action(id)
 		return
+	if knitwear.action(id): # put on or take off her hat or gloves
+		return
+	if id == "design_pattern":
+		designer.open()
+		return
+	if id.begins_with("knit_wear:"): # a hat or gloves for her: plain wool, the knitting game for its quality
+		var kind := id.trim_prefix("knit_wear:")
+		if not knitwear.can_knit(kind):
+			hud.show_toast("You need %d wool for that." % knitwear.wool(kind))
+			return
+		if Game.use_energy(6.0):
+			_knit_fibre = ""
+			_knit_scarf = false
+			_knit_wear = kind
+			_begin_knit(t)
+		return
 	if id == "knit_scarf" or id.begins_with("knit_scarf:"): # a scarf for the dog: less wool, or a little and a wild fibre
 		var sf := id.trim_prefix("knit_scarf").trim_prefix(":")
 		if not scarves.can_knit(sf):
@@ -2915,6 +2976,7 @@ func _perform(t, id: String) -> void:
 		if Game.use_energy(6.0):
 			_knit_fibre = sf
 			_knit_scarf = true
+			_knit_wear = ""
 			_begin_knit(t)
 		return
 	if id.begins_with("knit_fibre:"): # two wool and one wild fibre: the sweater is at least that fibre's floor
@@ -2925,6 +2987,7 @@ func _perform(t, id: String) -> void:
 		if Game.use_energy(10.0):
 			_knit_fibre = fibre
 			_knit_scarf = false
+			_knit_wear = ""
 			_begin_knit(t)
 		return
 	match id:
@@ -2935,6 +2998,7 @@ func _perform(t, id: String) -> void:
 			if Game.use_energy(10.0):
 				_knit_fibre = ""
 				_knit_scarf = false
+				_knit_wear = ""
 				_begin_knit(t)
 		"rest":
 			var seat = _seat_point(t) if t is Furniture else null
@@ -3109,6 +3173,7 @@ func _on_knit_finished(res: Dictionary) -> void:
 	player.cancel_activity()
 	if bool(res.get("cancelled", false)):
 		_knit_scarf = false
+		_knit_wear = ""
 		_knit_fibre = ""
 		Game.energy = minf(100.0, Game.energy + 10.0) # she didn't knit after all
 		hud.show_toast("You put the needles down.")
@@ -3123,6 +3188,11 @@ func _on_knit_finished(res: Dictionary) -> void:
 func _finish_knit(rarity := 0) -> void:
 	var fibre := _knit_fibre
 	_knit_fibre = ""
+	if _knit_wear != "": # a hat or gloves for her: rated by the game and her needles, kept by knitwear.gd
+		var kind := _knit_wear
+		_knit_wear = ""
+		knitwear.knitted(kind, maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor()))
+		return
 	if _knit_scarf: # a scarf for the dog: rated like a sweater (the game, her needles, the fibre), kept by scarves.gd
 		_knit_scarf = false
 		scarves.knitted(maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor()), fibre)
@@ -3797,9 +3867,9 @@ func _hints() -> Array:
 		["talk", _new_talker_near(9.0), met, ["Click"], "A gold star marks someone with something to say. Click them"],
 		["camera", true, _hint_cam >= 0.0 and absf(cam_dist - _hint_cam) > 2.0, [_key("turn_left"), _key("turn_right")], "Turn the camera. The mouse wheel zooms"],
 		["run", _hint_walked > 20.0, player.running and not player.path.is_empty(), [_key("run")], "Hold to hurry"],
-		["fps", true, fps.active, [_key("first_person")], "See the world through her eyes"],
+		["fps", Game.flag("act1_done") == true, fps.active, [_key("first_person")], "See the world through her eyes"],
 		["dog", dog != null and dog.visible, dog != null and dog.controlled, [_key("dog")], "Play as the dog"],
-		["photo", true, cinema.active, [_key("cinematic")], "A free camera, for photos"],
+		["photo", Game.flag("act1_done") == true, cinema.active, [_key("cinematic")], "A free camera, for photos"],
 		["map", true, false, [], "Click the map, top right, to walk anywhere"],
 		["bag", Game.flag("act1_note") == true, hud.bag_panel.visible, [_key("bag")], "Look in your bag"],
 	]
@@ -4001,7 +4071,7 @@ func _load_display() -> void:
 		return
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
-		for option in ["fps", "camera_pad"]:
+		for option in ["fps", "camera_pad", "all_needs"]:
 			hud.set_option(option, bool(cfg.get_value("hud", option, false)))
 	cfg = ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("display", "fullscreen", false)):
@@ -6422,6 +6492,13 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"]]:
+		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
+			await _wait(1.5)
+			await load(str(own[1])).new().run(self)
+			print("AUTOTEST DONE")
+			get_tree().quit()
+			return
 	if "--only=coach" in OS.get_cmdline_user_args(): # Play as the dog, the Dog button, the Next line (coach_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/coach_check.gd").new().run(self)
@@ -9688,6 +9765,10 @@ func _empire_checks() -> void:
 	cam_dist = 20.0
 	cam_target = player.position
 	_set_cam_lock(true)
+	# the brightness below is the whole picture's, HUD and all, and its limits were set with all six
+	# need bars showing: open the strip out for the two pictures so the numbers stay comparable
+	var needs_were: bool = hud.needs_all
+	hud.set_option("all_needs", true)
 	await _wait(0.8)
 	var dark_sun := sun.light_energy
 	var dark_fill := env.ambient_light_energy
@@ -9700,6 +9781,7 @@ func _empire_checks() -> void:
 	await _wait(0.8)
 	await _shot("60_night_woods.png")
 	var lum_woods := _screen_brightness()
+	hud.set_option("all_needs", needs_were)
 	_check("the darkest night (no moon, 1 a.m.) still has light to see by: moonlight %.2f, fill %.2f, the picture's brightness %.2f on the farm and %.2f in the swamp" % [dark_sun, dark_fill, lum_farm, lum_woods],
 		dark_sun > 0.5 and dark_fill > 1.0 and lum_farm > 0.2 and lum_woods > 0.13)
 	# the lantern
@@ -10611,9 +10693,30 @@ func _hud_checks() -> void:
 	_check("build: B opens Build & Buy and lights the bar's button (%s), B again leaves" % build_on, build_on and mode == Mode.LIVE and not hud.build_btn.button_pressed)
 	# her needs sit top left, under the Menu button
 	var needs_at := hud.needs_panel.get_global_rect()
+	# the strip is small: energy, hunger and warmth, the others only when one runs low or it's opened out
+	var keep_needs := {"all": hud.needs_all, "love": Game.love, "happiness": Game.happiness, "fitness": Game.fitness}
+	Game.love = 60.0
+	Game.happiness = 60.0
+	Game.fitness = 60.0
+	hud.set_option("all_needs", false)
+	await _wait(0.2)
 	var shown: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
-	_check("needs: all six bars show top left under Menu (%d shown, panel at %s)" % [shown.size(), str(needs_at.position)],
-		shown.size() == 6 and needs_at.position.x < 40.0 and needs_at.position.y > hud.menu_btn.get_global_rect().end.y and needs_at.end.y < 420.0)
+	var small_h: float = hud.needs_panel.get_global_rect().size.y
+	Game.love = 12.0
+	await _wait(0.2)
+	var low: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
+	Game.love = 60.0
+	hud.set_option("all_needs", true)
+	await _wait(0.2)
+	var all_six: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
+	needs_at = hud.needs_panel.get_global_rect()
+	_check("needs: a small strip top left under Menu shows energy, hunger and warmth (%s, %.0f px tall); love joins it when it runs low (%s); opened out, all six show with their names (%d, %.0f px, panel at %s)" % [str(shown), small_h, str(low), all_six.size(), needs_at.size.y, str(needs_at.position)],
+		shown == ["energy", "fullness", "warmth"] and low.has("love") and low.size() == 4 and all_six.size() == 6 and small_h < 130.0 and needs_at.size.y > small_h + 60.0
+		and needs_at.position.x < 40.0 and needs_at.position.y > hud.menu_btn.get_global_rect().end.y and needs_at.end.y < 420.0)
+	hud.set_option("all_needs", bool(keep_needs["all"]))
+	Game.love = keep_needs["love"]
+	Game.happiness = keep_needs["happiness"]
+	Game.fitness = keep_needs["fitness"]
 	# the frame counter and the camera buttons are off until settings turns them on
 	var off := not hud.fps_label.visible and not hud.cam_pad.visible
 	hud.set_option("fps", true)

@@ -43,6 +43,7 @@ uniform vec3 seed_col : source_color = vec3(0.78, 0.72, 0.52); // a seed head's 
 uniform vec3 straw : source_color = vec3(0.66, 0.6, 0.34); // a blade's sun-dried tip
 
 #include "res://shaders/grass_patches.gdshaderinc"
+#include "snow.gdshaderinc"
 
 #include "res://shaders/ground_hole.gdshaderinc"
 
@@ -53,6 +54,7 @@ varying vec2 gpatch;
 varying vec3 ltint;
 varying float lk;
 varying float seedy;
+varying float snowk; // how much snow lies where this blade stands
 
 void vertex() {
 	h = UV.y;
@@ -69,6 +71,8 @@ void vertex() {
 	} else {
 		gpatch = grass_patches(root.xz);
 	}
+	snowk = snow_here(root.xz);
+	height *= 1.0 - 0.7 * snowk; // only the tips of the tufts show through the snow
 	float far = length(root - INV_VIEW_MATRIX[3].xyz);
 	float fend = fade_end * lean.y;
 	height *= 1.0 - smoothstep(fend - 14.0 * lean.y, fend - 2.0, far);
@@ -121,6 +125,7 @@ void fragment() {
 	col = grass_patch_tint(col, gpatch, patch_strength * (1.0 - lk)); // the lands' ground has its own patches
 	col *= 1.0 + tint * 0.08; // gusts flash the blades a touch lighter
 	col *= 1.0 - wet * 0.2;
+	col = mix(col, mix(straw, SNOW, 0.6 + 0.4 * smoothstep(0.3, 0.9, h)), snowk * 0.9); // frosted straw
 	ALBEDO = col;
 	ROUGHNESS = 0.55 - wet * 0.2;
 	SPECULAR = 0.3;
