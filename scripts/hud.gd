@@ -198,13 +198,7 @@ var needs_meters := {} # need -> Meter
 ## The needs strip is small by default (Alex, 2026-11-30: "clean the hud"): energy, hunger and warmth
 ## as an icon and a short bar, the other three only when they run low. A click on the strip, or
 ## Settings > "Show all six needs", opens it out with every name. main.gd keeps the choice.
-const NEEDS_CORE := ["energy", "fullness", "warmth"]
-const NEED_LOW := 30.0
-var needs_all := false
-var needs_check: CheckButton
-var _need_labels := {} # need -> its name's Label
-var _need_badges := {} # need -> its icon's Panel
-var _needs_laid := "" # what the strip last showed, so it's laid out again only when that changes
+const NEED_COLUMNS := 3 # all six needs, always: two rows of three, bottom left
 var needs_cells := {} # need -> the cell (for tooltips)
 var _need_prev := {}
 var _need_rate := {}
@@ -328,7 +322,6 @@ var _story_typing: Tween
 var goal_panel: PanelContainer # the current story goal, top centre
 var goal_label: Label
 var goal_text := "" # the story's own goal line (set_goal); the banner may show a tracked objective instead
-var goal_btn: Button # the whole banner is a button: it drops the objectives list down (objectives.gd)
 var _goal_more: Label # "▾ 5": how many objectives there are, and that it opens
 var _goal_mark: Label
 var phone_panel: PanelContainer # "Incoming call" card during scenes
@@ -923,11 +916,6 @@ func set_option(option: String, on: bool) -> void:
 		"camera_pad":
 			cam_pad.visible = on
 			cam_pad_check.set_pressed_no_signal(on)
-		"all_needs":
-			needs_all = on
-			if needs_check:
-				needs_check.set_pressed_no_signal(on)
-			_layout_needs()
 
 
 ## A small bar for progress (crop growth, wool, an action), Sims-green unless given a colour.
@@ -945,20 +933,21 @@ const NEED_INFO := {
 }
 
 
-## The needs panel, top left under the Menu button: six needs in one column, each an icon badge,
-## a name and a bar whose arrows show which way it's heading. Above them, while she's busy, what
-## she's doing and a Stop button.
+## The needs panel, bottom left (Alex, 2026-11-30: "I always wanna see all six meters. Put them in the
+## bottom left two rows of three"): six needs, each an icon badge and a short bar whose arrows show
+## which way it's heading, its name in the tooltip. Above them, while she's busy, what she's doing and
+## a Stop button.
 func _build_needs() -> void:
 	var pc := PanelContainer.new()
 	needs_panel = pc
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 6)
 	now_row = HBoxContainer.new()
 	now_row.add_theme_constant_override("separation", 8)
-	now_label = _label("", 14, GOLD)
-	now_label.custom_minimum_size = Vector2(90, 0)
+	now_label = _label("", 13, GOLD)
+	now_label.custom_minimum_size = Vector2(80, 0)
 	now_row.add_child(now_label)
-	now_meter = meter(0.0, Vector2(150, 12))
+	now_meter = meter(0.0, Vector2(110, 10))
 	now_meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	now_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	now_row.add_child(now_meter)
@@ -968,33 +957,27 @@ func _build_needs() -> void:
 	now_row.visible = false
 	vb.add_child(now_row)
 	var grid := GridContainer.new()
-	grid.columns = 1
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = NEED_COLUMNS
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 6)
 	for need in Game.NEEDS:
 		var info: Array = NEED_INFO[need]
 		var cell := HBoxContainer.new()
-		cell.add_theme_constant_override("separation", 7)
+		cell.add_theme_constant_override("separation", 6)
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.tooltip_text = str(info[0])
 		var badge := Panel.new()
-		badge.custom_minimum_size = Vector2(28, 28)
+		badge.custom_minimum_size = Vector2(22, 22)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_theme_stylebox_override("panel", _sb_flat(info[2].darkened(0.45), 14, info[2], 0.0))
+		badge.add_theme_stylebox_override("panel", _sb_flat(info[2].darkened(0.45), 11, info[2], 0.0))
 		var ic := Icon.new(info[1])
 		ic.col = Color(1.0, 0.96, 0.88)
 		badge.add_child(ic)
 		cell.add_child(badge)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 2)
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var name_label := _label(info[0], 13, Color(0.9, 0.85, 0.76))
-		col.add_child(name_label)
-		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var m := Meter.new(1.0, Vector2(118, 12))
-		col.add_child(m)
-		_need_labels[need] = name_label
-		_need_badges[need] = badge
-		cell.add_child(col)
+		var m := Meter.new(1.0, Vector2(62, 9))
+		m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cell.add_child(m)
 		grid.add_child(cell)
 		needs_meters[need] = m
 		needs_cells[need] = cell
@@ -1003,15 +986,8 @@ func _build_needs() -> void:
 	vb.add_child(grid)
 	pc.add_child(vb)
 	root.add_child(pc)
-	_place(pc, 0.0, 0.0, Vector2(16, 62))
+	_place(pc, 0.0, 1.0, Vector2(16, 14))
 	pc.mouse_filter = Control.MOUSE_FILTER_STOP
-	pc.tooltip_text = "Click to show or hide all six needs."
-	pc.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			click()
-			set_option("all_needs", not needs_all)
-			hud_option.emit("all_needs", needs_all))
-	_layout_needs()
 	# the action bar over her head
 	act_bubble = PanelContainer.new()
 	act_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1029,27 +1005,7 @@ func _build_needs() -> void:
 	root.add_child(act_bubble)
 
 
-## Lays the needs strip out small or opened out, and shows a need that isn't one of the three only
-## when the strip is open or it has run low.
-func _layout_needs() -> void:
-	var key := str(needs_all)
-	var shown := {}
-	for need in needs_cells:
-		shown[need] = needs_all or need in NEEDS_CORE or float(Game.get(need)) < NEED_LOW
-		key += "1" if shown[need] else "0"
-	if key == _needs_laid:
-		return
-	_needs_laid = key
-	for need in needs_cells:
-		(needs_cells[need] as Control).visible = shown[need]
-		(_need_labels[need] as Label).visible = needs_all
-		(needs_meters[need] as Control).custom_minimum_size = Vector2(118, 12) if needs_all else Vector2(76, 9)
-		(_need_badges[need] as Control).custom_minimum_size = Vector2(28, 28) if needs_all else Vector2(24, 24)
-	needs_panel.reset_size()
-
-
 func _update_needs(delta: float) -> void:
-	_layout_needs()
 	_need_t += delta
 	var sample := _need_t >= 0.5
 	for need in needs_meters:
@@ -1072,6 +1028,8 @@ func _update_needs(delta: float) -> void:
 	if sample:
 		_need_t = 0.0
 		needs_cells["warmth"].tooltip_text = "Warmth: weather, time of day, being indoors, and her sweater.\nWearing: %s" % ("no sweater" if Game.worn_design == "" else "Gran's old sweater" if Game.worn_design == Sweaters.KEEPSAKE else "a %s sweater she knit" % Game.stars(Game.worn_quality))
+		needs_cells["energy"].tooltip_text = "Energy: sleep and food bring it back. Work, cold and hunger wear it down."
+		needs_cells["fullness"].tooltip_text = "Hunger: eat to fill it. Empty, it drains her energy."
 		needs_cells["fitness"].tooltip_text = "Fitness: walking and farm work. Fitter means faster walking and less tiring work."
 		needs_cells["happiness"].tooltip_text = "Happiness: knitting, animals, books and good food. Low needs drag it down."
 		needs_cells["love"].tooltip_text = "Love: time with people. Talk, give gifts, keep your promises."
@@ -1983,16 +1941,6 @@ func _build_goal() -> void:
 	for c in hb.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_panel.add_child(hb)
-	# a flat button over the whole banner: a click opens the objectives (objectives.gd connects it)
-	goal_btn = Button.new()
-	goal_btn.focus_mode = Control.FOCUS_NONE
-	goal_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var clear := StyleBoxEmpty.new()
-	goal_btn.add_theme_stylebox_override("normal", clear)
-	goal_btn.add_theme_stylebox_override("pressed", clear)
-	goal_btn.add_theme_stylebox_override("focus", clear)
-	goal_btn.add_theme_stylebox_override("hover", _sb_flat(Color(1, 1, 1, 0.06), 8, Color(1, 1, 1, 0.0), 0.0))
-	goal_panel.add_child(goal_btn)
 	goal_panel.visible = false
 	root.add_child(goal_panel)
 	_place(goal_panel, 0.5, 0.0, Vector2(0, 16))
@@ -2009,16 +1957,15 @@ func set_goal(text: String) -> void:
 		create_tween().tween_property(goal_panel, "modulate:a", 1.0, 0.5)
 
 
-## The banner as the objectives drive it: its words, how many objectives there are (0: no count),
-## whether one is tracked (the mark turns blue) and whether the list is down.
-func set_banner(text: String, n: int, tracking: bool, open: bool) -> void:
+## The banner as the objectives drive it: only the objective she's working on now (Alex, 2026-11-30:
+## "in this center top will just show the current objective that you're working on"). The list and its
+## count are the Objectives box's, top left (objectives.gd). `tracking` turns the mark blue.
+func set_banner(text: String, tracking: bool) -> void:
 	var was := goal_label.text
 	goal_label.text = text
-	_goal_more.visible = n > 0
-	_goal_more.text = ("▴" if open else "▾ %d" % n)
+	_goal_more.visible = false
 	_goal_mark.text = "◆" if tracking else "▸"
 	_goal_mark.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0) if tracking else GOLD)
-	goal_btn.mouse_filter = Control.MOUSE_FILTER_STOP if n > 0 else Control.MOUSE_FILTER_IGNORE
 	var show := text != "" and not story_layer.visible and not title_layer.visible
 	if show and not goal_panel.visible and was != text:
 		goal_panel.modulate.a = 0.0
@@ -2269,9 +2216,7 @@ func _build_settings() -> void:
 	fps_check.text = "Show frames per second"
 	cam_pad_check = CheckButton.new()
 	cam_pad_check.text = "On-screen camera buttons"
-	needs_check = CheckButton.new()
-	needs_check.text = "Show all six needs"
-	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"], [needs_check, "all_needs"]]:
+	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"]]:
 		var cb: CheckButton = pair[0]
 		var option: String = pair[1]
 		cb.focus_mode = Control.FOCUS_NONE
@@ -2729,7 +2674,7 @@ func _build_hint() -> void:
 	hint_panel.add_child(hb)
 	hint_panel.visible = false
 	root.add_child(hint_panel)
-	_place(hint_panel, 0.0, 1.0, Vector2(20, 22))
+	_place(hint_panel, 0.0, 1.0, Vector2(20, 96)) # above the needs
 
 
 ## A key drawn as a little cream keycap.

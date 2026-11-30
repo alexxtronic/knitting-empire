@@ -164,6 +164,8 @@ func _shift(n: int) -> void:
 	var w: Variant = Game.flags.get("wolves", null)
 	if w is Dictionary and int((w as Dictionary).get("night", -1)) >= 0:
 		w["night"] = int(w["night"]) + n
+	if main != null and main.workers != null: # hired hands: nobody starves over the years between (workers.gd)
+		main.workers.shift_days(n)
 
 
 # --- her model by age -----------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 extends RefCounted
 ## --only=objectives: the Objectives tab and the blue way to the one she tracks (objectives.gd; Alex,
-## 2026-11-28). The banner at the top centre is the one place for it (no tab of its own by the Menu
-## button), showing the objective with a count; a click on it, or O, drops the panel down under it with its main objectives and side
+## 2026-11-28; the layout of 2026-11-30). The banner at the top centre is words only, the objective
+## she's on; the box top left under the Menu button lists the first three main objectives; a click on
+## it, or O, opens the panel in its place with its main objectives and side
 ## quests and Esc shutting it; in Act 1 the story's goal line as the main objective pointing at the
 ## person it names (Steve, not the spot in the data) and the chair for a knit; a click tracking the
 ## main slot, the blue route on the ground from her along the walking grid with the blue badge over
@@ -34,18 +35,23 @@ func run(m: Node) -> void:
 	await m._wait(0.8)
 	var gp: Control = m.hud.goal_panel
 	var vw: float = m.get_viewport().get_visible_rect().size.x
-	var tabs: Array = m.hud.root.find_children("*", "Button", true, false).filter(func(b): return b.visible and str(b.text).begins_with("Objectives"))
-	m._check("the banner at the top centre is the objectives' one button: the goal with a count (\"%s %s\"), no tab by the Menu button (%d)" % [m.hud.goal_label.text, m.hud._goal_more.text, tabs.size()],
-		gp.visible and absf(gp.get_global_rect().get_center().x - vw * 0.5) < 4.0 and m.hud.goal_label.text.begins_with("Buy turnip seeds")
-		and m.hud._goal_more.visible and m.hud._goal_more.text.begins_with("▾") and ob.btn == m.hud.goal_btn and tabs.is_empty())
-	ob.btn.pressed.emit() # a click on the banner
+	var menu_end: float = m.hud.menu_btn.get_global_rect().end.y
+	var br: Rect2 = ob.box.get_global_rect()
+	m._check("the banner at the top centre is words only: the objective she's on (\"%s\"), no count" % m.hud.goal_label.text,
+		gp.visible and absf(gp.get_global_rect().get_center().x - vw * 0.5) < 4.0 and m.hud.goal_label.text.begins_with("Buy turnip seeds") and not m.hud._goal_more.visible)
+	var box_lines: Array = ob._box_rows.get_children().filter(func(c): return c is Label and not c.is_queued_for_deletion()).map(func(c): return str(c.text))
+	m._check("the Objectives box sits top left under the Menu button (at %s, %s) with the main objective on it (%s) and a count (%s)" % [str(br.position), str(br.size), str(box_lines), ob._box_count.text],
+		ob.box.visible and br.position.x < 40.0 and br.position.y >= menu_end and br.end.y < 300.0 and box_lines.size() == 1
+		and str(box_lines[0]).contains("Buy turnip seeds") and ob._box_count.text.begins_with("▾"))
+	ob.btn.pressed.emit() # a click on the box
 	await m._wait(0.3)
 	var clicked_open: bool = ob.is_open()
-	var under: bool = ob.panel.get_global_rect().position.y > gp.get_global_rect().end.y - 2.0 and absf(ob.panel.get_global_rect().get_center().x - vw * 0.5) < 4.0
-	ob.btn.pressed.emit()
+	var pr: Rect2 = ob.panel.get_global_rect()
+	var in_place: bool = pr.position.x < 40.0 and pr.position.y >= menu_end and not ob.box.visible
+	ob.close()
 	await m._wait(0.3)
-	m._check("a click on the banner drops the list down under it, centred, and a second click puts it away (open %s, under it %s, shut %s)" % [clicked_open, under, not ob.is_open()],
-		clicked_open and under and not ob.is_open())
+	m._check("a click on the box opens the full list in its place, and shutting it brings the box back (open %s, in its place %s, shut %s, box %s)" % [clicked_open, in_place, not ob.is_open(), ob.box.visible],
+		clicked_open and in_place and not ob.is_open() and ob.box.visible)
 	await m._key_tap(KEY_O)
 	await m._wait(0.7)
 	var steve = m._villager("steve")
@@ -111,6 +117,13 @@ func run(m: Node) -> void:
 	var ids: Array = ob.items.map(func(o): return str(o["id"]))
 	var goal_ids := ids.filter(func(i): return str(i).begins_with("goal:"))
 	m._check("after Act 1 the act's Empire goals are main objectives (%s)" % str(ids), goal_ids.size() >= 1 and not ids.has("story"))
+	await m._wait(0.3)
+	var after_lines: Array = ob._box_rows.get_children().filter(func(c): return c is Label and not c.is_queued_for_deletion())
+	var mains_n: int = ob.items.filter(func(o): return str(o["kind"]) == "main").size()
+	m._check("the box shows the first three of the %d main objectives, two lines each at most (%d rows, \"%s\"), and the old goal list stays away" % [mains_n, after_lines.size(), ob._box_more.text],
+		after_lines.size() == mini(3, mains_n) and after_lines.all(func(l): return (l as Label).max_lines_visible == 2) and ob.box.visible
+		and ob._box_more.text.contains("click for details") and not m.goals._panel.visible)
+	await m._shot("83_objectives_box.png")
 	var pointed := 0
 	for o in ob.items:
 		if str(o["kind"]) == "main" and Objectives.point_of(o["target"]) != null:

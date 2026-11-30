@@ -25,20 +25,38 @@
     "work_secs": 4.0,
     "names": {"kid_girl": ["Tilly", "Rosie", "Mae", "Bea", "Nell", "Ivy"], "kid_boy": ["Sam", "Ollie", "Finn", "Alfie", "Jem", "Kit"]}
   },
+  "needles": {
+    "_about": "A granny knits only once Nora has bought her a pair of needles (a row on her menu); they show in her hands while she knits. price: coins a pair.",
+    "price": 40
+  },
+  "food": {
+    "_about": "Everyone hired gets hungry. hours: game hours a full belly lasts (48: fed once every two days). foods: what they'll take from Nora's bag and how much of a belly each fills. full_at: above this they don't want feeding. low: under this the meter over their head shows from any distance; nearer than meter_within metres it always shows. Hungry (0), a granny's sweater waits and a kid shears nothing.",
+    "hours": 48,
+    "foods": {"pastry": 1.0, "pumpkin": 1.0, "turnip": 0.5},
+    "full_at": 0.9,
+    "low": 0.3,
+    "meter_within": 22
+  },
   "wardrobe": {
     "_about": "Each wardrobe in her house holds this many sweaters (Game.sweaters, the ones she has now). A granny's finished sweater goes in only while there's room; with none she holds it and waits. Nora's own knitting isn't stopped by it.",
     "holds": 10
   },
   "lines": {
     "granny_hello": ["Oh, hello dear. My hands still want work, you know.", "Sixty years of knitting and nobody to knit for. Isn't that a shame?", "Are you the girl with the sheep? I've heard about you."],
-    "granny_fee": "I'll knit for you, dear. Give me a roof, a rocking chair and a pair of needles, keep me in yarn, and I'll take {share}% of whatever my sweaters sell for. Fair?",
+    "granny_fee": "I'll knit for you, dear. Give me a roof, a rocking chair and a pair of needles, keep me in yarn and something to eat now and then, and I'll take {share}% of whatever my sweaters sell for. Fair?",
     "granny_hired": "Lovely. Bring me wool when you can, and don't you worry about the rest.",
     "granny_working": ["Mind the yarn, dear.", "Knit one, purl one... where was I?", "This one's coming along nicely."],
+    "granny_no_needles": ["I've a chair and a roof, dear, but nothing to knit with. A pair of needles and I'll start.", "My hands are ready. It's the needles I'm missing."],
+    "granny_needles": "Oh, these are lovely. Now we're in business.",
+    "granny_hungry": ["I can't knit on an empty stomach, dear. A pastry would do it.", "My tummy's louder than my needles today."],
+    "granny_fed": ["Just what I needed. Back to work.", "Bless you, dear. That'll keep me going a good while."],
+    "kid_hungry": ["I'm starving. I can't even lift the shears.", "Is it lunch yet? It feels like it's been lunch for ages."],
+    "kid_fed": ["Thanks! I could shear a hundred sheep now.", "Yum. Okay. Back to it!"],
     "granny_idle": ["I'm out of yarn, dear. Three wool and I'll get going.", "My needles are getting lonely."],
     "granny_full": "It's done, but your wardrobes are full. Find me some room and it's yours.",
     "granny_bye": "Well, it was nice while it lasted. Look after yourself.",
     "kid_hello": ["Hi! I'm really good with animals. Really really good.", "I'm saving up for a bike. Got any jobs?", "My mum says I need a summer job."],
-    "kid_fee": "I'll look after your animals! I shear them when they're ready and take the wool to your grannies. {wage} coins a day. Deal?",
+    "kid_fee": "I'll look after your animals! I shear them when they're ready and take the wool to your grannies. {wage} coins a day, and a snack every couple of days. Deal?",
     "kid_hired": "Yes! See you at the pens!",
     "kid_working": ["Shhh, she's nearly ready.", "This one likes me best.", "I counted them twice. They're all here."],
     "kid_quit": "{name} wasn't paid this morning and went home.",

@@ -4083,7 +4083,7 @@ func _load_display() -> void:
 		return
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
-		for option in ["fps", "camera_pad", "all_needs"]:
+		for option in ["fps", "camera_pad"]:
 			hud.set_option(option, bool(cfg.get_value("hud", option, false)))
 	cfg = ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("display", "fullscreen", false)):
@@ -10718,32 +10718,17 @@ func _hud_checks() -> void:
 	var build_on := mode == Mode.BUILD and hud.build_btn.button_pressed and hud.catalog_panel.visible
 	await _key_tap(KEY_B)
 	_check("build: B opens Build & Buy and lights the bar's button (%s), B again leaves" % build_on, build_on and mode == Mode.LIVE and not hud.build_btn.button_pressed)
-	# her needs sit top left, under the Menu button
+	# all six needs, always, bottom left in two rows of three, clear of the hotbar (Alex, 2026-11-30)
+	await _wait(0.2)
 	var needs_at := hud.needs_panel.get_global_rect()
-	# the strip is small: energy, hunger and warmth, the others only when one runs low or it's opened out
-	var keep_needs := {"all": hud.needs_all, "love": Game.love, "happiness": Game.happiness, "fitness": Game.fitness}
-	Game.love = 60.0
-	Game.happiness = 60.0
-	Game.fitness = 60.0
-	hud.set_option("all_needs", false)
-	await _wait(0.2)
-	var shown: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
-	var small_h: float = hud.needs_panel.get_global_rect().size.y
-	Game.love = 12.0
-	await _wait(0.2)
-	var low: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
-	Game.love = 60.0
-	hud.set_option("all_needs", true)
-	await _wait(0.2)
 	var all_six: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
-	needs_at = hud.needs_panel.get_global_rect()
-	_check("needs: a small strip top left under Menu shows energy, hunger and warmth (%s, %.0f px tall); love joins it when it runs low (%s); opened out, all six show with their names (%d, %.0f px, panel at %s)" % [str(shown), small_h, str(low), all_six.size(), needs_at.size.y, str(needs_at.position)],
-		shown == ["energy", "fullness", "warmth"] and low.has("love") and low.size() == 4 and all_six.size() == 6 and small_h < 130.0 and needs_at.size.y > small_h + 60.0
-		and needs_at.position.x < 40.0 and needs_at.position.y > hud.menu_btn.get_global_rect().end.y and needs_at.end.y < 420.0)
-	hud.set_option("all_needs", bool(keep_needs["all"]))
-	Game.love = keep_needs["love"]
-	Game.happiness = keep_needs["happiness"]
-	Game.fitness = keep_needs["fitness"]
+	var rows_y := {}
+	for n in Game.NEEDS:
+		rows_y[roundi(hud.needs_cells[n].get_global_rect().position.y)] = int(rows_y.get(roundi(hud.needs_cells[n].get_global_rect().position.y), 0)) + 1
+	var view_h: float = get_viewport().get_visible_rect().size.y
+	_check("needs: all six show bottom left in two rows of three (%d shown, rows %s, panel at %s, %s), clear of the hotbar (its left edge %.0f)" % [all_six.size(), str(rows_y.values()), str(needs_at.position), str(needs_at.size), hud.hotbar.get_global_rect().position.x],
+		all_six.size() == 6 and rows_y.values() == [3, 3] and needs_at.position.x < 40.0 and needs_at.end.y > view_h - 40.0
+		and needs_at.end.x < hud.hotbar.get_global_rect().position.x)
 	# the frame counter and the camera buttons are off until settings turns them on
 	var off := not hud.fps_label.visible and not hud.cam_pad.visible
 	hud.set_option("fps", true)

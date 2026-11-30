@@ -57,13 +57,20 @@ const STEP := 0.6 # m between the route's points on the ground
 const ICON_PX := 96
 const STORY_PEN := Vector3(13.5, 0, -14) # where Act 1 asks for the pen (act1.scene)
 const PANEL_W := 430.0
+const BOX_W := 280.0
+const BOX_ROWS := 3 # main objectives on the box
 
 ## Off in the autotest but for its own check (like EmpireGoals.on): no tab, nothing tracked.
 static var on := true
 
 var main: Node
 var items: Array = [] # {"id", "kind": "main" | "side", "text", "detail", "target": Node3D | Vector3 | null}
-var btn: Button
+var btn: Button # over the whole box
+var box: PanelContainer # top left under the Menu button: the first three main objectives
+var _box_rows: VBoxContainer
+var _box_count: Label
+var _box_more: Label
+var _box_sig := ""
 var panel: PanelContainer
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -92,16 +99,55 @@ func _ready() -> void:
 	name = "Objectives"
 
 
-## The banner, its drop-down, the ribbon and the marker (main.gd, once it has a HUD).
-## One place for it all (Alex, 2026-11-28: "consolidate the objective tab so it's just the large middle
-## one, when user clicks it drops down and shows all main and sidequests, clickable"): the banner at the
-## top centre (hud.goal_panel) shows the objective she follows (the tracked one, else the first main
-## one) with how many there are, and a click on it, or O, drops the list down under it.
+## The box, its panel, the ribbon and the marker (main.gd, once it has a HUD).
+## Alex, 2026-11-30: "in the top left under the menu, put a box with the main objectives and side quests
+## with a brief description of the top three main objectives and click on it to show more details incl
+## side quests, in this center top will just show the current objective that you're working on". So the
+## box under the Menu button lists the first three main objectives, cut short, with how many more there
+## are; a click on it, or O, opens the full panel in its place (every main objective and side quest,
+## each clickable to show the way). The banner at the top centre (hud.goal_panel) is words only: the
+## objective she follows (the tracked one, else the first main one).
 func setup() -> void:
 	var hud: Node = main.hud
-	btn = hud.goal_btn
+	# --- the box
+	box = PanelContainer.new()
+	box.add_theme_stylebox_override("panel", hud._sb(Color(0.16, 0.12, 0.09, 0.88), 10, GOLD, 10.0))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 4)
+	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bh := HBoxContainer.new()
+	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bt: Label = hud._label("Objectives", 15, GOLD)
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bh.add_child(bt)
+	_box_count = hud._label("", 13, GOLD)
+	bh.add_child(_box_count)
+	bv.add_child(bh)
+	_box_rows = VBoxContainer.new()
+	_box_rows.add_theme_constant_override("separation", 3)
+	_box_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bv.add_child(_box_rows)
+	_box_more = hud._label("", 12, DIM)
+	bv.add_child(_box_more)
+	for c in [bh, bt, _box_count, _box_more]:
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(bv)
+	btn = Button.new() # a flat button over the whole box
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var clear := StyleBoxEmpty.new()
+	for st in ["normal", "pressed", "focus"]:
+		btn.add_theme_stylebox_override(st, clear)
+	btn.add_theme_stylebox_override("hover", hud._sb_flat(Color(1, 1, 1, 0.06), 8, Color(1, 1, 1, 0.0), 0.0))
 	btn.pressed.connect(func(): toggle())
-	btn.tooltip_text = "Main objectives and side quests (%s). Click one to show the way." % Keys.key_name(Keys.bound("objectives"))
+	btn.tooltip_text = "Main objectives and side quests (%s). Click for the details and to show the way." % Keys.key_name(Keys.bound("objectives"))
+	box.add_child(btn)
+	box.visible = false
+	hud.root.add_child(box)
+	hud._place(box, 0.0, 0.0, Vector2(16, 62)) # under the Menu button
+	hud.chrome.append(box)
+	# --- the panel
 	panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", hud._sb(Color(0.13, 0.10, 0.08, 0.95), 10, GOLD, 12.0))
 	var vb := VBoxContainer.new()
@@ -130,12 +176,17 @@ func setup() -> void:
 	panel.add_child(vb)
 	panel.visible = false
 	hud.root.add_child(panel)
-	hud._place(panel, 0.5, 0.0, Vector2(0, 62)) # dropped down under the banner
+	hud._place(panel, 0.0, 0.0, Vector2(16, 62)) # in the box's place while it's open
 	_build_world()
 
 
-## The banner's words: the objective she follows (the tracked one, else the first main one, else the
-## story's own goal line), with a count and the arrow that says it opens.
+## True while the box under the Menu button is this game's goal list (empire_goals.gd keeps its own away).
+func shows_box() -> bool:
+	return on and box != null
+
+
+## The banner's words: the objective she's working on (the tracked one, else the first main one, else
+## the story's own goal line).
 func banner_text() -> String:
 	var o := tracked()
 	if o.is_empty():
@@ -143,12 +194,58 @@ func banner_text() -> String:
 			if str(it["kind"]) == "main":
 				o = it
 				break
-	var text: String = str(o.get("text", "")) if not o.is_empty() else str(main.hud.goal_text)
-	if text == "" and items.is_empty():
-		return ""
-	if text == "":
-		text = "Objectives"
-	return text
+	return str(o.get("text", "")) if not o.is_empty() else str(main.hud.goal_text)
+
+
+## The box's rows: the first BOX_ROWS main objectives, each cut to two lines, and what else there is.
+func _fill_box() -> void:
+	var mains := items.filter(func(o): return str(o["kind"]) == "main")
+	var sides := items.size() - mains.size()
+	var cur := tracked()
+	var sig := str(cur.get("id", "")) + "#%d#" % sides
+	for o in mains:
+		sig += str(o["text"]) + ";"
+	if sig == _box_sig:
+		return
+	_box_sig = sig
+	for c in _box_rows.get_children():
+		_box_rows.remove_child(c) # out now, so the box sizes itself to the new rows
+		c.queue_free()
+	var hud: Node = main.hud
+	for i in mini(BOX_ROWS, mains.size()):
+		var o: Dictionary = mains[i]
+		var on_it: bool = not cur.is_empty() and str(cur["id"]) == str(o["id"])
+		var l: Label = hud._label(("◆ " if on_it else "▸ ") + brief(str(o["text"])), 14, Color(0.78, 0.9, 1.0) if on_it else TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.max_lines_visible = 2
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.custom_minimum_size = Vector2(BOX_W, 0)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_box_rows.add_child(l)
+	if mains.is_empty():
+		var none: Label = hud._label("No main objective just now.", 13, DIM)
+		none.custom_minimum_size = Vector2(BOX_W, 0)
+		none.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_box_rows.add_child(none)
+	_box_count.text = "▾ %d" % items.size()
+	var parts: Array = []
+	if mains.size() > BOX_ROWS:
+		parts.append("%d more" % (mains.size() - BOX_ROWS))
+	if sides > 0:
+		parts.append("%d side quest%s" % [sides, "" if sides == 1 else "s"])
+	_box_more.text = ("+ " + ", ".join(parts) + " · " if not parts.is_empty() else "") + "click for details"
+	box.reset_size()
+
+
+## An objective's line cut to its first clause, for the box: "Next: build a pen: …" keeps "Next: build a pen".
+static func brief(text: String) -> String:
+	var t := text
+	var from := 6 if t.begins_with("Next: ") else 0
+	for stop in [": ", ". ", " (", "  +"]:
+		var at := t.find(stop, from)
+		if at > 12:
+			t = t.substr(0, at)
+	return t
 
 
 func is_open() -> bool:
@@ -170,15 +267,14 @@ func open() -> void:
 	_rebuild_rows()
 	panel.visible = true
 	panel.move_to_front()
-	main.hud.set_banner(banner_text(), items.size(), tracked_id() != "", true)
+	box.visible = false
 	main.hud.click("ui_open")
 
 
 func close() -> void:
 	if panel:
 		panel.visible = false
-		if main and main.hud:
-			main.hud.set_banner(banner_text(), items.size(), tracked_id() != "", false)
+		_show_box()
 
 
 # --- tracking -----------------------------------------------------------------------------------
@@ -298,6 +394,9 @@ func build_list() -> Array:
 			if not pe.is_empty():
 				out.append(_o("party", "side", str(pe["text"]), pe["target"]))
 		_store_items(out)
+		if main.workers != null and main.workers.on: # a hired granny or kid waiting on her (workers.gd)
+			for wn in main.workers.wants():
+				out.append(_o(str(wn["id"]), "side", str(wn["text"]), wn["target"]))
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):
 		out.append(_o("talk:" + str(v.vid), "side", "Talk to %s: they have something to tell you" % v.display_name(), v))
@@ -784,7 +883,8 @@ func _process(delta: float) -> void:
 		close()
 	if not on:
 		panel.visible = false
-		main.hud.set_banner(main.hud.goal_text, 0, false, false)
+		box.visible = false
+		main.hud.set_banner(main.hud.goal_text, false)
 		_show(false)
 		return
 	_t -= delta
@@ -808,9 +908,18 @@ func _refresh() -> void:
 			Game.flags["objective"] = "main" # that step is done: follow the next main one
 		else:
 			Game.flags.erase("objective")
-	main.hud.set_banner(banner_text(), items.size(), tracked_id() != "", is_open())
+	main.hud.set_banner(banner_text(), tracked_id() != "")
+	_fill_box()
+	_show_box()
 	if is_open():
 		_rebuild_rows()
+
+
+## The box shows in everyday play while there's something to list and its panel is shut.
+func _show_box() -> void:
+	if box == null or main == null or main.hud == null:
+		return
+	box.visible = on and not is_open() and not items.is_empty() and int(main.mode) == 0 and not main.hud.title_visible()
 
 
 func _rebuild_rows() -> void:

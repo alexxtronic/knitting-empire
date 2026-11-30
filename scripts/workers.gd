@@ -22,6 +22,16 @@ extends Node
 ## (the Work loop) and shear or comb it, then carry the yarn to the granny with the least (or into
 ## Nora's basket when no granny has room) and go back to the pen.
 ##
+## Needles and food (Alex, 2026-11-30: "users want me to provide knitting sticks for the granny's, will
+## also need to feed them and the kids to keep them active (not often just once every two days or so,
+## hunger meter over the granny and kids)"). A granny knits only once Nora has bought her a pair of
+## needles ("needles" "price"; a granny hired before this has hers), and they show in her hands while
+## she knits (the real knitting_needles.glb, carried between her hands). Everyone hired gets hungry:
+## a full belly lasts "food" "hours" game hours (two days), kept as `fed_at`, the game hour they were
+## last full (acts.gd moves it on with a skip). Hungry, a granny's sweater waits where it is (its hours
+## are pushed on) and a kid shears nothing, until fed from Nora's bag ("food" "foods": how much of a
+## belly each fills). A small meter rides over each hired head, near her or when it runs low.
+##
 ## State: Game.flags["workers"] (see st()). The nodes are built from it twice a second (sync()), so a
 ## load, a new game or a check needs nothing more. `on` is off in the autotest but for --only=workers.
 
@@ -37,6 +47,11 @@ const TICK := 0.5
 const CULL := 60.0
 const NOOK := 2.6 # the shelter's footprint, metres a side
 const SEAT_Y := 0.42 # the rocking chair's cushion (main._seat_point)
+const METER_W := 0.5 # the hunger meter's width, m
+const NEEDLES_AT := Vector3(0, -0.04, 0) # the pair's model, set so its crossing sits between her hands
+const NEEDLES_TILT := 1.0 # radians its points lift from level
+const NEEDLES_OUT := 0.06 # m in front of the line between her hands
+const NEEDLES_SCALE := 0.75
 
 static var on := true
 
@@ -234,6 +249,8 @@ func room() -> int:
 # --- the loop ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if on:
+		_hold_needles()
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -241,6 +258,7 @@ func _process(delta: float) -> void:
 	if not on or main.title_on:
 		return
 	sync()
+	_hunger_all()
 	_knit_all()
 	_reconcile()
 	for id in people:
@@ -250,6 +268,7 @@ func _process(delta: float) -> void:
 		elif w.kind == "kid":
 			_kid_step(w)
 	_cull()
+	_meters()
 
 
 ## Builds and frees the nodes so they match the state: the candidates downtown, every hired hand, every shelter.
@@ -398,7 +417,10 @@ func actions(w) -> Array:
 		"carrying":
 			var g := record(w.for_granny)
 			status = "Taking yarn to %s" % ("Granny " + str(g.get("name", "")) if not g.is_empty() else "your basket")
-	return [_row("noop", status, false), _row("talk", "Talk"), _row("dismiss", "Send %s home" % w.title)]
+	var kr := record(w.vid)
+	if hungry(kr):
+		status = "Too hungry to work"
+	return [_row("noop", status, false)] + _feed_rows(w, kr) + [_row("talk", "Talk"), _row("dismiss", "Send %s home" % w.title)]
 
 
 func _granny_rows(w) -> Array:
@@ -415,7 +437,12 @@ func _granny_rows(w) -> Array:
 	elif not (g.get("done", []) as Array).is_empty():
 		rows.append(_row("noop", "A sweater waits: your wardrobes are full (%d of %d)" % [Game.sweaters.size(), capacity()], false))
 	else:
-		rows.append(_row("noop", "Out of yarn: give her 3 wool", false))
+		rows.append(_row("noop", "No needles: she can't knit without a pair" if not has_needles(g) else "Out of yarn: give her 3 wool", false))
+	if hungry(g):
+		rows[0] = _row("noop", "Too hungry to knit: bring her something to eat", false)
+	if not has_needles(g):
+		rows.append(_row("needles", "Buy her a pair of needles  (%dc)" % needles_price(), Game.coins >= needles_price()))
+	rows.append_array(_feed_rows(w, g))
 	var cap := int(cfg("granny", "yarn_cap", 12))
 	var wool := int(g.get("wool", 0))
 	rows.append(_row("give_wool", "Give her 3 wool  (she has %d)" % wool, Game.has_item("wool", 3) and wool + 3 <= cap))
@@ -443,6 +470,10 @@ func action(w, id: String) -> void:
 	match id:
 		"talk":
 			var key := "%s_%s" % [w.kind, "hello" if not w.hired else ("working" if w.kind == "kid" or not (record(w.vid).get("knit", {}) as Dictionary).is_empty() else "idle")]
+			if w.hired and hungry(record(w.vid)):
+				key = "%s_hungry" % w.kind
+			elif w.hired and w.kind == "granny" and not has_needles(record(w.vid)):
+				key = "granny_no_needles"
 			main.hud.show_dialogue(w.display_name(), -1, line(key), who)
 		"ask":
 			(st()["asked"] as Dictionary)[w.vid] = Game.day
@@ -462,8 +493,14 @@ func action(w, id: String) -> void:
 		"dismiss":
 			main.hud.show_dialogue(w.display_name(), -1, line("%s_bye" % w.kind), who)
 			dismiss(w.vid)
+		"needles":
+			if give_needles(w.vid):
+				main.hud.show_dialogue(w.display_name(), -1, line("granny_needles"), who)
 		_:
-			if id.begins_with("give_fibre:"):
+			if id.begins_with("feed:"):
+				if feed(w.vid, id.get_slice(":", 1)):
+					main.hud.show_dialogue(w.display_name(), -1, line("%s_fed" % w.kind), who)
+			elif id.begins_with("give_fibre:"):
 				give(w.vid, id.get_slice(":", 1), 1)
 
 
@@ -481,7 +518,7 @@ func hire_granny(id: String) -> bool:
 		(st()["nooks"] as Array).append([spot.x, spot.z, 0.0])
 		nook = (st()["nooks"] as Array).size() - 1
 	grannies().append({"id": id, "name": name_of(id), "share": share_of(id), "skill": skill_of(id), "nook": nook,
-		"wool": 0, "fibres": {}, "knit": {}, "done": [], "day": Game.day})
+		"wool": 0, "fibres": {}, "knit": {}, "done": [], "day": Game.day, "needles": false, "fed_at": now_h()})
 	_next("granny")
 	sync()
 	var w = people.get(id)
@@ -492,7 +529,7 @@ func hire_granny(id: String) -> bool:
 			w.anim_override = ""
 			w.walk_to(Vector3(seat.x, 0, seat.z), main._find_path(w.position, Vector3(seat.x, 0, seat.z)))
 			w.state = "to_nook"
-	main.hud.show_toast("Granny %s will knit for you%s. Give her wool at her shelter on your farm." % [name_of(id), "" if cost == 0 else " (her shelter: %dc)" % cost])
+	main.hud.show_toast("Granny %s will knit for you%s. She needs a pair of needles and wool, at her shelter on your farm." % [name_of(id), "" if cost == 0 else " (her shelter: %dc)" % cost])
 	return true
 
 
@@ -500,7 +537,7 @@ func hire_kid(id: String) -> bool:
 	if not record(id).is_empty() or not Game.spend(wage()):
 		return false
 	st()["wages"] = int(st().get("wages", 0)) + wage()
-	kids().append({"id": id, "name": name_of(id), "look": look_of(id), "paid": Game.day, "day": Game.day})
+	kids().append({"id": id, "name": name_of(id), "look": look_of(id), "paid": Game.day, "day": Game.day, "fed_at": now_h()})
 	_next("kid")
 	sync()
 	var w = people.get(id)
@@ -582,17 +619,18 @@ func knit_hours(fibre: String) -> float:
 func _knit_all() -> void:
 	for g in grannies():
 		var k: Dictionary = g.get("knit", {})
+		_account(g) # hungry hours first, so a sweater that waited isn't finished by them
 		if not k.is_empty() and now_h() >= float(k["until"]):
 			(g["done"] as Array).append({"q": int(k["q"]), "fibre": str(k["fibre"])})
 			g["knit"] = {}
 		var done: Array = g.get("done", [])
 		while not done.is_empty() and room() > 0:
 			_deposit(g, done.pop_front())
-		if (g.get("knit", {}) as Dictionary).is_empty() and done.is_empty():
+		if (g.get("knit", {}) as Dictionary).is_empty() and done.is_empty() and has_needles(g) and not hungry(g):
 			_start(g)
 		var w = people.get(str(g["id"]))
 		if w and w.state == "seated":
-			w.anim_override = "SitKnit" if not (g.get("knit", {}) as Dictionary).is_empty() else "SitIdle"
+			w.anim_override = "SitKnit" if not (g.get("knit", {}) as Dictionary).is_empty() and not hungry(g) else "SitIdle"
 
 
 func _start(g: Dictionary) -> void:
@@ -631,6 +669,230 @@ func _deposit(g: Dictionary, d: Dictionary, quiet := false) -> void:
 	if not quiet:
 		main.audio.play("journal")
 		main.hud.show_toast("Granny %s finished a %s %s sweater. It's in your wardrobe (%d of %d)." % [str(g["name"]), KnitGame.rarity_name(q), _fibre_label(fibre), Game.sweaters.size(), capacity()])
+
+
+# --- needles and food ----------------------------------------------------------------------------
+
+func needles_price() -> int:
+	return int((data.get("needles", {}) as Dictionary).get("price", 40))
+
+
+## A granny hired before needles were hers to buy has a pair already.
+func has_needles(g: Dictionary) -> bool:
+	return bool(g.get("needles", true))
+
+
+func give_needles(id: String) -> bool:
+	var g := record(id)
+	if g.is_empty() or has_needles(g) or not Game.spend(needles_price()):
+		return false
+	g["needles"] = true
+	main.audio.play("ui_click")
+	_knit_all()
+	return true
+
+
+func food(key: String, default: Variant) -> Variant:
+	return (data.get("food", {}) as Dictionary).get(key, default)
+
+
+## How full a hired hand is, 1 just fed to 0 hungry: a belly lasts "food" "hours" game hours.
+func fullness(rec: Dictionary) -> float:
+	if rec.is_empty():
+		return 1.0
+	var span := maxf(1.0, float(food("hours", 48.0)))
+	return clampf(1.0 - (now_h() - float(rec.get("fed_at", now_h()))) / span, 0.0, 1.0)
+
+
+func hungry(rec: Dictionary) -> bool:
+	return not rec.is_empty() and fullness(rec) <= 0.0
+
+
+## The foods in her bag a hired hand will take: [item id, how much of a belly it fills].
+func foods_held() -> Array:
+	var out: Array = []
+	var foods: Dictionary = food("foods", {"pastry": 1.0, "pumpkin": 1.0, "turnip": 0.5})
+	for f in foods:
+		if Game.count(str(f)) > 0:
+			out.append([str(f), float(foods[f])])
+	return out
+
+
+func _feed_rows(w, rec: Dictionary) -> Array:
+	var rows: Array = []
+	var full := fullness(rec)
+	var who: String = "her" if w.kind == "granny" or w.look == "kid_girl" else "him"
+	if full > float(food("full_at", 0.9)):
+		return rows
+	var held := foods_held()
+	for f in held:
+		rows.append(_row("feed:" + str(f[0]), "Give %s a %s  (fed %d%%)" % [who, str(f[0]).replace("_", " "), int(roundf(full * 100.0))]))
+	if held.is_empty():
+		rows.append(_row("noop", "Nothing to feed %s: a pastry, a pumpkin or a turnip  (fed %d%%)" % [who, int(roundf(full * 100.0))], false))
+	return rows
+
+
+## Feeds a hired hand one `item` from her bag.
+func feed(id: String, item: String) -> bool:
+	var rec := record(id)
+	var foods: Dictionary = food("foods", {})
+	if rec.is_empty() or not foods.has(item) or not Game.take_item(item):
+		return false
+	_account(rec) # the hungry hours so far are lost for good, not made up by eating
+	var span := maxf(1.0, float(food("hours", 48.0)))
+	var full := minf(1.0, fullness(rec) + float(foods[item]))
+	rec["fed_at"] = now_h() - (1.0 - full) * span
+	main.audio.play("ui_click")
+	_knit_all()
+	_meters()
+	return true
+
+
+## Hunger's bookkeeping for one record: a first sight is a full belly, and the hours a granny has sat
+## hungry since it was last looked at are added to the sweater on her needles, so it waits.
+func _account(rec: Dictionary) -> void:
+	if not rec.has("fed_at"):
+		rec["fed_at"] = now_h()
+	var k: Variant = rec.get("knit", {})
+	if not k is Dictionary or (k as Dictionary).is_empty():
+		return
+	var seen := float(k.get("seen", k["from"]))
+	var starved_from := float(rec["fed_at"]) + maxf(1.0, float(food("hours", 48.0)))
+	var lost := maxf(0.0, now_h() - maxf(seen, starved_from))
+	if lost > 0.0:
+		k["from"] = float(k["from"]) + lost
+		k["until"] = float(k["until"]) + lost
+	k["seen"] = now_h()
+
+
+func _hunger_all() -> void:
+	for g in grannies():
+		_account(g)
+	for k in kids():
+		_account(k)
+
+
+## What her hired hands are waiting on her for, for the Objectives list: [{"id", "text", "target"}].
+func wants() -> Array:
+	var out: Array = []
+	for rec in grannies() + kids():
+		var w = people.get(str(rec["id"]))
+		if w == null or not is_instance_valid(w):
+			continue
+		if hungry(rec):
+			out.append({"id": "feed:" + str(rec["id"]), "text": "%s is hungry: bring a pastry, a pumpkin or a turnip" % w.display_name(), "target": w})
+		elif kind_of(str(rec["id"])) == "granny" and not has_needles(rec):
+			out.append({"id": "needles:" + str(rec["id"]), "text": "%s needs a pair of needles before she can knit (%dc)" % [w.display_name(), needles_price()], "target": w})
+	return out
+
+
+## The act skip (acts.gd): nobody starves over the years between, and a sweater on the needles keeps its place.
+func shift_days(n: int) -> void:
+	for rec in grannies() + kids():
+		if rec.has("fed_at"):
+			rec["fed_at"] = float(rec["fed_at"]) + n * 24.0
+		var k: Variant = rec.get("knit", {})
+		if k is Dictionary and not (k as Dictionary).is_empty():
+			for key in ["from", "until", "seen"]:
+				if (k as Dictionary).has(key):
+					k[key] = float(k[key]) + n * 24.0
+
+
+## The hunger meter over each hired head: a small bar, shown when she's near or it has run low.
+func _meters() -> void:
+	var near := float(food("meter_within", 22.0))
+	var low := float(food("low", 0.3))
+	for id in people:
+		var w = people[id]
+		if not is_instance_valid(w):
+			continue
+		var m: Node3D = w.get_node_or_null("Hunger")
+		var rec := record(id) if w.hired else {}
+		var full := fullness(rec)
+		var show: bool = w.hired and not rec.is_empty() and w.visible and (full <= low or w.global_position.distance_to(main.player.global_position) < near)
+		if m == null:
+			if not show:
+				continue
+			m = _build_meter(w)
+		m.visible = show
+		if not show:
+			continue
+		var q: QuadMesh = (m.get_child(2) as MeshInstance3D).mesh
+		q.size.x = maxf(0.001, METER_W * full)
+		q.center_offset.x = -METER_W * 0.5 * (1.0 - full)
+		(q.material as StandardMaterial3D).albedo_color = Color(1.0, 0.3, 0.2).lerp(Color(0.5, 0.84, 0.36), smoothstep(0.1, 0.6, full))
+		var word := m.get_child(0) as Label3D
+		word.text = "Hungry!" if full <= 0.0 else "Fed"
+		word.modulate = Color(1.0, 0.6, 0.5) if full <= 0.0 else Color(1.0, 0.95, 0.82)
+
+
+func _build_meter(w) -> Node3D:
+	var m := Node3D.new()
+	m.name = "Hunger"
+	m.position.y = (w.tag.position.y if w.tag else 2.0) + 0.3 # over the name tag
+	w.add_child(m)
+	var word := Label3D.new()
+	word.font_size = 36
+	word.pixel_size = 0.004
+	word.outline_size = 10
+	word.no_depth_test = true
+	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	word.position.y = 0.16
+	m.add_child(word)
+	for i in 2: # the dark back, then the fill on top of it
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(METER_W + 0.06, 0.13) if i == 0 else Vector2(METER_W, 0.07)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.no_depth_test = true
+		mat.render_priority = i
+		mat.albedo_color = Color(0.14, 0.1, 0.08, 0.85)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		q.material = mat
+		mi.mesh = q
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.add_child(mi)
+	return m
+
+
+## Her needles, while she knits: the real pair (knitting_needles.glb), carried between her two hands
+## every frame, its length across from hand to hand and its points up and away from her.
+func _hold_needles() -> void:
+	for g in grannies():
+		var w = people.get(str(g["id"]))
+		if w == null or not is_instance_valid(w):
+			continue
+		var n: Node3D = w.get_node_or_null("Needles")
+		var show: bool = w.visible and has_needles(g) and str(w.anim_override) == "SitKnit" and w.body != null and w.body.skeleton != null
+		if n == null:
+			if not show:
+				continue
+			n = Node3D.new()
+			n.name = "Needles"
+			n.top_level = true
+			w.add_child(n)
+			var mdl := Catalog.model("res://assets/props/knitting_needles.glb", n)
+			if mdl:
+				mdl.position = NEEDLES_AT
+		n.visible = show
+		if not show:
+			continue
+		var sk: Skeleton3D = w.body.skeleton
+		var li := sk.find_bone("LeftHand")
+		var ri := sk.find_bone("RightHand")
+		if li < 0 or ri < 0:
+			n.visible = false
+			continue
+		var l: Vector3 = (sk.global_transform * sk.get_bone_global_pose(li)).origin
+		var r: Vector3 = (sk.global_transform * sk.get_bone_global_pose(ri)).origin
+		var x := (l - r).normalized()
+		var fwd: Vector3 = w.global_transform.basis.z.normalized()
+		var z := (fwd * cos(NEEDLES_TILT) + Vector3.UP * sin(NEEDLES_TILT)).normalized()
+		var y := z.cross(x).normalized()
+		z = x.cross(y).normalized()
+		n.global_transform = Transform3D(Basis(x, y, z) * Basis.from_scale(Vector3.ONE * NEEDLES_SCALE), (l + r) * 0.5 + fwd * NEEDLES_OUT)
 
 
 # --- her share of the sales --------------------------------------------------------------------
@@ -752,6 +1014,8 @@ func _kid_step(w) -> void:
 				w.state = "returning"
 				_go(w, spot)
 				return
+			if hungry(record(w.vid)):
+				return
 			var list := _ready_animals()
 			if list.is_empty():
 				return
@@ -831,7 +1095,7 @@ func _carry_on(w) -> void:
 	var cap := int(cfg("granny", "yarn_cap", 12))
 	var best := {}
 	for g in grannies():
-		if int(g.get("wool", 0)) + int(w.carry.get("wool", 0)) <= cap and (best.is_empty() or int(g.get("wool", 0)) < int(best.get("wool", 0))):
+		if has_needles(g) and int(g.get("wool", 0)) + int(w.carry.get("wool", 0)) <= cap and (best.is_empty() or int(g.get("wool", 0)) < int(best.get("wool", 0))):
 			best = g
 	if not best.is_empty() and int(best.get("nook", -1)) < nooks.size():
 		var nook: Node3D = nooks[int(best["nook"])]

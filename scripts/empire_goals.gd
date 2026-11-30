@@ -83,7 +83,7 @@ func setup() -> void:
 	_panel.add_child(_rows)
 	_panel.visible = false
 	hud.root.add_child(_panel)
-	hud._place(_panel, 0.0, 0.0, Vector2(16, 300))
+	hud._place(_panel, 0.0, 0.0, Vector2(16, 62)) # under the Menu button (the needs are bottom left now)
 	hud.chrome.append(_panel)
 	_card = PanelContainer.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -486,9 +486,7 @@ func _process(delta: float) -> void:
 			_card.visible = false
 	if _panel:
 		sync_act()
-		var show: bool = live() and not defs.is_empty() and int(main.mode) == 0 and not main.hud.title_visible() # Act 4 has none
+		# the Objectives box (objectives.gd) stands in this place and lists the same goals, so with it on this one stays away
+		var boxed: bool = main.objectives != null and main.objectives.shows_box()
+		var show: bool = live() and not boxed and not defs.is_empty() and int(main.mode) == 0 and not main.hud.title_visible() # Act 4 has none
 		_panel.visible = show
-		if show and main.hud.needs_panel: # just under the needs, wherever they end
-			var y: float = main.hud.needs_panel.get_global_rect().end.y + 10.0
-			_panel.offset_top = y
-			_panel.offset_bottom = y

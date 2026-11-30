@@ -9,7 +9,10 @@ extends RefCounted
 ## the wage, the next kid downtown, the kid walking to a woolly sheep, kneeling, shearing it and carrying
 ## the wool to the granny; the morning's wage, and a kid who isn't paid going home; a shelter left empty
 ## taking the next granny for nothing; the state rebuilt from the flags (a load).
-## Saves 91_workers_downtown.png, 91_workers_shelter.png, 91_workers_knitting.png, 91_workers_kid.png
+## Needles and food (2026-11-30): no knitting before Nora buys her a pair, the pair in her hands while
+## she knits, a belly lasting the data's hours, a hungry granny's sweater waiting and a hungry kid
+## shearing nothing, the meter over their heads, feeding from her bag, the act skip.
+## Saves 91_workers_needles.png, 91_workers_hungry.png, 91_workers_downtown.png, 91_workers_shelter.png, 91_workers_knitting.png, 91_workers_kid.png
 ## and 91_workers_carry.png. Leaves the flags, the act, her things and coins as it found them.
 
 const Workers = preload("res://scripts/workers.gd")
@@ -96,11 +99,27 @@ func run(main: Node) -> void:
 	m._check("her menu: what she's doing, give wool, talk, let her go (%s)" % str(row_ids), row_ids.has("give_wool") and row_ids.has("dismiss"))
 	wk.action(g, "give_wool")
 	rec = wk.record("wk_granny_0")
+	var np: int = wk.needles_price()
+	var c_n := Game.coins
+	var no_start: bool = (rec.get("knit", {}) as Dictionary).is_empty() and not wk.has_needles(rec) and row_ids.has("needles")
+	var asks: Array = wk.wants().map(func(x): return str(x["id"]))
+	wk.action(g, "needles")
+	m.hud.hide_dialogue()
+	rec = wk.record("wk_granny_0")
+	m._check("without needles she holds the wool and doesn't start, and the Objectives list says so (%s, %s); a pair bought for %dc (%d -> %d) and the row is gone" % [no_start, str(asks), np, c_n, Game.coins],
+		no_start and asks == ["needles:wk_granny_0"] and wk.has_needles(rec) and Game.coins == c_n - np and not wk.actions(g).map(func(r): return r["id"]).has("needles") and wk.wants().is_empty())
 	var kn: Dictionary = rec.get("knit", {})
-	m._check("3 wool given starts a sweater that takes the data's wool hours (%s)" % str(kn),
+	m._check("with needles, the 3 wool given start a sweater that takes the data's wool hours (%s)" % str(kn),
 		Game.count("wool") == 7 and not kn.is_empty() and is_equal_approx(float(kn["until"]) - float(kn["from"]), float(wk.cfg("granny", "hours", {})["wool"])))
 	await m._wait(0.6)
 	m._check("knitting, she plays SitKnit", g.anim_override == "SitKnit")
+	var nd: Node3D = g.get_node_or_null("Needles")
+	var hands_mid: Vector3 = g.global_position
+	if g.body.skeleton:
+		var sk: Skeleton3D = g.body.skeleton
+		hands_mid = ((sk.global_transform * sk.get_bone_global_pose(sk.find_bone("LeftHand"))).origin + (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("RightHand"))).origin) * 0.5
+	m._check("her needles are in her hands while she knits: the real pair, between her two hands (%.2f m from the middle)" % (nd.global_position.distance_to(hands_mid) if nd else -1.0),
+		nd != null and nd.visible and nd.get_child_count() > 0 and nd.global_position.distance_to(hands_mid) < 0.15)
 	m.player.position = m._open_near(nook.global_position + Vector3(0, 0, 2.2), 2.0)
 	await _look(nook.global_position + Vector3(0, 1.0, 0), 7.0, 24.0, 2.5)
 	await m._shot("91_workers_shelter.png")
@@ -109,7 +128,10 @@ func run(main: Node) -> void:
 	m.cam_yaw_goal = nook.rotation.y # from in front of her chair
 	await _look(g.global_position + Vector3(0, 0.6, 0), 4.2, 16.0, 2.0)
 	await m._shot("91_workers_knitting.png")
+	await _look(g.global_position + Vector3(0, 0.1, 0), 3.0, 20.0, 2.0)
+	await m._shot("91_workers_needles.png")
 	m.cam_yaw_goal = yaw0
+	Game.coins += np # the rest of the check counts coins from the shelter's price
 	var n0 := Game.sweaters.size()
 	Game.hour += float(wk.cfg("granny", "hours", {})["wool"]) + 0.1
 	wk._knit_all()
@@ -128,6 +150,61 @@ func run(main: Node) -> void:
 	Game.hour += fibre_hours + 0.1
 	wk._knit_all()
 	m._check("it comes out with its fibre, in the wardrobe (%s)" % str(Game.sweater_fibres[-1]), str(Game.sweater_fibres[-1]) == "angora")
+
+	# --- hunger: a belly lasts the data's hours; hungry, the sweater on her needles waits
+	var span: float = float(wk.food("hours", 48.0))
+	for f in ["turnip", "pumpkin", "pastry"]:
+		Game.inv[f] = 0
+	rec = wk.record("wk_granny_0")
+	rec["fed_at"] = Workers.now_h()
+	rec["wool"] = 3
+	rec["knit"] = {}
+	wk._knit_all()
+	kn = rec.get("knit", {})
+	var until0: float = float(kn.get("until", 0.0))
+	var full0: float = wk.fullness(rec)
+	var t_keep := [Game.day, Game.hour]
+	Game.hour += 2.0
+	wk._hunger_all()
+	var half_meter: float = wk.fullness(rec)
+	rec["fed_at"] = Workers.now_h() - span + 1.0 # an hour of belly left
+	Game.hour += 4.0 # one hour fed, three hungry
+	wk._hunger_all()
+	wk._knit_all()
+	kn = rec.get("knit", {})
+	m._check("just fed she's full (%.2f), two hours on a little less (%.2f); hungry, her sweater waits: three hungry hours push it on three (%.1f -> %.1f)" % [full0, half_meter, until0, float(kn.get("until", 0.0))],
+		full0 > 0.99 and half_meter < full0 and half_meter > 0.9 and wk.hungry(rec) and is_equal_approx(float(kn.get("until", 0.0)), until0 + 3.0))
+	await m._wait(0.7)
+	var hm: Node3D = g.get_node_or_null("Hunger")
+	var feed_ids: Array = wk.actions(g).map(func(r): return r["id"])
+	m._check("hungry: she stops knitting (%s), the meter over her head says so (%s), her menu and the Objectives list too (%s, %s)" % [g.anim_override, (hm.get_child(0) as Label3D).text if hm else "-", str(wk.actions(g)[0]["label"]), str(wk.wants().map(func(x): return x["id"]))],
+		g.anim_override == "SitIdle" and hm != null and hm.visible and (hm.get_child(0) as Label3D).text == "Hungry!" and str(wk.actions(g)[0]["label"]).contains("hungry")
+		and wk.wants().map(func(x): return str(x["id"])) == ["feed:wk_granny_0"] and not feed_ids.any(func(i): return str(i).begins_with("feed:")))
+	m.cam_yaw_goal = nook.rotation.y
+	await _look(g.global_position + Vector3(0, 1.0, 0), 4.6, 14.0, 1.6)
+	await m._shot("91_workers_hungry.png")
+	m.cam_yaw_goal = yaw0
+	Game.inv["turnip"] = 1
+	Game.inv["pastry"] = 1
+	wk.action(g, "feed:turnip")
+	m.hud.hide_dialogue()
+	var after_turnip: float = wk.fullness(rec)
+	wk.action(g, "feed:pastry")
+	m.hud.hide_dialogue()
+	await m._wait(0.7)
+	m._check("a turnip fills half (%.2f), a pastry the rest (%.2f), both out of her bag, and she knits again (%s) with no feed row while she's full" % [after_turnip, wk.fullness(rec), g.anim_override],
+		absf(after_turnip - 0.5) < 0.02 and wk.fullness(rec) > 0.99 and Game.count("turnip") == 0 and Game.count("pastry") == 0 and g.anim_override == "SitKnit"
+		and not wk.actions(g).any(func(r): return str(r["id"]).begins_with("feed:")) and wk.wants().is_empty())
+	var fed0: float = float(rec["fed_at"])
+	wk.shift_days(28)
+	var moved: bool = is_equal_approx(float(rec["fed_at"]), fed0 + 28 * 24.0)
+	wk.shift_days(-28)
+	m._check("an act skip moves her belly and her sweater on with it (%s)" % moved, moved)
+	rec["knit"] = {}
+	rec["wool"] = 0
+	Game.day = t_keep[0]
+	Game.hour = t_keep[1]
+	rec["fed_at"] = Workers.now_h()
 
 	# --- the wardrobe cap
 	var cap: int = wk.capacity()
@@ -200,6 +277,15 @@ func run(main: Node) -> void:
 	rec["knit"] = {}
 	var wool0 := Game.count("wool")
 	m._check("there's a woolly sheep in the pen", sheep != null and sheep.is_woolly())
+	rec["fed_at"] = Workers.now_h()
+	var krec: Dictionary = wk.record("wk_kid_0")
+	krec["fed_at"] = Workers.now_h() - float(wk.food("hours", 48.0)) - 1.0
+	await m._wait(2.0)
+	var idle_hungry: bool = k.state == "idle" and sheep.is_woolly() and str(wk.actions(k)[0]["label"]).contains("hungry")
+	Game.inv["pastry"] = 1
+	wk.action(k, "feed:pastry")
+	m.hud.hide_dialogue()
+	m._check("a hungry kid shears nothing (%s); fed a pastry, off they go (%.2f)" % [idle_hungry, wk.fullness(krec)], idle_hungry and wk.fullness(krec) > 0.99)
 	await _look(spot, 7.0, 28.0, 0.5)
 	var t := 0.0
 	var saw_work := false
