@@ -77,6 +77,10 @@ EYES = {
     "tf_hank_tripo": dict(mid=-5.3, dx=49.0, z=1588.25, a=24.0, up=17.5, lo=17.5, p=0.7, lash=2.0, iris=12.0),
     "tf_pip_tripo": dict(mid=9.4, dx=68.1, z=1532.0, a=38.0, up=30.5, lo=30.5, p=0.55, lash=3.0, iris=20.0),
     "tf_lily_tripo": dict(mid=6.6, dx=72.2, z=1387.0, a=39.0, up=36.5, lo=36.5, p=0.55, lash=3.0, iris=22.0),
+    # the hired hands (2026-11-30, Hyper3D models rigged on hyper3d.ai, imported at 1.75 m)
+    "granny_hyper": dict(mid=0.0, dx=50.5, z=1534.0, a=20.0, up=14.0, lo=14.0, p=0.6, lash=2.0, iris=14.0),
+    "kid_girl_hyper": dict(mid=0.0, dx=66.2, z=1440.0, a=35.0, up=29.0, lo=29.0, p=0.55, lash=3.0, iris=20.0),
+    "kid_boy_hyper": dict(mid=0.2, dx=66.5, z=1430.0, a=34.0, up=25.0, lo=25.0, p=0.55, lash=3.0, iris=20.0),
 }
 DEFAULTS = dict(tilt=0.0, k_up=0.0, k_lo=0.0, p=0.85, lash=1.0, iris=0.0, rim=2.0, R=0.0, loose=0, reach=16.0)
 SPEC = None

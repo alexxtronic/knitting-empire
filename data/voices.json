@@ -17,10 +17,12 @@
 		"kid": {"pitch": 1.60, "gap": 0.094, "max": 11, "why": "tiny and quick"},
 		"teen": {"pitch": 1.10, "gap": 0.119, "max": 8, "why": "light, a bit mumbly"},
 		"man": {"pitch": 0.92, "gap": 0.138, "max": 7, "why": "everyday grown-up"},
-		"old": {"pitch": 0.80, "gap": 0.188, "max": 6, "why": "slow, creaky"}
+		"old": {"pitch": 0.80, "gap": 0.188, "max": 6, "why": "slow, creaky"},
+		"granny": {"pitch": 1.0, "gap": 0.17, "max": 7, "why": "the hired grannies: warm, unhurried"}
 	},
 	"like": {
 		"tf_lily": "kid", "tf_pip": "kid", "tf_jake": "teen", "tf_theo": "man", "tf_marcus": "man", "tf_dev": "man", "tf_hank": "old",
-		"hm_thistle": "man", "hm_bramwell": "old", "hm_idris": "man", "hm_wyn": "teen"
+		"hm_thistle": "man", "hm_bramwell": "old", "hm_idris": "man", "hm_wyn": "teen",
+		"kid_girl": "kid", "kid_boy": "kid"
 	}
 }

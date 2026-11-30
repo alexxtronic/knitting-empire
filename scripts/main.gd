@@ -79,6 +79,7 @@ const Explore = preload("res://scripts/explore.gd")
 const Horse = preload("res://scripts/horse.gd")
 const Hamlets = preload("res://scripts/hamlets.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
+const Workers = preload("res://scripts/workers.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Weather = preload("res://scripts/weather.gd")
@@ -183,6 +184,7 @@ var weather: Weather # rain and snow spells, winter's snow on the world (weather
 var knitwear: Knitwear # her knitted hats and gloves and what they do (knitwear.gd)
 var events: TownEvents # a party in the town square every fifth day (town_events.gd)
 var designer: PatternDesigner # the pattern book: she draws her own sweater charts (pattern_designer.gd)
+var workers: Workers # the grannies and kids she hires: knitting shelters, wardrobes, the pens (workers.gd)
 var kennel: Kennel # the dogs she buys from Lars in Act 2, and the pack following the one she plays (kennel.gd)
 var house_sale: HouseSale # Marcus's task, buying his house, and her edits to it (house_sale.gd)
 var shepherd: Shepherd # Rowan watching the pen for a fee, and the flags his advice waits for (shepherd.gd)
@@ -538,6 +540,10 @@ func _ready() -> void:
 	kennel = Kennel.new()
 	kennel.main = self
 	add_child(kennel)
+	Workers.on = _autotest_dir == "" # hired grannies and kids: off in the autotest but for its own check (workers_check.gd)
+	workers = Workers.new()
+	workers.main = self
+	add_child(workers)
 	scarves = Scarves.new()
 	scarves.main = self
 	add_child(scarves)
@@ -6526,6 +6532,12 @@ func _autotest() -> void:
 	if "--only=walkmap" in OS.get_cmdline_user_args(): # a picture of the walking grid, coloured by what blocks it (walkmap_check.gd)
 		await _wait(1.5)
 		preload("res://scripts/walkmap_check.gd").new().run(self, _autotest_dir)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=workers" in OS.get_cmdline_user_args(): # hired grannies and kids: shelters, knitting, wardrobes, shearing (workers_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/workers_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return

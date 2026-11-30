@@ -126,6 +126,39 @@
       "brisk_anim_speed": 1.07,
       "run_anim_speed": 3.07,
       "label_height": 2.05
+    },
+    {
+      "id": "granny",
+      "name": "Granny",
+      "_about": "The grannies she hires to knit (scripts/workers.gd, data/workers.json): Alex's Hyper3D model (2026-11-30), imported by tools/import_hyper3d.py at 1.75 m and shown at 0.9 (data/workers.json 'scale'); these speeds and the label height are the shown ones.",
+      "model": "res://assets/granny_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/granny_hyper.glb",
+      "walk_anim_speed": 0.92,
+      "brisk_anim_speed": 0.98,
+      "run_anim_speed": 2.82,
+      "label_height": 1.66
+    },
+    {
+      "id": "kid_girl",
+      "name": "Kid",
+      "_about": "A kid she hires to mind her animals (scripts/workers.gd): Alex's Hyper3D model (2026-11-30), imported at 1.75 m and shown at 0.68.",
+      "model": "res://assets/kid_girl_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/kid_girl_hyper.glb",
+      "walk_anim_speed": 0.73,
+      "brisk_anim_speed": 0.76,
+      "run_anim_speed": 1.83,
+      "label_height": 1.27
+    },
+    {
+      "id": "kid_boy",
+      "name": "Kid",
+      "_about": "A kid she hires to mind her animals (scripts/workers.gd): Alex's Hyper3D model (2026-11-30), imported at 1.75 m and shown at 0.68.",
+      "model": "res://assets/kid_boy_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/kid_boy_hyper.glb",
+      "walk_anim_speed": 0.58,
+      "brisk_anim_speed": 0.6,
+      "run_anim_speed": 1.51,
+      "label_height": 1.27
     }
   ]
 }

@@ -1,0 +1,47 @@
+{
+  "_about": "Hired hands (Alex, 2026-11-30): grannies who knit for her for a share of what their sweaters sell for, and kids who shear and comb her penned animals for a daily wage and carry the yarn to the grannies. scripts/workers.gd. From Act 2 (data/economy.json 'acts' 'unlocks' 'workers'), one of each kind (`downtown`) wanders Maple Grove waiting to be asked; hire one and another turns up. Every name, line and number here is a DRAFT until Alex approves it.",
+  "downtown": {"granny": 1, "kid": 1},
+  "hours": [7.0, 20.0],
+  "granny": {
+    "_about": "look: the character in data/characters.json. share: her fee, a share of each of her sweaters' sale, rolled per granny between the two and rounded to 5%. shelter: what Nora pays to give her a place to knit (a roofed nook on her farm with a rocking chair and needles); a nook left empty by a granny she let go takes the next one for nothing. skill: the least her sweaters come out as (1..5), rolled per granny. yarn_cap: the most wool she'll hold. hours: game hours one sweater takes, by the fibre's knit floor (1..5; 'wool' for plain sheep's wool): the rarer the longer.",
+    "look": "granny",
+    "scale": 0.9,
+    "walk_speed": 0.75,
+    "share": [0.15, 0.3],
+    "shelter": 600,
+    "skill": [1, 3],
+    "yarn_cap": 12,
+    "hours": {"wool": 6, "1": 8, "2": 10, "3": 14, "4": 20, "5": 28},
+    "names": ["Mabel", "Edith", "Agnes", "Hilda", "Winnie", "Maud", "Ida", "Elsie", "Peggy", "Ruth", "Opal", "Clover"],
+    "title": "Granny"
+  },
+  "kid": {
+    "_about": "looks: the characters they take turns wearing (data/characters.json). wage: coins a day, paid the morning she hires them and every morning after; a morning she can't pay, they go home. spot: where they hang about, this far outside her biggest pen. work_secs: how long a shearing or combing takes them. carry: they take what they've shorn to the granny with the least yarn who has room, else into Nora's basket.",
+    "looks": ["kid_girl", "kid_boy"],
+    "scale": 0.68,
+    "walk_speed": 0.9,
+    "wage": 30,
+    "spot": 1.6,
+    "work_secs": 4.0,
+    "names": {"kid_girl": ["Tilly", "Rosie", "Mae", "Bea", "Nell", "Ivy"], "kid_boy": ["Sam", "Ollie", "Finn", "Alfie", "Jem", "Kit"]}
+  },
+  "wardrobe": {
+    "_about": "Each wardrobe in her house holds this many sweaters (Game.sweaters, the ones she has now). A granny's finished sweater goes in only while there's room; with none she holds it and waits. Nora's own knitting isn't stopped by it.",
+    "holds": 10
+  },
+  "lines": {
+    "granny_hello": ["Oh, hello dear. My hands still want work, you know.", "Sixty years of knitting and nobody to knit for. Isn't that a shame?", "Are you the girl with the sheep? I've heard about you."],
+    "granny_fee": "I'll knit for you, dear. Give me a roof, a rocking chair and a pair of needles, keep me in yarn, and I'll take {share}% of whatever my sweaters sell for. Fair?",
+    "granny_hired": "Lovely. Bring me wool when you can, and don't you worry about the rest.",
+    "granny_working": ["Mind the yarn, dear.", "Knit one, purl one... where was I?", "This one's coming along nicely."],
+    "granny_idle": ["I'm out of yarn, dear. Three wool and I'll get going.", "My needles are getting lonely."],
+    "granny_full": "It's done, but your wardrobes are full. Find me some room and it's yours.",
+    "granny_bye": "Well, it was nice while it lasted. Look after yourself.",
+    "kid_hello": ["Hi! I'm really good with animals. Really really good.", "I'm saving up for a bike. Got any jobs?", "My mum says I need a summer job."],
+    "kid_fee": "I'll look after your animals! I shear them when they're ready and take the wool to your grannies. {wage} coins a day. Deal?",
+    "kid_hired": "Yes! See you at the pens!",
+    "kid_working": ["Shhh, she's nearly ready.", "This one likes me best.", "I counted them twice. They're all here."],
+    "kid_quit": "{name} wasn't paid this morning and went home.",
+    "kid_bye": "Okay. Bye animals!"
+  }
+}

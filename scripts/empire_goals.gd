@@ -40,6 +40,8 @@ const STATS := ["caught", "combed", "fibre_knits", "face_sales"]
 ## Off in the autotest but for its own check (like Wolves.on): no goals paid, no list, no morning card,
 ## so the other checks' coins and pictures are as they were. The ledger and the guide still count.
 static var on := true
+## Told of every payment for sweaters, after the ledger (workers.gd takes her grannies' share of theirs).
+static var after_took: Callable
 
 var main: Node # main.gd
 ## The goals of the act she's in (data/goals.json, each goal's "act", 1 when it has none; scripts/acts.gd).
@@ -144,6 +146,8 @@ static func took(channel: String, coins: int) -> void:
 	d["best"] = maxi(int(d.get("best", 0)), sum(d["today"]))
 	if channel == "face" or channel == "stall": # over the stall's counter is face to face too (market_stall.gd)
 		note("face_sales")
+	if after_took.is_valid():
+		after_took.call(channel, coins)
 
 
 static func sum(m: Dictionary) -> int:
