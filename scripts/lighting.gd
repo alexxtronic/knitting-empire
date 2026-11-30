@@ -30,7 +30,8 @@ const BAKED := [
 	"shop_counter", "sofa", "spinning_wheel", "sweater_rack", "trash_can", "wardrobe", "yarn_shelf",
 	"sunflowers", "rose_bush", "mallow", "hollyhocks", "hydrangea", "computer", "arborvitae", "red_shrub",
 	"clawfoot_bath", "coat_rack", "dining_chair", "double_bed", "dresser", "kitchen_dresser", "nightstand", "single_bed",
-	"mushroom_lamp", "paper_lantern_lamp", "tripod_lamp", "arc_lamp", "pleated_lamp", "tulip_lamp", "chaise_longue", "papasan_chair", "wingback_chair", "egg_chair", "scallop_chair", "floor_lounger", "knit_pouf", "cushion_pile", "bunny_stool", "rug_scallop", "rug_checker", "rug_arch", "floor_vase", "cactus_trio", "fiddle_fig", "plant_stand", "arch_mirror", "basket_trio", "candle_stand", "mushroom_table", "pedestal_table"
+	"mushroom_lamp", "paper_lantern_lamp", "tripod_lamp", "arc_lamp", "pleated_lamp", "tulip_lamp", "chaise_longue", "papasan_chair", "wingback_chair", "egg_chair", "scallop_chair", "floor_lounger", "knit_pouf", "cushion_pile", "bunny_stool", "rug_scallop", "rug_checker", "rug_arch", "floor_vase", "cactus_trio", "fiddle_fig", "plant_stand", "arch_mirror", "basket_trio", "candle_stand", "mushroom_table", "pedestal_table",
+	"rug_scallop_blue", "rug_checker_fringe", "rug_rainbow", "pampas_urn", "cactus_pots", "fig_planter", "plant_ladder", "mirror_easel", "basket_throw", "candelabra_iron", "toadstool_table", "tulip_table_oak"
 ]
 
 ## The autotest's picture of the light (48_light_*.png): the north edge of the woods behind the farm.

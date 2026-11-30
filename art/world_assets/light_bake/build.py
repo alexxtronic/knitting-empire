@@ -144,6 +144,19 @@ PROPS = {
     "candle_stand": (0.6, True),
     "mushroom_table": (0.6, True),
     "pedestal_table": (0.6, True),
+    # the Tripo house pieces (art/world_assets/tripo_decor); the three wall pieces aren't baked
+    "rug_scallop_blue": (0.3, True),
+    "rug_checker_fringe": (0.3, True),
+    "rug_rainbow": (0.3, True),
+    "pampas_urn": (0.6, True),
+    "cactus_pots": (0.6, True),
+    "fig_planter": (0.6, True),
+    "plant_ladder": (0.6, True),
+    "mirror_easel": (0.6, True),
+    "basket_throw": (0.6, True),
+    "candelabra_iron": (0.6, True),
+    "toadstool_table": (0.6, True),
+    "tulip_table_oak": (0.6, True),
 }
 
 OPAQUE_NODE = "light_bake_opaque"

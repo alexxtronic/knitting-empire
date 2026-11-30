@@ -6330,6 +6330,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=decor" in OS.get_cmdline_user_args(): # the fifteen Tripo house pieces (decor_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/decor_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=cafe" in OS.get_cmdline_user_args(): # just the Coffee Shop, its candles and the books (about a minute)
 		await _wait(1.5)
 		await _cafe_checks()
