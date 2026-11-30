@@ -140,9 +140,13 @@ func run(main: Node) -> void:
 		fingers = sk.get_bone_pose_rotation(sk.find_bone("RightHandMiddle1")).angle_to(sk.get_bone_rest(sk.find_bone("RightHandMiddle1")).basis.get_rotation_quaternion())
 	m._check("her needles are in her hands as Nora's are: her model's own KnitProps showing, her fingers curled round them (%.2f rad), no loose prop (%s)" % [fingers, str(g.get_node_or_null("Needles"))],
 		props != null and props.visible and fingers > 0.6 and g.get_node_or_null("Needles") == null)
+	var sit_mi: Array = g.body._sit_meshes
+	m._check("seated, her skirt takes its seated shape, laid over her lap and hanging from her knees (the 'sit' key on)",
+		not sit_mi.is_empty() and (sit_mi[0] as MeshInstance3D).get_blend_shape_value((sit_mi[0] as MeshInstance3D).find_blend_shape_by_name("sit")) > 0.99)
 	m.player.position = m._stand_point(ch) * Vector3(1, 0, 1) + ch.front() * 0.5 # in the room with her, so the roof lifts
 	await _look(ch.global_position + Vector3(0, 0.8, 0), 6.0, 38.0, 2.5)
 	await m._shot("91_workers_indoors.png")
+	m.player.position = ch.global_position + ch.front().cross(Vector3.UP) * 1.4 + ch.front() * 0.6 # beside her, out of the close-ups
 	var yaw0: float = m.cam_yaw_goal
 	m._check("seated, she faces the way her chair does after being talked to (%.2f, %.2f)" % [g.rotation.y, wk._seat_yaw(ch)], absf(angle_difference(g.rotation.y, wk._seat_yaw(ch))) < 0.05)
 	m.cam_yaw_goal = wk._seat_yaw(ch) # from in front of her chair

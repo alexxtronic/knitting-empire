@@ -15,3 +15,11 @@ with the butt past the little finger and the tips crossing between the hands: ho
 long and straight on her big cartoon hands; curl raised from 22/30/18 to 28/38/24 degrees. The yarn ball
 first sat against her belly; moved onto her right thigh. Not fixed here: under her skirt the seated legs
 poke through the hem from in front and below (the model's sit pose, not the hands).
+
+## Seated skirt (2026-11-30, later)
+
+`tools/sit_skirt.py`: a `sit` shape key. Before, her knees and shins came through the front of the bell and
+the faces under the hem stretched into streaks. Now the skirt lies over her thighs (apron on her lap) and
+hangs from her knees, boots below. Realism pass: first try had a flat drum-top lap with a hard rim; the lap
+was rounded across the thighs and the bell below the knees narrowed (bell 0.5 to 0.3). Left: a small fold of
+the underside shows between her boots from straight in front at floor level.
