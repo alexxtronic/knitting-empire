@@ -7,8 +7,8 @@ extends Control
 ##
 ## Left click (or drag) draws in the chosen colour, right click rubs back to the main colour. Mirror
 ## draws both halves at once. A pattern has a main colour and four contrast colours, each any yarn
-## on the shelf; the ribs take one of the five. "Knit this next" makes it the pattern of the next
-## sweater she knits in the rocking chair (main.gd, Game.knit_sweater). Once knitted, a pattern
+## on the shelf; the ribs take one of the five. "Knit in this pattern" makes it the pattern of every
+## sweater she knits from then on in the rocking chair (main.gd, Game.knit_sweater). Once knitted, a pattern
 ## can't be changed: Copy makes a new one from it.
 ##
 ## Opened from the rocking chair or armchair ("Design a pattern…") and Menu > Pattern book. While
@@ -192,9 +192,10 @@ func setup(h: Node, m: Node) -> void:
 	_name.placeholder_text = "My pattern"
 	_name.text_changed.connect(func(t): pat["name"] = t; _touch(false))
 	foot.add_child(_name)
-	_save = _small(hud._button("Keep it", save))
+	_save = _small(hud._button("Keep it", func(): hud.click("ui_open"); save()))
 	foot.add_child(_save)
-	_knit = _small(hud._button("Knit this next", knit_this))
+	_knit = _small(hud._button("Knit in this pattern", knit_this))
+	_knit.tooltip_text = "Every sweater you knit from now on is in this pattern, until you choose another or \"Knit the town's designs\"."
 	foot.add_child(_knit)
 	_copy = _small(hud._button("Copy", copy))
 	foot.add_child(_copy)
@@ -251,6 +252,7 @@ func open() -> void:
 func close() -> void:
 	if not visible:
 		return
+	_keep_changes()
 	visible = false
 	_name.release_focus()
 	Game.time_running = _clock_was
@@ -267,7 +269,15 @@ func handle_key(kc: Key) -> void:
 
 # --- the pattern on the page ---------------------------------------------------------------------
 
+## What she has drawn is never lost: leaving the page (another pattern, a new one, Close, Esc) keeps
+## it if it has changed. An untouched blank page isn't kept.
+func _keep_changes() -> void:
+	if dirty and not locked():
+		save()
+
+
 func new_pattern() -> void:
+	_keep_changes()
 	id = ""
 	pat = Patterns.blank()
 	dirty = false
@@ -275,6 +285,8 @@ func new_pattern() -> void:
 
 
 func show_pattern(pid: String) -> void:
+	if pid != id:
+		_keep_changes()
 	var p := Patterns.pattern(pid)
 	if p.is_empty():
 		new_pattern()
@@ -370,7 +382,6 @@ func save() -> String:
 	id = kept
 	pat = Patterns.pattern(id).duplicate(true)
 	dirty = false
-	hud.click("ui_open")
 	_refresh()
 	return id
 
@@ -379,13 +390,13 @@ func save() -> String:
 func choose(pid: String) -> void:
 	Patterns.choose(pid)
 	if pid == "":
-		hud.show_toast("Your next sweater will be one of the town's designs.")
+		hud.show_toast("Your sweaters will be the town's designs again.")
 	else:
-		hud.show_toast("Your next sweater will be knitted in \"%s\"." % str(Patterns.pattern(pid).get("name", "")))
+		hud.show_toast("From now on your sweaters are knitted in \"%s\", until you choose another or the town's designs." % str(Patterns.pattern(pid).get("name", "")))
 	_refresh()
 
 
-## "Knit this next": keeps the page first if it has changed.
+## "Knit in this pattern": keeps the page first if it has changed.
 func knit_this() -> void:
 	var pid := id
 	if dirty or pid == "":
@@ -406,6 +417,7 @@ func copy() -> void:
 
 func delete() -> void:
 	if id == "":
+		dirty = false # thrown away, not kept
 		new_pattern()
 		return
 	if not Patterns.remove(id):
@@ -447,7 +459,7 @@ func _refresh() -> void:
 	_notes.text = Patterns.notes_text(pat)
 	_refresh_colours()
 	var knitting := id != "" and Patterns.chosen() == id
-	_knit.text = "Knitting this next" if knitting else "Knit this next"
+	_knit.text = "Knitting in this pattern" if knitting else "Knit in this pattern"
 	_knit.disabled = knitting
 	_save.disabled = locked()
 	_delete.disabled = locked()

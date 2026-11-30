@@ -102,9 +102,29 @@ func run(m: Node) -> void:
 		await m._wait(0.2)
 		m._check("knitwear: the wardrobe offers to take each off (%s); off, the hat's power goes (x%.2f) and it's off her head (%s); it offers it again (%s) and puts the best back (%d stars, x%.2f)" % [str(rows.filter(func(i): return "knit" in str(i))), off_mult, gone, rows2.has("wear_knit:hat"), int(kw.worn("hat").get("q", 0)), Game.energy_cost_mult],
 			rows.has("off_knit:hat") and rows.has("off_knit:gloves") and absf(off_mult - 1.0) < 0.001 and gone and rows2.has("wear_knit:hat") and int(kw.worn("hat").get("q", 0)) == 3 and Game.energy_cost_mult < 1.0)
-	var saved: Dictionary = Game.to_dict()
-	var fl: Variant = saved.get("flags", {})
-	m._check("knitwear: what she has and what she wears are in the save", fl is Dictionary and (fl as Dictionary).has("knitwear") and (fl as Dictionary).has("knit_worn"))
+	# a real save and load
+	var saved_txt := JSON.stringify(Game.to_dict())
+	Game.flags.erase("knitwear")
+	Game.flags.erase("knit_worn")
+	kw.update()
+	await m._wait(0.3)
+	var bare: bool = absf(Game.energy_cost_mult - 1.0) < 0.001 and absf(Game.work_time_mult - 1.0) < 0.001
+	Game.from_dict(JSON.parse_string(saved_txt) as Dictionary)
+	kw.update()
+	await m._wait(0.3)
+	var hat_back = m.player.body.skeleton.get_node_or_null("KnitHat")
+	m._check("knitwear: after a save and a load she still has them on (hat %d stars, gloves %d, powers x%.2f and x%.2f; bare in between %s) and they're on her again (hat %s)" % [int(kw.worn("hat").get("q", 0)), int(kw.worn("gloves").get("q", 0)), Game.energy_cost_mult, Game.work_time_mult, bare, hat_back != null],
+		bare and int(kw.worn("hat").get("q", 0)) == 3 and int(kw.worn("gloves").get("q", 0)) == 4 and Game.energy_cost_mult < 1.0 and Game.work_time_mult < 1.0 and hat_back != null and kw.owned("hat").size() == 2)
+	# she knits bare-handed
+	m.player.start_activity("Knitting", 5.0, func(): pass)
+	kw.update()
+	var hidden := true
+	for b in ["LeftHand", "RightHand"]:
+		var g = m.player.body.skeleton.get_node_or_null("KnitGlove" + b)
+		hidden = hidden and g != null and not g.visible
+	m.player.cancel_activity()
+	kw.update()
+	m._check("knitwear: her mittens are off while she knits (%s)" % hidden, hidden)
 	# as it was
 	Game.flags = keep["flags"]
 	Game.inv = keep["inv"]

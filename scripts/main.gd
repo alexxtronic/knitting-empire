@@ -9765,25 +9765,28 @@ func _empire_checks() -> void:
 	cam_dist = 20.0
 	cam_target = player.position
 	_set_cam_lock(true)
-	# the brightness below is the whole picture's, HUD and all, and its limits were set with all six
-	# need bars showing: open the strip out for the two pictures so the numbers stay comparable
-	var needs_were: bool = hud.needs_all
-	hud.set_option("all_needs", true)
 	await _wait(0.8)
 	var dark_sun := sun.light_energy
 	var dark_fill := env.ambient_light_energy
 	await _shot("60_night_new_moon.png")
+	# the world's own brightness, the HUD hidden (its panels and bars used to be in the measure, so a
+	# change to the HUD moved the number: 2026-11-30, the smaller needs strip)
+	hud.root.visible = false
+	await _wait(0.15)
 	var lum_farm := _screen_brightness()
+	hud.root.visible = true
 	player.position = Vector3(-52.0, 0, -8.0) # in the swamp's trees
 	if dog:
 		dog.position = player.position + Vector3(1.2, 0, 0.8)
 	cam_target = player.position
 	await _wait(0.8)
 	await _shot("60_night_woods.png")
+	hud.root.visible = false
+	await _wait(0.15)
 	var lum_woods := _screen_brightness()
-	hud.set_option("all_needs", needs_were)
+	hud.root.visible = true
 	_check("the darkest night (no moon, 1 a.m.) still has light to see by: moonlight %.2f, fill %.2f, the picture's brightness %.2f on the farm and %.2f in the swamp" % [dark_sun, dark_fill, lum_farm, lum_woods],
-		dark_sun > 0.5 and dark_fill > 1.0 and lum_farm > 0.2 and lum_woods > 0.13)
+		dark_sun > 0.5 and dark_fill > 1.0 and lum_farm > 0.2 and lum_woods > 0.11) # measured without the HUD: 0.26 and 0.12 on 2026-11-30
 	# the lantern
 	var steve := _villager("steve")
 	Game.coins = 5000

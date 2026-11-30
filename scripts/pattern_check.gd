@@ -4,7 +4,7 @@ extends RefCounted
 ## stitches land where they should on the colour map, a repeat centred on the front; the knitter's
 ## notes flag three colours in a row and a long float and pass a clean two-colour chart; the chair
 ## offers "Design a pattern…" once she has knitted; the page opens with the clock stopped, draws
-## (mirrored too), keeps the pattern, and "Knit this next" names it on the chair's knit row; the
+## (mirrored too), keeps the pattern, and "Knit in this pattern" names it on the chair's knit row; the
 ## next sweater is in it, hangs in her wardrobe, isn't in the Lookbook's count, and locks the
 ## pattern; she wears it (the fitted sweater with the pattern's own colour map); a villager who buys
 ## it wears it; the book and the choice come back from a save. Saves 86_pattern_designer.png,
@@ -127,6 +127,26 @@ func run(m: Node) -> void:
 	await m._key_tap(KEY_ESCAPE)
 	await m._wait(0.3)
 	m._check("pattern: Esc shuts the book and the clock runs again", not page.visible and Game.time_running)
+	# from the Menu, and what she draws is kept without pressing anything
+	m.hud.patterns_pressed.emit()
+	await m._wait(0.3)
+	var by_menu: bool = page.visible and not Game.time_running
+	page.new_pattern()
+	page.set_slot(3)
+	page.draw_at(1, 1, 3)
+	var n_before := Patterns.ids().size()
+	await m._key_tap(KEY_ESCAPE)
+	await m._wait(0.3)
+	var kept_ids := Patterns.ids()
+	var auto: Dictionary = Patterns.pattern(str(kept_ids[-1])) if not kept_ids.is_empty() else {}
+	m._check("pattern: Menu > Pattern book opens it too (%s); a page she drew on and left is kept (%d to %d patterns, stitch %d), the clock runs again and the chosen pattern is still %s" % [by_menu, n_before, kept_ids.size(), Patterns.cell(auto, 1, 1), Patterns.chosen()],
+		by_menu and kept_ids.size() == n_before + 1 and Patterns.cell(auto, 1, 1) == 3 and Game.time_running and not page.visible and Patterns.chosen() == pid)
+	m.hud.patterns_pressed.emit()
+	await m._wait(0.2)
+	page.new_pattern()
+	var blanks := Patterns.ids().size()
+	page.close()
+	m._check("pattern: an untouched blank page isn't kept (%d patterns still)" % Patterns.ids().size(), Patterns.ids().size() == blanks)
 	# --- knitted, hung, worn
 	m._hang_sweaters({})
 	Game.wear("")
@@ -144,6 +164,22 @@ func run(m: Node) -> void:
 	if sw and sw.material_override is ShaderMaterial:
 		tex_ok = (sw.material_override as ShaderMaterial).get_shader_parameter("design") == Patterns.texture(pid)
 	m._check("pattern: she wears it, the fitted sweater in the pattern's own colour map (%s on her)" % Sweaters.worn(m.player.body), worn and Sweaters.worn(m.player.body) == pid and tex_ok)
+	# a real save and load, with the pattern on her back
+	var saved_txt := JSON.stringify(Game.to_dict())
+	Game.flags.erase("patterns")
+	Game.flags.erase("knit_design")
+	Game.worn_design = ""
+	Patterns.forget()
+	Sweaters.forget_custom()
+	await m._wait(0.3)
+	var off_between: bool = Sweaters.worn(m.player.body) == ""
+	Game.from_dict(JSON.parse_string(saved_txt) as Dictionary)
+	await m._wait(0.4)
+	var sw2 := m.player.body.skeleton.get_node_or_null(Sweaters.NODE) as MeshInstance3D
+	var tex2: Variant = (sw2.material_override as ShaderMaterial).get_shader_parameter("design") if sw2 and sw2.material_override is ShaderMaterial else null
+	m._check("pattern: after a save and a load she still wears it (%s, off in between %s), in a colour map painted again from the saved chart, and it's still the pattern she knits in (%s) and still set" % [Sweaters.worn(m.player.body), off_between, Patterns.chosen()],
+		off_between and Game.worn_design == pid and Sweaters.worn(m.player.body) == pid and tex2 is ImageTexture and tex2 == Patterns.texture(pid) and Patterns.chosen() == pid and not Patterns.editable(pid)
+		and str(Patterns.pattern(pid).get("name", "")) == "Check diamond")
 	m.player.position = Vector3(8.0, 0, 12.0) # out in the yard, in the light
 	await m._wait(0.6)
 	var c1 := _front_cam(m, m.player, 3.4, 1.05)

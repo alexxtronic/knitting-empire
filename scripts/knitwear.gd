@@ -234,6 +234,11 @@ func update() -> void:
 			if look != "":
 				_build(k, w)
 			_look[k] = look
+	# she knits bare-handed: the mittens are off her hands while the needles are in them
+	var knitting: bool = (main.knit != null and main.knit.active) or (main.player.busy and main.player.activity_text() == "Knitting")
+	for n in _nodes.get("gloves", []):
+		if is_instance_valid(n):
+			(n as Node3D).visible = not knitting
 	# from her own eyes the hat is only its shadow
 	var fp: bool = main.fps != null and main.fps.active
 	for n in _nodes.get("hat", []):

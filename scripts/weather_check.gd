@@ -134,6 +134,36 @@ func run(m: Node) -> void:
 	m.cam_dist = 16.0
 	await m._wait(1.5)
 	await m._shot("87_winter_farm.png")
+	# the snow's own housekeeping: the full gather (now and then) and the look at who's near (every 2.5 s)
+	w._gather_t = 0.0
+	var t0 := Time.get_ticks_usec()
+	w.tag()
+	var gather_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	t0 = Time.get_ticks_usec()
+	w.tag()
+	var look_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	print("WEATHER housekeeping at the farm: gathering %d candidates %.1f ms, a look at who's near %.2f ms" % [w._candidates.size(), gather_ms, look_ms])
+	# a snowed thing carried indoors loses its snow at the next gather
+	var carried: Node3D = null
+	for f in m.furniture:
+		if is_instance_valid(f) and f.find_children("*", "GeometryInstance3D", true, false).any(func(g): return g.has_meta("snowed")):
+			carried = f
+			break
+	if carried != null:
+		var was_at: Vector3 = carried.position
+		carried.position = Vector3(4.0, 0, 3.0) # inside her house
+		w._gather_t = 0.0
+		w.tag()
+		var still := 0
+		for g in carried.find_children("*", "GeometryInstance3D", true, false):
+			if g.has_meta("snowed") or (g as GeometryInstance3D).material_overlay != null:
+				still += 1
+		m._check("winter: a snowy piece carried indoors (%s) loses its snow (%d meshes still white)" % [str(carried.item_id), still], still == 0)
+		carried.position = was_at
+		w._gather_t = 0.0
+		w.tag()
+	else:
+		print("WEATHER no snowed outdoor furniture to carry in")
 	# what the snow costs: the same view with it and without, back to back, twice
 	var times := []
 	for i in 2:
@@ -170,6 +200,10 @@ func run(m: Node) -> void:
 	w.tag()
 	await m._wait(0.5)
 	await m._shot("87_winter_town.png")
+	w._gather_t = 0.0
+	t0 = Time.get_ticks_usec()
+	w.tag()
+	print("WEATHER housekeeping in town: gathering %d candidates %.1f ms" % [w._candidates.size(), float(Time.get_ticks_usec() - t0) / 1000.0])
 	# a wet hour snows
 	var wd := 1
 	while Weather.spells(wd, "Winter").is_empty():

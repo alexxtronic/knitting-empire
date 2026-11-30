@@ -257,6 +257,7 @@ func tag() -> void:
 	if _gather_t <= 0.0 or _candidates.is_empty():
 		_gather_t = 6.0 # every sixth look (about fifteen seconds)
 		_candidates.clear()
+		var seen := {}
 		for root in _roots():
 			if not is_instance_valid(root):
 				continue
@@ -265,6 +266,14 @@ func tag() -> void:
 			for n in nodes:
 				if _plain(n):
 					_candidates.append(weakref(n))
+					seen[n.get_instance_id()] = true
+		# what was snowed on and is out of doors no longer (carried inside, a room built round it)
+		for w in _tagged:
+			var was = (w as WeakRef).get_ref()
+			if was != null and is_instance_valid(was) and not seen.has(was.get_instance_id()):
+				if (was as GeometryInstance3D).material_overlay == _mat:
+					(was as GeometryInstance3D).material_overlay = null
+				was.remove_meta("snowed")
 	var at: Vector3 = main.cam_target
 	var still := []
 	for w in _candidates:
@@ -281,6 +290,8 @@ func tag() -> void:
 			if d > FAR and g.material_overlay == _mat:
 				g.material_overlay = null
 				n.remove_meta("snowed")
+			elif d <= FAR and g.material_overlay == null:
+				g.material_overlay = _mat # something else borrowed the overlay and gave it back (the world editor's ghost)
 		elif d < NEAR and g.material_overlay == null:
 			g.material_overlay = _mat
 			n.set_meta("snowed", true)
