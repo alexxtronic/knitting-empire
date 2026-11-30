@@ -15,8 +15,8 @@
   },
   "items": [
     {
-      "name": "Rocking Chair",
-      "price": 180,
+      "name": "Knitting Chair",
+      "price": 210,
       "size": [1.0, 1.0],
       "where": "in",
       "height": 1.2,
@@ -25,7 +25,7 @@
       "shop": "indoors",
       "model": "res://assets/props/rocking_chair.glb",
       "cat": "Living",
-      "wood": 45
+      "wood": 52
     },
     {
       "name": "Plaid Armchair",

@@ -758,7 +758,7 @@ func _buyer_or_rosa() -> Variant:
 
 
 func _chair() -> Node3D:
-	return _furn(["rocking_chair", "armchair"])
+	return _furn(["rocking_chair"])
 
 
 func _bed() -> Node3D:

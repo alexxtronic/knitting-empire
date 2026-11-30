@@ -11,7 +11,7 @@ extends Control
 ## sweater she knits from then on in the rocking chair (main.gd, Game.knit_sweater). Once knitted, a pattern
 ## can't be changed: Copy makes a new one from it.
 ##
-## Opened from the rocking chair or armchair ("Design a pattern…") and Menu > Pattern book. While
+## Opened from the rocking chair ("Design a pattern…") and Menu > Pattern book. While
 ## it's open the clock stands still and main.gd gives it the keys (Esc closes; the name field types).
 ## Every line here is a DRAFT until Alex approves it.
 

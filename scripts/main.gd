@@ -2833,7 +2833,9 @@ func _actions_for(t) -> Array:
 		return t.ke_actions()
 	if t is Furniture:
 		match t.item_id:
-			"rocking_chair", "armchair":
+			"armchair": # knitting is for the knitting chair alone (Alex, 2026-11-30)
+				return [_act("rest", "Rest  (+energy)"), _act("read_book", "Read a book…")]
+			"rocking_chair":
 				var knitter = workers.sitter(t) if workers else null # a hired granny's chair: her menu (workers.gd)
 				if knitter != null:
 					return workers.actions(knitter)

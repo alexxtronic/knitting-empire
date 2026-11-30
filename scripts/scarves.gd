@@ -2,7 +2,7 @@ extends Node
 ## Knitted scarves for the dog (docs/DIRECTION.md, 2026-11-16: "Knitting rare scarves for the dog so
 ## he can run faster and stay more warm in cold areas and catch rarer animals").
 ##
-## Once Act 1 is done the rocking chair (and armchair) has "Knit a scarf for the dog" rows: plain
+## Once Act 1 is done the rocking chair (the shop's Knitting Chair) has "Knit a scarf for the dog" rows: plain
 ## wool, or a little wool and a wild fibre. The knitting game decides its quality like a sweater's,
 ## lifted to her needles' floor and the fibre's own (main._finish_knit hands it to knitted()). A
 ## scarf isn't a sweater: it never goes in her bag, to a request or to Rosa.

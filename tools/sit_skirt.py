@@ -29,11 +29,14 @@ REVIEW = "--review" in argv
 # lap: how far the skirt's top lies above the thighs' line, at the middle and out at the bell's front.
 # under: the most it hangs under the thighs and behind the shins. bell: how much of the bell's front
 # is kept below the knees. wide: how much of its width is kept over the thighs and below the knees.
-# boot: a point within the first distance of a shin or foot bone below `hem` is boot and stays; the
+# boot: a point (boot, or bare shin under a shorter dress) within the first distance of a shin or foot bone below `hem` is boot and stays; the
 # key fades in to the second.
 SETUP = {
     "granny_hyper": dict(top=(0.90, 0.76), lap=(0.07, 0.09), under=0.06, bell=0.3, wide=(0.85, 0.72),
                          boot=(0.10, 0.15), hem=0.27, pose="SitIdle"),
+    # a knee-length dress: her hands hang beside its top at rest, and her shins show below it
+    "kid_girl_hyper": dict(top=(0.80, 0.70), lap=(0.06, 0.08), under=0.05, bell=0.3, wide=(0.85, 0.75),
+                           boot=(0.085, 0.13), hem=0.39, pose="SitIdle"),
 }
 
 
@@ -104,6 +107,8 @@ def main():
         if p.z < S["hem"]:
             d = min(seg_dist(p, a, b) for a, b in boots)
             g *= smooth(S["boot"][0], S["boot"][1], d)
+        if g > 0.0 and sum(vg.weight for vg in v.groups if "Arm" in names[vg.group] or "Hand" in names[vg.group]) > 0.2:
+            g = 0.0  # an arm or hand hanging beside the skirt at rest
         if g <= 0.0:
             continue
         M = Matrix(((0, 0, 0, 0),) * 4)

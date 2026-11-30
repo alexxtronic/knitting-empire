@@ -17,6 +17,7 @@ extends RefCounted
 
 const Workers = preload("res://scripts/workers.gd")
 
+const Catalog = preload("res://scripts/catalog.gd")
 var m: Node
 var _added: Array = [] # chairs the check put in her house
 var _parked := {} # her own extra chairs, set outside meanwhile -> where they stood
@@ -86,12 +87,12 @@ func run(main: Node) -> void:
 	wk.sync()
 	m._check("asked, she names her share (%d%%); with only Nora's own chair indoors the hire row is greyed and says she needs one (%s)" % [int(share * 100), hire_row["label"]],
 		share >= 0.15 and share <= 0.3 and not bool(hire_row["enabled"]) and str(hire_row["label"]).contains("chair") and not wk.hire_granny("wk_granny_0"))
-	var ch: Node3D = m._spawn_furniture("armchair", _indoor_spot([chairs0[0].global_position]), 0)
+	var ch: Node3D = m._spawn_furniture("rocking_chair", _indoor_spot([chairs0[0].global_position]), 0)
 	_added.append(ch)
 	m._rebuild_grid()
 	hire_row = wk.actions(g).filter(func(r): return r["id"] == "hire")[0]
 	Game.coins = 2000
-	m._check("an armchair put in her house: the row offers her at her share, for nothing down (%s)" % hire_row["label"],
+	m._check("a second knitting chair put in her house: the row offers her at her share, for nothing down (%s)" % hire_row["label"],
 		bool(hire_row["enabled"]) and str(hire_row["label"]).contains("%d%%" % int(roundf(share * 100))))
 	wk.action(g, "hire")
 	wk.sync()
@@ -101,6 +102,11 @@ func run(main: Node) -> void:
 	var nora_rows: Array = m._actions_for(chairs0[0]).map(func(r): return r["id"])
 	var her_rows: Array = m._actions_for(ch).map(func(r): return r["id"])
 	m._check("Nora's chair still knits for Nora; a click on the granny's opens the granny's menu (%s)" % str(her_rows), nora_rows.has("knit") and her_rows.has("give_wool") and not her_rows.has("knit"))
+	var arm: Node3D = m._spawn_furniture("armchair", _indoor_spot([chairs0[0].global_position, ch.global_position]), 0)
+	_added.append(arm)
+	var arm_rows: Array = m._actions_for(arm).map(func(r): return r["id"])
+	m._check("knitting is for knitting chairs: an armchair has no knit rows and seats no granny (%s; %d seats)" % [str(arm_rows), wk.seats().size()], not arm_rows.has("knit") and arm_rows.has("rest") and not wk.seats().has(arm))
+	m._check("the shop sells it as the Knitting Chair, for a little more than it was (%s, %dc)" % [str(Catalog.ITEMS["rocking_chair"]["name"]), int(Catalog.ITEMS["rocking_chair"]["price"])], str(Catalog.ITEMS["rocking_chair"]["name"]) == "Knitting Chair" and int(Catalog.ITEMS["rocking_chair"]["price"]) > 180)
 	m._check("her chair stands indoors (%s)" % str(ch.global_position), wk.indoors(ch.global_position))
 	m._check("the next granny turns up downtown (%s)" % str(wk.people.keys()), wk.people.has("wk_granny_1") and not wk.people["wk_granny_1"].hired)
 	# she walks over; put her in front of it for the check

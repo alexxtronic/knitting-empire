@@ -9,7 +9,7 @@ extends Node
 ##
 ## A granny: asked, she names her share of what her sweaters sell for (rolled per granny). She knits
 ## indoors (Alex, 2026-11-30: "when i said the gran's need shelter i meant space within a house of some
-## kind"): she needs a chair of her own, a rocking chair or armchair, standing inside a house of
+## kind"): she needs a knitting chair (a rocking chair) of her own, standing inside a house of
 ## Nora's (her farm house or a room she built), with one always left over for Nora. Hired, she walks
 ## over and sits down; a click on her chair opens her menu. With no chair (it was sold or carried
 ## outside) she waits by the front door and her sweater waits with her. Nora gives
@@ -49,7 +49,7 @@ const Worker = preload("res://scripts/worker.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const TICK := 0.5
 const CULL := 60.0
-const SEAT_IDS := ["rocking_chair", "armchair"] # what a granny will knit in
+const SEAT_IDS := ["rocking_chair"] # what a granny will knit in: a knitting chair, as Nora does (Alex, 2026-11-30)
 const METER_W := 0.5 # the hunger meter's width, m
 
 static var on := true
@@ -192,7 +192,7 @@ func indoors(p: Vector3) -> bool:
 	return main.interior_rect().has_point(q) or main.builder.indoors(q)
 
 
-## Every chair a granny could knit in: Nora's rocking chairs and armchairs that stand inside a house of hers.
+## Every chair a granny could knit in: Nora's knitting chairs (rocking chairs) that stand inside a house of hers.
 func seats() -> Array:
 	return main.furniture.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion() and str(f.item_id) in SEAT_IDS and indoors(f.global_position))
 
@@ -477,7 +477,7 @@ func actions(w) -> Array:
 				if can_seat():
 					rows.append(_row("hire", "Hire %s  (%d%% of her sweaters' sales)" % [w.title, pct]))
 				else:
-					rows.append(_row("hire", "Hire %s  (she needs a chair of her own in your house: put in another rocking chair or armchair)" % w.title, false))
+					rows.append(_row("hire", "Hire %s  (she needs a knitting chair of her own in your house)" % w.title, false))
 		else:
 			if not asked:
 				rows.append(_row("ask", "Ask %s to mind your animals" % w.title))
@@ -595,7 +595,7 @@ func hire_granny(id: String) -> bool:
 	if w:
 		w.hired = true
 	_place_grannies()
-	main.hud.show_toast("Granny %s will knit for you, in a chair of her own in your house. She needs a pair of needles and wool." % name_of(id))
+	main.hud.show_toast("Granny %s will knit for you, in a knitting chair of her own in your house. She needs a pair of needles and wool." % name_of(id))
 	return true
 
 
@@ -848,7 +848,7 @@ func wants() -> Array:
 		if w == null or not is_instance_valid(w):
 			continue
 		if kind_of(str(rec["id"])) == "granny" and chair_of(str(rec["id"])) == null:
-			out.append({"id": "chair:" + str(rec["id"]), "text": "%s has no chair: she needs a rocking chair or armchair of her own indoors" % w.display_name(), "target": w})
+			out.append({"id": "chair:" + str(rec["id"]), "text": "%s has no chair: she needs a knitting chair of her own indoors" % w.display_name(), "target": w})
 		elif hungry(rec):
 			out.append({"id": "feed:" + str(rec["id"]), "text": "%s is hungry: bring a pastry, a pumpkin or a turnip" % w.display_name(), "target": w})
 		elif kind_of(str(rec["id"])) == "granny" and not has_needles(rec):

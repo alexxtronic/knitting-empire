@@ -2,7 +2,7 @@ extends Node
 ## Knitted hats and gloves for Nora (Alex, 2026-11-30: "Knits give powers to the player if he's
 ## wearing it"). Numbers and names in data/knitwear.json.
 ##
-## Once Act 1's guided part is done the rocking chair and armchair have "Knit a hat…" and "Knit
+## Once Act 1's guided part is done the rocking chair has "Knit a hat…" and "Knit
 ## gloves…" (knit_rows()): plain wool, the knitting game for the quality, her needles' floor on top
 ## (main._finish_knit hands it to knitted()). They are hers: never in her bag, to a request, to Rosa
 ## or to the story's knit_done event.

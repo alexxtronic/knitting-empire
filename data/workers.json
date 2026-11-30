@@ -3,7 +3,7 @@
   "downtown": {"granny": 1, "kid": 1},
   "hours": [7.0, 20.0],
   "granny": {
-    "_about": "look: the character in data/characters.json. share: her fee, a share of each of her sweaters' sale, rolled per granny between the two and rounded to 5%. Where she knits isn't here: she needs a rocking chair or armchair of her own inside a house of Nora's (workers.gd seats()), and there is no fee for it. skill: the least her sweaters come out as (1..5), rolled per granny. yarn_cap: the most wool she'll hold. hours: game hours one sweater takes, by the fibre's knit floor (1..5; 'wool' for plain sheep's wool): the rarer the longer.",
+    "_about": "look: the character in data/characters.json. share: her fee, a share of each of her sweaters' sale, rolled per granny between the two and rounded to 5%. Where she knits isn't here: she needs a knitting chair (the rocking chair, the only chair anyone knits in) of her own inside a house of Nora's (workers.gd seats()), and there is no fee for it. skill: the least her sweaters come out as (1..5), rolled per granny. yarn_cap: the most wool she'll hold. hours: game hours one sweater takes, by the fibre's knit floor (1..5; 'wool' for plain sheep's wool): the rarer the longer.",
     "look": "granny",
     "scale": 0.9,
     "walk_speed": 0.75,
