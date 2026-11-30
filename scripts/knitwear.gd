@@ -30,6 +30,13 @@ const SHADER := preload("res://shaders/knitwear.gdshader")
 const TEX := "res://assets/sweaters/textures/"
 const HANDS := ["LeftHand", "RightHand"]
 
+## Hats and gloves are out of the game for now (Alex, 2026-11-30: "The hats and gloves look really
+## terrible. I think we can just take it out for now"). With this false there are no rows to knit or
+## wear them, nothing shows on her and every power is neutral, whatever her save holds (the flags
+## stay in the save, so turning it on brings her pieces back). They want real models first
+## (docs/DIRECTION.md "Models still needed"). --only=knitwear turns it on for itself.
+static var on := false
+
 var main: Node
 var data := {}
 var _body: Node # the body the pieces are on now
@@ -85,7 +92,7 @@ func name_of(k: String, it: Dictionary) -> String:
 ## The chair's rows. Not before Act 1's guided part is done (Gran leaves just enough wool for the
 ## first sweater).
 func knit_rows() -> Array:
-	if Game.flag("act1_done") != true:
+	if not on or Game.flag("act1_done") != true:
 		return []
 	var rows := []
 	for k in kinds():
@@ -95,7 +102,7 @@ func knit_rows() -> Array:
 
 
 func can_knit(k: String) -> bool:
-	return not kind(k).is_empty() and Game.has_item("wool", wool(k))
+	return on and not kind(k).is_empty() and Game.has_item("wool", wool(k))
 
 
 ## The knitting game is done: take the wool and keep the piece. Returns its quality, or 0.
@@ -152,6 +159,8 @@ func wear(k: String, it: Dictionary) -> void:
 ## The wardrobe's rows: put the best on, or take off what she wears.
 func wardrobe_rows() -> Array:
 	var rows := []
+	if not on:
+		return rows
 	for k in kinds():
 		var d := kind(k)
 		var w := worn(k)
@@ -164,6 +173,8 @@ func wardrobe_rows() -> Array:
 
 ## A row's action; true if it was one of ours.
 func action(id: String) -> bool:
+	if not on:
+		return false
 	if id.begins_with("wear_knit:"):
 		var k := id.trim_prefix("wear_knit:")
 		wear(k, best(k))
@@ -215,6 +226,13 @@ func power_text(k: String, q: int) -> String:
 # --- every frame -----------------------------------------------------------------------------------
 
 func update() -> void:
+	if not on: # out of the game for now: nothing on her and no power, whatever the save holds
+		Game.energy_cost_mult = 1.0
+		Game.work_time_mult = 1.0
+		Game.knit_warmth = 0.0
+		if not _nodes.is_empty() or not _look.is_empty():
+			_clear()
+		return
 	Game.energy_cost_mult = mult("energy")
 	Game.work_time_mult = mult("work")
 	Game.work_activities = data.get("work", [])

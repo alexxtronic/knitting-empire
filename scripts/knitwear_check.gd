@@ -8,6 +8,7 @@ extends RefCounted
 ## 88_knit_hat_side.png and 88_knit_gloves.png. Leaves the game as it found it.
 
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Knitwear = preload("res://scripts/knitwear.gd")
 
 
 func run(m: Node) -> void:
@@ -25,6 +26,22 @@ func run(m: Node) -> void:
 		if is_instance_valid(f) and f.item_id == "rocking_chair":
 			chair = f
 	var ids := func() -> Array: return m._actions_for(chair).map(func(a): return str(a["id"])) if chair else []
+	# out of the game for now (Knitwear.on false): a save that has them shows and does nothing
+	var was_on: bool = Knitwear.on
+	Knitwear.on = false
+	Game.flags["act1_done"] = true
+	Game.flags["knitwear"] = {"hat": [{"q": 5, "colour": "#c0261d", "trim": "#f1e3c2"}], "gloves": [{"q": 5, "colour": "#c0261d", "trim": "#f1e3c2"}]}
+	Game.flags["knit_worn"] = {"hat": {"q": 5, "colour": "#c0261d", "trim": "#f1e3c2"}, "gloves": {"q": 5, "colour": "#c0261d", "trim": "#f1e3c2"}}
+	kw.update()
+	await m._wait(0.2)
+	var off_rows: Array = (ids.call() as Array).filter(func(i): return str(i).begins_with("knit_wear"))
+	var off_nodes: bool = m.player.body.skeleton.get_node_or_null("KnitHat") != null
+	m._check("knitwear: switched off, a save wearing a Legendary hat and gloves has no rows to knit them (%s) or wear them (%d), nothing on her (%s) and no power (%s)" % [str(off_rows), kw.wardrobe_rows().size(), not off_nodes, str([Game.energy_cost_mult, Game.work_time_mult, Game.knit_warmth])],
+		off_rows.is_empty() and kw.wardrobe_rows().is_empty() and not off_nodes and [Game.energy_cost_mult, Game.work_time_mult, Game.knit_warmth] == [1.0, 1.0, 0.0] and not kw.action("wear_knit:hat"))
+	Knitwear.on = true # the rest checks them as built, for when they come back
+	Game.flags.erase("knitwear")
+	Game.flags.erase("knit_worn")
+	kw.update()
 	Game.flags.erase("act1_done")
 	var early: Array = ids.call()
 	Game.flags["act1_done"] = true
@@ -136,6 +153,7 @@ func run(m: Node) -> void:
 	m.cam_dist = keep["cd"]
 	m.player.position = keep["pos"]
 	m.cam_target = m.player.position
+	Knitwear.on = was_on
 	kw.update()
 
 
