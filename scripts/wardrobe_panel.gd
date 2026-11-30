@@ -79,11 +79,14 @@ func refresh() -> void:
 		c.queue_free()
 	var es := entries()
 	_empty.visible = es.is_empty()
-	_list.add_child(_row("No sweater", "just her own clothes", Color(0.6, 0.6, 0.62), Game.worn_design == "", ""))
+	_list.add_child(_row("No sweater", "just her own clothes" if Game.worn_design == "" else "take it off and hang it back up", Color(0.6, 0.6, 0.62), Game.worn_design == "", ""))
 	for d in es:
 		var s := clampi(int(d["stars"]), 1, 4)
 		var n := Game.sweater_designs.count(str(d["id"]))
-		_list.add_child(_row(str(d["name"]), "%s  %s%s" % ["★".repeat(s), TIER[s - 1], ("  ×%d" % n) if n > 1 else ""], Color(str(d["colours"][0])), Game.worn_design == str(d["id"]), str(d["id"]), TIER_COLOUR[s - 1], d["colours"]))
+		var sub := "%s  %s%s" % ["★".repeat(s), TIER[s - 1], ("  ×%d" % n) if n > 1 else ""]
+		if d.get("keepsake", false):
+			sub = "Gran's, a keepsake: always here, not for sale" # a DRAFT line
+		_list.add_child(_row(str(d["name"]), sub, Color(str(d["colours"][0])), Game.worn_design == str(d["id"]), str(d["id"]), TIER_COLOUR[s - 1], d["colours"]))
 
 
 func _row(title: String, sub: String, swatch: Color, on: bool, design: String, sub_colour := Color(TEXT, 0.7), colours: Array = []) -> Control:

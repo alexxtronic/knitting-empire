@@ -431,13 +431,26 @@ func pick(i: int) -> void:
 		return
 	var d: String = hangers[i]["design"]
 	if d == Game.worn_design:
-		close() # she has it on already
+		hang_up() # the empty hanger of the one she has on: it goes back on it
 		return
 	focus = i
 	picked = d
 	_pick_t = 0.0
 	_push = {}
 	_refresh_text()
+
+
+## Enter or a click on the empty hanger of the one she wears (or X anywhere): she takes it off and
+## hangs it back up, and the doors stay open so she can see it there and choose another.
+func hang_up() -> void:
+	if not active or _closing or _pick_t >= 0.0 or Game.worn_design == "":
+		return
+	if Game.wear(""):
+		Sweaters.wear(main.player.body, "")
+		for h in hangers:
+			(h["sweater"] as MeshInstance3D).visible = true
+		main.hud.click("ui_open")
+		_refresh_text()
 
 
 ## X: back into the city coat; her sweater goes back on its hanger.
@@ -492,8 +505,10 @@ func _refresh_text() -> void:
 	var s := clampi(int(d.get("stars", 1)), 1, 4)
 	_title.text = "%s  %s" % [str(d.get("name", "")), "★".repeat(s)]
 	var wearing: bool = str(d.get("id", "")) == Game.worn_design
-	_sub.text = "%s%s     %d of %d" % [TIER[s - 1], "  ·  you're wearing it" if wearing else "", focus + 1, hangers.size()]
-	_hint.text = "←  →  browse     Enter or click  put it on     X  no sweater     Esc  close"
+	var kind: String = "Gran's, a keepsake" if d.get("keepsake", false) else TIER[s - 1]
+	_sub.text = "%s%s     %d of %d" % [kind, "  ·  you're wearing it" if wearing else "", focus + 1, hangers.size()]
+	_hint.text = "←  →  browse     %s     %sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
+		"" if Game.worn_design == "" else "X  take off what you're wearing     "]
 
 
 # --- input (main.gd hands everything here while it's open) -----------------------------------------

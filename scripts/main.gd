@@ -2798,7 +2798,10 @@ func _actions_for(t) -> Array:
 			"bookshelf":
 				return [_act("read", "Read a knitting book"), _act("read_pick", "Choose a book…")]
 			"wardrobe":
-				return [_act("wardrobe", "Choose a sweater…")]
+				var rows := [_act("wardrobe", "Choose a sweater…")]
+				if Game.worn_design != "": # Alex, 2026-11-30: take the one she's wearing off and put it in the wardrobe
+					rows.append(_act("wardrobe_off", "Take off your sweater and hang it up"))
+				return rows
 			"computer":
 				return [_act("computer", "Use the computer…  (%d orders)" % store.orders().size() if store.started() else "Use the computer…")]
 		return []
@@ -2959,6 +2962,11 @@ func _perform(t, id: String) -> void:
 				hud.show_toast("The wheel hums. Your wool is nice and even now."))
 		"wardrobe":
 			wview.open(t) # the list (wardrobe_ui) if first person can't start
+		"wardrobe_off":
+			var off := Sweaters.design(Game.worn_design)
+			if Game.wear(""):
+				hud.click("ui_open")
+				hud.show_toast("%s is back on its hanger." % str(off.get("name", "Your sweater"))) # a DRAFT line
 		"computer":
 			store.open(t) # the online store's page on its screen (online_store.gd)
 		"read_book", "read_pick":
@@ -10070,6 +10078,20 @@ func _sweater_checks() -> void:
 	Game.remove_sweater(Game.sweater_designs.rfind(knitted))
 	_check("sold, it's gone from her wardrobe and off her back (wearing '%s')" % Game.worn_design, not Game.stored().has(knitted) and Game.worn_design == "" and Game.wardrobe.has(knitted))
 	Game.knit_xp = xp0
+	# Gran's old sweater (Alex, 2026-11-30): always in the wardrobe, hers to wear, never one she can sell
+	var keep_d := Sweaters.design(Sweaters.KEEPSAKE)
+	_check("with nothing knitted her wardrobe still holds Gran's old sweater (%s), which isn't in her bag or the Lookbook" % str(keep_d.get("name", "")),
+		Game.stored().has(Sweaters.KEEPSAKE) and WardrobePanel.entries().size() == 1 and not keep_d.is_empty() and Game.sweaters.is_empty()
+		and int(Game.inv.get("sweater", 0)) == 0 and not Game.wardrobe.has(Sweaters.KEEPSAKE) and Sweaters.designs().all(func(d): return str(d["id"]) != Sweaters.KEEPSAKE))
+	var wore := Game.wear(Sweaters.KEEPSAKE)
+	await _wait(0.2)
+	_check("she can put it on (%s on her)" % Sweaters.worn(player.body), wore and Game.worn_design == Sweaters.KEEPSAKE and Sweaters.worn(player.body) == Sweaters.KEEPSAKE)
+	if _wardrobe_piece():
+		_check("wearing one, the wardrobe offers to take it off and hang it up", _actions_for(_wardrobe_piece()).any(func(a): return a["id"] == "wardrobe_off"))
+		_perform(_wardrobe_piece(), "wardrobe_off")
+		await _wait(0.2)
+		_check("which takes it off, and the row goes", Game.worn_design == "" and Sweaters.worn(player.body) == "" and not _actions_for(_wardrobe_piece()).any(func(a): return a["id"] == "wardrobe_off"))
+	Game.wear("")
 	_hang_sweaters({"flock": 4, "cranberry": 2, "northern_lights": 5, "snowfall_yoke": 3})
 	Game.wear("flock")
 	await _wait(0.2)
@@ -10086,8 +10108,8 @@ func _sweater_checks() -> void:
 	wardrobe_ui.open()
 	await _wait(0.2)
 	var rows := wardrobe_ui._list.get_children()
-	_check("the wardrobe lists her city coat and her four sweaters, best first (%d rows)" % rows.size(),
-		rows.size() == 5 and str(rows[1].get_meta("design")) == "northern_lights" and str(rows[0].get_meta("design")) == "")
+	_check("the wardrobe lists her city coat, her four sweaters best first, and Gran's old one (%d rows)" % rows.size(),
+		rows.size() == 6 and str(rows[1].get_meta("design")) == "northern_lights" and str(rows[0].get_meta("design")) == "" and str(rows[5].get_meta("design")) == Sweaters.KEEPSAKE)
 	var picked := str(rows[3].get_meta("design")) # rows: the coat, then Northern Lights, Flock, Snowfall Yoke, Cranberry
 	(rows[3] as Button).pressed.emit()
 	await _wait(0.3)
@@ -10223,7 +10245,7 @@ func _wardrobe_checks() -> void:
 	await _wardrobe_settle(true)
 	var opened: float = rad_to_deg(absf(dl.rotation.y)) if dl else 0.0
 	_check("it opens from her eyes: first person, locked, the doors swung open (%.0f deg), %d hangers" % [opened, wview.hangers.size()],
-		wview.active and fps.active and fps.locked and opened > 90.0 and wview.hangers.size() == 6)
+		wview.active and fps.active and fps.locked and opened > 90.0 and wview.hangers.size() == 7) # her six and Gran's old one
 	var designs := {}
 	var own := true
 	for h in wview.hangers:
@@ -10231,8 +10253,8 @@ func _wardrobe_checks() -> void:
 		own = own and (h["sweater"] as MeshInstance3D).material_override == Sweaters.material(str(h["design"]))
 	var worn_h: Array = wview.hangers.filter(func(h): return h["design"] == "cranberry")
 	_check("every sweater hangs on its own hanger in its own design, and the one she has on leaves an empty hanger",
-		designs.size() == 6 and own and worn_h.size() == 1 and not (worn_h[0]["sweater"] as MeshInstance3D).visible
-		and wview.hangers.filter(func(h): return (h["sweater"] as MeshInstance3D).visible).size() == 5)
+		designs.size() == 7 and designs.has(Sweaters.KEEPSAKE) and own and worn_h.size() == 1 and not (worn_h[0]["sweater"] as MeshInstance3D).visible
+		and wview.hangers.filter(func(h): return (h["sweater"] as MeshInstance3D).visible).size() == 6)
 	var sw0 := wview.hangers[wview.focus]["sweater"] as MeshInstance3D
 	var box: AABB = (wview._model.global_transform.affine_inverse() * sw0.global_transform) * sw0.get_aabb() # in the wardrobe's own frame
 	var rail_y: float = WardrobeView.RAIL_Y
@@ -10301,6 +10323,21 @@ func _wardrobe_checks() -> void:
 	await _key_tap(KEY_ENTER)
 	await _wardrobe_settle(false)
 	_check("Enter puts on the one in front (%s)" % front, Game.worn_design == front and Sweaters.worn(player.body) == front and not wview.active)
+	# Enter on the empty hanger of the one she has on: it goes back on it, and the doors stay open
+	_perform(w, "wardrobe")
+	await _wardrobe_settle(true)
+	wview.focus = wview.hangers.map(func(h): return h["design"]).find(front)
+	wview._refresh_text()
+	var hint_off: bool = wview._hint.text.contains("take it off")
+	await _key_tap(KEY_ENTER)
+	await _wait(0.3)
+	var back_h: Array = wview.hangers.filter(func(h): return h["design"] == front)
+	_check("Enter on the hanger of the one she wears takes it off and hangs it back up, the doors still open (hint %s)" % hint_off,
+		hint_off and Game.worn_design == "" and Sweaters.worn(player.body) == "" and wview.active and back_h.size() == 1 and (back_h[0]["sweater"] as MeshInstance3D).visible)
+	await _key_tap(KEY_ESCAPE)
+	await _wardrobe_settle(false)
+	Game.wear(front)
+	await _wait(0.2)
 	# Esc changes nothing; X is her city coat
 	_perform(w, "wardrobe")
 	await _wardrobe_settle(true)
@@ -13074,6 +13111,13 @@ func _build_checks() -> void:
 	await _wait(0.2)
 	_check("build: B opens build mode, and Walls picks up the wall tool (mode %s, tool '%s', button lit %s)" % [mode, builder.tool, hud.wall_btn.button_pressed],
 		mode == Mode.BUILD and builder.tool == "wall" and hud.wall_btn.button_pressed and hud.catalog_panel.visible)
+	# Gran's wardrobe stands against the front wall, just where the first room's doorway opens: it
+	# steps outside for these checks and goes back after them (the layout may have it elsewhere)
+	var wp = _wardrobe_piece()
+	var wp_at: Vector3 = wp.position if wp else Vector3.ZERO
+	if wp:
+		wp.position = Vector3(-6.0, 0, 12.0)
+		_rebuild_grid()
 	# a room against the house: the first candidate whose four walls can all go up
 	var candidates := [["2,6,v", "2,8,h", "4,8,h", "6,6,v"], ["-2,2,h", "-2,2,v", "-2,4,v", "-2,6,h"], ["0,6,v", "0,8,h", "2,8,h", "4,6,v"]]
 	var room: Array = []
@@ -13098,6 +13142,9 @@ func _build_checks() -> void:
 	if room.is_empty():
 		Game.coins = coins0
 		set_mode(Mode.LIVE)
+		if wp and is_instance_valid(wp):
+			wp.position = wp_at
+			_rebuild_grid()
 		return
 	var c0 := Game.coins
 	var mid0 := _edge_mid(room[0])
@@ -13139,6 +13186,10 @@ func _build_checks() -> void:
 	await _opening_checks(room, c)
 	await _floor_checks(c)
 	await _paint_checks()
+	await _undo_checks(room)
+	if wp and is_instance_valid(wp):
+		wp.position = wp_at
+		_rebuild_grid()
 	# a new house: only on a plot bought from Gary
 	var plot: Dictionary = HouseBuilder.plot_def("lane_end")
 	var pr := HouseBuilder.plot_rect(plot)

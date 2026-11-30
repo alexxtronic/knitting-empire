@@ -228,10 +228,11 @@ func wear(design: String) -> bool:
 
 
 ## What hangs in her wardrobe: the sweaters she has now, by design (design id -> the best rarity of
-## those she has in it). Selling, posting or giving one away takes it out (Alex, 2026-11-28).
+## those she has in it). Selling, posting or giving one away takes it out (Alex, 2026-11-28). Gran's
+## old sweater (Sweaters.KEEPSAKE) is always among them (Alex, 2026-11-30), in old saves too.
 func stored() -> Dictionary:
 	_sync_designs()
-	var out := {}
+	var out := {Sweaters.KEEPSAKE: 1} # Gran's old one is always there: a keepsake, not hers to sell
 	for i in sweaters.size():
 		var d := str(sweater_designs[i])
 		out[d] = maxi(int(sweaters[i]), int(out.get(d, 0)))
@@ -678,7 +679,7 @@ func from_dict(d: Dictionary) -> void:
 	if wd is Dictionary:
 		for k in wd:
 			wardrobe[str(k)] = clampi(int(wd[k]), 1, 5)
-	if worn_design != "" and not wardrobe.has(worn_design): # what she has knit is always in the Lookbook
+	if worn_design != "" and worn_design != Sweaters.KEEPSAKE and not wardrobe.has(worn_design): # what she has knit is always in the Lookbook
 		wardrobe[worn_design] = worn_quality
 	sync_sweaters()
 	if worn_design != "" and not stored().has(worn_design): # a save from before the wardrobe held her sweaters: the one she has on is hers

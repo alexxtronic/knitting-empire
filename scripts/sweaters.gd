@@ -18,6 +18,13 @@ const NODE := "KnitSweater"
 const KEY := "under_sweater"
 ## Positions are matched on a grid this fine (per metre): half a millimetre.
 const GRID := 2000.0
+## Gran's old sweater (Alex, 2026-11-30: "There should always be at least one starting the game a
+## basic one"): it hangs in her wardrobe from the first minute and always, hers to wear and never to
+## sell (it isn't in Game.sweaters). Its own id, so it's none of the fifty designs she can knit; it
+## borrows one of their colour maps. The name is a DRAFT.
+const KEEPSAKE := "gran_keepsake"
+const KEEPSAKE_MAP := "oatmeal_stripe"
+const KEEPSAKE_NAME := "Gran's Old Sweater"
 
 static var _designs: Array = []
 static var _mats := {} # design id -> ShaderMaterial
@@ -37,6 +44,15 @@ static func designs() -> Array:
 
 
 static func design(id: String) -> Dictionary:
+	if id == KEEPSAKE: # Gran's own: an old design's wool under its own name, never one of the fifty
+		var k: Dictionary = design(KEEPSAKE_MAP).duplicate()
+		if k.is_empty():
+			return {}
+		k["id"] = KEEPSAKE
+		k["name"] = KEEPSAKE_NAME
+		k["stars"] = 1
+		k["keepsake"] = true
+		return k
 	for d in designs():
 		if str(d["id"]) == id:
 			return d
@@ -72,7 +88,7 @@ static func material(id: String) -> ShaderMaterial:
 	if not _mats.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
-		m.set_shader_parameter("design", load(TEX + id + ".png"))
+		m.set_shader_parameter("design", load(TEX + (KEEPSAKE_MAP if id == KEEPSAKE else id) + ".png"))
 		m.set_shader_parameter("rib_mask", load(TEX + "sweater_rib_mask.png"))
 		m.set_shader_parameter("stock", load(TEX + "knit_stockinette.png"))
 		m.set_shader_parameter("stock_n", load(TEX + "knit_stockinette_n.png"))

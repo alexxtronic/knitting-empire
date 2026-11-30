@@ -234,7 +234,7 @@ Nora (sad): ...Okay. That one still stings.
 # Gran's wardrobe (Alex, 2026-11-28): every sweater she knits hangs there until she sells it
 @walk nora by wardrobe 0 1.0
 @face nora by wardrobe 0 0
-> Gran's old oak wardrobe stands against the front wall. Inside, a row of empty hangers.
+> Gran's old oak wardrobe stands against the front wall. Inside, one of her own sweaters, and a row of empty hangers.
 Nora (neutral): Gran kept every sweater she ever made in here.
 Nora (happy): Mine can live in here too. Every one I knit hangs here until somebody buys it.
 @toast Your wardrobe: every sweater you knit hangs here until you sell it. Open it to choose what to wear.
