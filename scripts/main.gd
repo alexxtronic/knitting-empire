@@ -2834,6 +2834,9 @@ func _actions_for(t) -> Array:
 	if t is Furniture:
 		match t.item_id:
 			"rocking_chair", "armchair":
+				var knitter = workers.sitter(t) if workers else null # a hired granny's chair: her menu (workers.gd)
+				if knitter != null:
+					return workers.actions(knitter)
 				var mine := Patterns.pattern(Patterns.chosen()) # a pattern of her own on the needles (patterns.gd)
 				var knit_label: String = "Knit Sweater…  (3 wool)" if mine.is_empty() else "Knit Sweater: %s…  (3 wool)" % str(mine.get("name", ""))
 				var design_rows: Array = [_act("design_pattern", "Design a pattern…")] if Game.knit_xp > 0 else [] # once she has knitted one
@@ -2956,6 +2959,9 @@ func _do_action(t, id: String) -> void:
 
 func _perform(t, id: String) -> void:
 	player.face_point(t.global_position)
+	if t is Furniture and workers and workers.sitter(t) != null: # a granny's chair answers for her
+		workers.action(workers.sitter(t), id)
+		return
 	if t is Villager and not t.has_method("ke_action"): # the townsfolk answer for themselves (townsperson.gd)
 		t.face_point(player.position, 10.0)
 		player.talk(4.0)
@@ -3128,7 +3134,7 @@ func reading_seat_near(p: Vector3):
 		var up := Interiors.upstairs(p) # a seat on the floor she's on: upstairs in the café, or down
 		seats = Interiors.read_spots(shop).filter(func(r): return r.kind == "seat" and not r.taken() and r.upstairs == up)
 	else:
-		seats = furniture.filter(func(f): return is_instance_valid(f) and f.item_id in ["armchair", "rocking_chair", "sofa"])
+		seats = furniture.filter(func(f): return is_instance_valid(f) and f.item_id in ["armchair", "rocking_chair", "sofa"] and (workers == null or workers.sitter(f) == null))
 	for st in seats:
 		var d: float = (st as Node3D).global_position.distance_to(p)
 		if d < bd:

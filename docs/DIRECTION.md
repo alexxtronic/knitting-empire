@@ -219,8 +219,6 @@ Alex makes these, in Tripo and in the game's style. The game uses stand-ins unti
 | Nora at 75 | Act 3 | today's Nora | `nora_ages` |
 | Nora at 100 | Act 4 | today's Nora | `nora_ages` |
 | More grannies and kids (one granny and two kids so far, Hyper3D, 2026-11-30) | Act 2's hired hands, so they don't all look alike | the three models, by turns | `look`/`looks` in `data/workers.json` |
-| A knitting shelter: a small roofed nook for a rocking chair, a yarn basket and needles | the grannies' place on her farm (`scripts/workers.gd`) | posts, a shingled gable and boards built in code round the real rocking chair | `_build_nook()` in `scripts/workers.gd` |
-| A knitting grip for the granny (her fingers closed round the needles, like Nora's `knit_R` and `knit_L`) | the needles in a granny's hands (2026-11-30) | the real needle pair carried between her open hands | `_hold_needles()` in `scripts/workers.gd`; the shape keys would come from `tools/add_grip.py` run for `granny_hyper` |
 | A horse (rigged, Walk, Trot and Run) | riding (2026-11-26) | the dog scaled up and tinted chestnut | `model` in `data/horse.json` (and the strides in `horse.gd`) |
 | Nutria, muskrat, river otter, sea otter | the swamp, the Deep Mire, the beach | the beaver and the mink, resized and tinted | each species' `model` in `data/wildlife.json` |
 | Desert hare, fennec fox, golden jackal, sand cat | Sunscald Dunes | the rabbit, fox, coyote and lynx, resized and tinted | the same |

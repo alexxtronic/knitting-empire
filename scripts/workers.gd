@@ -7,9 +7,12 @@ extends Node
 ## From Act 2 (Game.unlocked("workers")) one granny and one kid ("downtown") stroll Maple Grove by day,
 ## name tags showing, waiting to be asked. Hire one and the next turns up: there are always more.
 ##
-## A granny: asked, she names her share of what her sweaters sell for (rolled per granny). Hiring her
-## builds her a knitting shelter on the farm (a roof, Gran's kind of rocking chair, a basket and
-## needles: SHELTER cost, or free if a shelter stands empty) and she walks over and sits down. Nora gives
+## A granny: asked, she names her share of what her sweaters sell for (rolled per granny). She knits
+## indoors (Alex, 2026-11-30: "when i said the gran's need shelter i meant space within a house of some
+## kind"): she needs a chair of her own, a rocking chair or armchair, standing inside a house of
+## Nora's (her farm house or a room she built), with one always left over for Nora. Hired, she walks
+## over and sits down; a click on her chair opens her menu. With no chair (it was sold or carried
+## outside) she waits by the front door and her sweater waits with her. Nora gives
 ## her yarn (3 wool, or 2 wool and a wild fibre; the kids bring it too) and she knits by herself on the
 ## game's clock, longer the rarer the fibre ("hours" by its knit floor). A finished sweater goes into
 ## Nora's wardrobe (Game.add_sweater, tagged with its fibre) with a toast and the journal chime, while
@@ -25,8 +28,9 @@ extends Node
 ## Needles and food (Alex, 2026-11-30: "users want me to provide knitting sticks for the granny's, will
 ## also need to feed them and the kids to keep them active (not often just once every two days or so,
 ## hunger meter over the granny and kids)"). A granny knits only once Nora has bought her a pair of
-## needles ("needles" "price"; a granny hired before this has hers), and they show in her hands while
-## she knits (the real knitting_needles.glb, carried between her hands). Everyone hired gets hungry:
+## needles ("needles" "price"; a granny hired before this has hers). They're in her hands as Nora's
+## are: her model's own KnitProps mesh and curled fingers in SitKnit (tools/add_knit_hands.py), which
+## body.gd shows with that loop. Everyone hired gets hungry:
 ## a full belly lasts "food" "hours" game hours (two days), kept as `fed_at`, the game hour they were
 ## last full (acts.gd moves it on with a skip). Hungry, a granny's sweater waits where it is (its hours
 ## are pushed on) and a kid shears nothing, until fed from Nora's bag ("food" "foods": how much of a
@@ -45,45 +49,17 @@ const Worker = preload("res://scripts/worker.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const TICK := 0.5
 const CULL := 60.0
-const NOOK := 2.6 # the shelter's footprint, metres a side
-const SEAT_Y := 0.42 # the rocking chair's cushion (main._seat_point)
+const SEAT_IDS := ["rocking_chair", "armchair"] # what a granny will knit in
 const METER_W := 0.5 # the hunger meter's width, m
-const NEEDLES_AT := Vector3(0, -0.04, 0) # the pair's model, set so its crossing sits between her hands
-const NEEDLES_TILT := 1.0 # radians its points lift from level
-const NEEDLES_OUT := 0.06 # m in front of the line between her hands
-const NEEDLES_SCALE := 0.75
 
 static var on := true
 
 var main: Node
 var data: Dictionary = {}
 var people := {} # id -> Worker
-var nooks: Array = [] # Nook nodes, in the order of st()["nooks"]
+var _chairs := {} # granny id -> the Furniture she knits in (worked out from the house each tick; her record's "seat" is where it stood, for a load)
 var _tick := 0.0
 var _claimed := {} # animal instance id -> kid id
-
-
-class Nook extends Node3D:
-	var crew: Node
-	var index := 0
-
-	func granny() -> Dictionary:
-		return crew.granny_in(index)
-
-	func ke_actions() -> Array:
-		var g := granny()
-		if g.is_empty():
-			return [{"id": "noop", "label": "An empty knitting shelter: hire a granny in town", "enabled": false}]
-		var w = crew.people.get(str(g["id"]))
-		return crew.actions(w) if w else []
-
-	func ke_action(id: String) -> void:
-		var g := granny()
-		if not g.is_empty() and crew.people.has(str(g["id"])):
-			crew.action(crew.people[str(g["id"])], id)
-
-	func stand_point() -> Vector3:
-		return global_position + global_transform.basis.z * 1.7
 
 
 func _ready() -> void:
@@ -112,7 +88,7 @@ static func roll(id: String, what: String) -> float:
 	return float(absi(("%s:%s" % [id, what]).hash()) % 10000) / 10000.0
 
 
-## The state, made whole: {"next": {granny, kid}, "grannies": [...], "kids": [...], "nooks": [[x, z, yaw]],
+## The state, made whole: {"next": {granny, kid}, "grannies": [...], "kids": [...],
 ## "made": [{design, q, fibre, who, share}], "pending": [{who, share, day}], "asked": {id: day},
 ## "cuts": coins her grannies took, "wages": coins paid to kids}.
 func st() -> Dictionary:
@@ -120,7 +96,7 @@ func st() -> Dictionary:
 	if not d is Dictionary:
 		d = {}
 		Game.flags["workers"] = d
-	for k in ["grannies", "kids", "nooks", "made", "pending"]:
+	for k in ["grannies", "kids", "made", "pending"]:
 		if not (d as Dictionary).get(k) is Array:
 			d[k] = []
 	if not (d as Dictionary).get("next") is Dictionary:
@@ -145,13 +121,6 @@ func record(id: String) -> Dictionary:
 	for k in kids():
 		if str(k["id"]) == id:
 			return k
-	return {}
-
-
-func granny_in(nook_i: int) -> Dictionary:
-	for g in grannies():
-		if int(g.get("nook", -1)) == nook_i:
-			return g
 	return {}
 
 
@@ -212,20 +181,131 @@ func skill_of(id: String) -> int:
 	return clampi(int(r[0]) + int(roll(id, "skill") * float(int(r[1]) - int(r[0]) + 1)), 1, 5)
 
 
-func shelter_cost() -> int:
-	return 0 if free_nook() >= 0 else int(cfg("granny", "shelter", 600))
-
-
 func wage() -> int:
 	return int(cfg("kid", "wage", 30))
 
 
-## The first shelter nobody sits in, or -1.
-func free_nook() -> int:
-	for i in (st()["nooks"] as Array).size():
-		if granny_in(i).is_empty():
-			return i
-	return -1
+# --- a chair of her own, indoors -------------------------------------------------------------------
+
+func indoors(p: Vector3) -> bool:
+	var q := Vector2(p.x, p.z)
+	return main.interior_rect().has_point(q) or main.builder.indoors(q)
+
+
+## Every chair a granny could knit in: Nora's rocking chairs and armchairs that stand inside a house of hers.
+func seats() -> Array:
+	return main.furniture.filter(func(f): return is_instance_valid(f) and not f.is_queued_for_deletion() and str(f.item_id) in SEAT_IDS and indoors(f.global_position))
+
+
+func chair_of(id: String):
+	var f = _chairs.get(id)
+	return f if f != null and is_instance_valid(f) else null
+
+
+## The granny (her Worker) who knits in this chair, or null.
+func sitter(f):
+	for id in _chairs:
+		if _chairs[id] == f and people.has(id) and is_instance_valid(people[id]):
+			return people[id]
+	return null
+
+
+func free_seats() -> Array:
+	return seats().filter(func(f): return not _chairs.values().has(f))
+
+
+## Whether another granny could be seated: a free chair for her and one left over for Nora.
+func can_seat() -> bool:
+	return free_seats().size() >= 2
+
+
+## Who sits where, worked out from the chairs in the house: a granny keeps her chair while it stands
+## indoors (wherever it's moved), finds it again after a load by where it stood, and one without takes
+## a free chair while that leaves one for Nora (the last placed first, so Gran's own stays hers).
+func _assign_seats() -> void:
+	var all := seats()
+	var taken: Array = []
+	for g in grannies():
+		var id := str(g["id"])
+		var f = _chairs.get(id)
+		if f != null and (not is_instance_valid(f) or not all.has(f) or taken.has(f)):
+			f = null
+		if f == null and g.get("seat") is Array:
+			for c in all:
+				if not taken.has(c) and Vector2(c.global_position.x - float(g["seat"][0]), c.global_position.z - float(g["seat"][1])).length() < 0.3:
+					f = c
+					break
+		if f != null:
+			taken.append(f)
+			_chairs[id] = f
+		else:
+			_chairs.erase(id)
+	for g in grannies():
+		var id := str(g["id"])
+		if not _chairs.has(id):
+			var free := all.filter(func(c): return not taken.has(c))
+			if free.size() < 2:
+				break
+			_chairs[id] = free[free.size() - 1]
+			taken.append(free[free.size() - 1])
+	for id in _chairs.keys():
+		if record(id).is_empty():
+			_chairs.erase(id)
+	for g in grannies():
+		var f = _chairs.get(str(g["id"]))
+		if f != null:
+			g["seat"] = [f.global_position.x, f.global_position.z]
+		else:
+			g.erase("seat")
+
+
+## Where a granny without a chair waits: by Nora's front door.
+func _wait_spot() -> Vector3:
+	var r: Rect2 = main.interior_rect()
+	return main._open_near(Vector3(r.get_center().x, 0, r.end.y + 2.6), 3.0)
+
+
+func _seat_yaw(f) -> float:
+	var fr: Vector3 = f.front()
+	return atan2(fr.x, fr.z)
+
+
+## Puts each hired granny where she belongs: walking to her chair, in it (wherever it's moved), or waiting.
+func _place_grannies() -> void:
+	for g in grannies():
+		var w = people.get(str(g["id"]))
+		if w == null or not is_instance_valid(w):
+			continue
+		var f = chair_of(w.vid)
+		if f == null:
+			if w.state != "waiting":
+				var spot := _wait_spot()
+				w.anim_override = ""
+				w.rest_yaw = null
+				if w.state == "seated" or w.global_position.distance_to(main.player.global_position) > CULL:
+					w.settle_at(spot)
+				else:
+					w.walk_to(spot, main._find_path(w.position, spot))
+				w.state = "waiting"
+			continue
+		var seat: Vector3 = main._seat_point(f)
+		if w.state == "seated":
+			if w.global_position.distance_to(seat) > 0.05 or w.rest_yaw == null or absf(angle_difference(float(w.rest_yaw), _seat_yaw(f))) > 0.01:
+				_seat(w)
+			continue
+		var stand: Vector3 = main._stand_point(f)
+		stand.y = 0.0
+		if w.state == "to_seat" and _secs() < float(w.get_meta("seat_by", 0.0)):
+			continue
+		var path: Array = main._find_path(w.position, stand)
+		if w.state == "to_seat" or path.is_empty() or _arrived_xz(w, stand) or w.global_position.distance_to(main.player.global_position) > CULL:
+			_seat(w) # there, or too far off to be watched walking, or no way through: she's in her chair
+			continue
+		w.anim_override = ""
+		w.rest_yaw = null
+		w.walk_to(stand, path)
+		w.state = "to_seat"
+		w.set_meta("seat_by", _secs() + 6.0 + w.position.distance_to(stand) / maxf(0.3, float(w.walk_speed)) * 1.5)
 
 
 # --- the wardrobes -------------------------------------------------------------------------------
@@ -249,8 +329,6 @@ func room() -> int:
 # --- the loop ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if on:
-		_hold_needles()
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -258,6 +336,7 @@ func _process(delta: float) -> void:
 	if not on or main.title_on:
 		return
 	sync()
+	_place_grannies()
 	_hunger_all()
 	_knit_all()
 	_reconcile()
@@ -271,15 +350,9 @@ func _process(delta: float) -> void:
 	_meters()
 
 
-## Builds and frees the nodes so they match the state: the candidates downtown, every hired hand, every shelter.
+## Builds and frees the nodes so they match the state: the candidates downtown and every hired hand; and who sits in which chair.
 func sync() -> void:
-	var noks: Array = st()["nooks"]
-	while nooks.size() < noks.size():
-		nooks.append(_build_nook(nooks.size(), noks[nooks.size()]))
-	while nooks.size() > noks.size():
-		var n = nooks.pop_back()
-		if is_instance_valid(n):
-			n.queue_free()
+	_assign_seats()
 	var want := {}
 	for id in candidates():
 		want[id] = false
@@ -316,7 +389,8 @@ func _spawn(id: String, hired: bool):
 	main.add_child(w)
 	if hired:
 		if kind == "granny":
-			_seat(w)
+			if chair_of(id) != null:
+				_seat(w)
 		else:
 			w.settle_at(_kid_spot(w))
 			w.state = "idle"
@@ -361,8 +435,9 @@ func _in_shop(q: Vector3) -> bool:
 
 func _home_of(id: String) -> Vector3:
 	var r := record(id)
-	if kind_of(id) == "granny" and int(r.get("nook", -1)) >= 0 and int(r["nook"]) < nooks.size():
-		return (nooks[int(r["nook"])] as Node3D).global_position
+	if kind_of(id) == "granny":
+		var f = chair_of(id)
+		return main._stand_point(f) * Vector3(1, 0, 1) if f != null else _wait_spot()
 	return _pen_side(0)
 
 
@@ -398,10 +473,11 @@ func actions(w) -> Array:
 			if not asked:
 				rows.append(_row("ask", "Ask her to knit for you"))
 			else:
-				var cost := shelter_cost()
 				var pct := int(roundf(share_of(w.vid) * 100.0))
-				var where := "a shelter stands empty for her" if cost == 0 else "her shelter %dc" % cost
-				rows.append(_row("hire", "Hire %s  (%s · %d%% of her sweaters' sales)" % [w.title, where, pct], Game.coins >= cost))
+				if can_seat():
+					rows.append(_row("hire", "Hire %s  (%d%% of her sweaters' sales)" % [w.title, pct]))
+				else:
+					rows.append(_row("hire", "Hire %s  (she needs a chair of her own in your house: put in another rocking chair or armchair)" % w.title, false))
 		else:
 			if not asked:
 				rows.append(_row("ask", "Ask %s to mind your animals" % w.title))
@@ -509,27 +585,17 @@ func action(w, id: String) -> void:
 func hire_granny(id: String) -> bool:
 	if not record(id).is_empty():
 		return false
-	var cost := shelter_cost()
-	if cost > 0 and not Game.spend(cost):
+	if not can_seat():
 		return false
-	var nook := free_nook()
-	if nook < 0:
-		var spot := _nook_spot()
-		(st()["nooks"] as Array).append([spot.x, spot.z, 0.0])
-		nook = (st()["nooks"] as Array).size() - 1
-	grannies().append({"id": id, "name": name_of(id), "share": share_of(id), "skill": skill_of(id), "nook": nook,
+	grannies().append({"id": id, "name": name_of(id), "share": share_of(id), "skill": skill_of(id),
 		"wool": 0, "fibres": {}, "knit": {}, "done": [], "day": Game.day, "needles": false, "fed_at": now_h()})
 	_next("granny")
 	sync()
 	var w = people.get(id)
 	if w:
 		w.hired = true
-		var seat := _seat_at(nook)
-		if w.global_position.distance_to(seat) > 1.0:
-			w.anim_override = ""
-			w.walk_to(Vector3(seat.x, 0, seat.z), main._find_path(w.position, Vector3(seat.x, 0, seat.z)))
-			w.state = "to_nook"
-	main.hud.show_toast("Granny %s will knit for you%s. She needs a pair of needles and wool, at her shelter on your farm." % [name_of(id), "" if cost == 0 else " (her shelter: %dc)" % cost])
+	_place_grannies()
+	main.hud.show_toast("Granny %s will knit for you, in a chair of her own in your house. She needs a pair of needles and wool." % name_of(id))
 	return true
 
 
@@ -626,7 +692,7 @@ func _knit_all() -> void:
 		var done: Array = g.get("done", [])
 		while not done.is_empty() and room() > 0:
 			_deposit(g, done.pop_front())
-		if (g.get("knit", {}) as Dictionary).is_empty() and done.is_empty() and has_needles(g) and not hungry(g):
+		if (g.get("knit", {}) as Dictionary).is_empty() and done.is_empty() and has_needles(g) and not hungry(g) and chair_of(str(g["id"])) != null:
 			_start(g)
 		var w = people.get(str(g["id"]))
 		if w and w.state == "seated":
@@ -759,6 +825,8 @@ func _account(rec: Dictionary) -> void:
 	var seen := float(k.get("seen", k["from"]))
 	var starved_from := float(rec["fed_at"]) + maxf(1.0, float(food("hours", 48.0)))
 	var lost := maxf(0.0, now_h() - maxf(seen, starved_from))
+	if rec.has("share") and chair_of(str(rec["id"])) == null: # a granny with no chair to sit in knits nothing either
+		lost = maxf(lost, now_h() - seen)
 	if lost > 0.0:
 		k["from"] = float(k["from"]) + lost
 		k["until"] = float(k["until"]) + lost
@@ -779,7 +847,9 @@ func wants() -> Array:
 		var w = people.get(str(rec["id"]))
 		if w == null or not is_instance_valid(w):
 			continue
-		if hungry(rec):
+		if kind_of(str(rec["id"])) == "granny" and chair_of(str(rec["id"])) == null:
+			out.append({"id": "chair:" + str(rec["id"]), "text": "%s has no chair: she needs a rocking chair or armchair of her own indoors" % w.display_name(), "target": w})
+		elif hungry(rec):
 			out.append({"id": "feed:" + str(rec["id"]), "text": "%s is hungry: bring a pastry, a pumpkin or a turnip" % w.display_name(), "target": w})
 		elif kind_of(str(rec["id"])) == "granny" and not has_needles(rec):
 			out.append({"id": "needles:" + str(rec["id"]), "text": "%s needs a pair of needles before she can knit (%dc)" % [w.display_name(), needles_price()], "target": w})
@@ -855,44 +925,6 @@ func _build_meter(w) -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.add_child(mi)
 	return m
-
-
-## Her needles, while she knits: the real pair (knitting_needles.glb), carried between her two hands
-## every frame, its length across from hand to hand and its points up and away from her.
-func _hold_needles() -> void:
-	for g in grannies():
-		var w = people.get(str(g["id"]))
-		if w == null or not is_instance_valid(w):
-			continue
-		var n: Node3D = w.get_node_or_null("Needles")
-		var show: bool = w.visible and has_needles(g) and str(w.anim_override) == "SitKnit" and w.body != null and w.body.skeleton != null
-		if n == null:
-			if not show:
-				continue
-			n = Node3D.new()
-			n.name = "Needles"
-			n.top_level = true
-			w.add_child(n)
-			var mdl := Catalog.model("res://assets/props/knitting_needles.glb", n)
-			if mdl:
-				mdl.position = NEEDLES_AT
-		n.visible = show
-		if not show:
-			continue
-		var sk: Skeleton3D = w.body.skeleton
-		var li := sk.find_bone("LeftHand")
-		var ri := sk.find_bone("RightHand")
-		if li < 0 or ri < 0:
-			n.visible = false
-			continue
-		var l: Vector3 = (sk.global_transform * sk.get_bone_global_pose(li)).origin
-		var r: Vector3 = (sk.global_transform * sk.get_bone_global_pose(ri)).origin
-		var x := (l - r).normalized()
-		var fwd: Vector3 = w.global_transform.basis.z.normalized()
-		var z := (fwd * cos(NEEDLES_TILT) + Vector3.UP * sin(NEEDLES_TILT)).normalized()
-		var y := z.cross(x).normalized()
-		z = x.cross(y).normalized()
-		n.global_transform = Transform3D(Basis(x, y, z) * Basis.from_scale(Vector3.ONE * NEEDLES_SCALE), (l + r) * 0.5 + fwd * NEEDLES_OUT)
 
 
 # --- her share of the sales --------------------------------------------------------------------
@@ -1097,11 +1129,13 @@ func _carry_on(w) -> void:
 	for g in grannies():
 		if has_needles(g) and int(g.get("wool", 0)) + int(w.carry.get("wool", 0)) <= cap and (best.is_empty() or int(g.get("wool", 0)) < int(best.get("wool", 0))):
 			best = g
-	if not best.is_empty() and int(best.get("nook", -1)) < nooks.size():
-		var nook: Node3D = nooks[int(best["nook"])]
+	var gw = people.get(str(best["id"])) if not best.is_empty() else null
+	if gw != null and is_instance_valid(gw):
+		var f = chair_of(str(best["id"]))
+		var by: Vector3 = (main._stand_point(f) if f != null else gw.global_position) * Vector3(1, 0, 1)
 		w.for_granny = str(best["id"])
 		w.state = "carrying"
-		if _go(w, main._open_near(nook.global_position + nook.global_transform.basis.z * 1.5, 2.0)):
+		if _go(w, main._open_near(by, 2.0)):
 			return
 	for f in w.carry:
 		Game.add_item(str(f), int(w.carry[f]))
@@ -1111,126 +1145,31 @@ func _carry_on(w) -> void:
 	_go(w, _kid_spot(w))
 
 
-# --- the shelters --------------------------------------------------------------------------------
-
-## A clear 2.6 m square on the farm for a new shelter: open ground, out of the pens and the house,
-## clear of her furniture and the other shelters, as near her biggest pen as there is.
-func _nook_spot() -> Vector3:
-	var lot: Rect2 = main.LOT
-	var pen := _pen_rect()
-	var c := pen.get_center()
-	var best := Vector3.INF
-	var best_d := INF
-	var y := lot.position.y + 1.5
-	while y < lot.end.y - 1.5:
-		var x := lot.position.x + 1.5
-		while x < lot.end.x - 1.5:
-			var d := Vector2(x, y).distance_to(c)
-			if d < best_d and _clear(Vector3(x, 0, y), pen):
-				best = Vector3(x, 0, y)
-				best_d = d
-			x += 1.0
-		y += 1.0
-	return best if best != Vector3.INF else main._open_near(Vector3(c.x, 0, pen.end.y + 5.0), 6.0)
-
-
-func _clear(p: Vector3, pen: Rect2) -> bool:
-	var h := NOOK * 0.5 + 0.4
-	var r := Rect2(p.x - h, p.z - h, 2.0 * h, 2.0 * h)
-	for pr in (main.wildlife.pens() if main.wildlife else []) + [pen]:
-		if (pr as Rect2).grow(1.0).intersects(r):
-			return false
-	if "house" in main and main.house is Rect2 and (main.house as Rect2).grow(1.5).intersects(r):
-		return false
-	for f in main.furniture:
-		if is_instance_valid(f) and r.grow(0.6).has_point(Vector2(f.global_position.x, f.global_position.z)):
-			return false
-	for n in st()["nooks"]:
-		if Vector2(float(n[0]), float(n[1])).distance_to(Vector2(p.x, p.z)) < NOOK + 1.2:
-			return false
-	var fz := r.position.y
-	while fz <= r.end.y:
-		var fx := r.position.x
-		while fx <= r.end.x:
-			if not main._walkable(main._cell(Vector3(fx, 0, fz))):
-				return false
-			fx += 0.5
-		fz += 0.5
-	return true
-
-
-func _seat_at(i: int) -> Vector3:
-	var n: Node3D = nooks[i]
-	return n.global_position + Vector3(0, SEAT_Y, 0) + n.global_transform.basis.z * 0.05
-
+# --- sitting down --------------------------------------------------------------------------------
 
 func _seat(w) -> void:
 	var g := record(w.vid)
-	var i := int(g.get("nook", -1))
-	if i < 0 or i >= nooks.size():
+	var f = chair_of(w.vid)
+	if f == null:
 		return
-	var n: Node3D = nooks[i]
-	w.settle_at(_seat_at(i))
-	w.rotation.y = n.rotation.y
-	w.rest_yaw = n.rotation.y
+	w.settle_at(main._seat_point(f))
+	w.rotation.y = _seat_yaw(f)
+	w.rest_yaw = _seat_yaw(f)
 	w.state = "seated"
-	w.anim_override = "SitKnit" if not (g.get("knit", {}) as Dictionary).is_empty() else "SitIdle"
+	w.anim_override = "SitKnit" if not (g.get("knit", {}) as Dictionary).is_empty() and not hungry(g) else "SitIdle"
 
 
 func _physics_process(_delta: float) -> void:
 	for id in people:
 		var w = people[id]
-		if w.hired and w.kind == "granny" and w.state == "to_nook" and _arrived_xz(w, _home_of(id)):
-			_seat(w)
+		if w.hired and w.kind == "granny" and w.state == "to_seat":
+			var f = chair_of(id)
+			if f != null and _arrived_xz(w, main._stand_point(f)):
+				_seat(w)
 
 
 func _arrived_xz(w, p: Vector3) -> bool:
 	return Vector2(w.position.x - p.x, w.position.z - p.z).length() < 0.4
-
-
-## The shelter: four oak posts, a shingled roof, Gran's kind of rocking chair facing out, a basket of yarn
-## and a pair of needles. A STAND-IN built from plain shapes round the real chair (docs/DIRECTION.md
-## "Models still needed"). Hers, kept in her save (never data/world_layout.json), like her bonfires.
-func _build_nook(i: int, at: Array) -> Node3D:
-	var n := Nook.new()
-	n.crew = self
-	n.index = i
-	n.name = "KnitNook%d" % i
-	main.add_child(n)
-	n.global_position = Vector3(float(at[0]), 0, float(at[1]))
-	n.rotation.y = float(at[2]) if at.size() > 2 else 0.0
-	var oak := Color(0.45, 0.31, 0.2)
-	var h := NOOK * 0.5 - 0.1
-	for px in [-h, h]:
-		for pz in [-h, h]:
-			Catalog.box(n, Vector3(0.12, 2.3, 0.12), Vector3(px, 1.15, pz), oak)
-	Catalog.box(n, Vector3(NOOK + 0.1, 0.12, 0.14), Vector3(0, 2.28, -h), oak)
-	Catalog.box(n, Vector3(NOOK + 0.1, 0.12, 0.14), Vector3(0, 2.28, h), oak)
-	var shingle := Color(0.36, 0.22, 0.17)
-	for s in [-1.0, 1.0]: # a gable roof, its ridge running front to back
-		Catalog.box(n, Vector3(NOOK * 0.62, 0.07, NOOK + 0.5), Vector3(s * NOOK * 0.26, 2.62, 0), shingle, Vector3(0, 0, -s * 28.0))
-	Catalog.box(n, Vector3(NOOK - 0.2, 0.04, NOOK - 0.2), Vector3(0, 0.02, 0), Color(0.55, 0.42, 0.3)) # a board floor
-	var chair := Catalog.model("res://assets/props/rocking_chair.glb", n)
-	if chair == null:
-		Catalog.box(n, Vector3(0.6, 0.45, 0.6), Vector3(0, 0.22, 0), oak)
-	var basket := Catalog.cyl(n, 0.2, 0.16, 0.22, Vector3(0.75, 0.11, 0.35), Color(0.62, 0.48, 0.28))
-	basket.name = "Basket"
-	for b in [[0.7, 0.29, 0.3, Color(0.93, 0.9, 0.84)], [0.82, 0.29, 0.4, Color(0.72, 0.22, 0.2)], [0.75, 0.33, 0.28, Color(0.42, 0.55, 0.7)]]:
-		Catalog.ball(n, 0.09, Vector3(b[0], b[1], b[2]), b[3])
-	for s2 in [-1.0, 1.0]: # the needles, standing in the basket
-		Catalog.cyl(n, 0.008, 0.008, 0.42, Vector3(0.75 + s2 * 0.04, 0.4, 0.38), Color(0.8, 0.7, 0.5), Vector3(0, 0, s2 * 12.0), 6)
-	var body := StaticBody3D.new()
-	body.collision_layer = 2
-	body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(NOOK, 2.4, NOOK)
-	cs.shape = bs
-	cs.position.y = 1.2
-	body.add_child(cs)
-	body.set_meta("target", n)
-	n.add_child(body)
-	return n
 
 
 ## Everything off (a new game, a check putting things back): frees the nodes; the state stays in the flags.
@@ -1239,8 +1178,5 @@ func clear() -> void:
 		if is_instance_valid(people[id]):
 			people[id].queue_free()
 	people.clear()
-	for n in nooks:
-		if is_instance_valid(n):
-			n.queue_free()
-	nooks.clear()
+	_chairs.clear()
 	_claimed.clear()
