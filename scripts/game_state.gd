@@ -495,11 +495,14 @@ func yarn_stars() -> Dictionary:
 ## Wool or fibre from an animal of this many stars.
 func add_starred(id: String, n: int, stars: int) -> void:
 	add_item(id, n)
-	Stars.add(yarn_stars(), id, n, stars)
+	if Stars.on and stars >= 2:
+		Stars.add(yarn_stars(), id, n, stars)
 
 
 ## The stars of the best unit of this yarn in her bag (1 when it's all plain, or she has none).
 func best_stars(id: String) -> int:
+	if not Stars.on or not flags.has("yarn_stars"): # reading never makes the ledger
+		return 1
 	return Stars.best(yarn_stars(), id, count(id))
 
 
@@ -508,13 +511,15 @@ func best_stars(id: String) -> int:
 ## the caller takes the yarn itself right after, and the rest comes from the plainest. Without
 ## enough yarn nothing is used and it returns 1.
 func spend_star_yarn(id: String, need: int) -> int:
-	if not has_item(id, need):
+	if not has_item(id, need) or not Stars.on or not flags.has("yarn_stars"):
 		return 1
 	return Stars.take_best(yarn_stars(), id, count(id))
 
 
 ## "★★★★★ ×2 · ★★★ ×1" for the starred units of a stack ("" when it's all plain).
 func star_summary(id: String) -> String:
+	if not Stars.on or not flags.has("yarn_stars"):
+		return ""
 	return Stars.summary(yarn_stars(), id, count(id))
 
 

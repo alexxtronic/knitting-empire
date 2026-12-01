@@ -632,9 +632,10 @@ func dismiss(id: String) -> void:
 		Game.add_item("wool", int(g.get("wool", 0)))
 		for f in (g.get("fibres", {}) as Dictionary):
 			Game.add_item(str(f), int(g["fibres"][f]))
-		for item in _stars_of(g).keys(): # and its stars with it
-			Stars.clamp_to(_stars_of(g), str(item), _yarn_count(g, str(item)))
-		Stars.merge(_stars_of(g), Game.yarn_stars())
+		if Stars.on and not _stars_of(g).is_empty(): # and its stars with it
+			for item in _stars_of(g).keys():
+				Stars.clamp_to(_stars_of(g), str(item), _yarn_count(g, str(item)))
+			Stars.merge(_stars_of(g), Game.yarn_stars())
 		var k: Dictionary = g.get("knit", {})
 		if not k.is_empty(): # the yarn on her needles comes back too
 			var ks := int(k.get("star", 1))
@@ -661,7 +662,8 @@ func give(id: String, item: String, n: int) -> bool:
 	var g := record(id)
 	if g.is_empty() or n <= 0 or not Game.has_item(item, n):
 		return false
-	Stars.move_best(Game.yarn_stars(), _stars_of(g), item, Game.count(item), n) # she gets Nora's best first, stars and all (stars.gd)
+	if Stars.on and Game.flags.has("yarn_stars"):
+		Stars.move_best(Game.yarn_stars(), _stars_of(g), item, Game.count(item), n) # she gets Nora's best first, stars and all (stars.gd)
 	Game.take_item(item, n)
 	_add_yarn(g, item, n)
 	main.audio.play("ui_click")
@@ -1162,7 +1164,7 @@ func _shear(w, a: Node3D) -> void:
 
 ## What a kid's armful carries in stars goes into a basket's ledger (a granny's, or Nora's bag's).
 func _unload_stars(vid: String, to: Dictionary) -> void:
-	if _carry_stars.has(vid):
+	if _carry_stars.has(vid) and not (_carry_stars[vid] as Dictionary).is_empty():
 		Stars.merge(_carry_stars[vid], to)
 		_carry_stars.erase(vid)
 

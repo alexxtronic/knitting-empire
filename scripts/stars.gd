@@ -25,6 +25,7 @@ const LABEL_RANGE := 34.0 # metres from the camera the stars over a head still s
 const GLOW_RANGE := 70.0
 
 static var on := true
+static var labels := true # false in a story scene, on the title and in the photo camera (show_labels)
 static var _cfg: Dictionary = {}
 static var _halo_tex: Texture2D
 
@@ -167,6 +168,16 @@ static func summary(led: Dictionary, id: String, total: int) -> String:
 
 # --- what shows on the animal -------------------------------------------------------------------
 
+## Shows or hides every animal's stars at once (main.gd: hidden in a story scene, on the title and
+## in the photo camera, like the name tags' gold star). The glow stays: it's part of the animal.
+static func show_labels(tree: SceneTree, show: bool) -> void:
+	if show == labels:
+		return
+	labels = show
+	for n in tree.get_nodes_in_group("star_label"):
+		(n as Node3D).visible = show
+
+
 ## The stars over an animal's head (a gold line of them, `height` metres up) and, for a five-star
 ## one, a light golden glow round its body `size` metres across: one additive, unshaded billboard,
 ## no light. Both are children of the animal, so whatever hides it hides them. Built again on each
@@ -189,7 +200,8 @@ static func badge(animal: Node3D, stars: int, height: float, size: float) -> voi
 	word.outline_size = 10
 	word.modulate = GOLD if stars >= 2 else Color(0.9, 0.88, 0.8)
 	word.outline_modulate = Color(0.16, 0.1, 0.04, 0.9)
-	word.no_depth_test = true
+	word.visible = labels
+	word.add_to_group("star_label")
 	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	word.position.y = height
 	word.visibility_range_end = LABEL_RANGE

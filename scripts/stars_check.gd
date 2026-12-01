@@ -175,6 +175,9 @@ func run(main: Node) -> void:
 			break
 	m._check("a five-star sheep's two balls of wool are five-star among plain ones (%d wool: %s), and the chair says what they'll make ('%s')" % [Game.count("wool"), Game.star_summary("wool"), chair_label],
 		Game.count("wool") == 6 and Game.star_summary("wool") == "%s ×2" % Stars.text(5) and chair_label.contains(Stars.text(5)) and chair_label.contains(KnitGame.rarity_name(5)))
+	var bag_back: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
+	var led_back: Dictionary = (bag_back.get("flags", {}) as Dictionary).get("yarn_stars", {})
+	m._check("the bag's stars go through a save (read back: '%s')" % Stars.summary(led_back, "wool", 6), Stars.summary(led_back, "wool", 6) == "%s ×2" % Stars.text(5))
 	Game.take_item("wool", 1) # anything else that takes wool takes the plainest
 	var after_take := Game.star_summary("wool")
 	m._knit_fibre = ""
@@ -257,6 +260,17 @@ func run(main: Node) -> void:
 		word != null and word.text == Stars.text(5) and glow != null and lights == 0 and mat != null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
 		and mat.blend_mode == BaseMaterial3D.BLEND_MODE_ADD and glow.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mat.albedo_color.g > 0.6 and mat.albedo_color.b < 0.5
 		and other.get_node_or_null("StarBadge/StarGlow") == null and (other.get_node("StarBadge/Stars") as Label3D).text == Stars.text(4))
+	Stars.show_labels(m.get_tree(), false)
+	var hid: bool = not word.visible and glow.visible
+	Stars.show_labels(m.get_tree(), true)
+	m._check("the stars over heads can be hidden at once, as in a story scene, on the title and in the photo camera, the glow staying (%s), and they aren't drawn through walls" % str(hid), hid and word.visible and not word.no_depth_test)
+	Game.flags.erase("yarn_stars")
+	Stars.on = false
+	var read := [Game.best_stars("wool"), Game.star_summary("wool"), Game.spend_star_yarn("wool", 0)]
+	Game.add_starred("wool", 0, 5)
+	Stars.on = true
+	var read_on := Game.best_stars("wool")
+	m._check("reading the bag's stars never writes a flag (off: %s, on: %d; flag there: %s)" % [str(read), read_on, str(Game.flags.has("yarn_stars"))], not Game.flags.has("yarn_stars") and read == [1, "", 1] and read_on == 1)
 	ewe.hold(6.0)
 	other.hold(6.0)
 	m.player.walk([])

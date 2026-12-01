@@ -4002,6 +4002,7 @@ func _update_new_talk(delta: float) -> void:
 			if want and g == null:
 				g = _new_talk_glow(v)
 			if g:
+		Stars.show_labels(get_tree(), not story.is_playing() and not title_on and not (cinema and cinema.active)) # the animals' stars, hidden with the rest
 				g.visible = want
 		if g and g.visible:
 			var k := 0.5 + 0.5 * sin(t * 3.0 + v.position.x)
