@@ -39,6 +39,10 @@ SETUP = {
         curl={"Index": (28, 38, 24), "Middle": (62, 78, 55), "Ring": (66, 80, 55), "Pinky": (70, 80, 55)},
         thumb=(16, 14, 12), tunnel=(0.016, 0.017), cross=(0.0, -0.045, 0.065), ball_at=(-0.13, -0.37), apart=14.0, palm=(0.0, 0.35, -1.0), palm_up=False,
         mirror_hand=("Left", "Right")),
+    # Nora in Alex's Hyper3D model (2026-12-01): slimmer hands than the granny's, both hands rigged well
+    "nora_hyper": dict(
+        curl={"Index": (28, 38, 24), "Middle": (62, 78, 55), "Ring": (66, 80, 55), "Pinky": (70, 80, 55)},
+        thumb=(16, 14, 12), tunnel=(0.014, 0.015), cross=(0.0, -0.045, 0.065), ball_at=(-0.12, -0.33), apart=10.0, palm=(0.0, 0.35, -1.0), palm_up=False),
 }
 NEEDLE = dict(past=0.05, butt=0.085, r=0.0042)
 YARN = dict(r=0.0018, color=(0.48, 0.58, 0.40, 1.0), ball_r=0.032)

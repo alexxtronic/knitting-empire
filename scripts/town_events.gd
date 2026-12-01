@@ -95,6 +95,8 @@ func _ready() -> void:
 ## the scene can walk people about. If she is somewhere else, everyone goes back to their own spot
 ## at once, as they'd be on any other day, and the square is out of sight till it ends.
 func _on_scene_started(_id: String) -> void:
+	if main and main.player:
+		main.player.dancing = false
 	_scene_kept = keeps_scene()
 	if not _scene_kept:
 		release_all(true)
@@ -270,6 +272,8 @@ func update() -> void:
 	if party:
 		_tend_guests()
 		_nora(now)
+	elif main.player and main.player.dancing:
+		main.player.dancing = false # the party's over
 	_glow()
 	_announce(hrs)
 
@@ -287,10 +291,41 @@ func _announce(hrs: Vector2) -> void:
 		main.hud.show_toast("%s The square's dressed for it, and the party starts at %s." % [str(event.get("about", title_text)), _clock(hrs.x)])
 
 
+## The ground ring's rows at a party (main.ground_actions): "Dance" while she's at it, "Stop dancing"
+## while she dances. Nothing on any other day, or away from the square.
+func rows_for(_g: Vector3) -> Array:
+	if not party or root == null or not keeps_scene() or main.story.is_playing():
+		return []
+	if main.player.dancing:
+		return [main._act("dance_stop", "Stop dancing")]
+	return [main._act("dance", "Dance  (until you walk off)")]
+
+
+## She dances where she stands (Alex, 2026-12-01: "would like to be able to make her dance during
+## town celebrations"): Nora's Dance loop, his own clip on her Hyper3D model, until she walks, works or
+## a scene starts (player.gd). The first dance at a party lifts her a little more (once a party).
+func dance(on: bool) -> bool:
+	var pl = main.player
+	if not on:
+		pl.dancing = false
+		return true
+	if not party or not keeps_scene() or pl.busy or pl.riding or main.story.is_playing():
+		return false
+	if not (pl.path as Array).is_empty():
+		pl.walk([]) # she stops where she is
+	pl.dancing = true
+	if int(Game.flag("party_danced", 0)) != Game.day:
+		Game.set_flag("party_danced", Game.day)
+		Game.add_need("happiness", float(cfg("dance_happiness", 4)))
+	return true
+
+
 ## Being there: happier once for coming, then a little for every hour she stays.
 func _nora(now: float) -> void:
 	var p: Vector3 = main.player.position
 	var near := Vector2(p.x - centre.x, p.z - centre.z).length() < float(cfg("reach", 15.0))
+	if main.player.dancing and (not near or not party):
+		main.player.dancing = false # the party's over, or she's away from it
 	if not near:
 		_at_h = -1.0
 		return

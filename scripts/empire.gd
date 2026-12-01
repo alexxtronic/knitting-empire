@@ -152,7 +152,7 @@ func lantern_in_hand() -> bool:
 func update(delta: float) -> void:
 	var level := lantern_level()
 	var pl = main.player
-	var out: bool = level > 0.01 and int(main.mode) == 0 and not main.story.is_playing() and not pl.is_sitting() and not pl.is_lying()
+	var out: bool = level > 0.01 and int(main.mode) == 0 and not main.story.is_playing() and not pl.is_sitting() and not pl.is_lying() and not pl.dancing
 	if pl.body:
 		pl.body.hold_left = out
 	if not out:
@@ -177,9 +177,9 @@ func update(delta: float) -> void:
 	var at: Vector3 = pl.position + Vector3(0.0, 1.1, 0.0)
 	var sk: Skeleton3D = pl.body.skeleton if pl.body else null
 	if _lantern and sk and sk.find_bone("LeftHand") >= 0:
-		# her left fist: as far beyond the wrist as the right one is (main.FIST_C, mirrored)
+		# her left fist (body.fist_c_l: the old Nora's main.FIST_C mirrored, or her model's own)
 		var bone := sk.find_bone("LeftHand")
-		var fist: Vector3 = sk.get_bone_global_rest(bone).affine_inverse() * Vector3(-main.FIST_C.x, main.FIST_C.y, main.FIST_C.z)
+		var fist: Vector3 = sk.get_bone_global_rest(bone).affine_inverse() * (pl.body.fist_c_l as Vector3)
 		var hand: Vector3 = sk.global_transform * (sk.get_bone_global_pose(bone) * fist)
 		# it hangs straight down from the ring and lags a little behind her hand: a gentle swing
 		_swing = _swing.lerp(hand, 1.0 - exp(-delta * 14.0)) if _lantern.visible else hand

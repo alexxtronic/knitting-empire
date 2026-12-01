@@ -11,8 +11,9 @@ extends RefCounted
 ## her happier once; a story scene sends everyone back as they were and they come again after; a
 ## save and a load keep it; at eleven the fires are out and everyone is as they were before, so
 ## Bretton Oaks takes them home from their own spots; next morning the square and the grid are as
-## they were. Saves 89_party_dressed.png, 89_party_evening.png, 89_party_night.png,
-## 89_party_ball.png and 89_party_holiday.png, and prints the frame time with and without it.
+## they were. Nora can dance at the party (the ground ring's "Dance", her Dance loop until she walks
+## off; 2026-12-01). Saves 89_party_dressed.png, 89_party_evening.png, 89_party_night.png,
+## 89_party_ball.png, 89_party_dance.png, 89_party_dance_2.png and 89_party_holiday.png, and prints the frame time with and without it.
 
 const TownEvents = preload("res://scripts/town_events.gd")
 const Town = preload("res://scripts/town.gd")
@@ -200,6 +201,42 @@ func run(m: Node) -> void:
 	var joined: float = Game.happiness
 	ev.update()
 	m._check("party: joining in makes her happier once (40 to %.0f, then %.0f)" % [joined, Game.happiness], is_equal_approx(joined, 40.0 + float(ev.cfg("happiness", 12))) and is_equal_approx(Game.happiness, joined))
+
+	# --- Nora dances (Alex, 2026-12-01): the ground ring's "Dance" at the party, her own Dance loop
+	# until she walks off; nothing on the ring away from it
+	var at_party: Vector3 = m.player.position
+	m.player.position = ev.centre + Vector3(60, 0, 0)
+	var far_rows: Array = ev.rows_for(m.player.position)
+	m.player.position = at_party
+	var rows: Array = m.ground_actions(m.player.position)
+	var offered: bool = rows.any(func(a): return a["id"] == "dance")
+	var hz0: float = Game.happiness
+	m._ground_action("dance", m.player.position, m.player.position)
+	await m._wait(1.0)
+	var dancing_now: bool = m.player.dancing and m.player.body.current() == "Dance"
+	var has_loop: bool = m.player.body.anim.has_animation("Dance")
+	var stop_row: bool = m.ground_actions(m.player.position).any(func(a): return a["id"] == "dance_stop")
+	var cam3 := Camera3D.new()
+	m.add_child(cam3)
+	cam3.fov = 45.0
+	var fwd: Vector3 = m.player.global_transform.basis.z.normalized()
+	cam3.global_position = m.player.global_position + fwd * 3.4 + Vector3(0, 1.6, 0)
+	cam3.look_at(m.player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	cam3.current = true
+	await m._wait(0.6)
+	await m._shot("89_party_dance.png")
+	await m._wait(0.9)
+	await m._shot("89_party_dance_2.png")
+	cam3.queue_free()
+	m.cam.current = true
+	var lifted: float = Game.happiness - hz0
+	m.player.walk(m._find_path(m.player.position, m.player.position + Vector3(2.0, 0, 0)))
+	await m._wait(0.6)
+	var stopped: bool = not m.player.dancing and m.player.body.current() != "Dance"
+	m._check("party: 'Dance' on the ground ring at the party (%s, none away: %s), her Dance loop plays (%s, the model has it %s), 'Stop dancing' while she does (%s), a little happier (+%.0f), and walking off stops it (%s)" % [offered, far_rows.is_empty(), dancing_now, has_loop, stop_row, lifted, stopped],
+		offered and far_rows.is_empty() and dancing_now and has_loop and stop_row and lifted > 0.0 and stopped)
+	m.player.position = ev.centre + Vector3(1.2, 0, ev.half + 1.5)
+	m.player.walk([])
 
 	# --- after dark
 	_hour(ev, 21.5)

@@ -2480,6 +2480,8 @@ func _ground_action(id: String, g: Vector3, at: Vector3) -> void:
 		dig_bed(at)
 	elif id == "bonfire":
 		bonfire.start(g)
+	elif id == "dance" or id == "dance_stop":
+		events.dance(id == "dance") # at a town party (town_events.gd)
 	elif id.begins_with("ex_"):
 		explore.ground_action(id, g) # pitching the tent (explore.gd)
 	else:
@@ -2494,6 +2496,8 @@ func ground_actions(g: Vector3) -> Array:
 		acts.append(_act("dig", "Dig bed"))
 	if bonfire != null:
 		acts.append_array(bonfire.rows_for(g)) # from dusk: "Start a bonfire" (bonfire.gd)
+	if events != null:
+		acts.append_array(events.rows_for(g)) # at a town party: "Dance" (town_events.gd)
 	if explore != null:
 		acts.append_array(explore.rows_for(g)) # "Pitch your tent here" (explore.gd)
 	return acts
@@ -2539,6 +2543,8 @@ const TOOL_MODEL := "res://assets/props/%s.glb"
 ## Her right fist, from tools/add_grip.py: the 'grip_R' shape key curls her fingers round a handle
 ## through FIST_C along FIST_AXIS (her model's own space in its rest pose: forward is +Z, the hand
 ## hanging down at her side). A tool's handle goes through that, so her fingers close round it.
+## These are the old Tripo Nora's; a model with finger bones brings its own (body.fist_c, fist_axis,
+## fist_down from data/characters.json "hands", tools/hand_poses.py), which _tool_in_fist() uses.
 const FIST_C := Vector3(-0.194, 0.716, 0.06)
 const FIST_AXIS := Vector3(0, 0, 1)
 const FIST_DOWN := Vector3(0, -1, 0)
@@ -2638,21 +2644,23 @@ func _update_held_tool() -> void:
 			if m:
 				m.transform = _tool_in_fist(sk, id)
 	if _tool_hand:
-		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying()
+		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying() and not player.dancing
 		for mi in _grip_meshes:
 			mi.set_blend_shape_value(mi.find_blend_shape_by_name("grip_R"), 1.0 if _tool_hand.visible else 0.0)
+		player.body.grip_right = _tool_hand.visible # a rig with finger bones curls them (hand_pose.gd)
 
 
 ## Where a tool sits in the hand bone's space: its handle through the fist, the hanging side down.
 func _tool_in_fist(sk: Skeleton3D, id: String) -> Transform3D:
 	var hold: Array = TOOL_HOLD[id]
 	var rest: Transform3D = sk.get_bone_global_rest(sk.find_bone("RightHand")).orthonormalized()
-	var a: Vector3 = rest.basis.inverse() * FIST_AXIS
-	var d: Vector3 = rest.basis.inverse() * FIST_DOWN
+	var body = player.body
+	var a: Vector3 = rest.basis.inverse() * (body.fist_axis as Vector3)
+	var d: Vector3 = rest.basis.inverse() * (body.fist_down as Vector3)
 	var want := _frame(a, d)
 	var have := _frame(hold[1], hold[2])
 	var b: Basis = (want * have.inverse()).scaled(Vector3.ONE * float(hold[3]))
-	return Transform3D(b, rest.affine_inverse() * FIST_C - b * (hold[0] as Vector3))
+	return Transform3D(b, rest.affine_inverse() * (body.fist_c as Vector3) - b * (hold[0] as Vector3))
 
 
 ## A right-handed frame from a main direction and a second one squared off against it.
@@ -3386,6 +3394,7 @@ func _go_to_sleep(passed_out: bool, rest := -1.0) -> void: # rest >= 0: only tha
 		return
 	sleeping = true
 	player.stay_asleep = true
+	player.dancing = false
 	if player.body:
 		player.body.set_eyes_closed(true)
 	hud.hide_menu()
@@ -10271,7 +10280,8 @@ func _sweater_checks() -> void:
 	var tuck_on := Sweaters._body_meshes(player.body).any(func(m): return m.find_blend_shape_by_name(Sweaters.KEY) >= 0 and m.get_blend_shape_value(m.find_blend_shape_by_name(Sweaters.KEY)) > 0.99)
 	_check("the skin under it is tucked in (%d points)" % Sweaters.tucked_points(player.body), Sweaters.tucked_points(player.body) > 1000 and tuck_on)
 	var aabb := sw.get_aabb() if sw else AABB()
-	_check("the sweater is her size (%.2f m tall, %.2f m wide)" % [aabb.size.y, aabb.size.x], aabb.size.y > 0.5 and aabb.size.y < 1.0 and aabb.size.x > 0.4 and aabb.size.x < 1.3)
+	# in its rest pose: arms down for the old Tripo Nora (about 0.6 x 0.9 m), arms out in a T for her Hyper3D model (about 0.4 x 1.0 m)
+	_check("the sweater is her size (%.2f m tall, %.2f m wide)" % [aabb.size.y, aabb.size.x], aabb.size.y > 0.3 and aabb.size.y < 1.0 and aabb.size.x > 0.4 and aabb.size.x < 1.7)
 	_check("the sweater keeps its full detail far off, so her body can't show through (lod_bias %.0f)" % (sw.lod_bias if sw else 0.0), sw != null and sw.lod_bias >= 100.0)
 	if _wardrobe_piece():
 		_check("the wardrobe in her house offers her sweaters", _actions_for(_wardrobe_piece()).any(func(a): return a["id"] == "wardrobe"))
@@ -11148,7 +11158,7 @@ func _tool_checks() -> void:
 		hud.hot_sel = Game.slots.find(tid)
 		await _wait(0.6)
 		var ms: Array = _tool_hand.find_children("*", "MeshInstance3D", true, false) if _tool_hand else []
-		var fist: bool = _grip_meshes.size() > 0 and _grip_meshes[0].get_blend_shape_value(_grip_meshes[0].find_blend_shape_by_name("grip_R")) > 0.99
+		var fist: bool = player.body.grip_amount() > 0.99
 		if _held_id == tid and ms.size() >= 1 and _tool_hand.visible and fist:
 			shown.append(tid)
 		await _shot("47_in_hand_%s.png" % tid)
@@ -11174,8 +11184,8 @@ func _tool_checks() -> void:
 			empty_slot = i
 			break
 	hud.hot_sel = maxi(empty_slot, 0)
-	await _wait(0.3)
-	var open_now: bool = _grip_meshes.size() > 0 and _grip_meshes[0].get_blend_shape_value(_grip_meshes[0].find_blend_shape_by_name("grip_R")) < 0.01
+	await _wait(0.6) # a finger-bone fist (hand_pose.gd) eases open over about half a second
+	var open_now: bool = player.body.grip_amount() < 0.01
 	_check("her hand opens when no tool is picked (slot %d, open %s, tool shown %s)" % [empty_slot + 1, open_now, _tool_hand.visible],
 		empty_slot >= 0 and open_now and not _tool_hand.visible)
 	cam_dist = dist0

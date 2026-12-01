@@ -63,7 +63,7 @@ var _layer: CanvasLayer
 var _title: Label
 var _sub: Label
 var _hint: Label
-static var _mesh: Mesh # Nora's fitted sweater in its rest pose (arms down): the hung sweater
+static var _mesh: Mesh # a fitted sweater in its rest pose (arms down): the hung sweater
 static var _mesh_xf := Transform3D.IDENTITY
 
 
@@ -285,11 +285,13 @@ func _rod(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> vo
 	mi.transform = Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5)
 
 
-## Nora's fitted sweater (assets/sweaters/nora_sweater.glb) without its skeleton: in its rest pose
-## her arms hang down, which is how a sweater hangs.
+## The old Tripo Nora's fitted sweater (assets/sweaters/hanger_sweater.glb, kept when her Hyper3D model
+## came in on 2026-12-01) without its skeleton: in its rest pose her arms hang down, which is how a
+## sweater hangs. The new Nora's rest pose is a T-pose, so her own fit would hang with its arms out. It
+## shares every sweater's layout (layout.json), so any design's colour map fits it.
 static func _sweater_mesh() -> Mesh:
 	if _mesh == null:
-		var packed := load(Sweaters.DIR + "nora_sweater.glb") as PackedScene
+		var packed := load(Sweaters.DIR + "hanger_sweater.glb") as PackedScene
 		if packed == null:
 			return null
 		var inst := packed.instantiate()

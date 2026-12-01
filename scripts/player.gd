@@ -45,6 +45,7 @@ var _model: Node3D
 var _arms: Array[MeshInstance3D] = []
 var body: Body
 var anim_override := "" # a story scene can hold her in a loop ("Work", "SitIdle"...)
+var dancing := false # dancing at a town party (town_events.gd) until she walks, works or a scene starts
 var riding := false # on her horse (horse.gd): sat in the saddle whether it walks or not
 var ride_mult := 1.0 # her speeds times this while she rides
 var _talk_t := 0.0
@@ -504,6 +505,8 @@ func _steer_step(delta: float) -> bool:
 func _animate(delta: float, walking: bool) -> void:
 	_talk_t = maxf(0.0, _talk_t - delta)
 	var want := "Idle"
+	if dancing and (walking or busy or riding or anim_override != ""):
+		dancing = false # she stops to walk off, sit, work or play a scene
 	if riding:
 		want = "SitIdle" # in the saddle: the horse does the walking (horse.gd)
 	elif anim_override != "" and not walking:
@@ -519,6 +522,8 @@ func _animate(delta: float, walking: bool) -> void:
 			want = "Work"
 	elif walking:
 		want = "Run" if running else "Walk"
+	elif dancing:
+		want = "Dance"
 	elif _talk_t > 0.0:
 		want = "Talk"
 	body.play(want, 0.0 if riding else speed)

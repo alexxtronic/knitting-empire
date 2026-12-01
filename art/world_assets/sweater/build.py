@@ -42,7 +42,8 @@ sys.path.insert(0, HERE)
 import patterns as PT  # noqa: E402
 
 CHARS = {
-    "nora": dict(blend="tools/character_build/nora_tripo_eyes/nora_tripo_eyes.blend", rig="Nora", body="nora_tripoMesh"),
+    # Nora in Alex's Hyper3D model (2026-12-01); her Tripo model's fit set layout.json, which is kept (--layout makes it again)
+    "nora": dict(blend="tools/character_build/nora_hyper_eyes/nora_hyper_eyes.blend", rig="Nora", body="nora_hyperMesh"),
     "steve": dict(blend="tools/character_build/steve_tripo_eyes/steve_tripo_eyes.blend", rig="Rowan", body="steve_tripoMesh", neck=0.075, collar_up=0.04),
     "barbara": dict(blend="tools/character_build/barbara_hyper_eyes/barbara_hyper_eyes.blend", rig="Barbara", body="barbara_hyperMesh", collar_up=0.05, collar_h=0.035, collar_head=True),
     "rowan": dict(blend="tools/character_build/rowan_tripo_eyes/rowan_tripo_eyes.blend", rig="Rowan", body="rowan_tripoMesh", neck=0.075, collar_up=0.04),
@@ -1108,7 +1109,7 @@ def main(cid, render):
     for k in ("sleeve", "cuff"):
         ext[k] = (max(sx[k][0], sleeves["Left"][0][4][k][0]), max(sx[k][1], sleeves["Left"][0][4][k][1]), sx[k][2])
     lay_path = os.path.join(HERE, "layout.json")
-    if cid == "nora" or not os.path.exists(lay_path):
+    if (cid == "nora" and "--layout" in sys.argv) or not os.path.exists(lay_path):
         reg = layout({k: (v[0], v[1]) for k, v in ext.items()})
         torso_top = text_["torso"][2]
         kf = NC // 2

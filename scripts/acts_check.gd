@@ -188,10 +188,7 @@ func run(main: Node) -> void:
 	var back: bool = af.apply_model()
 	await m._wait(0.4)
 	var b: Node = m.player.body
-	var grip := false
-	for mi in b.find_children("*", "MeshInstance3D", true, false):
-		if (mi as MeshInstance3D).mesh != null and (mi as MeshInstance3D).find_blend_shape_by_name("grip_R") >= 0:
-			grip = true
+	var grip: bool = b.has_grip() # the grip_R key, or finger bones with her fists (hand_pose.gd)
 	m._check("a model swap and back (%s, %s): her eyes %s, grip %s, sweater '%s' (wants '%s'), the old body freed %s" % [str(swapped), str(back), str(b.face != null), str(grip), Sweaters.worn(b), design, str(not is_instance_valid(body0))],
 		swapped and back and b.model_path == Acts.model_for(2) and b.ok and b.face != null and grip and Sweaters.worn(b) == design and not is_instance_valid(body0))
 	# put it all back

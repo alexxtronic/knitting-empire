@@ -6,10 +6,12 @@ extends Node3D
 const Data = preload("res://scripts/data.gd")
 const Rig = preload("res://scripts/rig.gd")
 const Face = preload("res://scripts/face.gd")
+const HandPose = preload("res://scripts/hand_pose.gd")
 const ANIMS := ["Idle", "Walk", "SitKnit", "SitIdle", "Work", "Talk"]
 ## Run is a jog, for the player holding Shift; Brisk is the Walk with a longer stride, for walking
-## faster than a stroll. Bodies without them walk instead.
-const OPTIONAL := ["Run", "Brisk"]
+## faster than a stroll. Bodies without them walk instead. Dance is Nora's own (Alex's clip on her
+## Hyper3D model): she dances at a town party (town_events.gd); a body without it stands instead.
+const OPTIONAL := ["Run", "Brisk", "Dance"]
 ## Walk gives way to Brisk above this many times the Walk loop's own speed, and comes back below
 ## the lower one (two thresholds, so she doesn't flicker between them while speeding up).
 const BRISK_ABOVE := 1.3
@@ -26,6 +28,17 @@ var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var props: Node3D # knitting needles and swatch, shown only while knitting
 var hold_left := false # her left hand is closed round something (the lantern's ring: empire.gd)
+var grip_right := false # her right hand is closed round a tool's handle (main.gd _update_held_tool)
+## Her fists, for a rig with finger bones (hand_pose.gd, data/characters.json "hands"); null for the
+## old models, whose fists are shape keys.
+var hand_pose: HandPose
+## Where a tool's handle goes through her right fist, its direction and the side that hangs, and the
+## left fist's centre (the lantern): her model's own space at rest. The defaults are the old Tripo
+## Nora's (tools/add_grip.py); a model with "hands" in data/characters.json brings its own.
+var fist_c := Vector3(-0.194, 0.716, 0.06)
+var fist_axis := Vector3(0, 0, 1)
+var fist_down := Vector3(0, -1, 0)
+var fist_c_l := Vector3(0.194, 0.716, 0.06)
 
 ## Her meshes with the knitting fists (shape keys knit_R and knit_L, tools/add_grip.py), closed
 ## round the needles while she knits.
@@ -95,6 +108,20 @@ func load_character(char_id: String, model := "") -> bool:
 		rig.body = self
 		rig.seed_t = randf() * 10.0
 		skeleton.add_child(rig)
+		# the hands are measured on her model (and its act copies): another model of hers keeps its own
+		var ages: Dictionary = info.get("nora_ages", {})
+		var hands: Dictionary = info.get("hands", {}) if path == str(info.get("model", "")) or ages.values().has(path) else {}
+		if not hands.is_empty():
+			var hp := HandPose.new()
+			if hp.setup(skeleton, hands):
+				hand_pose = hp
+				skeleton.add_child(hp)
+				fist_c = _v3(hands.get("fist_c"), fist_c)
+				fist_axis = _v3(hands.get("fist_axis"), fist_axis)
+				fist_down = _v3(hands.get("fist_down"), fist_down)
+				fist_c_l = _v3(hands.get("fist_c_l"), fist_c_l)
+			else:
+				hp.free()
 	if skeleton:
 		for m in inst.find_children("*Eyes", "MeshInstance3D", true, false):
 			var f := Face.new()
@@ -117,6 +144,10 @@ func load_character(char_id: String, model := "") -> bool:
 	return true
 
 
+static func _v3(a, fallback: Vector3) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a is Array and (a as Array).size() == 3 else fallback
+
+
 ## The mood on her face: a story mood such as "happy" or "sad" (face.gd MOODS). Bodies without
 ## real eyes ignore it.
 func set_mood(mood: String) -> void:
@@ -136,6 +167,8 @@ func play(loop_name: String, ground_speed := 0.0) -> void:
 		return
 	if loop_name == "Run" and not anim.has_animation("Run"):
 		loop_name = "Walk"
+	if loop_name == "Dance" and not anim.has_animation("Dance"):
+		loop_name = "Idle" # a model without Alex's dance clip stands
 	if loop_name == "Walk" and brisk_anim_speed > 0.0 and anim.has_animation("Brisk"):
 		var was_brisk := anim.current_animation == "Brisk"
 		if ground_speed > walk_anim_speed * (BRISK_BELOW if was_brisk else BRISK_ABOVE):
@@ -163,18 +196,64 @@ func play(loop_name: String, ground_speed := 0.0) -> void:
 			var k: int = mi.find_blend_shape_by_name(key)
 			if k >= 0:
 				mi.set_blend_shape_value(k, 1.0 if loop_name == "SitKnit" or (hold_left and key == "knit_L") else 0.0)
+	_set_hands()
+
+
+## Her fists: the old models' shape keys are set by main.gd (grip_R) and play() (knit_L for the
+## lantern); a rig with finger bones curls them here.
+func _set_hands() -> void:
+	if hand_pose:
+		hand_pose.grip_on = grip_right
+		hand_pose.hold_on = hold_left
+
+
+## Whether her right hand can close round a tool: the grip_R shape key, or finger bones.
+func has_grip() -> bool:
+	if hand_pose and hand_pose.has_grip():
+		return true
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh != null and (mi as MeshInstance3D).find_blend_shape_by_name("grip_R") >= 0:
+			return true
+	return false
+
+
+## How far her right fist is closed round a tool: 0 open, 1 closed.
+func grip_amount() -> float:
+	if hand_pose:
+		return hand_pose.grip
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh != null and m.find_blend_shape_by_name("grip_R") >= 0:
+			return m.get_blend_shape_value(m.find_blend_shape_by_name("grip_R"))
+	return 0.0
 
 
 ## How far her fingers are closed round both knitting needles: 0 open, 1 closed (no keys: 0).
 func knit_grip() -> float:
 	if _knit_meshes.is_empty():
-		return 0.0
+		return _finger_curl() # a rig with finger bones: the curl SitKnit keys on them (tools/add_knit_hands.py)
 	var mi: MeshInstance3D = _knit_meshes[0]
 	return minf(mi.get_blend_shape_value(mi.find_blend_shape_by_name("knit_R")), mi.get_blend_shape_value(mi.find_blend_shape_by_name("knit_L")))
 
 
+## A rig with finger bones: how far both middle fingers are bent at their middle joint, as a share of a
+## knitting fist's (tools/add_knit_hands.py keys 78 degrees; 1 at 60 or more). 0 without finger bones.
+func _finger_curl() -> float:
+	if skeleton == null:
+		return 0.0
+	var least := 1.0
+	for side in ["Right", "Left"]:
+		var b := skeleton.find_bone(side + "HandMiddle2")
+		if b < 0:
+			return 0.0
+		var q: Quaternion = skeleton.get_bone_rest(b).basis.get_rotation_quaternion().inverse() * skeleton.get_bone_pose_rotation(b)
+		least = minf(least, clampf(rad_to_deg(q.normalized().get_angle()) / 60.0, 0.0, 1.0))
+	return least
+
+
 ## Tells the rig how the character really moved this frame (speed, turning, speeding up).
 func _process(delta: float) -> void:
+	_set_hands()
 	if rig == null or delta <= 0.0:
 		return
 	var p := global_position
@@ -188,7 +267,7 @@ func _process(delta: float) -> void:
 		rig.turn_rate = lerpf(rig.turn_rate, angle_difference(_last_yaw, yaw) / delta, clampf(delta * 8.0, 0.0, 1.0))
 		rig.moving = spd > 0.4
 		# seated or working: the loops own the spine; keep the head free
-		rig.look_strength = 0.6 if current() in ["SitKnit", "Work"] else 1.0
+		rig.look_strength = 0.6 if current() in ["SitKnit", "Work"] else (0.25 if current() == "Dance" else 1.0)
 		rig.glances = current() == "Idle" and global_transform.basis.y.y > 0.9 # not asleep in bed
 	_last_pos = p
 	_last_yaw = yaw
