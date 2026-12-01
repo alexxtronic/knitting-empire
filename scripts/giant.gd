@@ -17,8 +17,9 @@ static var on := true # off in the autotest but for its own check (giant_check.g
 
 var main
 var data: Dictionary = {}
-var giant # Giant
-var _t := 0.0
+var giant: # Larkhill's keeper (hamlets.gd builds him)
+	get:
+		return _find()
 
 
 func _ready() -> void:
@@ -29,52 +30,20 @@ func cfg(key: String, default = null):
 	return data.get(key, default)
 
 
-## Builds him (only while `on`), on the open cell nearest his spot. A load reloads the scene.
+## Kept for main.gd, which calls it after the grid: he is built by hamlets.gd with the keepers.
 func apply() -> void:
-	if giant != null and is_instance_valid(giant):
-		giant.queue_free()
-	giant = null
-	if not on:
-		return
-	var g := Giant.new()
-	g.ctl = self
-	g.setup("giant", str(cfg("name", "Giant")), "", "", spot(), {"model": "giant", "scale": float(cfg("scale", 1.8))})
-	g.job = str(cfg("title", ""))
-	g.roam = Vector2(0.3, 0.3)
-	g.rest_yaw = deg_to_rad(float(cfg("yaw", 180.0)))
-	g.rotation.y = float(g.rest_yaw)
-	main.add_child(g)
-	if g.tag:
-		g.tag.text = g.display_name()
-	giant = g
+	pass
 
 
-## Where he stands: the open cell nearest `spot` in the data.
-func spot() -> Vector3:
-	var s: Array = cfg("spot", [196.0, -46.0])
-	var p := Vector3(float(s[0]), 0, float(s[1]))
-	if main != null and main.has_method("_nearest_walkable"):
-		var c = main._nearest_walkable(main._cell(p), p)
-		if c != null:
-			p = main._cell_center(c)
-	return Vector3(p.x, 0, p.z)
-
-
-func _process(delta: float) -> void:
-	if giant == null or not is_instance_valid(giant) or main == null or main.player == null:
-		return
-	_t -= delta
-	if _t > 0.0:
-		return
-	_t = 0.5
-	var eye: Vector3 = main.cam.global_position if main.cam else main.player.position
-	var d := minf(_flat(giant.position, main.player.position), _flat(giant.position, eye))
-	giant.visible = d < 150.0 and not main.story.is_playing() and not main.title_on
-	giant.process_mode = Node.PROCESS_MODE_INHERIT if giant.visible else Node.PROCESS_MODE_DISABLED
-
-
-static func _flat(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+## Him: Larkhill's keeper (the one with "giant" in data/hamlets.json), or null while the hamlets'
+## keepers aren't built.
+func _find():
+	if main == null or main.hamlets == null:
+		return null
+	for k in main.hamlets.keepers:
+		if is_instance_valid(k) and main.hamlets.is_giant(k):
+			return k
+	return null
 
 
 # --- the goat: read from the goat session's code and data, with fallbacks -----------------------
@@ -142,9 +111,10 @@ func _open() -> bool:
 	return not bool(cfg("from_act1_done", true)) or Game.flag("act1_done") == true
 
 
-func actions() -> Array:
-	var acts := [{"id": "talk", "label": "Talk", "enabled": true}]
-	if not _open():
+## His own rows, after a keeper's Talk and sweater rows (hamlets.actions()).
+func rows() -> Array:
+	var acts := []
+	if not on or not _open():
 		return acts
 	var ap := int(cfg("area_price", 2000))
 	var hp := int(cfg("hint_price", 200))
@@ -154,30 +124,30 @@ func actions() -> Array:
 		acts.append({"id": "hint", "label": "Ask when they'll be out today  (%dc)" % hp, "enabled": Game.coins >= hp})
 	else:
 		var t := hint_today()
-		acts.append({"id": "noop", "label": "Out today %s to %s" % [hour_text(int(t["from"])), hour_text(int(t["to"]))], "enabled": false})
+		acts.append({"id": "goat_hours", "label": "Out today %s to %s" % [hour_text(int(t["from"])), hour_text(int(t["to"]))], "enabled": false})
 	return acts
 
 
+## What he says when talked to ("" leaves it to the keeper's own lines).
+func talk_text(k) -> String:
+	if not on:
+		return ""
+	if not _open():
+		return str(cfg("before_act", "..."))
+	if Game.flag("giant_greeted") != true:
+		Game.set_flag("giant_greeted", true)
+		return str(cfg("greet", "Ho there."))
+	if area_known() and not hint_today().is_empty():
+		var t := hint_today()
+		return str(cfg("hint_known", "")).format({"from": hour_text(int(t["from"])), "to": hour_text(int(t["to"]))})
+	if area_known():
+		return str(cfg("known_line", ""))
+	var lines: Array = cfg("lines", ["..."])
+	return str(lines[(Game.day + k.talks) % maxi(1, lines.size())])
+
+
 func action(id: String) -> void:
-	giant.face_point(main.player.position, 6.0)
 	match id:
-		"talk":
-			var text := ""
-			if not _open():
-				text = str(cfg("before_act", "..."))
-			elif Game.flag("giant_greeted") != true:
-				Game.set_flag("giant_greeted", true)
-				text = str(cfg("greet", "Ho there."))
-			elif area_known() and not hint_today().is_empty():
-				var t := hint_today()
-				text = str(cfg("hint_known", "")).format({"from": hour_text(int(t["from"])), "to": hour_text(int(t["to"]))})
-			elif area_known():
-				text = str(cfg("known_line", ""))
-			else:
-				var lines: Array = cfg("lines", ["..."])
-				giant.talks += 1
-				text = str(lines[(Game.day + giant.talks) % maxi(1, lines.size())])
-			_say(text)
 		"area":
 			buy_area()
 		"hint":
@@ -211,7 +181,8 @@ func buy_hint() -> bool:
 
 
 func _say(text: String) -> void:
-	main.hud.show_dialogue(giant.display_name(), -1, text, "giant")
+	var g = giant
+	main.hud.show_dialogue(g.display_name() if g else str(cfg("name", "Giant")), -1, text, "giant")
 
 
 # --- the minimap -----------------------------------------------------------------------------
@@ -229,15 +200,3 @@ func draw_on_map(m) -> void:
 	m.draw_circle(cp, rp, Color(gold, 0.22))
 	m.draw_arc(cp, rp, 0, TAU, 40, Color(0.25, 0.16, 0.02, 0.8), 3.5, true)
 	m.draw_arc(cp, rp, 0, TAU, 40, gold, 2.0, true)
-
-
-## The giant: a villager body with his own menu (main._actions_for asks ke_actions first).
-class Giant extends "res://scripts/villager.gd":
-	var ctl # giant.gd
-	var talks := 0
-
-	func ke_actions() -> Array:
-		return ctl.actions()
-
-	func ke_action(id: String) -> void:
-		ctl.action(id)

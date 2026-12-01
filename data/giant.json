@@ -1,10 +1,7 @@
 {
-  "_about": "The giant of Larkspur Downs (scripts/giant.gd, 2026-12-01): a one-eyed giant who knows where the cashmere goats graze. Alex's Hyper3D model (assets/giant_hyper_eyes.glb, character 'giant'). For 'area_price' he tells her where they graze (Game.flags['goat_area_known'], a gold circle on the minimap); for 'hint_price' he tells her the best hours today (Game.flags['goat_hint'] = {day, from, to}). The goat itself, its area and its hours are the goat session's (data/wildlife.json 'cashmere_goat' 'graze' and 'time_of_day', Wildlife.goat_area(), Wildlife.goat_hours(day)); 'fallback_area' and 'fallback_hours' stand in until those exist. 'spot' is where he stands [x, z] (on the nearest open cell); 'scale' how big he's shown (the model is 1.75 m: 1.8 makes him about 3.15 m); 'yaw' the way he faces. 'from_act1_done': nothing for sale before Act 1 is done. Every name, line and number is a DRAFT.",
+  "_about": "The giant of Larkspur Downs (scripts/giant.gd, 2026-12-01): a one-eyed giant who knows where the cashmere goats graze. Alex's Hyper3D model (assets/giant_hyper_eyes.glb, character 'giant'). For 'area_price' he tells her where they graze (Game.flags['goat_area_known'], a gold circle on the minimap); for 'hint_price' he tells her the best hours today (Game.flags['goat_hint'] = {day, from, to}). The goat itself, its area and its hours are the goat session's (data/wildlife.json 'cashmere_goat' 'graze' and 'time_of_day', Wildlife.goat_area(), Wildlife.goat_hours(day)); 'fallback_area' and 'fallback_hours' stand in until those exist. Since 2026-12-01 (Alex: 'Replace miller wyn with the giant ... have the giant just wandering around that area') he is Larkhill's keeper: data/hamlets.json larkhill 'keeper' has his spot, 'scale' (the model is 1.75 m: 1.8 makes him about 3.15 m), 'wander' (metres he walks about the hamlet) and the sweaters he buys; this file keeps his lines and the goat's prices. 'from_act1_done': nothing for sale before Act 1 is done. Every name, line and number is a DRAFT.",
   "name": "Brannoch",
   "title": "Giant",
-  "spot": [196.0, -46.0],
-  "yaw": 210.0,
-  "scale": 1.8,
   "area_price": 2000,
   "hint_price": 60,
   "from_act1_done": true,

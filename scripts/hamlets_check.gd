@@ -197,14 +197,14 @@ func run(main: Node) -> void:
 	# --- the hats, close up
 	var hats := 0
 	for k in hm.keepers:
-		if hm.is_witch(k) or hm.is_spirit(k) or (k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty()): # the witch wears her own model's hat
+		if hm.is_witch(k) or hm.is_spirit(k) or hm.is_giant(k) or (k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty()): # the witch wears her own model's hat
 			hats += 1
 		await _look(k.position + Vector3(0, 0, 2.4), 3.2, 8.0, 1.2)
 		m.cam_glide = {"pos": k.position + Vector3(0, 1.4, 0), "dist": 2.6, "pitch": 6.0}
 		m.hud.hide_dialogue()
 		await m._wait(1.0)
 		await m._shot("79_hamlet_keeper_%s.png" % k.hamlet_id)
-	m._check("every keeper wears a hat of the theme (%d; the witch's and the Spirit of Winter's are their models' own)" % hats, hats == 4)
+	m._check("every keeper wears a hat of the theme (%d; the witch's and the Spirit of Winter's are their models' own, and the giant is his own look)" % hats, hats == 4)
 	# --- moved in the world editor, the keeper goes with it
 	var p0: Vector3 = hex.position
 	hex.position += Vector3(3.0, 0, 0)

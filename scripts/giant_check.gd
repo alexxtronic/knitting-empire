@@ -9,6 +9,7 @@ extends RefCounted
 ## Leaves the flags, the coins, the day and where she stood as it found them.
 
 const GiantNpc = preload("res://scripts/giant.gd")
+const Hamlets = preload("res://scripts/hamlets.gd")
 
 var m: Node
 
@@ -41,8 +42,13 @@ func run(main: Node) -> void:
 	for f in ["goat_area_known", "goat_hint", "giant_greeted"]:
 		Game.flags.erase(f)
 	GiantNpc.on = true
-	gc.apply()
+	var hamlets_were: bool = Hamlets.on
+	Hamlets.on = true # he is Larkhill's keeper: the hamlets' keepers are built for this check
+	m.hamlets.apply()
 	var g = gc.giant
+	var lark: Node3D = m.hamlets.node_of("larkhill")
+	m._check("he is Larkhill's keeper (%s), and nobody else is" % (str(g.title) if g else "none"),
+		g != null and g.hamlet_id == "larkhill" and m.hamlets.keepers.filter(func(k): return k.hamlet_id == "larkhill").size() == 1)
 	# --- he stands
 	var ok_stand: bool = g != null and m._walkable(m._cell(g.position))
 	m._check("the giant stands on open ground on the downs (%s)" % (str(g.position) if g else "none"), ok_stand and g.position.x > 150.0 and g.position.z < -12.0)
@@ -58,7 +64,7 @@ func run(main: Node) -> void:
 	# --- before Act 1 is done
 	Game.flags.erase("act1_done")
 	var rows: Array = g.ke_actions()
-	m._check("before Act 1 is done his menu is Talk alone (%s)" % str(_ids(rows)), _ids(rows) == ["talk"])
+	m._check("before Act 1 is done his menu has nothing about the goats (%s)" % str(_ids(rows)), _ids(rows).has("talk") and not _ids(rows).has("area") and not _ids(rows).has("hint"))
 	Game.flags["act1_done"] = true
 	# --- the area
 	var ap := int(gc.cfg("area_price", 2000))
@@ -93,7 +99,7 @@ func run(main: Node) -> void:
 	m._check("paid: today's hours %s are hers (%dc gone, %d left), the same as the goat's own (%s)" % [str(h), hp, Game.coins, str(want)],
 		not h.is_empty() and int(h["from"]) == want.x and int(h["to"]) == want.y and int(h["day"]) == Game.day and Game.coins == 50)
 	rows = g.ke_actions()
-	m._check("once a day: the row now reads the hours, greyed (%s)" % str(_row(rows, "noop").get("label", "")), not _ids(rows).has("hint") and _ids(rows).has("noop") and not gc.buy_hint() and Game.coins == 50)
+	m._check("once a day: the row now reads the hours, greyed (%s)" % str(_row(rows, "goat_hours").get("label", "")), not _ids(rows).has("hint") and _ids(rows).has("goat_hours") and not gc.buy_hint() and Game.coins == 50)
 	var same: bool = gc.goat_hours(Game.day) == want
 	Game.day += 1
 	Game.coins = hp
@@ -104,9 +110,28 @@ func run(main: Node) -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
 	var f: Dictionary = saved.get("flags", {})
 	m._check("the save keeps the area and today's hours", int(f.get("goat_area_known", 0)) == 1 and int((f.get("goat_hint", {}) as Dictionary).get("from", -1)) == want.x)
-	# --- pictures
+	# --- he walks about the hamlet, on open ground, never far from it
 	m.hud.hide_dialogue()
-	var fwd := Vector3(sin(float(g.rest_yaw)), 0, cos(float(g.rest_yaw)))
+	m.player.position = m._open_near(lark.global_position + Vector3(0, 0, 14.0), 4.0)
+	m.cam_glide = {"pos": lark.global_position, "dist": 26.0, "pitch": 40.0}
+	g.hold_time = 0.0
+	g.wander_wait = 0.0
+	var from: Vector3 = g.position
+	var moved := 0.0
+	var off_grid := 0
+	var far := 0.0
+	for i in 60:
+		await m._wait(0.5)
+		moved = maxf(moved, Vector2(g.position.x - from.x, g.position.z - from.z).length())
+		far = maxf(far, Vector2(g.position.x - lark.global_position.x, g.position.z - lark.global_position.z).length())
+		if not m._walkable(m._cell(g.position)):
+			off_grid += 1
+	m._check("he wanders about Larkhill (%.1f m from where he stood, never more than %.1f m from the hamlet, %d steps off open ground)" % [moved, far, off_grid], moved > 1.5 and far < 20.0 and off_grid == 0)
+	await m._shot("92_giant_wander.png")
+	g.settle_at(g.position)
+	g.wander_wait = 999.0
+	# --- pictures
+	var fwd := Vector3(sin(g.rotation.y), 0, cos(g.rotation.y))
 	m.player.position = m._open_near(g.position + fwd * 4.0, 2.0)
 	m.cam_glide = {"pos": g.position + Vector3(0, 1.4, 0), "dist": 10.0, "pitch": 14.0}
 	await m._wait(2.5)
@@ -123,4 +148,5 @@ func run(main: Node) -> void:
 	m.player.position = keep["pos"]
 	m.cam_glide = {}
 	GiantNpc.on = false
-	gc.apply()
+	Hamlets.on = hamlets_were
+	m.hamlets.apply()

@@ -158,24 +158,7 @@
         ["fence", 6.0, 8.0, 0.0],
         ["lantern", 2.5, -1.5, 0.0]
       ],
-      "keeper": {
-        "id": "hm_wyn",
-        "name": "Wyn",
-        "job": "Miller",
-        "model": "tf_jake",
-        "hat": "cap",
-        "spot": [2.6, 1.6],
-        "yaw": -10.0,
-        "wants": ["mohair", "cashmere", "alpaca_fibre", "wool"],
-        "mult": 1.35,
-        "greet": "Welcome to Larkhill. The mill grinds for the whole downs. My goats' cousins run wild out there. Knit me mohair or cashmere and I'll pay better than the town ever will.",
-        "lines": [
-          "The sails turn whether there's grain or not. I've stopped arguing with them.",
-          "Mohair keeps its shape in the wind. Cashmere's for Sundays.",
-          "From the top of the mill you can see the sea. On a clear day, the dunes too.",
-          "Mind the hills. They look gentle until you're halfway up one."
-        ]
-      }
+      "keeper": {"id": "giant", "name": "Brannoch", "job": "Giant", "model": "giant", "scale": 1.8, "giant": true, "wander": 9.0, "hat": "", "spot": [2.6, 1.6], "yaw": -10.0, "wants": ["mohair", "cashmere", "alpaca_fibre", "wool"], "mult": 1.35}
     }
   ]
 }

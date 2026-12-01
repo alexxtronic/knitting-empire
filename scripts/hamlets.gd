@@ -618,6 +618,10 @@ func apply() -> void:
 		k.roam = Vector2(0.4, 0.3)
 		k.rest_yaw = deg_to_rad(float(kc.get("yaw", 180.0)) + (h["node"] as Node3D).rotation_degrees.y)
 		k.rotation.y = float(k.rest_yaw)
+		k.wander = float(kc.get("wander", 0.0))
+		if k.wander > 0.0: # he walks about the hamlet (_wander), so he has no way to face at rest
+			k.roam = Vector2.ZERO
+			k.rest_yaw = null
 		main.add_child(k)
 		if k.tag:
 			k.tag.text = k.display_name()
@@ -750,7 +754,10 @@ func _process(delta: float) -> void:
 			k.visible = n.visible and not main.story.is_playing()
 			k.process_mode = Node.PROCESS_MODE_INHERIT if k.visible else Node.PROCESS_MODE_DISABLED
 			var spot := _keeper_spot(h)
-			if Vector2(k.home.x - spot.x, k.home.z - spot.z).length() > 0.5: # the hamlet was moved in the world editor
+			if k.wander > 0.0:
+				if k.visible:
+					_wander(k, spot)
+			elif Vector2(k.home.x - spot.x, k.home.z - spot.z).length() > 0.5: # the hamlet was moved in the world editor
 				if seated(h):
 					_seat(h, k)
 				else:
@@ -761,6 +768,35 @@ func _process(delta: float) -> void:
 			var dog_near: bool = main.dog != null and main.dog.controlled and Vector2(n.global_position.x - main.dog.position.x, n.global_position.z - main.dog.position.z).length() < r
 			if near_me < r or dog_near:
 				discover(str(h["cfg"]["id"]))
+
+
+## A keeper with "wander" (metres) in the data walks about the hamlet instead of standing at his
+## spot: every few seconds, once he has stopped, he's sent along the walking grid to an open cell
+## within that distance of the spot (so round the buildings, never through them).
+func _wander(k, spot: Vector3) -> void:
+	if Vector2(k.home.x - spot.x, k.home.z - spot.z).length() > k.wander + 3.0: # the hamlet was moved in the world editor
+		k.settle_at(spot)
+	if not k._via.is_empty() or k.hold_time > 0.0 or k.anim_override != "":
+		return
+	if Vector2(k.position.x - k._target.x, k.position.z - k._target.z).length() > 0.1:
+		return
+	k.wander_wait -= 0.5
+	if k.wander_wait > 0.0:
+		return
+	k.wander_wait = randf_range(3.0, 9.0)
+	var a := randf() * TAU
+	var p := spot + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, k.wander)
+	var c = main._nearest_walkable(main._cell(p), p)
+	if c == null:
+		return
+	p = main._cell_center(c)
+	if Vector2(p.x - spot.x, p.z - spot.z).length() > k.wander + 1.0:
+		return
+	var path: Array = main._find_path(k.position, p)
+	if path.is_empty() or path.size() > 90:
+		return
+	var last: Vector3 = path[path.size() - 1]
+	k.walk_to(Vector3(last.x, 0, last.z), path)
 
 
 ## She has found hamlet `id`.
@@ -802,7 +838,14 @@ func actions(k) -> Array:
 			acts.append_array(spirit.witch_rows(k)) # paying for a new cauldron while she curses
 	if is_spirit(k) and spirit:
 		acts.append_array(spirit.rows(k))
+	if is_giant(k) and main.giant:
+		acts.append_array(main.giant.rows())
 	return acts
+
+
+## Whether keeper `k` is the giant who knows the cashmere goats (giant.gd).
+func is_giant(k) -> bool:
+	return cfg_of(k.hamlet_id).get("keeper", {}).get("giant", false) == true
 
 
 ## Whether keeper `k` is the Spirit of Winter (winter_spirit.gd).
@@ -867,6 +910,10 @@ func action(k, id: String) -> void:
 				text = spirit.talk_line()
 			if is_witch(k) and spirit and spirit.witch_talk() != "":
 				text = spirit.witch_talk()
+			if is_giant(k) and main.giant:
+				var said: String = main.giant.talk_text(k)
+				if said != "":
+					text = said + ("  Today I'm after %s." % SweaterSale.wanted_text(k.vid) if wants(k) and Game.flag("act1_done") == true else "")
 			main.hud.show_dialogue(k.title, -1, text, k.vid)
 		"spirit_ask", "spirit_give":
 			if spirit:
@@ -878,6 +925,9 @@ func action(k, id: String) -> void:
 				var paid := spirit.witch_action(k, id)
 				if paid != "":
 					main.hud.show_dialogue(k.title, -1, paid, k.vid)
+		"area", "hint":
+			if is_giant(k) and main.giant:
+				main.giant.action(id)
 		"witch_ask", "witch_give":
 			if witch:
 				var said := witch.action(k, id)
@@ -931,6 +981,8 @@ class Keeper extends "res://scripts/villager.gd":
 	var hamlets # hamlets.gd
 	var hamlet_id := ""
 	var talks := 0
+	var wander := 0.0 # metres he walks about from his spot (hamlets._wander); 0 stands
+	var wander_wait := 2.0
 
 	func ke_actions() -> Array:
 		return hamlets.actions(self)

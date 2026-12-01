@@ -24,7 +24,7 @@
 	},
 	"like": {
 		"tf_lily": "kid", "tf_pip": "kid", "tf_jake": "teen", "tf_theo": "man", "tf_marcus": "man", "tf_dev": "man", "tf_hank": "old",
-		"hm_thistle": "witch", "hm_bramwell": "old", "hm_idris": "man", "hm_wyn": "teen",
+		"hm_thistle": "witch", "hm_bramwell": "old", "hm_idris": "man",
 		"kid_girl": "kid", "kid_boy": "kid"
 	}
 }
