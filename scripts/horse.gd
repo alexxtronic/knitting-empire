@@ -8,13 +8,15 @@ extends Node3D
 ##   the world editor). Before she owns it, it stands there to be looked at; Lars's menu sells it
 ##   once Act 1 is done (rows_for()), and so does a click on the horse itself.
 ## - G (the "ride" key) gets her on when it's beside her out of doors, and off again; from further
-##   away (call_reach) G whistles and it trots out of its stall to her, and she gets on when it
-##   arrives. A click on it does the same from its menu.
+##   away G whistles and it trots out of its stall to her, and she gets on when it arrives. The
+##   whistle reaches anywhere on the map (call_reach); from more than `far` metres it comes at a
+##   gallop (far_speed). A click on it does the same from its menu.
 ## - Riding, she goes at `speed` times her RUNNING speed whether or not Shift is held
 ##   (player.ride_mult), sat in the saddle (her SitIdle loop, her body lifted by `saddle`), and the
 ##   tiredness of hunger and cold counts `energy_mult` (Game.ride_energy_mult). Wading costs her
 ##   nothing on horseback (hazards.gd).
-## - When she gets off, it waits `home_wait` seconds, then walks home on the walking grid, into the
+## - When she gets off, it waits `home_wait` seconds (long enough to dig a patch or comb an animal
+##   and get back on), then walks home on the walking grid, into the
 ##   barn and its stall, and waits there. Saved as Game.flags["horse"] = [x, z, yaw]; a loaded game
 ##   finds it in its stall (an old save's horse too).
 ## - She gets off by herself for anything that isn't travelling: a story scene, sleep, knitting,
@@ -41,6 +43,7 @@ var _loop := ""
 var _route: Array = [] # the way it's walking, coming or homing
 var _mount_on_arrival := false
 var _home_t := 0.0
+var _far := false # whistled from a long way off: it comes at a gallop
 var _t := 0.0
 
 
@@ -83,11 +86,10 @@ func apply() -> void:
 	state = ""
 	if _stable():
 		return
-	# no barn to live in: an owned horse stands where the save left it, an unowned one isn't about
+	# no barn (yet: _process stables it as soon as there is one): an owned horse stands where the
+	# save left it, an unowned one isn't about
 	visible = owned
 	if owned:
-		state = "loose"
-		_home_t = INF
 		position = Vector3(float(e[0]), 0, float(e[1]))
 		rotation.y = float(e[2])
 
@@ -204,8 +206,6 @@ func buy(v = null) -> bool:
 		position = Vector3(p.x, 0, p.z)
 		rotation.y = main.player.rotation.y
 		visible = true
-		state = "loose"
-		_home_t = INF
 	_save()
 	if v != null:
 		main._say(v, str(econ("line", "She's yours.")))
@@ -281,7 +281,7 @@ func key() -> void:
 	var d := Vector2(position.x - main.player.position.x, position.z - main.player.position.z).length()
 	if d <= float(econ("mount_reach", 4.0)) and not _indoors(position) and not _indoors(main.player.position):
 		mount()
-	elif d <= float(econ("call_reach", 150.0)):
+	elif d <= float(econ("call_reach", 2000.0)):
 		call_over()
 	else:
 		main.hud.show_toast(str(econ("too_far", "She's too far off to hear you whistle. She'll be in Lars's barn.")))
@@ -357,10 +357,11 @@ func call_over() -> void:
 		main.hud.show_toast("She can't find a way to you from there.")
 		return
 	_route = way
+	_far = position.distance_to(to) > float(econ("far", 60.0))
 	_mount_on_arrival = not in_barn
 	state = "coming"
 	World.barn_gate_hold = {}
-	main.hud.show_toast(str(econ("out_toast", "%s walks out to the yard. G beside her to get on.") if in_barn else econ("whistle_toast", "You whistle. %s comes trotting.")) % display_name())
+	main.hud.show_toast(str(econ("out_toast", "%s walks out to the yard. G beside her to get on.") if in_barn else (econ("far_toast", "You whistle. %s is a long way off, but she's coming.") if _far else econ("whistle_toast", "You whistle. %s comes trotting."))) % display_name())
 
 
 ## The way from where it stands to `to`: from its stall, by the aisle (the stall itself is solid on
@@ -398,9 +399,17 @@ func go_home() -> bool:
 func _process(delta: float) -> void:
 	if main == null or main.player == null or _model == null:
 		return
-	if state == "" and not riding: # the barn wasn't built yet when the game loaded
-		if not _stable():
-			return
+	if state == "" and not riding: # the barn wasn't built yet when the game loaded (or there is none)
+		_stable()
+	elif state == "stall": # the barn moved (the world editor, the layout laid after the load) or went
+		var here := stall()
+		if here.is_empty():
+			World.barn_horse = false
+			World.barn_gate_hold = {}
+			state = ""
+			visible = owned
+		elif position.distance_to(here["stall"]) > 0.01 or absf(angle_difference(rotation.y, float(here["yaw"]))) > 0.01:
+			_stable()
 	if riding:
 		if _must_get_off():
 			dismount()
@@ -418,7 +427,7 @@ func _process(delta: float) -> void:
 		return
 	match state:
 		"coming":
-			if _walk(delta, float(econ("come_speed", 4.6))):
+			if _walk(delta, float(econ("far_speed", 8.0)) if _far and _route.size() > 6 else float(econ("come_speed", 4.6))):
 				state = "loose"
 				_home_t = float(econ("wait_for_her", 20.0))
 				_save()
@@ -430,8 +439,7 @@ func _process(delta: float) -> void:
 			var last := _route.size() <= 1 # the last step, into the stall
 			if _walk(delta, float(econ("stall_speed", 1.2)) if last else float(econ("home_speed", 3.0))):
 				if not _stable():
-					state = "loose"
-					_home_t = INF
+					state = ""
 				_save()
 			elif last and not st.is_empty():
 				rotation.y = lerp_angle(rotation.y, float(st["yaw"]), 1.0 - exp(-delta * 3.0))

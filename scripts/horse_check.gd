@@ -58,6 +58,7 @@ func _pace(secs: float) -> Array:
 		last = m.player.position
 		best = maxf(best, m.player.speed)
 		m.cam_glide = {"pos": m.player.position, "dist": 10.0, "pitch": 24.0}
+		m.cam_target = m.player.position
 	return [best, dist / maxf(float(Time.get_ticks_msec() - t0) / 1000.0, 0.01)]
 
 
@@ -68,6 +69,8 @@ func run(main: Node) -> void:
 	var price := int(hz.econ("price", 0))
 	var jog0: bool = m.autotest_jog
 	Game.hour = 11.0
+	m._check("as the game came up, the horse is in its stall (%s, hers: %s)" % [hz.state, str(hz.owned)],
+		hz.state == "stall" and hz.visible and hz.position.distance_to(hz.stall()["stall"]) < 0.05)
 	Game.flags.erase("horse")
 	hz.apply()
 	await m._wait(0.3)
@@ -128,7 +131,6 @@ func run(main: Node) -> void:
 	# --- twice her running speed, Shift or no Shift
 	var run2: float = m.player.run_speed * 2.0
 	var paces := []
-	var shots := ["96_horse_riding.png", "96_horse_gallop.png"]
 	var loop_ok := true
 	for jog in [false, true]:
 		m.autotest_jog = jog
@@ -138,7 +140,8 @@ func run(main: Node) -> void:
 		await m._wait(1.6) # up to pace
 		paces.append(await _pace(1.6))
 		loop_ok = loop_ok and hz._loop == "Run" and hz.position.distance_to(m.player.position) < 0.05
-		await m._shot(shots[1 if jog else 0])
+		if jog:
+			await m._shot("96_horse_gallop.png")
 		waited = 0.0
 		while not m.player.path.is_empty() and waited < 12.0:
 			await m._wait(0.2)
@@ -173,6 +176,8 @@ func run(main: Node) -> void:
 	m._check("G again: she's off, standing beside her", off)
 	# --- it walks home by itself
 	var left_at: Vector3 = hz.position
+	var lingers: bool = hz.state == "loose" and hz._home_t > float(hz.econ("home_wait", 0.0)) - 6.0 and float(hz.econ("home_wait", 0.0)) >= 20.0
+	hz._home_t = 1.0 # the check doesn't wait out the half minute
 	waited = 0.0
 	var went := false
 	var top := 0.0
@@ -186,8 +191,8 @@ func run(main: Node) -> void:
 		m.cam_glide = {"pos": hz.position, "dist": 9.0, "pitch": 30.0}
 	st = hz.stall()
 	var flag: Array = Game.flags.get("horse", [0, 0, 0])
-	m._check("left %.0f m from the barn, she walks home by herself (%s, %.1f s, at about %.1f m/s at most) into her stall, facing the aisle, the gate held, and the save has her there" % [left_at.distance_to(st["stall"]), str(went), waited, top],
-		went and hz.state == "stall" and hz.position.distance_to(st["stall"]) < 0.05 and absf(angle_difference(hz.rotation.y, float(st["yaw"]))) < 0.05
+	m._check("left %.0f m from the barn, she stands by for %.0f s (%s), then walks home by herself (%s, %.1f s, at about %.1f m/s at most) into her stall, facing the aisle, the gate held, and the save has her there" % [left_at.distance_to(st["stall"]), float(hz.econ("home_wait", 0.0)), str(lingers), str(went), waited, top],
+		lingers and went and hz.state == "stall" and hz.position.distance_to(st["stall"]) < 0.05 and absf(angle_difference(hz.rotation.y, float(st["yaw"]))) < 0.05
 		and World.barn_gate_hold.has(st["gate"]) and Vector2(float(flag[0]) - hz.position.x, float(flag[1]) - hz.position.z).length() < 0.05 and top < 6.0)
 	m.player.position = st["aisle"] + (st["aisle"] - st["stall"]).normalized() * 0.4
 	m.cam_glide = {"pos": hz.position, "dist": 8.0, "pitch": 40.0}
@@ -221,6 +226,44 @@ func run(main: Node) -> void:
 		waited += 0.25
 	m._check("her whistle reaches the barn from her house and her pen (%.0f m at most, reach %.0f m): from the pen, %.0f m off, she's there and ridden in %.1f s" % [far, reach, from_pen, waited],
 		far < reach and hz.riding)
+	# --- and from a far land: she is never stranded
+	hz.key()
+	hz.go_home()
+	waited = 0.0
+	while hz.state != "stall" and waited < 30.0:
+		await m._wait(0.25)
+		waited += 0.25
+	var away: Vector3 = m._open_near(Vector3(st["stall"].x + 215.0, 0, 20.0), 2.0) # deep in the dunes
+	m.player.position = away
+	m.cam_glide = {"pos": away, "dist": 9.0, "pitch": 26.0}
+	m.cam_target = away
+	var off_by: float = hz.position.distance_to(away)
+	hz.key()
+	var called: bool = hz.state == "coming"
+	waited = 0.0
+	while not hz.riding and waited < 90.0:
+		await m._wait(0.25)
+		waited += 0.25
+	m._check("whistled from %.0f m away in the dunes (%s), she comes at a gallop and Nora is riding in %.0f s" % [off_by, str(called), waited],
+		off_by > 180.0 and called and hz.riding)
+	# --- the barn moved in the world editor: a stabled horse goes with it
+	hz.key()
+	hz.go_home()
+	hz._route = []
+	hz._stable()
+	var barn_at: Vector3 = World.barn.position
+	World.barn.position += Vector3(3.0, 0, -2.0)
+	await m._wait(0.3)
+	var followed: float = hz.position.distance_to(hz.stall()["stall"])
+	World.barn.position = barn_at
+	await m._wait(0.3)
+	m._check("the barn moved 3.6 m: the stabled horse moved with it (%.2f m from its stall) and back" % followed, followed < 0.05 and hz.position.distance_to(hz.stall()["stall"]) < 0.05)
+	m.player.position = m._open_near(Vector3(pen.x, 0, pen.y + m.pen_rect.size.y * 0.5 + 2.5), 1.0)
+	hz.key()
+	waited = 0.0
+	while not hz.riding and waited < 40.0:
+		await m._wait(0.25)
+		waited += 0.25
 	m._check("she never herds", not m.homestead.herders.has(hz))
 	# --- a game without a horse, loaded while she rides: on foot, at her own speed, the horse back in its stall and not hers
 	var horse_flag = Game.flags.get("horse")
