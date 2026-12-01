@@ -172,8 +172,8 @@ func run(main_node: Node) -> void:
 	print("TOWN companies: ", ", ".join(want.map(func(i): return "%s %dc" % [str(Catalog.ITEMS[i]["name"]), int(Catalog.ITEMS[i]["price"])])))
 	m.buildplus.sync_town()
 	var hidden_now: bool = not (Catalog.OUTDOOR.has("co_cafe") or m.hud.item_buttons.has("co_cafe"))
-	_check("seven companies are town pieces with a card each (missing %s), the shells they replace left out (%s still listed), the Mayor's Office shell kept (%s); none for sale without a large plot (%s)" % [str(missing), str(shells), Catalog.TOWN.has("w_building_mayor"), hidden_now],
-		missing.is_empty() and shells.is_empty() and Catalog.TOWN.has("w_building_mayor") and hidden_now)
+	_check("seven companies are town pieces with a card each (missing %s), the shells they replace left out (%s still listed), the office shell kept (%s); none for sale without a large plot (%s)" % [str(missing), str(shells), Catalog.TOWN.has("w_building_office"), hidden_now],
+		missing.is_empty() and shells.is_empty() and Catalog.TOWN.has("w_building_office") and hidden_now)
 
 	# --- the plot, and the road step
 	Game.coins = 60000
@@ -502,12 +502,16 @@ func run(main_node: Node) -> void:
 			if is_instance_valid(x) and x.item_id == "co_icecream":
 				ice = x
 		var o4: Array = tg.objectives()
-		_check("an ice cream parlour beside it on the same road (%s, toast '%s'): two companies, the step now '%s'" % [ice != null, m.hud.toast_label.text, str(o4[0]["text"]) if not o4.is_empty() else "-"],
-			ice != null and tg.count() == 2 and not o4.is_empty() and str(o4[0]["id"]) == "growth_more")
+		_check("an ice cream parlour beside it on the same road (%s, toast '%s'): two companies, the steps now %s" % [ice != null, m.hud.toast_label.text, str(o4.map(func(x): return str(x["id"])))],
+			ice != null and tg.count() == 2 and o4.any(func(x): return str(x["id"]) == "growth_more") and o4.any(func(x): return str(x["id"]) == "growth_hall"))
 		m.set_mode(m.Mode.LIVE)
 		m.player.position = door + Vector3(-3, 0, 2)
 		await _look(spot + Vector3(-3.5, 0, 1), 20.0)
 		await m._shot("95_town_street.png")
+
+	# --- the town hall: her town's name, her share of what the street sells, the keepers' own goods
+	if f2 != null:
+		await _hall_checks(f2, plot, door)
 
 	# --- the newcomers her companies bring
 	if f2 != null:
@@ -585,6 +589,8 @@ func run(main_node: Node) -> void:
 func _all_kinds(plot: Rect2, furn0: Array) -> void:
 	m.set_mode(m.Mode.LIVE)
 	for id in tg.kinds:
+		if tg.kinds[id].get("hall", false) == true:
+			continue
 		var cid := "co_" + str(id)
 		for x in m.furniture.duplicate():
 			if not furn0.has(x):
@@ -634,6 +640,119 @@ func _all_kinds(plot: Rect2, furn0: Array) -> void:
 		await _look(Vector3(at.x, 0, at.z - (2.0 if sz.y > 8.0 else 0.0)), 10.0 if sz.y < 8.0 else 19.0)
 		await m._wait(1.5)
 		await m._shot("95_town_kind_%s.png" % str(id))
+
+
+## The town hall (Alex, 2026-12-01): one only, naming the town for good, a share of what the companies
+## sold the day before paid each morning and shown on the morning card, the companies paying for
+## themselves in about two weeks (the café soonest, the bakery last), and the keepers selling Nora
+## what the town's own shop of that kind sells.
+func _hall_checks(bakery, plot: Rect2, door: Vector3) -> void:
+	const EmpireGoals = preload("res://scripts/empire_goals.gd")
+	var day0: int = Game.day
+	var rate: float = tg.rate()
+	var days := {}
+	var take := {}
+	for id in tg.kinds:
+		var k: Dictionary = tg.kinds[id]
+		if k.get("hall", false) == true:
+			continue
+		take[id] = float(k.get("sales", 0)) * rate
+		days[id] = float(Catalog.ITEMS["co_" + str(id)]["price"]) / maxf(1.0, float(take[id]))
+	var avg := 0.0
+	for id in days:
+		avg += float(days[id]) / days.size()
+	var most := ""
+	var least := ""
+	for id in take:
+		if most == "" or float(take[id]) > float(take[most]):
+			most = id
+		if least == "" or float(take[id]) < float(take[least]):
+			least = id
+	print("TOWN payback: ", ", ".join(days.keys().map(func(i): return "%s %dc a day, %.1f days" % [i, roundi(take[i]), days[i]])))
+	_check("at %d%% a company pays for itself in %.1f days on average (each between 11 and 18), the %s taking most a day (%dc) and the %s least (%dc)" % [roundi(rate * 100), avg, most, roundi(take[most]), least, roundi(take[least])],
+		avg > 13.0 and avg < 15.0 and days.values().all(func(d): return d > 11.0 and d < 18.0) and most == "cafe" and least == "bakery")
+	var none: Dictionary = tg.commission_for(day0)
+	_check("without a town hall she takes nothing (%dc), and the hall is a town piece in place of the Mayor's Office shell (%s, shell listed %s) at %dc" % [int(none["coins"]), Catalog.TOWN.has("co_townhall"), Catalog.TOWN.has("w_building_mayor"), int(Catalog.ITEMS["co_townhall"]["price"])],
+		int(none["coins"]) == 0 and Catalog.TOWN.has("co_townhall") and not Catalog.TOWN.has("w_building_mayor") and int(Catalog.ITEMS["co_townhall"]["price"]) > 0)
+	# the hall goes up (stood on the plot directly: its road rule is the companies' own, checked above)
+	var sz: Vector2 = Catalog.ITEMS["co_townhall"]["size"]
+	var at := Vector3.INF
+	m.set_mode(m.Mode.BUILD)
+	m._begin_place("co_townhall")
+	if m.ghost != null:
+		for i in range(0, int(plot.size.x - sz.x) * 2):
+			var q := Vector3(plot.end.x - 0.5 - sz.x * 0.5 - i * 0.5, 0, plot.position.y + 0.6 + sz.y * 0.5)
+			var fr: Rect2 = m.ghost.footprint_at(q)
+			if at == Vector3.INF and tg.site_ok(m.ghost, fr) and not m.furniture.any(func(x): return (x.footprint() as Rect2).grow(2.0).intersects(fr)):
+				at = q
+		m._cancel_ghost()
+	if at == Vector3.INF:
+		_check("a clear spot for the town hall (lot %s)" % str(sz), false)
+		return
+	var hall = m._spawn_furniture("co_townhall", at, 0)
+	m._rebuild_grid()
+	await m._wait(0.7)
+	m._begin_place("co_townhall")
+	var second: String = tg.road_why(m.ghost) if m.ghost != null else "-"
+	m._cancel_ghost()
+	m.set_mode(m.Mode.LIVE)
+	var spot = hall.get_node_or_null("HallSpot")
+	var rows: Array = (spot.ke_actions() as Array).map(func(r): return str(r["label"])) if spot != null else []
+	_check("the town hall stands (%s) with a menu of its own (%s), solid on the walking grid (%s), and a second is refused ('%s')" % [tg.hall() == hall, str(rows), not m._walkable(m._cell(at)), second],
+		tg.hall() == hall and spot != null and rows.size() >= 2 and str(rows[0]).begins_with("Name your town") and not m._walkable(m._cell(at)) and second.contains("already"))
+	# naming it
+	var o_name: Array = tg.objectives().filter(func(x): return str(x["id"]) == "growth_name")
+	var short_why: String = tg.name_why("a")
+	spot.ke_action("hall_name")
+	await m._wait(0.3)
+	var open_ok: bool = tg.naming_open()
+	m.player.position = tg.door_point(hall) + Vector3(0, 0, 2.0)
+	await _look(at + Vector3(0, 0, 3.0), 22.0)
+	await m._shot("95_town_naming.png")
+	tg._name_edit.text = "Larkfield"
+	tg._name_confirm()
+	await m._wait(0.3)
+	var again: bool = tg.name_town("Otherton")
+	var sign: Node = hall.get_node_or_null("TownName")
+	rows = (spot.ke_actions() as Array).map(func(r): return str(r["label"]))
+	_check("naming: the step shows (%d), 'a' is refused ('%s'), the panel opens (%s) and closes on a name (%s); she is in %s for good (a second name refused: %s), it is over the door ('%s') and the menu no longer offers it (%s)" % [o_name.size(), short_why, open_ok, not tg.naming_open(), tg.town_name(), not again, str(sign.get_node("Text").text).replace("\n", " ") if sign != null else "-", str(rows)],
+		o_name.size() == 1 and short_why != "" and open_ok and not tg.naming_open() and tg.town_name() == "Larkfield" and not again and sign != null and str(sign.get_node("Text").text).contains("LARKFIELD") and not rows.any(func(r): return str(r).begins_with("Name your town")))
+	await m._shot("95_town_hall.png")
+	# the morning after: her share of what stood all of yesterday
+	var early: Dictionary = tg.commission_for(day0 - 1)
+	Game.day = day0 + 1
+	var want := 0
+	var sold := 0
+	for f in tg.open_list():
+		var co := int(tg.opened[f]["co"])
+		sold += tg.sales_on(tg.kind_of(f), co, day0)
+		want += roundi(tg.sales_on(tg.kind_of(f), co, day0) * rate)
+	var c0: int = Game.coins
+	tg._on_day_started(Game.day)
+	var got: int = Game.coins - c0
+	var card: Dictionary = tg.commission_card()
+	var text: String = EmpireGoals.ledger_text()
+	_check("nothing for a day before they stood (%dc); the next morning her %d%% of the %dc two companies sold is paid (%dc, wanted %dc), with a toast ('%s')" % [int(early["coins"]), roundi(rate * 100), sold, got, want, m.hud.toast_label.text],
+		int(early["coins"]) == 0 and want > 0 and got == want and m.hud.toast_label.text.contains("Larkfield"))
+	_check("the morning card has it, company by company: %s" % text.replace("\n", " | "),
+		int(card.get("coins", 0)) == want and (card.get("lines", []) as Array).size() == 4 and text.contains("Larkfield") and text.contains("Town hall's") and text.contains("All told") and text.contains(str(tg.record_of(int(bakery.get_meta("co", 0))).get("name", "?"))))
+	m.goals.show_ledger()
+	await m._wait(0.3)
+	await m._shot("95_town_morning.png")
+	# the keepers sell what the town's own shop of that kind sells
+	var bk = tg.opened[bakery]["keeper"]
+	var b_rows: Array = (tg.hand_actions(bk) as Array).map(func(r): return str(r["id"]))
+	var ice_rows: Array = []
+	for f in tg.open_list():
+		if str(tg.opened[f]["kind"]) == "icecream":
+			ice_rows = (tg.hand_actions(tg.opened[f]["keeper"]) as Array).map(func(r): return str(r["id"]))
+	var p0: int = Game.count("pastry")
+	c0 = Game.coins
+	tg.hand_action(bk, "buy_pastry")
+	_check("the bakery's keeper sells pastries as Giorgio does (rows %s; one bought: %d -> %d pastries for %dc, Giorgio's price %dc), no sweater row; the ice cream parlour's has nothing to sell yet (%s)" % [str(b_rows), p0, Game.count("pastry"), c0 - Game.coins, m._pastry_price(), str(ice_rows)],
+		b_rows.has("buy_pastry") and not b_rows.has("sell_sweater") and Game.count("pastry") == p0 + 1 and c0 - Game.coins == m._pastry_price() and ice_rows == ["talk"])
+	Game.take_item("pastry", 1)
+	Game.day = day0
 
 
 func _valid(id: String, p: Vector3) -> bool:

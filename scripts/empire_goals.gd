@@ -45,6 +45,8 @@ static var after_took: Callable
 ## Asked first of every payment for sweaters: returns the coins it takes back out of Game.coins (Thistle's
 ## curse, winter_spirit.gd), and the ledger and after_took count what's left.
 static var cut_took: Callable
+## More for the morning card that isn't a sweater's takings (town_growth.gd: the commission her town hall takes).
+static var extra_card: Callable
 
 var main: Node # main.gd
 ## The goals of the act she's in (data/goals.json, each goal's "act", 1 when it has none; scripts/acts.gd).
@@ -172,7 +174,10 @@ static func ledger_text() -> String:
 	var b: Dictionary = d.get("before", {})
 	var ty := sum(y)
 	var tb := sum(b)
-	if ty <= 0 and tb <= 0:
+	# what else the morning paid that isn't a sweater (town_growth.gd: her town's commission): {"lines": [...], "coins": n}
+	var extra: Dictionary = extra_card.call() if extra_card.is_valid() else {}
+	var ec := int(extra.get("coins", 0))
+	if ty <= 0 and tb <= 0 and ec <= 0:
 		return ""
 	var lines := ["Yesterday's takings (day %d)" % (Game.day - 1)]
 	for ch in CHANNELS:
@@ -182,6 +187,9 @@ static func ledger_text() -> String:
 		lines.append("   No sweaters sold")
 	var diff := ty - tb
 	lines.append("Total %dc   (%s%dc on the day before)" % [ty, "+" if diff >= 0 else "-", absi(diff)])
+	if ec > 0:
+		lines.append_array(extra.get("lines", []))
+		lines.append("All told %dc" % (ty + ec))
 	return "\n".join(lines)
 
 

@@ -2115,6 +2115,13 @@ func _input(e: InputEvent) -> void:
 		return
 	if sleeping or title_on or knit.active or not (e is InputEventKey):
 		return
+	if towngrowth != null and towngrowth.naming_open() and (_autotest_dir == "" or e.has_meta("ke_test")):
+		# naming her town at the town hall (town_growth.gd): Esc closes it, and every other key is the name field's
+		var nk := e as InputEventKey
+		if nk.pressed and not nk.echo and (nk.keycode == KEY_ESCAPE or nk.physical_keycode == KEY_ESCAPE):
+			towngrowth.close_naming()
+			get_viewport().set_input_as_handled()
+		return
 	if designer != null and designer.visible and (_autotest_dir == "" or e.has_meta("ke_test")):
 		# the pattern book is open: Esc closes it, and every other key is the page's (its name field types)
 		var dk := e as InputEventKey

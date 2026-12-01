@@ -49,6 +49,7 @@ const Interiors = preload("res://scripts/interiors.gd")
 const BuildingSkin = preload("res://scripts/building_skin.gd")
 const HouseBuilder = preload("res://scripts/house_builder.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
+const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const RECOLOUR := preload("res://shaders/recolour.gdshader")
 
 ## Off in the autotest but for --only=town: no talk of growing the town, no objectives, no newcomers.
@@ -75,6 +76,15 @@ func setup(m: Node) -> void:
 	cfg = Data.load_json("companies")
 	for k in cfg.get("kinds", []):
 		kinds[str(k["id"])] = k
+	var hall: Dictionary = (cfg.get("hall", {}) as Dictionary).duplicate()
+	if not hall.is_empty(): # the town hall: a company of a kind of its own (no room, no keeper)
+		hall["hall"] = true
+		hall["visitors"] = 0
+		hall["replaces"] = true # the Mayor's Office shell gives way to it in the Town tab
+		kinds[str(hall.get("id", "townhall"))] = hall
+	EmpireGoals.extra_card = commission_card
+	if not Game.day_started.is_connected(_on_day_started):
+		Game.day_started.connect(_on_day_started)
 
 
 static func prices() -> Dictionary:
@@ -150,6 +160,23 @@ func companies() -> Array:
 
 func count() -> int:
 	return companies().size()
+
+
+func is_hall(f) -> bool:
+	return is_company(f) and kind_of(f).get("hall", false) == true
+
+
+## Her companies that are shops (everything but the town hall).
+func shops() -> Array:
+	return companies().filter(func(f): return not is_hall(f))
+
+
+## Her town hall, standing (null if she has none).
+func hall():
+	for f in companies():
+		if is_hall(f):
+			return f
+	return null
 
 
 # --- roads -------------------------------------------------------------------------------------
@@ -360,9 +387,13 @@ func door_point(f, at: Variant = null) -> Vector3:
 ## Why company `f` can't open where it stands ("" if it can): too many, no road at its door, or a
 ## road that doesn't reach town.
 func road_why(f, at: Variant = null) -> String:
-	var others := companies().filter(func(o): return o != f)
+	var others := shops().filter(func(o): return o != f)
 	var most := int(cfg.get("max", 8))
-	if others.size() >= most:
+	if is_hall(f):
+		var h = hall()
+		if h != null and h != f:
+			return "Your town has its town hall already."
+	elif others.size() >= most:
 		return "You have %d companies: that's the most for now." % most
 	var near := nearest_road(door_point(f, at), _road_cfg("reach", 3.0))
 	match int(near["state"]):
@@ -546,6 +577,14 @@ func _open(f) -> void:
 		list[str(co)] = {"kind": str(k["id"]), "name": str(names[n % names.size()]), "keeper": str(kn[n % kn.size()]), "day": Game.day}
 	var rec: Dictionary = list[str(co)]
 	var sid := "co_%d" % co
+	if k.get("hall", false) == true: # the town hall: a solid building with a click box of its own, no room to walk into
+		var hs: Vector2 = f.info()["size"]
+		opened[f] = {"co": co, "sid": sid, "rects": [Rect2(-hs * 0.5, hs)], "keeper": null, "xf": f.global_transform, "kind": str(k["id"])}
+		_hall_spot(f)
+		_hall_sign(f)
+		_dress(f)
+		dirty()
+		return
 	var model := str(k["model"])
 	var info: Dictionary = (Data.load_json("interiors").get(model, {}) as Dictionary).duplicate(true)
 	var pieces: Array = k.get("furniture", info.get("furniture", []))
@@ -865,13 +904,34 @@ func record_of(co: int) -> Dictionary:
 	return (st()["list"] as Dictionary).get(str(co), {})
 
 
-func hand_actions(_h) -> Array:
-	return [{"id": "talk", "label": "Talk", "enabled": true}]
+## The villager whose buying rows a keeper offers ("sells" in the kind's data), or null.
+func _seller(h):
+	var k: Dictionary = kinds.get(str(record_of(h.co).get("kind", "")), {})
+	return main._villager(str(k["sells"])) if k.has("sells") else null
+
+
+## A keeper's menu: a word, and the same goods the town's own shop of that kind sells (Alex,
+## 2026-12-01: "they just sell their own usual items, pastries coffee etc. Same as in the main
+## town"): that shopkeeper's own buying rows, at the same prices and daily limits. Never sweaters,
+## and never a sheep (those are Rosa's own).
+func hand_actions(h) -> Array:
+	var acts := [{"id": "talk", "label": "Talk", "enabled": true}]
+	var seller = _seller(h)
+	if seller != null:
+		for a in main._villager_actions(seller):
+			var id := str((a as Dictionary).get("id", ""))
+			var label := str((a as Dictionary).get("label", ""))
+			if (id.begins_with("buy_") and id != "buy_sheep") or id.begins_with("ex_") or (id == "noop" and label.begins_with("Buy 3 wool")) or (id == "noop" and label.contains("you have one")):
+				acts.append(a)
+	return acts
 
 
 func hand_action(h, id: String) -> void:
 	h.face_point(main.player.position, 6.0)
 	if id != "talk":
+		var seller = _seller(h)
+		if seller != null and (id.begins_with("buy_") or id.begins_with("ex_")) and id != "buy_sheep":
+			main._villager_action(seller, id) # the town's own shopkeeper's sale, word for word
 		return
 	var k: Dictionary = kinds.get(str(record_of(h.co).get("kind", "")), {})
 	var lines: Array = (k.get("keeper", {}) as Dictionary).get("lines", ["..."])
@@ -881,6 +941,275 @@ func hand_action(h, id: String) -> void:
 		Game.set_flag("co_met_%d" % h.co)
 		text = "Welcome to %s. I'm %s. Thank you for the job, boss.  %s" % [str(record_of(h.co).get("name", "the shop")), h.title, text]
 	main.hud.show_dialogue(h.display_name(), -1, text, h.vid)
+
+
+# --- the town hall: her town's name, and her share of what it sells ------------------------------
+
+## The town hall's click box: its menu names the town and says what it took.
+class HallSpot extends Node3D:
+	var growth # town_growth.gd
+	var hall_f # the hall's Furniture
+
+	func display_name() -> String:
+		return growth.hall_title()
+
+	func ke_actions() -> Array:
+		return growth.hall_rows()
+
+	func ke_action(id: String) -> void:
+		growth.hall_action(id)
+
+	func stand_point() -> Vector3:
+		var p: Vector3 = growth.door_point(hall_f)
+		return Vector3(p.x, 0, p.z)
+
+
+func _hall_spot(f) -> void:
+	if (f as Node).get_node_or_null("HallSpot") != null:
+		return
+	var sp := HallSpot.new()
+	sp.name = "HallSpot"
+	sp.growth = self
+	sp.hall_f = f
+	f.add_child(sp)
+	var sz: Vector2 = f.info()["size"]
+	var body := StaticBody3D.new()
+	body.collision_layer = 2
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(sz.x, 4.0, sz.y)
+	cs.shape = bs
+	cs.position.y = 2.0
+	body.add_child(cs)
+	body.set_meta("target", sp)
+	sp.add_child(body)
+
+
+## Her town's name on a signboard by the hall's path (nothing until she has named it). Plain shapes:
+## a stand-in (docs/DIRECTION.md "Models still needed").
+func _hall_sign(f) -> void:
+	var old := (f as Node).get_node_or_null("TownName")
+	if old:
+		old.free()
+	if town_name() == "":
+		return
+	var sz: Vector2 = f.info()["size"]
+	var board := Node3D.new()
+	board.name = "TownName"
+	board.position = Vector3(-sz.x * 0.5 + 2.2, 0, sz.y * 0.5 - 0.5)
+	f.add_child(board)
+	for sx in [-1.0, 1.0]:
+		Catalog.box(board, Vector3(0.12, 1.7, 0.12), Vector3(sx * 1.45, 0.85, 0), Catalog.WOOD_DARK)
+	Catalog.box(board, Vector3(3.1, 0.62, 0.07), Vector3(0, 1.32, 0), Catalog.WOOD_LIGHT)
+	var l := Label3D.new()
+	l.name = "Text"
+	l.text = "%s\nTOWN HALL" % town_name().to_upper()
+	l.font_size = 44
+	l.pixel_size = 0.005
+	l.outline_size = 0
+	l.line_spacing = -6.0
+	l.modulate = Color(0.28, 0.16, 0.08)
+	l.position = Vector3(0, 1.32, 0.045)
+	board.add_child(l)
+
+
+func town_name() -> String:
+	var n: Variant = Game.flag("town_name", "")
+	return str(n) if n is String else ""
+
+
+func hall_title() -> String:
+	return "%s Town Hall" % town_name() if town_name() != "" else "Town Hall"
+
+
+## What a name must be to go on the map: "" if it will do, else why not.
+func name_why(text: String) -> String:
+	var t := text.strip_edges()
+	if t.length() < 2:
+		return "A town needs a name of two letters or more."
+	if t.length() > int((cfg.get("hall", {}) as Dictionary).get("max_letters", 22)):
+		return "That's too long for the sign."
+	return ""
+
+
+## Names her town, for good (false if it has a name already, or the name won't do).
+func name_town(text: String) -> bool:
+	if town_name() != "" or hall() == null or name_why(text) != "":
+		return false
+	var t := text.strip_edges()
+	Game.set_flag("town_name", t)
+	Game.set_flag("town_named_day", Game.day)
+	_hall_sign(hall())
+	main.hud.show_toast("Your town is %s, now and for good." % t)
+	return true
+
+
+func rate() -> float:
+	return float(cfg.get("commission", 0.2))
+
+
+## What company `co` of kind `k` sells to the town on `day` (coins): its "sales", give or take
+## "sales_swing", the same for the same day every time.
+func sales_on(k: Dictionary, co: int, day: int) -> int:
+	var swing := float(cfg.get("sales_swing", 0.15))
+	var r := float(absi(("%d:%d:sales" % [day, co]).hash()) % 10000) / 10000.0
+	return roundi(float(k.get("sales", 0)) * (1.0 - swing + 2.0 * swing * r))
+
+
+## What the town sold on `day` and her share of it: {"day", "sales", "coins", "by": [[name, sales, coins]]}.
+## Only companies that stood the whole of that day count, and only with a town hall that did.
+func commission_for(day: int) -> Dictionary:
+	var out := {"day": day, "sales": 0, "coins": 0, "by": []}
+	var h = hall()
+	if h == null or not opened.has(h):
+		return out
+	if int(record_of(int(opened[h]["co"])).get("day", day + 1)) > day:
+		return out
+	for f in open_list():
+		var co := int(opened[f]["co"])
+		var rec: Dictionary = record_of(co)
+		if int(rec.get("day", day + 1)) > day:
+			continue
+		var sold := sales_on(kind_of(f), co, day)
+		var mine := roundi(sold * rate())
+		if mine <= 0:
+			continue
+		out["sales"] = int(out["sales"]) + sold
+		out["coins"] = int(out["coins"]) + mine
+		(out["by"] as Array).append([str(rec.get("name", "")), sold, mine])
+	return out
+
+
+## Each morning: her share of what her town sold the day before, paid into her coins and kept for
+## the morning card (Game.flags["town_take"]). Not a sweater's takings: it doesn't go through the
+## sweater ledger, so Thistle's curse and the grannies' shares leave it alone.
+func _on_day_started(day: int) -> void:
+	if main == null or main.get("furniture") == null:
+		return
+	sync()
+	var c := commission_for(day - 1)
+	if int(c["coins"]) <= 0:
+		Game.flags.erase("town_take")
+		return
+	Game.coins += int(c["coins"])
+	Game.set_flag("town_take", c)
+	var d := st()
+	d["earned"] = int(d.get("earned", 0)) + int(c["coins"])
+	if main.hud != null:
+		main.hud.show_toast("%s sold %sc yesterday: your %d%% comes to %sc." % [town_name() if town_name() != "" else "Your town", _thousands(int(c["sales"])), roundi(rate() * 100.0), _thousands(int(c["coins"]))])
+
+
+static func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
+## For the morning card (empire_goals.gd ledger_text()): yesterday's commission, company by company.
+func commission_card() -> Dictionary:
+	var c: Variant = Game.flag("town_take", null)
+	if not c is Dictionary or int((c as Dictionary).get("day", -1)) != Game.day - 1 or int(c.get("coins", 0)) <= 0:
+		return {}
+	var lines := ["%s: its companies sold %sc" % [town_name() if town_name() != "" else "Your town", _thousands(int(c["sales"]))]]
+	for e in c.get("by", []):
+		lines.append("   %s   %sc of %sc" % [str(e[0]), _thousands(int(e[2])), _thousands(int(e[1]))])
+	lines.append("Town hall's %d%%   %sc" % [roundi(rate() * 100.0), _thousands(int(c["coins"]))])
+	return {"lines": lines, "coins": int(c["coins"])}
+
+
+func hall_rows() -> Array:
+	var rows: Array = []
+	if town_name() == "":
+		rows.append({"id": "hall_name", "label": "Name your town…  (for good)", "enabled": true})
+	var n := open_list().size()
+	var c: Variant = Game.flag("town_take", null)
+	if c is Dictionary and int((c as Dictionary).get("day", -1)) == Game.day - 1:
+		rows.append({"id": "noop", "label": "Yesterday: %sc sold, %sc to you" % [_thousands(int(c["sales"])), _thousands(int(c["coins"]))], "enabled": false})
+	rows.append({"id": "noop", "label": "Takes %d%% of what your %d compan%s sell, each morning" % [roundi(rate() * 100.0), n, "y" if n == 1 else "ies"], "enabled": false})
+	return rows
+
+
+func hall_action(id: String) -> void:
+	if id == "hall_name":
+		open_naming()
+
+
+# the naming panel
+var _name_box: PanelContainer
+var _name_edit: LineEdit
+var _name_note: Label
+
+
+func naming_open() -> bool:
+	return _name_box != null and _name_box.visible
+
+
+func open_naming() -> void:
+	if town_name() != "" or hall() == null:
+		return
+	if _name_box == null:
+		_name_box = PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.13, 0.11, 0.1, 0.95)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(16)
+		_name_box.add_theme_stylebox_override("panel", sb)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 10)
+		_name_box.add_child(vb)
+		var title := Label.new()
+		title.text = "Name your town"
+		title.add_theme_font_size_override("font_size", 22)
+		vb.add_child(title)
+		_name_note = Label.new()
+		_name_note.add_theme_font_size_override("font_size", 13)
+		_name_note.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
+		vb.add_child(_name_note)
+		_name_edit = LineEdit.new()
+		_name_edit.custom_minimum_size = Vector2(320, 0)
+		_name_edit.max_length = int((cfg.get("hall", {}) as Dictionary).get("max_letters", 22))
+		_name_edit.text_submitted.connect(func(_t): _name_confirm())
+		vb.add_child(_name_edit)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		vb.add_child(hb)
+		var ok := Button.new()
+		ok.text = "Name it for good"
+		ok.pressed.connect(_name_confirm)
+		hb.add_child(ok)
+		var no := Button.new()
+		no.text = "Not yet  (Esc)"
+		no.pressed.connect(close_naming)
+		hb.add_child(no)
+		main.hud.add_child(_name_box)
+	var sug: Array = (cfg.get("hall", {}) as Dictionary).get("suggest", ["Larkfield"])
+	_name_edit.text = str(sug[absi(Game.day) % maxi(1, sug.size())])
+	_name_note.text = "It goes over the town hall's door and on your morning takings.\nChoose well: a town's name can't be changed."
+	_name_box.visible = true
+	_name_box.reset_size()
+	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+	_name_box.position = (vp - _name_box.size) * 0.5
+	_name_edit.grab_focus()
+	_name_edit.select_all()
+
+
+func close_naming() -> void:
+	if _name_box != null:
+		_name_box.visible = false
+		_name_edit.release_focus()
+
+
+func _name_confirm() -> void:
+	var why := name_why(_name_edit.text)
+	if why != "":
+		_name_note.text = why
+		return
+	if name_town(_name_edit.text):
+		close_naming()
 
 
 # --- every frame -------------------------------------------------------------------------------
@@ -908,7 +1237,10 @@ func _process(delta: float) -> void:
 		# its own click box only takes clicks in build mode from outside (to move or sell it): in play a
 		# click goes to the floor, the keeper and the furniture inside
 		if f.body != null and not f.is_ghost:
-			f.body.collision_layer = 2 if building and s != null and not s.inside else 0
+			f.body.collision_layer = 2 if building and (is_hall(f) or (s != null and not s.inside)) else 0
+		var spot := (f as Node).get_node_or_null("HallSpot")
+		if spot != null: # the town hall's own click box: in play, not while building or in her hands
+			(spot.get_child(0) as StaticBody3D).collision_layer = 0 if building or f.is_ghost else 2
 		var h = o["keeper"]
 		if not (f.global_transform as Transform3D).is_equal_approx(o["xf"]):
 			_moved(f, o)
@@ -1043,7 +1375,11 @@ func objectives() -> Array:
 		var p: Dictionary = b.plot_def(str(id))
 		if p.get("large", false) == true:
 			plot = b.plot_rect(p)
-	var n := count()
+	var n := shops().size()
+	if n >= 1 and hall() == null:
+		out.append({"id": "growth_hall", "text": "Build a town hall (Build & Buy, Town tab): name your town, and take a share of what your street sells", "target": Vector3(plot.get_center().x, 0, plot.get_center().y)})
+	elif hall() != null and town_name() == "":
+		out.append({"id": "growth_name", "text": "Name your town at its town hall", "target": hall()})
 	if n >= 3:
 		return out
 	var near := road_toward(plot.grow(-2.0)) # a road that runs into the plot, not one that only touches its edge
@@ -1165,7 +1501,7 @@ func _guest_out(g) -> bool:
 func open_list() -> Array:
 	var out: Array = []
 	for f in opened:
-		if is_instance_valid(f) and not f.is_ghost:
+		if is_instance_valid(f) and not f.is_ghost and not is_hall(f):
 			out.append(f)
 	return out
 

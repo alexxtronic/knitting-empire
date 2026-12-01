@@ -1,6 +1,10 @@
 {
-	"_about": "The town expansion (Alex, 2026-12-01: 'we want townspeople to allude that they want to expand the town to attract more tourists ... building new roads and placing new buildings along the road. Players can buy more coffee shops, bakeries etc. We should also add a restaurant, clothing stores, and ice cream parlor as purchaseable companies in the build tab ... Roads must be connected to the main town ... The companies come with workers built in. Example a new cafe will still have Sabrina working there but with different colored hair and clothes and a different name'). scripts/town_growth.gd reads this. EVERY name, line, colour and number is a DRAFT until Alex approves it; the prices are in data/economy.json 'companies'. 'kinds': the companies in Build & Buy's Town tab (catalogue id co_<id>). Each is one of the town's walk-in building models ('model': shop, bakery, office, homegoods or cafe, assets/props/building_<model>.glb) on a lot of 'size' [width, depth] metres, its front and door toward +z; 'replaces': true hides that model's set-dressing shell (w_building_<model>) from the Town tab. 'walls', 'roof' and 'trim' re-skin it (a colour each for its plaster, brick or boards, its tiles or shingles, and its painted wood; none keeps the model's own), and 'palette' lists the outside colours she can choose while she holds it (id, name, walls). 'sign' is the name lettered on its front, 'names' the names a new one takes in turn. 'furniture' is what it comes furnished with, as data/interiors.json lists a shop's (id, at [x, z] in the building's own space, turn); without it the model's own list in data/interiors.json is used, less the small things stood on tables, the candles and the books. Those pieces are hers from then on: ordinary furniture in her save. 'keeper' is its worker: 'model' a character id (data/characters.json), 'names' taken in turn, 'title' the word before the name, 'spot', 'talk', 'face' as data/interiors.json 'keeper' (else the model's own), and the recolour: 'hue' turns the colour of their clothing by that many degrees; skin, hair and eyes stay as the model has them (Alex, 2026-12-01: 'do not change character skin color only clothing'), 'lines' what they say. 'visitors' is how many new people the company brings to town: one each (Alex, 2026-12-01: 'a general rule: for every one public building in our town one NPC will appear and visit, sit on benches, shop etc'). 'bench_chance' is how often one picks a bench (the town's, or one she has put out) over a shop, 'bench_hours' how long they sit. 'people' are those newcomers: recoloured, renamed copies of the townsfolk ('like' a townsfolk id from data/townsfolk.json, the same 'hue'), 'tags' as the townsfolk's. 'visitor_lines' are what they say. 'road': 'reach' is how near its door a road must come (metres), 'cell' the size of the cells roads are followed in. A road 'reaches town' when road surface (anything painted but grass) runs unbroken, cell to cell, to a road inside Maple Grove; the road out to Bretton Oaks is part of that network. The door must also be somewhere a person could walk to from the town square. 'max' is how many companies she may own. 'tourists_buy': false until Alex decides what a company earns: with it true the newcomers want sweaters as the townsfolk do ('want_chance').",
+	"_about": "The town expansion (Alex, 2026-12-01: 'we want townspeople to allude that they want to expand the town to attract more tourists ... building new roads and placing new buildings along the road. Players can buy more coffee shops, bakeries etc. We should also add a restaurant, clothing stores, and ice cream parlor as purchaseable companies in the build tab ... Roads must be connected to the main town ... The companies come with workers built in. Example a new cafe will still have Sabrina working there but with different colored hair and clothes and a different name'). scripts/town_growth.gd reads this. EVERY name, line, colour and number is a DRAFT until Alex approves it; the prices are in data/economy.json 'companies'. 'kinds': the companies in Build & Buy's Town tab (catalogue id co_<id>). Each is one of the town's walk-in building models ('model': shop, bakery, office, homegoods or cafe, assets/props/building_<model>.glb) on a lot of 'size' [width, depth] metres, its front and door toward +z; 'replaces': true hides that model's set-dressing shell (w_building_<model>) from the Town tab. 'walls', 'roof' and 'trim' re-skin it (a colour each for its plaster, brick or boards, its tiles or shingles, and its painted wood; none keeps the model's own), and 'palette' lists the outside colours she can choose while she holds it (id, name, walls). 'sign' is the name lettered on its front, 'names' the names a new one takes in turn. 'furniture' is what it comes furnished with, as data/interiors.json lists a shop's (id, at [x, z] in the building's own space, turn); without it the model's own list in data/interiors.json is used, less the small things stood on tables, the candles and the books. Those pieces are hers from then on: ordinary furniture in her save. 'keeper' is its worker: 'model' a character id (data/characters.json), 'names' taken in turn, 'title' the word before the name, 'spot', 'talk', 'face' as data/interiors.json 'keeper' (else the model's own), and the recolour: 'hue' turns the colour of their clothing by that many degrees; skin, hair and eyes stay as the model has them (Alex, 2026-12-01: 'do not change character skin color only clothing'), 'lines' what they say. 'visitors' is how many new people the company brings to town: one each (Alex, 2026-12-01: 'a general rule: for every one public building in our town one NPC will appear and visit, sit on benches, shop etc'). 'bench_chance' is how often one picks a bench (the town's, or one she has put out) over a shop, 'bench_hours' how long they sit. 'people' are those newcomers: recoloured, renamed copies of the townsfolk ('like' a townsfolk id from data/townsfolk.json, the same 'hue'), 'tags' as the townsfolk's. 'visitor_lines' are what they say. 'road': 'reach' is how near its door a road must come (metres), 'cell' the size of the cells roads are followed in. A road 'reaches town' when road surface (anything painted but grass) runs unbroken, cell to cell, to a road inside Maple Grove; the road out to Bretton Oaks is part of that network. The door must also be somewhere a person could walk to from the town square. 'max' is how many companies she may own. THE TOWN HALL (Alex, 2026-12-01: 'when they make a new town they can name the town permently once they make a town hall. Town hall also allows them to take % comission from all sales made in the town each day (show in the daily wrap-up ...). On average, the buildings should pay for themselves from this comission after 2 weeks of in game time passes with certain buildings earning more comission than others (cafe earns most, bakery earns least ...). They don't sell sweaters they just sell their own usual items, pastries coffee etc. Same as in the main town'): 'hall' is its catalogue piece (co_townhall, the Mayor's Office model re-skinned, one only; price in data/economy.json 'companies' 'townhall'), 'suggest' the names offered and 'max_letters' the longest name. Each kind's 'sales' is what the company sells to the town in a day (coins, give or take 'sales_swing'), and 'commission' is her share of it each morning while a town hall stands: commission x sales against the kind's price is how long it takes to pay for itself (about 12 days for the café to about 17 for the bakery, 14 on average). 'sells' is the villager whose buying rows its keeper offers Nora (rosa: wool and needles, giorgio: pastries, steve: wood, tools and seeds, sabrina: coffee), the same goods at the same prices and daily limits as in Maple Grove; a kind without it sells her nothing yet. 'tourists_buy': false until Alex decides what a company earns: with it true the newcomers want sweaters as the townsfolk do ('want_chance').",
 	"max": 8,
+	"commission": 0.2,
+	"sales_swing": 0.15,
+	"hall": {"id": "townhall", "name": "Town Hall", "model": "mayor", "size": [11.6, 11.2], "walls": "#b7c4c9", "roof": "#3d4a57", "trim": "#f3ecdc",
+		"suggest": ["Larkfield", "New Maple", "Woolwich", "Eastfield", "Purlham"], "max_letters": 22},
 	"road": {"reach": 3.0, "cell": 1.0, "margin": 16.0},
 	"tourists_buy": false,
 	"want_chance": 0.35,
@@ -11,7 +15,7 @@
 	"bench_hours": [0.3, 0.9],
 	"kinds": [
 		{
-			"id": "yarn", "name": "Yarn Shop", "model": "shop", "size": [6.0, 5.0], "replaces": true,
+			"id": "yarn", "sales": 2150, "sells": "rosa", "name": "Yarn Shop", "model": "shop", "size": [6.0, 5.0], "replaces": true,
 			"walls": "#c9d6c0", "roof": "#5a4a6a", "trim": "#f2ead8",
 			"sign": "YARN & THREAD", "names": ["The Woolly Corner", "Purl & Co.", "Skein Street Yarns"],
 			"keeper": {"model": "rosa", "title": "Shopkeeper", "names": ["Odette", "Fern", "Maud"], "hue": 150,
@@ -19,7 +23,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "bakery", "name": "Bakery", "model": "bakery", "size": [5.5, 4.5], "replaces": true,
+			"id": "bakery", "sales": 1900, "sells": "giorgio", "name": "Bakery", "model": "bakery", "size": [5.5, 4.5], "replaces": true,
 			"walls": "#d8e3ea", "roof": "#3f5a78", "trim": "#f6efe0",
 			"sign": "BAKERY", "names": ["Crumb & Crust", "The Second Loaf", "Morning Bun"],
 			"keeper": {"model": "giorgio", "title": "Baker", "names": ["Matteo", "Luca", "Enzo"], "hue": 200,
@@ -27,7 +31,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "homegoods", "name": "Home Goods Shop", "model": "homegoods", "size": [5.0, 4.4], "replaces": true,
+			"id": "homegoods", "sales": 2000, "sells": "steve", "name": "Home Goods Shop", "model": "homegoods", "size": [5.0, 4.4], "replaces": true,
 			"walls": "#e6d2b0", "roof": "#7a3a2a", "trim": "#f4ecd8",
 			"sign": "HOME GOODS", "names": ["Hearth & Hammer", "The Tool Shed", "Nook & Nail"],
 			"keeper": {"model": "steve", "title": "Shopkeeper", "names": ["Walt", "Amos", "Reed"], "hue": 120,
@@ -35,7 +39,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "cafe", "name": "Café", "model": "cafe", "size": [14.0, 14.0], "replaces": true,
+			"id": "cafe", "sales": 5000, "sells": "sabrina", "name": "Café", "model": "cafe", "size": [14.0, 14.0], "replaces": true,
 			"walls": "#7a5a78", "roof": "#3a4a5a", "trim": "#f2e8d8",
 			"sign": "", "names": ["The Second Cup", "Bean There", "Steam & Stitch"],
 			"keeper": {"model": "sabrina", "title": "Barista", "names": ["Marisol", "Inez", "Pilar"], "hue": 100,
@@ -44,7 +48,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "restaurant", "name": "Restaurant", "model": "office", "size": [5.5, 5.0], "stand_in": true,
+			"id": "restaurant", "sales": 3500, "sells": "giorgio", "name": "Restaurant", "model": "office", "size": [5.5, 5.0], "stand_in": true,
 			"walls": "#8e3b32", "roof": "#2e2a2a", "trim": "#f0e2c4",
 			"sign": "RESTAURANT", "names": ["The Copper Pot", "Table for Two", "Larkspur Kitchen"],
 			"furniture": [
@@ -61,7 +65,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "clothing", "name": "Clothing Store", "model": "shop", "size": [6.0, 5.0], "stand_in": true,
+			"id": "clothing", "sales": 2600, "name": "Clothing Store", "model": "shop", "size": [6.0, 5.0], "stand_in": true,
 			"walls": "#e9c9c4", "roof": "#6a2f3a", "trim": "#fff4e6",
 			"sign": "CLOTHING", "names": ["Button & Hem", "The Fitting Room", "Sunday Best"],
 			"furniture": [
@@ -77,7 +81,7 @@
 			"visitors": 1
 		},
 		{
-			"id": "icecream", "name": "Ice Cream Parlour", "model": "bakery", "size": [5.5, 4.5], "stand_in": true,
+			"id": "icecream", "sales": 2100, "name": "Ice Cream Parlour", "model": "bakery", "size": [5.5, 4.5], "stand_in": true,
 			"walls": "#f3c6d6", "roof": "#58b5a8", "trim": "#fffaf0",
 			"sign": "ICE CREAM", "names": ["Two Scoops", "The Frosty Ewe", "Sundae Best"],
 			"furniture": [
