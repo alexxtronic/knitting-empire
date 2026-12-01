@@ -1614,6 +1614,8 @@ func click(g: Variant) -> void:
 	if tool == "ground":
 		main.buildplus.paint_begin(g)
 		return
+	if (tool == "floor" or tool == "paint") and main.get("towngrowth") != null and main.towngrowth.tool_click(tool, g, floor_kind if tool == "floor" else paint_kind):
+		return # in or on a company of hers: its own floor, its outside colour (town_growth.gd)
 	hover_at(g)
 	if tool == "deconstruct":
 		if hover != "" and edges().has(hover):

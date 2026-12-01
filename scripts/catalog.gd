@@ -80,7 +80,8 @@ static func affordable(id: String, coins: int, wood: int) -> bool:
 ## Ids that have a builder in build(). A furniture.json entry without one shows a magenta box.
 const BUILDERS := ["rocking_chair", "armchair", "sofa", "bed", "kitchen", "coffee_table", "dining_table",
 	"bookshelf", "wardrobe", "fireplace", "spinning_wheel", "lamp", "yarn_basket", "rug_red", "rug_round",
-	"plant", "flower_pot", "sunflowers", "fence", "bench", "scarecrow", "lantern", "hay_bale", "computer"]
+	"plant", "flower_pot", "sunflowers", "fence", "bench", "scarecrow", "lantern", "hay_bale", "computer",
+	"partition_wall", "partition_door"]
 
 static var _mats := {}
 
@@ -421,6 +422,8 @@ static func build(id: String, r: Node3D) -> void:
 		"lantern": _lantern(r)
 		"hay_bale": _hay_bale(r)
 		"computer": _computer(r)
+		"partition_wall": _partition(r, false)
+		"partition_door": _partition(r, true)
 		_: box(r, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), Color.MAGENTA)
 
 
@@ -454,6 +457,24 @@ static func _measure(id: String, inst: Node3D) -> void:
 ## assets/props/computer.glb: a desk, a monitor whose glass is the node "screen" (facing +Z, the front,
 ## like every model), a keyboard and a tower. The store reads the view from "screen", so the real model
 ## only needs a part of that name.
+## A partition to divide a room (town_growth.gd: remodelling a company of hers, or any room): a
+## plastered stud wall 2 m long with a skirting board each side, or a doorway 1.2 m wide in an oak
+## frame. A STAND-IN built from plain shapes (docs/DIRECTION.md "Models still needed").
+static func _partition(r: Node3D, doorway: bool) -> void:
+	var plaster := Color(0.93, 0.9, 0.82)
+	var oak := Color(0.5, 0.36, 0.22)
+	if doorway:
+		for sx in [-1.0, 1.0]:
+			box(r, Vector3(0.1, 2.1, 0.16), Vector3(sx * 0.55, 1.05, 0), oak)
+		box(r, Vector3(1.2, 0.1, 0.16), Vector3(0, 2.15, 0), oak)
+		box(r, Vector3(1.2, 0.4, 0.12), Vector3(0, 2.4, 0), plaster)
+		return
+	box(r, Vector3(2.0, 2.6, 0.12), Vector3(0, 1.3, 0), plaster)
+	for sz in [-1.0, 1.0]:
+		box(r, Vector3(2.0, 0.12, 0.02), Vector3(0, 0.06, sz * 0.07), oak)
+	box(r, Vector3(2.0, 0.04, 0.14), Vector3(0, 2.62, 0), oak)
+
+
 static func _computer(r: Node3D) -> void:
 	for x in [-0.55, 0.55]:
 		for z in [-0.25, 0.25]:

@@ -30,8 +30,17 @@ extends Node
 ## the town's own keeper recoloured (shaders/recolour.gdshader) under another name. Picked up in
 ## build mode it carries its furniture with it. What each is, is Game.flags["companies"].
 ##
-## A company pays nothing by itself (every coin comes from a sweater): it brings newcomers to town
-## (visitors.gd part below), who buy sweaters only once "tourists_buy" is true in the data.
+## Newcomers (Alex, 2026-12-01: "a general rule: for every one public building in our town one NPC
+## will appear and visit, sit on benches, shop etc"): each open company brings one of the data's
+## "people" to town: the townsfolk's models in other clothes under other names (Guest). In
+## "visitor_hours" each turns up at one of the town's ways in, walks out along her road to a company
+## (the road's own cells back to town give the way: _road_walk()), goes in for a while, then sits on
+## a bench (the town's, or one she has put out by her street), strolls the square or visits another;
+## at the end of the day they leave. Hidden and still beyond "visitor_cull" of her and the camera, and
+## out of shot in a story scene. Nothing of them is saved: where each is follows from the hour.
+##
+## A company pays nothing by itself (every coin comes from a sweater). With "tourists_buy" true in
+## the data the newcomers buy sweaters as the townsfolk do; it is false until Alex decides.
 
 const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
@@ -39,6 +48,7 @@ const Town = preload("res://scripts/town.gd")
 const Interiors = preload("res://scripts/interiors.gd")
 const BuildingSkin = preload("res://scripts/building_skin.gd")
 const HouseBuilder = preload("res://scripts/house_builder.gd")
+const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const RECOLOUR := preload("res://shaders/recolour.gdshader")
 
 ## Off in the autotest but for --only=town: no talk of growing the town, no objectives, no newcomers.
@@ -95,6 +105,18 @@ func register() -> void:
 			Catalog.TOWN.erase(shell)
 			if main.buildplus != null and Catalog.ITEMS.has(shell):
 				main.buildplus.hidden[shell] = cid
+
+
+	# partitions for dividing a room: catalogue pieces like any other (Catalog._partition)
+	var pp: Dictionary = prices()
+	for e in [["partition_wall", "Partition Wall", Vector2(2.0, 0.2), false], ["partition_door", "Partition Doorway", Vector2(1.2, 0.2), true]]:
+		var pid := str(e[0])
+		Catalog.ITEMS[pid] = {"id": pid, "name": str(e[1]), "price": int(pp.get(pid, 40)), "wood": int(pp.get(pid + "_wood", 10)), "size": e[2], "height": 2.6,
+			"where": "in", "shop": "homegoods", "cat": "Shop & Town", "world": true}
+		if e[3]:
+			Catalog.ITEMS[pid]["flat"] = true # walked through: it doesn't block the way (nor does a rug under it)
+		if not Catalog.INDOOR.has(pid):
+			Catalog.INDOOR.append(pid)
 
 
 func st() -> Dictionary:
@@ -496,6 +518,7 @@ func _open(f) -> void:
 		rec["furnished"] = true
 		_furnish(f, pieces)
 	_keeper(f)
+	_dress(f)
 	dirty()
 	_grass_dirty = true
 
@@ -541,6 +564,76 @@ func _furnish(f, pieces: Array) -> void:
 		var p: Vector3 = f.global_transform * Vector3(at.x, 0, at.y)
 		var piece = main._spawn_furniture(id, Vector3(p.x, 0, p.z), posmod(int(roundf(float(e.get("turn", 0.0)) / 90.0)) + int(f.rot), 4))
 		piece.set_meta("w", true) # came with the company: worth nothing sold apart from it
+
+
+# --- her own floor and colours -----------------------------------------------------------------
+
+## Build & Buy's Floor and Paint tools clicked at ground point `g` (house_builder.gd click()): inside
+## a company of hers the Floor tool lays `kind` over its whole room, and on one the Paint tool
+## colours its outside walls. True if the click was a company's (handled or refused with a toast).
+func tool_click(tool: String, g: Variant, kind: String) -> bool:
+	if g == null:
+		return false
+	var q := Vector2((g as Vector3).x, (g as Vector3).z)
+	for f in opened:
+		if not is_instance_valid(f) or f.is_ghost:
+			continue
+		var rec: Dictionary = record_of(int(opened[f]["co"]))
+		if tool == "floor" and room_world(f).has_point(q):
+			var room := room_world(f)
+			var cells := maxi(1, ceili(room.get_area() / 4.0))
+			var cost: int = 0 if kind == "planks" else int(HouseBuilder.floor_cost(kind)[0]) * cells
+			if str(rec.get("floor", "planks")) == kind:
+				main.hud.show_toast("That floor's already down here.")
+			elif not Game.spend(cost):
+				main.hud.show_toast("Not enough coins: that floor is %dc for this room." % cost)
+			else:
+				rec["floor"] = kind
+				_dress(f)
+				main.hud.show_toast("Laid %s through %s (%dc)." % [HouseBuilder.floor_label(kind).to_lower(), str(rec.get("name", "the shop")), cost] if kind != "planks" else "Took the floor back to its boards.")
+			return true
+		if tool == "paint" and (f.footprint() as Rect2).grow(0.6).has_point(q):
+			var around: float = 2.0 * (f.info()["size"].x + f.info()["size"].y)
+			var cost: int = 0 if kind == "none" else HouseBuilder.paint_cost() * ceili(around / 2.0)
+			if str(rec.get("paint", "none")) == kind:
+				main.hud.show_toast("It's that colour already.")
+			elif not Game.spend(cost):
+				main.hud.show_toast("Not enough coins: painting it is %dc." % cost)
+			else:
+				rec["paint"] = kind
+				_dress(f)
+				main.hud.show_toast("Painted %s %s (%dc)." % [str(rec.get("name", "the shop")), HouseBuilder.paint_label(kind).to_lower(), cost] if kind != "none" else "Back to its own colours.")
+			return true
+	return false
+
+
+## A company's own floor and outside colour, from its record.
+func _dress(f) -> void:
+	if not opened.has(f):
+		return
+	var rec: Dictionary = record_of(int(opened[f]["co"]))
+	var old := (f as Node).get_node_or_null("CompanyFloor")
+	if old:
+		old.free()
+	var fk := str(rec.get("floor", "planks"))
+	var s = Interiors.shops.get(str(opened[f]["sid"]))
+	if fk != "planks" and s != null and main.builder != null:
+		var rm: Rect2 = (s.room as Rect2).grow(-Interiors.T)
+		var mi := MeshInstance3D.new()
+		mi.name = "CompanyFloor"
+		var pm := PlaneMesh.new()
+		pm.size = rm.size
+		mi.mesh = pm
+		mi.material_override = main.builder.floor_mat(fk)
+		mi.position = Vector3(rm.get_center().x, 0.04, rm.get_center().y)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.add_child(mi)
+	var skin: Dictionary = (f.info().get("skin", {}) as Dictionary).duplicate()
+	var pk := str(rec.get("paint", "none"))
+	if HouseBuilder.PAINT_COLOURS.has(pk):
+		skin["walls"] = HouseBuilder.PAINT_COLOURS[pk]
+	if not skin.is_empty():
+		BuildingSkin.reskin(f, skin)
 
 
 # --- keepers -----------------------------------------------------------------------------------
@@ -749,6 +842,7 @@ func _process(delta: float) -> void:
 			main._rebuild_grass() # Interiors.floors() has her companies' floors where they stand now
 		if on and Game.flag("act1_done") == true and Game.unlocked("town") and Game.flag("town_growth_talk") != true:
 			Game.set_flag("town_growth_talk") # from Act 2 the town talks of growing (data/scenes/growth.scene)
+		_guest_tick()
 	var building: bool = main.mode == main.Mode.BUILD
 	var movers: Array = []
 	for f in opened:
@@ -793,7 +887,11 @@ func _moved(f, o: Dictionary) -> void:
 
 
 func _visitor_movers() -> Array:
-	return []
+	var out: Array = []
+	for g in guests:
+		if is_instance_valid(g) and g.visible:
+			out.append(g.position)
+	return out
 
 
 # --- the hint while one is held ----------------------------------------------------------------
@@ -902,3 +1000,368 @@ func objectives() -> Array:
 	else:
 		out.append({"id": "growth_more", "text": "Grow your new street: open three companies (%d of 3)" % n, "target": at})
 	return out
+
+
+# --- newcomers ---------------------------------------------------------------------------------
+
+## One of the people her companies bring to town: a villager body with a menu of its own.
+class Guest extends "res://scripts/villager.gd":
+	var growth # town_growth.gd
+	var tags: Array = []
+	var state := "away" # away, to_shop, in_shop, to_town, stroll, to_bench, bench, leaving
+	var bench = null # the bench (a Furniture) they're on or heading for
+	var bench_end := 0.0
+	var until := 0.0 # the game hour (now_h) this state ends by
+	var goal := Vector3.ZERO
+	var shop = null # the company (its Furniture) they're going to or in
+	var talks := 0
+
+	func ke_actions() -> Array:
+		return growth.guest_actions(self)
+
+	func ke_action(id: String) -> void:
+		growth.guest_action(self, id)
+
+
+var guests: Array = [] # Guest nodes, in the data's order
+var guests_paused := false # a story scene is on
+var _guest_now := -1.0
+var _hooked := false
+
+
+static func now_h() -> float:
+	return (Game.day - 1) * 24.0 + Game.hour
+
+
+## How many newcomers her open companies bring (not one in her hands, not more than the data has).
+func guests_wanted() -> int:
+	if not on or Game.flag("act1_done") != true:
+		return 0
+	var n := 0
+	for f in opened:
+		if is_instance_valid(f) and not f.is_ghost:
+			n += int(kind_of(f).get("visitors", 2))
+	return mini(n, (cfg.get("people", []) as Array).size())
+
+
+func _guest_build(n: int) -> void:
+	var people: Array = cfg.get("people", [])
+	while guests.size() > n:
+		var g = guests.pop_back()
+		if is_instance_valid(g):
+			_off_bench(g)
+			g.queue_free()
+	while guests.size() < n:
+		var d: Dictionary = people[guests.size()]
+		var like: Dictionary = Data.character(str(d.get("like", "tf_theo")))
+		var g := Guest.new()
+		g.growth = self
+		g.tags = d.get("tags", [])
+		g.walk_speed = float(like.get("walk_speed", g.WALK_SPEED))
+		g.setup(str(d["id"]), str(d["name"]), "", "", Vector3(Town.TOWN_ARRIVE), {"model": str(d.get("like", "tf_theo")), "scale": float(like.get("scale", 1.0))})
+		g.roam = Vector2.ZERO
+		if g.tag:
+			g.tag.visible = false # strangers, like the townsfolk
+		g.visible = false
+		g.process_mode = Node.PROCESS_MODE_DISABLED
+		main.add_child(g)
+		recolour(g, d)
+		guests.append(g)
+	if not _hooked and main.get("story") != null:
+		_hooked = true
+		main.story.scene_started.connect(func(_id): _guests_hide())
+		main.story.scene_finished.connect(func(_id): guests_paused = false)
+
+
+func _guests_hide() -> void:
+	guests_paused = true
+	for g in guests:
+		if is_instance_valid(g):
+			_off_bench(g)
+			g.state = "away"
+			g.visible = false
+			g.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _guest_tick() -> void:
+	var want := guests_wanted()
+	if want != guests.size():
+		_guest_build(want)
+	if guests.is_empty() or guests_paused:
+		return
+	var now := now_h()
+	if _guest_now >= 0.0 and absf(now - _guest_now) > 0.5: # the clock jumped (sleep, a load): everyone starts the hour afresh
+		_guests_hide()
+		guests_paused = false
+	_guest_now = now
+	for g in guests:
+		if is_instance_valid(g):
+			_guest_step(g)
+	_guest_cull()
+
+
+func _guest_out(g) -> bool:
+	var hrs: Array = cfg.get("visitor_hours", [8.0, 19.0])
+	var late := float(absi(("%d:%s:late" % [Game.day, g.vid]).hash()) % 100) / 100.0 * 1.5
+	return Game.hour >= float(hrs[0]) + late and Game.hour < float(hrs[1]) - late * 0.5 and not open_list().is_empty()
+
+
+## Her companies that are open for people (standing, not in her hands).
+func open_list() -> Array:
+	var out: Array = []
+	for f in opened:
+		if is_instance_valid(f) and not f.is_ghost:
+			out.append(f)
+	return out
+
+
+func _exit_spot(g) -> Vector3:
+	var ex: Array = Data.load_json("townsfolk").get("exits", [[30.0, 3.0]])
+	var e: Array = ex[absi(str(g.vid).hash()) % ex.size()]
+	return Vector3(float(e[0]), 0, float(e[1]))
+
+
+func _town_spot() -> Vector3:
+	if main.get("townsfolk") != null:
+		return main.townsfolk.town_spot()
+	return Vector3(Town.TOWN_ARRIVE)
+
+
+func _guest_step(g) -> void:
+	var out := _guest_out(g)
+	var now := now_h()
+	match g.state:
+		"away":
+			if out:
+				g.settle_at(_exit_spot(g))
+				g.position = _exit_spot(g)
+				g.visible = true
+				_to_shop(g)
+		"to_shop":
+			if g.shop == null or not opened.has(g.shop) or g.shop.is_ghost:
+				_to_town(g)
+			elif _there(g) or now > g.until:
+				g.state = "in_shop"
+				var vh: Array = cfg.get("visit_hours", [0.25, 0.6])
+				g.until = now + randf_range(float(vh[0]), float(vh[1]))
+		"in_shop":
+			if now >= g.until or g.shop == null or not opened.has(g.shop):
+				if not out or randf() >= float(cfg.get("bench_chance", 0.4)) or not _to_bench(g):
+					_to_town(g)
+		"to_bench":
+			if g.bench == null or not is_instance_valid(g.bench) or now > g.until:
+				_off_bench(g)
+				_to_town(g)
+			elif Vector2(g.position.x - g.goal.x, g.position.z - g.goal.z).length() < 1.0: # the spot in front of a bench is inside its own block on the grid
+				var tf = main.townsfolk
+				g.settle_at(tf.bench_seat(g.bench, g.bench_end))
+				g.position = tf.bench_seat(g.bench, g.bench_end)
+				var fr: Vector3 = g.bench.front()
+				g.rotation.y = atan2(fr.x, fr.z)
+				g.anim_override = "SitIdle"
+				g.state = "bench"
+				var bh: Array = cfg.get("bench_hours", [0.3, 0.9])
+				g.until = now + randf_range(float(bh[0]), float(bh[1]))
+		"bench":
+			if not out or now >= g.until or g.bench == null or not is_instance_valid(g.bench):
+				_off_bench(g)
+				if out and randf() < 0.5:
+					_to_shop(g)
+				else:
+					_to_town(g)
+		"to_town":
+			if _there(g) or now > g.until:
+				g.state = "stroll"
+				g.until = now + randf_range(0.15, 0.5)
+		"stroll":
+			if not out:
+				g.goal = _exit_spot(g)
+				g.walk_to(g.goal, main._find_path(g.position, g.goal))
+				g.state = "leaving"
+				g.until = now + 2.0
+			elif now >= g.until:
+				_to_shop(g)
+		"leaving":
+			if _there(g) or now > g.until:
+				g.state = "away"
+				g.visible = false
+
+
+## Sends `g` to the nearest free end of a bench: the town's, or one she has put out. False if none.
+func _to_bench(g) -> bool:
+	var tf = main.get("townsfolk")
+	if tf == null:
+		return false
+	var all: Array = (tf.benches() as Array).duplicate()
+	for f in main.furniture:
+		if str(f.item_id) in tf.BENCH_IDS and not all.has(f):
+			all.append(f)
+	var best = null
+	var best_end := 0.0
+	var best_d := 60.0
+	for f in all:
+		for e in tf.bench_ends(f):
+			if tf._benches.has(tf._bench_key(f, e)):
+				continue
+			var st_p: Vector3 = tf.bench_stand(f, e)
+			var d: float = st_p.distance_to(g.position)
+			if d < best_d:
+				best = f
+				best_end = e
+				best_d = d
+	if best == null:
+		return false
+	tf._benches[tf._bench_key(best, best_end)] = g # the townsfolk's own record: nobody else takes it
+	g.bench = best
+	g.bench_end = best_end
+	g.shop = null
+	g.goal = tf.bench_stand(best, best_end)
+	g.walk_to(g.goal, main._find_path(g.position, g.goal))
+	g.state = "to_bench"
+	g.until = now_h() + 1.5
+	return true
+
+
+func _off_bench(g) -> void:
+	var tf = main.get("townsfolk")
+	if g.anim_override == "SitIdle":
+		g.anim_override = ""
+		g.position.y = 0.0
+		if tf != null and g.bench != null and is_instance_valid(g.bench):
+			g.position = tf.bench_stand(g.bench, g.bench_end)
+	if tf != null:
+		for k in tf._benches.keys():
+			if tf._benches[k] == g:
+				tf._benches.erase(k)
+	g.bench = null
+
+
+func _there(g) -> bool:
+	return Vector2(g.position.x - g.goal.x, g.position.z - g.goal.z).length() < 0.5
+
+
+## Off to one of her companies: along the road to its door, then in to a spot on its floor.
+func _to_shop(g) -> void:
+	var shops := open_list()
+	if shops.is_empty():
+		g.state = "stroll"
+		g.until = now_h() + 0.3
+		return
+	var f = shops[randi() % shops.size()]
+	var s = Interiors.shops.get(str(opened[f]["sid"]))
+	if s == null:
+		return
+	var door: Vector3 = Interiors.door_in(str(opened[f]["sid"]))
+	var rm: Rect2 = (s.room as Rect2).grow(-0.9)
+	var spot := door
+	for _i in 8: # somewhere free on its floor, in front of the counter
+		var q: Vector3 = (s.node as Node3D).global_transform * Vector3(randf_range(rm.position.x, rm.end.x), 0, randf_range(rm.get_center().y, rm.end.y))
+		if main._walkable(main._cell(q)):
+			spot = Vector3(q.x, 0, q.z)
+			break
+	g.shop = f
+	g.goal = spot
+	var via: Array = _road_walk(g.position, door_point(f), false)
+	via.append_array(main._find_path(via[-1] if not via.is_empty() else g.position, spot))
+	g.walk_to(spot, via)
+	g.state = "to_shop"
+	g.until = now_h() + 3.0
+
+
+func _to_town(g) -> void:
+	var from: Vector3 = g.position
+	var out_door: Vector3 = door_point(g.shop) if g.shop != null and is_instance_valid(g.shop) else from
+	g.shop = null
+	g.goal = _town_spot()
+	var via: Array = main._find_path(from, out_door)
+	via.append_array(_road_walk(via[-1] if not via.is_empty() else from, g.goal, true))
+	g.walk_to(g.goal, via)
+	g.state = "to_town"
+	g.until = now_h() + 3.0
+
+
+## A walk between Maple Grove and a company's door that keeps to her road: the road's own cells from
+## the door back to town are the waypoints (every 10 m or so), each leg found on the walking grid.
+## `to_town`: from the door end to `to` in town; else from `from` (in town) out to the door `to`.
+func _road_walk(from: Vector3, to: Vector3, to_town: bool) -> Array:
+	roads()
+	var door: Vector3 = from if to_town else to
+	var near := nearest_road(door, _road_cfg("reach", 3.0) + 1.5)
+	var way: Array = route_to_town(int(near["i"])) if int(near["state"]) == 2 else []
+	var stops: Array = []
+	for i in range(0, way.size(), 3): # route_to_town() gives a point every third cell
+		if main._walkable(main._cell(way[i])):
+			stops.append(way[i])
+	if not to_town:
+		stops.reverse()
+	stops.append(to)
+	var out: Array = []
+	var at := from
+	for sp in stops:
+		var leg: Array = main._find_path(at, sp)
+		if leg.is_empty():
+			continue
+		out.append_array(leg)
+		at = leg[-1]
+	return out
+
+
+func _guest_cull() -> void:
+	var eyes: Array = [main.player.global_position]
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		eyes.append(cam.global_position)
+	var reach := float(cfg.get("visitor_cull", 55.0))
+	for g in guests:
+		var near := false
+		if g.state != "away":
+			for e in eyes:
+				if Vector2(g.position.x - e.x, g.position.z - e.z).length() < reach:
+					near = true
+					break
+		g.visible = near
+		g.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
+		if not near and g.state in ["to_shop", "to_town", "leaving", "to_bench"]:
+			g.settle_at(g.goal) # far off nobody sees them walk: they are simply there
+			g.position = g.goal
+		_guest_pin(g)
+
+
+func guest_wants(g) -> bool:
+	if cfg.get("tourists_buy", false) != true:
+		return false
+	var roll := float(absi(("%d:%s:want" % [Game.day, g.vid]).hash()) % 10000) / 10000.0
+	return roll < float(cfg.get("want_chance", 0.35)) and not SweaterSale.bought_today(g.vid)
+
+
+func _guest_pin(g) -> void:
+	var pin: Node = g.get_node_or_null("SweaterPin")
+	var want: bool = guest_wants(g) and g.visible
+	if want and pin == null and main.get("townsfolk") != null:
+		pin = main.townsfolk._make_pin(g)
+	if pin != null:
+		(pin as Node3D).visible = want
+
+
+func guest_actions(g) -> Array:
+	var acts := [{"id": "talk", "label": "Talk", "enabled": true}]
+	if cfg.get("tourists_buy", false) == true and Game.count("sweater") > 0 and not SweaterSale.bought_today(g.vid):
+		var row := {"id": "sale", "label": "Show them a sweater" if guest_wants(g) else "Offer them a sweater", "enabled": SweaterSale.considers(g.vid)}
+		row["group"] = SweaterSale.GROUP
+		acts.append(row)
+	return acts
+
+
+func guest_action(g, id: String) -> void:
+	g.face_point(main.player.position, 6.0)
+	match id:
+		"talk":
+			var lines: Array = cfg.get("visitor_lines", ["..."])
+			g.talks += 1
+			main.hud.show_dialogue(g.title, -1, str(lines[(absi(str(g.vid).hash()) + g.talks) % maxi(1, lines.size())]), g.vid)
+		"sale":
+			if Game.count("sweater") == 0 or not SweaterSale.considers(g.vid):
+				return
+			if SweaterSale.asked(g.vid).is_empty():
+				SweaterSale._note(g.vid, {"yes": true, "tries": 0})
+			main.sale.open(g)

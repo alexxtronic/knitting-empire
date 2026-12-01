@@ -331,6 +331,58 @@ func run(main_node: Node) -> void:
 	var out_ok := _valid("pouf", spot + Vector3(5, 0, -1))
 	_check("a pouf from the catalogue can go inside it (%s) and not out on the plot's grass (%s)" % [free_spot != Vector3.INF, out_ok], free_spot != Vector3.INF and not out_ok)
 
+	# --- remodelling: a partition and a doorway, her own floor, her own colour outside
+	var part = null
+	var dway = null
+	c0 = Game.coins
+	await _look(spot, 9.0)
+	for j in range(1, int(room_w.size.y * 2.0) - 1):
+		for i in range(2, int(room_w.size.x * 2.0) - 2):
+			var q := Vector3(room_w.position.x + i * 0.5, 0, room_w.position.y + j * 0.5)
+			if part == null and _valid("partition_wall", q):
+				m.ghost_rot = 0
+				m._begin_place("partition_wall")
+				_click(q)
+				m._cancel_ghost()
+				for x in m.furniture:
+					if is_instance_valid(x) and x.item_id == "partition_wall":
+						part = x
+	var paid_part := c0 - Game.coins
+	var solid: bool = part != null and not m._walkable(m._cell(part.position))
+	if part != null:
+		dway = m._spawn_furniture("partition_door", part.position, 0)
+		m.furniture.erase(part)
+		part.queue_free()
+		m._rebuild_grid()
+	var through: bool = dway != null and m._walkable(m._cell(dway.position))
+	_check("a partition wall from the catalogue goes up inside it (%s, %dc) and blocks the way (%s); a partition doorway in its place can be walked through (%s)" % [part != null, paid_part, solid, through],
+		part != null and paid_part == int(Catalog.ITEMS["partition_wall"]["price"]) and solid and through)
+	if dway != null:
+		m.furniture.erase(dway)
+		dway.queue_free()
+		m._rebuild_grid()
+	var walls_before: Array = _skin_ids(f)
+	c0 = Game.coins
+	m.builder.set_tool("floor")
+	m.builder.floor_kind = "tile_white"
+	m.builder.click(Interiors.door_in(str(o["sid"])))
+	var floor_paid := c0 - Game.coins
+	c0 = Game.coins
+	m.builder.set_tool("paint")
+	m.builder.paint_kind = "sky"
+	m.builder.click(f.position + Vector3(0, 0, sz.y * 0.5 + 0.3))
+	var paint_paid := c0 - Game.coins
+	m.builder.set_tool("")
+	await m._wait(0.3)
+	rec = tg.record_of(int(f.get_meta("co", 0)))
+	_check("the Floor tool inside lays white tile through its room (%dc, floor '%s', drawn %s); the Paint tool on it paints its outside sky blue (%dc, '%s', its wall surfaces changed %s); Heart Bakery's still its own (%s)" % [floor_paid, str(rec.get("floor", "")), f.get_node_or_null("CompanyFloor") != null, paint_paid, str(rec.get("paint", "")), _skin_ids(f) != walls_before, _skin_ids(town_bakery) == skin0],
+		floor_paid > 0 and str(rec.get("floor", "")) == "tile_white" and f.get_node_or_null("CompanyFloor") != null and paint_paid > 0 and str(rec.get("paint", "")) == "sky" and _skin_ids(f) != walls_before and _skin_ids(town_bakery) == skin0)
+	m.set_mode(m.Mode.LIVE)
+	m.player.position = door_out + Vector3(0.8, 0, 2.0)
+	await _look(spot + Vector3(0, 0, 1.5), 13.0)
+	await m._shot("95_town_remodel.png")
+	m.set_mode(m.Mode.BUILD)
+
 	# --- moved and turned: its furniture and its keeper go too
 	var inside: Array = m.furniture.filter(func(x): return x != f and tg.carries(f, x))
 	var rel0: Array = inside.map(func(x): return (f.global_transform.affine_inverse() * x.position).snapped(Vector3.ONE * 0.01))
@@ -382,8 +434,8 @@ func run(main_node: Node) -> void:
 	var o2b: Dictionary = tg.opened.get(f2, {}) if f2 != null else {}
 	var rec2: Dictionary = tg.record_of(int(f2.get_meta("co", 0))) if f2 != null else {}
 	var h2 = o2b.get("keeper")
-	_check("the save keeps its number (%s); with it gone nothing is left (%s); loaded, it is '%s' with %s again (was '%s', %s), no furniture twice (%d pieces, %d before), her road still reaching town (%d)" % [has_co, gone, str(rec2.get("name", "")), h2.title if h2 != null else "-", name0, keeper0, m.furniture.size(), count0, tg.road_state(door + Vector3(0, 0, 0.6))],
-		has_co and gone and f2 != null and str(rec2.get("name", "")) == name0 and h2 != null and h2.title == keeper0 and m.furniture.size() == count0 and tg.road_state(door + Vector3(0, 0, 0.6)) == 2)
+	_check("the save keeps its number (%s); with it gone nothing is left (%s); loaded, it is '%s' with %s again (was '%s', %s), its tile and paint kept, no furniture twice (%d pieces, %d before), her road still reaching town (%d)" % [has_co, gone, str(rec2.get("name", "")), h2.title if h2 != null else "-", name0, keeper0, m.furniture.size(), count0, tg.road_state(door + Vector3(0, 0, 0.6))],
+		has_co and gone and f2 != null and str(rec2.get("name", "")) == name0 and str(rec2.get("floor", "")) == "tile_white" and str(rec2.get("paint", "")) == "sky" and f2.get_node_or_null("CompanyFloor") != null and h2 != null and h2.title == keeper0 and m.furniture.size() == count0 and tg.road_state(door + Vector3(0, 0, 0.6)) == 2)
 
 	# --- a second one, a stand-in kind, for the street's picture
 	if f2 != null:
@@ -408,6 +460,62 @@ func run(main_node: Node) -> void:
 		await _look(spot + Vector3(-3.5, 0, 1), 20.0)
 		await m._shot("95_town_street.png")
 
+	# --- the newcomers her companies bring
+	if f2 != null:
+		Game.hour = 11.5
+		await m._wait(1.3)
+		var want_n: int = tg.guests_wanted()
+		var inside_g := 0
+		var dressed := 0
+		var names: Array = []
+		for g in tg.guests:
+			names.append(g.title)
+			if str(Interiors.inside_of(g.position)).begins_with("co_"):
+				inside_g += 1
+			if _overrides(g) >= 1:
+				dressed += 1
+		var theo = m.townsfolk.find("tf_theo") if m.townsfolk.built else null
+		_check("two companies bring %d newcomers, one each (%s): %d built, each a townsperson's model in other clothes (%d recoloured), %d already inside a company (far off, nobody watches them walk); no sweater row while 'tourists_buy' is off (%d rows)" % [want_n, ", ".join(names), tg.guests.size(), dressed, inside_g, tg.guest_actions(tg.guests[0]).size() if not tg.guests.is_empty() else -1],
+			want_n == 2 and tg.guests.size() == 2 and dressed == 2 and inside_g >= 1 and tg.guest_actions(tg.guests[0]).size() == 1 and (theo == null or _overrides(theo) == 0))
+		var walk: Array = tg._road_walk(Vector3(Town.TOWN_ARRIVE), tg.door_point(f2), false)
+		var on_road := 0
+		for q in walk:
+			if tg.road_state(q) != 0 or tg.nearest_road(q, 1.6)["state"] != 0:
+				on_road += 1
+		var w_end: Vector3 = walk[-1] if not walk.is_empty() else Vector3.ZERO
+		_check("the walk out from Maple Grove keeps to the road: %d points, %d%% of them on or beside road, ending %.1f m from the bakery's door" % [walk.size(), roundi(100.0 * on_road / maxi(1, walk.size())), w_end.distance_to(tg.door_point(f2))],
+			walk.size() > 6 and on_road >= walk.size() * 0.7 and w_end.distance_to(tg.door_point(f2)) < 1.2)
+		m.player.position = door + Vector3(-3, 0, 3)
+		await _look(spot + Vector3(-3.5, 0, 0), 15.0)
+		await m._wait(0.8)
+		await m._shot("95_town_visitors.png")
+		var g0 = tg.guests[0]
+		tg.guest_action(g0, "talk")
+		await m._wait(0.2)
+		var gline: String = m.hud.dlg_text.text
+		if m.hud.has_method("hide_dialogue"):
+			m.hud.hide_dialogue()
+		# a bench she has put out by her street: one of them sits down on it
+		var bench = m._spawn_furniture("bench", door + Vector3(1.0, 0, 3.4), 2)
+		m._rebuild_grid()
+		g0.position = door + Vector3(0, 0, 1.0)
+		var sent: bool = tg._to_bench(g0) and g0.bench == bench
+		print("TOWN bench: stand walkable %s, chosen %s" % [m._walkable(m._cell(m.townsfolk.bench_stand(bench, 0.45))), str(g0.bench.position) if g0.bench != null else "-"])
+		g0.position = g0.goal
+		await m._wait(1.3)
+		var sat: bool = g0.state == "bench" and g0.anim_override == "SitIdle" and g0.position.distance_to(bench.position) < 1.2
+		await _look(bench.position, 8.0)
+		await m._shot("95_town_bench.png")
+		_check("a bench put out by the street: %s walks over (%s) and sits on it (%s, %.1f m from it)" % [g0.title, sent, sat, g0.position.distance_to(bench.position)], sent and sat)
+		Game.hour = 19.6
+		await m._wait(1.5)
+		var going := 0
+		for g in tg.guests:
+			if g.state in ["to_town", "stroll", "leaving", "away"]:
+				going += 1
+		_check("%s says '%s'; after their hours they head back (%d of %d on their way or gone)" % [g0.title, gline, going, tg.guests.size()], gline.length() > 10 and m.hud.dlg_name.text == g0.title and going == tg.guests.size())
+		Game.hour = 11.5
+
 	# --- sold
 	if f2 != null:
 		var sid2 := str(o2b.get("sid", ""))
@@ -415,8 +523,8 @@ func run(main_node: Node) -> void:
 		f2.queue_free()
 		m._rebuild_grid()
 		await m._wait(0.7)
-		_check("sold: no walk-in left (%s), its keeper gone (%s), the ground open again (%s)" % [not Interiors.shops.has(sid2), not is_instance_valid(h2), m._walkable(m._cell(wall_p))],
-			not Interiors.shops.has(sid2) and not is_instance_valid(h2) and m._walkable(m._cell(wall_p)))
+		_check("sold: no walk-in left (%s), its keeper gone (%s), the ground open again (%s), the newcomers down to the other company's %d" % [not Interiors.shops.has(sid2), not is_instance_valid(h2), m._walkable(m._cell(wall_p)), tg.guests.size()],
+			not Interiors.shops.has(sid2) and not is_instance_valid(h2) and m._walkable(m._cell(wall_p)) and tg.guests.size() == 1)
 
 	await _restore(flags0, furn0, coins0, hour0, act0, pos0, bytes0, lay0)
 
@@ -450,5 +558,5 @@ func _restore(flags0: Dictionary, furn0: Array, coins0: int, hour0: float, act0:
 	TownGrowth.on = false
 	await m._wait(0.7)
 	var bytes1 := FileAccess.get_file_as_bytes(LAYOUT)
-	_check("left as found: no company open (%d), data/world_layout.json untouched (%s), god mode's layout as before (%s)" % [m.towngrowth.opened.size(), bytes1 == bytes0, JSON.stringify(m.god.layout()) == lay0],
-		m.towngrowth.opened.is_empty() and bytes1 == bytes0 and JSON.stringify(m.god.layout()) == lay0)
+	_check("left as found: no company open (%d), no newcomer (%d), data/world_layout.json untouched (%s), god mode's layout as before (%s)" % [m.towngrowth.opened.size(), m.towngrowth.guests.size(), bytes1 == bytes0, JSON.stringify(m.god.layout()) == lay0],
+		m.towngrowth.opened.is_empty() and m.towngrowth.guests.is_empty() and bytes1 == bytes0 and JSON.stringify(m.god.layout()) == lay0)
