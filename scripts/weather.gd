@@ -225,8 +225,15 @@ func _roots() -> Array:
 						out.append(part)
 		else:
 			out.append(b)
+	var tg = main.get("towngrowth")
 	for f in main.furniture:
-		if is_instance_valid(f) and not _indoors(f.global_position):
+		if not is_instance_valid(f):
+			continue
+		if tg != null and tg.is_company(f): # a company of hers: its roof only, like the town's walk-in shops
+			for part in f.find_children("roof*", "", true, false):
+				out.append(part)
+			continue
+		if not _indoors(f.global_position):
 			out.append(f)
 	if main.has_method("snow_roots"):
 		out.append_array(main.snow_roots())
@@ -235,6 +242,9 @@ func _roots() -> Array:
 
 func _indoors(p: Vector3) -> bool:
 	if main.interior_rect().grow(0.2).has_point(Vector2(p.x, p.z)):
+		return true
+	var tg = main.get("towngrowth")
+	if tg != null and tg.inside_at(p): # in a company of hers (town_growth.gd)
 		return true
 	var b = main.get("builder")
 	return b != null and b.has_method("indoors") and b.indoors(Vector2(p.x, p.z))

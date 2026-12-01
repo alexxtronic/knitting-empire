@@ -130,7 +130,9 @@ func run(main_node: Node) -> void:
 		heard2[m.townsfolk.line_for(fake)] = true
 	var said2: Array = flagged.filter(func(t): return heard2.has(t))
 	var scenes_ok: bool = Story.has_scene("growth_wren") and Story.has_scene("growth_gary") and Story.has_scene("growth_giorgio") and Story.has_scene("growth_sabrina")
-	_check("Act 2: the town talks of growing (flag %s; scenes read %s; a grown man hears %d flagged lines, e.g. '%s')" % [Game.flag("town_growth_talk") == true, scenes_ok, said2.size(), str(said2[0]) if not said2.is_empty() else "-"],
+	var wren_scene: String = Story.find_trigger("talk", "wren")
+	scenes_ok = scenes_ok and wren_scene == "growth_wren"
+	_check("Act 2: the town talks of growing (flag %s; scenes read and Wren's is the one waiting %s; a grown man hears %d flagged lines, e.g. '%s')" % [Game.flag("town_growth_talk") == true, scenes_ok, said2.size(), str(said2[0]) if not said2.is_empty() else "-"],
 		Game.flag("town_growth_talk") == true and scenes_ok and said2.size() >= 2)
 	var o0: Array = tg.objectives()
 	Game.set_flag("town_growth_asked")
@@ -300,6 +302,14 @@ func run(main_node: Node) -> void:
 	_check("from outside its roof is on (%s); with her inside it's off (%s), the door open (%.1f) and its click box out of the way (%d)" % [roof_out, not roof_in, s.open, f.body.collision_layer],
 		roof_out and not roof_in and s.open > 0.5 and f.body.collision_layer == 0)
 	await m._shot("95_town_inside.png")
+	# winter (all of Act 2): the snow overlay takes its roof only, and it is indoors for the snowfall
+	if m.get("weather") != null:
+		var roots: Array = m.weather._roots()
+		var whole: bool = roots.has(f)
+		var pieces_in: int = roots.filter(func(n): return n is Node3D and n != f and m.furniture.has(n) and tg.carries(f, n)).size()
+		var roof_snow: bool = roots.any(func(n): return n is Node and str((n as Node).name).begins_with("roof") and f.is_ancestor_of(n))
+		_check("snow: the overlay is offered its roof (%s), not the whole building (%s) nor the %d pieces inside (%d of them), and inside counts as indoors for the snowfall (%s)" % [roof_snow, whole, inside_n, pieces_in, m.weather._indoors(door_in)],
+			roof_snow and not whole and pieces_in == 0 and m.weather._indoors(door_in))
 	tg.hand_action(h, "talk")
 	await m._wait(0.3)
 	var said: String = m.hud.dlg_text.text
@@ -399,6 +409,45 @@ func run(main_node: Node) -> void:
 	f.set_rot(0)
 	m._rebuild_grid()
 	await m._wait(0.3)
+
+	# --- picked up, turned and set down again with the game's own clicks
+	m.set_mode(m.Mode.BUILD)
+	m.player.position = door_out + Vector3(3.0, 0, 4.0)
+	await _look(spot, 20.0)
+	await m._wait(0.5)
+	var rel_a: Array = inside.map(func(x): return (f.global_transform.affine_inverse() * x.position).snapped(Vector3.ONE * 0.01))
+	_click(spot + Vector3(0, 3.6, 0)) # its roof: the click box only takes clicks from outside, in build mode
+	var held: bool = m.ghost == f
+	var back_ok := false
+	var turned_ok := false
+	if held:
+		m._update_ghost(m.cam.unproject_position(spot))
+		back_ok = m._placement_valid(f, f.position)
+		m._rotate_ghost()
+		m._rotate_ghost()
+		m._rotate_ghost()
+		m._rotate_ghost() # all the way round: the same way it stood
+		m._update_ghost(m.cam.unproject_position(spot))
+		turned_ok = m.ghost_valid
+		_click(spot)
+		if m.ghost != null:
+			m._cancel_ghost()
+	await m._wait(0.6)
+	var rel_b: Array = inside.map(func(x): return (f.global_transform.affine_inverse() * x.position).snapped(Vector3.ONE * 0.01))
+	_check("picked up by a click on it in build mode (%s), it can go back where it stood with its own furniture on the grid (%s, after a full turn %s); set down, it is hers again (%s) with its pieces in place (%s) and its keeper at the counter (%.1f m)" % [held, back_ok, turned_ok, m.furniture.has(f), rel_a == rel_b, h.position.distance_to(Interiors.keeper(str(o["sid"]))["pos"])],
+		held and back_ok and turned_ok and m.furniture.has(f) and m.ghost == null and rel_a == rel_b and h.position.distance_to(Interiors.keeper(str(o["sid"]))["pos"]) < 0.6)
+
+	# --- the world editor, opened and closed with a company standing: none of it in the layout
+	if god.is_admin():
+		god.set_active(true)
+		await m._wait(0.4)
+		var during: String = JSON.stringify(god.layout())
+		var no_co: bool = not during.contains("co_bakery") and not during.contains("\"co\"")
+		god.set_active(false)
+		await m._wait(0.4)
+		_check("the world editor opened and closed with a company standing: the layout it would save has none of it (%s; same as before her town: %s), and the company is still open (%s)" % [no_co, during == lay0, tg.opened.has(f)],
+			no_co and tg.opened.has(f))
+	m.set_mode(m.Mode.BUILD)
 
 	# --- a save and a load
 	var name0 := str(rec.get("name", ""))
@@ -526,7 +575,65 @@ func run(main_node: Node) -> void:
 		_check("sold: no walk-in left (%s), its keeper gone (%s), the ground open again (%s), the newcomers down to the other company's %d" % [not Interiors.shops.has(sid2), not is_instance_valid(h2), m._walkable(m._cell(wall_p)), tg.guests.size()],
 			not Interiors.shops.has(sid2) and not is_instance_valid(h2) and m._walkable(m._cell(wall_p)) and tg.guests.size() == 1)
 
+	# --- every kind: opened, its keeper at a post she can walk to, its furniture clear of itself
+	await _all_kinds(plot, furn0)
+
 	await _restore(flags0, furn0, coins0, hour0, act0, pos0, bytes0, lay0)
+
+
+## Each of the seven kinds stood on the plot in turn (no road asked: this is about what's inside).
+func _all_kinds(plot: Rect2, furn0: Array) -> void:
+	m.set_mode(m.Mode.LIVE)
+	for id in tg.kinds:
+		var cid := "co_" + str(id)
+		for x in m.furniture.duplicate():
+			if not furn0.has(x):
+				m.furniture.erase(x)
+				x.queue_free()
+		m._rebuild_grid()
+		await m._wait(0.3)
+		var sz: Vector2 = Catalog.ITEMS[cid]["size"]
+		var at := Vector3.INF
+		m._begin_place(cid)
+		if m.ghost != null:
+			for i in range(0, int(plot.size.x - sz.x) * 2):
+				var q := Vector3(plot.position.x + 0.5 + sz.x * 0.5 + i * 0.5, 0, plot.end.y - 0.6 - sz.y * 0.5)
+				if at == Vector3.INF and tg.site_ok(m.ghost, m.ghost.footprint_at(q)):
+					at = q
+			m._cancel_ghost()
+		if at == Vector3.INF:
+			_check("%s: a clear spot on the plot (lot %s)" % [cid, str(sz)], false)
+			continue
+		var f = m._spawn_furniture(cid, at, 0)
+		m._rebuild_grid()
+		await m._wait(0.8)
+		var o: Dictionary = tg.opened.get(f, {})
+		var sid := str(o.get("sid", ""))
+		var s = Interiors.shops.get(sid)
+		var h = o.get("keeper")
+		var k: Dictionary = Interiors.keeper(sid)
+		var pieces: Array = m.furniture.filter(func(x): return x != f and not furn0.has(x))
+		var room: Rect2 = tg.room_world(f) if s != null else Rect2()
+		var clash: Array = []
+		var outside_n := 0
+		for i in pieces.size():
+			if not room.grow(Interiors.T + 0.1).encloses(pieces[i].footprint()): # the town's own layouts stand pieces against the walls
+				outside_n += 1
+			for j in range(i + 1, pieces.size()):
+				if not pieces[i].is_flat() and not pieces[j].is_flat() and (pieces[i].footprint() as Rect2).grow(-0.02).intersects(pieces[j].footprint()):
+					clash.append("%s/%s" % [pieces[i].item_id, pieces[j].item_id])
+		var door_in: Vector3 = Interiors.door_in(sid) if s != null else Vector3.ZERO
+		var talk: Vector3 = k.get("talk", Vector3.ZERO)
+		var way: Array = m._find_path(tg.door_point(f), talk) if not k.is_empty() else []
+		var w_end: Vector3 = way[-1] if not way.is_empty() else Vector3.INF
+		var post_ok: bool = not k.is_empty() and m._walkable(m._cell(k["pos"])) and m._walkable(m._cell(talk))
+		_check("%s '%s': walk-in (%s), keeper %s at a post on open floor (%s), reached from the door outside (%.1f m short), %d pieces all inside its room (%d out) and none on another (%s)" % [str(Catalog.ITEMS[cid]["name"]), str(tg.record_of(int(f.get_meta("co", 0))).get("name", "")), s != null, h.display_name() if h != null else "-", post_ok, w_end.distance_to(talk) if w_end != Vector3.INF else -1.0, pieces.size(), outside_n, str(clash)],
+			s != null and h != null and post_ok and w_end != Vector3.INF and w_end.distance_to(talk) < 0.9 and pieces.size() >= 3 and outside_n == 0 and clash.is_empty())
+		m.player.position = door_in
+		m.set_mode(m.Mode.LIVE)
+		await _look(Vector3(at.x, 0, at.z - (2.0 if sz.y > 8.0 else 0.0)), 10.0 if sz.y < 8.0 else 19.0)
+		await m._wait(1.5)
+		await m._shot("95_town_kind_%s.png" % str(id))
 
 
 func _valid(id: String, p: Vector3) -> bool:

@@ -321,6 +321,19 @@ func route_to_town(i: int) -> Array:
 ## whether it is on or beside it.
 func road_toward(r: Rect2) -> Dictionary:
 	roads()
+	var key := "%d|%s" % [scans, str(r)]
+	if _toward_key == key:
+		return _toward
+	_toward_key = key
+	_toward = _road_toward(r)
+	return _toward
+
+
+var _toward_key := ""
+var _toward := {}
+
+
+func _road_toward(r: Rect2) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for i in _state.size():
@@ -382,12 +395,54 @@ func walk_ok(p: Vector3) -> bool:
 	return ok
 
 
+## Whether a spot inside any open company's walls (its floor is indoors: no snow, no flakes).
+func inside_at(p: Vector3) -> bool:
+	for f in opened:
+		if is_instance_valid(f) and room_world(f).grow(Interiors.T).has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## The ground a company may stand on: all of footprint `r` on a large plot of hers, hers to edit,
+## clear of her walls and of whatever blocks the walking grid. build_plus.gd's town_ok() asks the
+## same of any town piece; a company in her hands is asked here because its own furniture, which it
+## carries, and its own walls are still on the grid where they stood.
+func site_ok(f, r: Rect2) -> bool:
+	var bp = main.buildplus
+	var b = main.builder
+	if bp == null or b == null or not bp.town_listed:
+		return false
+	var on := false
+	for id in b.owned():
+		var p: Dictionary = b.plot_def(str(id))
+		if p.get("large", false) == true and b.plot_rect(p).encloses(r):
+			on = true
+	if not on or b.blocks(r.grow(0.25)):
+		return false
+	# picked up, the grid still has its furniture where it stood: that ground is its own
+	var was := Rect2()
+	if f == main.ghost and main.ghost_from != null:
+		var sz: Vector2 = f.info()["size"]
+		if int(main.ghost_from["rot"]) % 2 == 1:
+			sz = Vector2(sz.y, sz.x)
+		var at: Vector3 = main.ghost_from["pos"]
+		was = Rect2(at.x - sz.x * 0.5, at.z - sz.y * 0.5, sz.x, sz.y).grow(0.6)
+	for q in [r.get_center(), r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+		if b.can_edit_at(Vector3(q.x, 0, q.y)) != "":
+			return false
+		if main.regions and main.regions.relief(q.x, q.y) > main.regions.RELIEF_BLOCK:
+			return false
+		if not main._walkable(main._cell(Vector3(q.x, 0, q.y))) and not was.has_point(q):
+			return false
+	return true
+
+
 ## What a click says when the company in her hands can't go down for want of a road ("" otherwise:
 ## not a company, or refused for the plot's own reasons, which build_plus.gd's town_why() gives).
 func refusal(f) -> String:
 	if not is_company(f) or main.buildplus == null:
 		return ""
-	if not main.buildplus.town_ok(f.footprint_at(f.position), false):
+	if not site_ok(f, f.footprint_at(f.position)):
 		return ""
 	return road_why(f)
 
@@ -558,8 +613,8 @@ func _sign(s, k: Dictionary, rec: Dictionary, sz: Vector2) -> void:
 func _furnish(f, pieces: Array) -> void:
 	for e in pieces:
 		var id := str((e as Dictionary).get("id", ""))
-		if not Catalog.ITEMS.has(id) or float(e.get("y", 0.0)) > 0.0:
-			continue # the small things stood on tables are left out
+		if not Catalog.ITEMS.has(id) or float(e.get("y", 0.0)) > 0.0 or id == "candle" or id.begins_with("book_"):
+			continue # the small things stood on tables, the candles and the books are left out
 		var at: Vector2 = Data.vec2(e["at"])
 		var p: Vector3 = f.global_transform * Vector3(at.x, 0, at.y)
 		var piece = main._spawn_furniture(id, Vector3(p.x, 0, p.z), posmod(int(roundf(float(e.get("turn", 0.0)) / 90.0)) + int(f.rot), 4))
@@ -918,7 +973,7 @@ func _held_hint() -> void:
 		_note_box.add_child(_note)
 		main.hud.add_child(_note_box)
 	var why := ""
-	if main.buildplus != null and not main.buildplus.town_ok(held.footprint_at(held.position), false):
+	if main.buildplus != null and not site_ok(held, held.footprint_at(held.position)):
 		why = main.buildplus.town_why(held, held.position)
 		if why == "":
 			why = "Not there."
