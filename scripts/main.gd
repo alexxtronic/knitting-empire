@@ -210,6 +210,7 @@ var villagers: Array = []
 var minimap: Minimap # the map under the coins (minimap.gd): click it to walk there
 var see_through: SeeThrough # scenery between the camera and the people fades (see_through.gd)
 var decor: Array = [] # town lanterns/benches: furniture you can use but not pick up
+var world_map # M: the whole map, full screen (world_map.gd)
 var fireflies # fireflies.gd: glowing orbs round things near her at night
 var lighting # lighting.gd: morning mist and its light shafts, SDFGI on High and Ultra
 var regions # regions.gd: the swamp, the foothills and mountains, the beach and the sea, the east meadows
@@ -416,6 +417,9 @@ func _ready() -> void:
 	hud.add_minimap(minimap)
 	if _autotest_dir != "":
 		Cinematic.dir = _autotest_dir.path_join("photos") # never the player's own album
+	world_map = preload("res://scripts/world_map.gd").new()
+	world_map.main = self
+	hud.root.add_child(world_map)
 	cinema = Cinematic.new()
 	cinema.main = self
 	add_child(cinema)
@@ -2045,6 +2049,12 @@ func _input(e: InputEvent) -> void:
 				hud.story_click()
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				hud.story_key_choice(kc - KEY_0)
+	if world_map != null and world_map.active:
+		# the full map is open: M or Esc closes it, and nothing else reaches the world behind it
+		if kc == KEY_ESCAPE or Keys.map(kc, ["world"]) == KEY_M:
+			world_map.close()
+		get_viewport().set_input_as_handled()
+		return
 		get_viewport().set_input_as_handled()
 		return
 	if cinema.active:
@@ -2097,6 +2107,8 @@ func _input(e: InputEvent) -> void:
 		KEY_R:
 			_rotate_ghost()
 		KEY_C:
+		KEY_M:
+			world_map.toggle()
 			walls_up = not walls_up
 		KEY_TAB:
 			toggle_dog()
@@ -6664,6 +6676,12 @@ func _autotest() -> void:
 		get_tree().quit()
 		return
 	if "--only=build" in OS.get_cmdline_user_args(): # just building walls: rooms on the house, Gary's plots, a new house
+	if "--only=worldmap" in OS.get_cmdline_user_args(): # the full-screen map on M (worldmap_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/worldmap_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 		await _wait(1.5)
 		await _build_checks()
 		print("AUTOTEST DONE")

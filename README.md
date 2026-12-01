@@ -20,6 +20,7 @@ open -n -a /Applications/Godot.app --args --path .
 Controls:
 - Click the floor to walk. Hold the button down and she keeps walking toward the mouse until you let go.
 - The map in the top right corner, under the coins, shows the land round you. Click it to walk there. The mouse wheel or its + and - buttons zoom it.
+- M opens the whole map, full screen, north up: the land she has explored (the rest under fog), the names of the lands she has been to, the town's buildings, her house, the barn, Bretton Oaks and the hidden hamlets she has found. Click it to walk there, use the wheel to zoom and drag to look round; M or Esc closes it.
 - Click objects and people to open a ring of actions round them. Click an option, or press its number (1 to 9).
 - WASD or the arrow keys pan the camera.
 - Q and E rotate the camera, and the scroll wheel or a trackpad pinch zooms.
