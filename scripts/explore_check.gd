@@ -13,6 +13,7 @@ const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Town = preload("res://scripts/town.gd")
 const Stars = preload("res://scripts/stars.gd")
+const KnitGame = preload("res://scripts/knit_game.gd")
 const Explore = preload("res://scripts/explore.gd")
 const Regions = preload("res://scripts/regions.gd")
 const Catalog = preload("res://scripts/catalog.gd")
@@ -80,21 +81,25 @@ func _chest_checks(ex, beach_chest, farm: Vector3) -> void:
 	var coins0: int = Game.coins
 	ex.open_chest(by_id["dunes_north_chest"])
 	var one_ok: bool = Game.count("wool") == wool0 and Game.count("fennec_fibre") == fen0 + 2 and Game.coins == coins0 + 180
-	# three stars: two three-star balls of wool and one of the land's fibre on top
+	# three stars: 250c, two three-star balls of wool and one of the land's fibre on top
 	var coy0: int = Game.count("coyote_fibre")
+	coins0 = Game.coins
 	ex.open_chest(by_id["hills_chest"])
-	var three_ok: bool = Game.count("wool") == wool0 + 2 and Game.best_stars("wool") == 3 and Game.count("coyote_fibre") == coy0 + 2
-	m._check("a one-star chest gives its own contents (%s); a three-star one two ★★★ wool and the land's fibre on top (%s)" % [str(one_ok), str(three_ok)], one_ok and three_ok)
-	# five stars: the big one
-	var cash0: int = Game.count("cashmere")
-	var fox0: int = Game.count("fox_fibre")
-	var given0: int = Catalog.given("stereo_set")
+	var three_ok: bool = Game.count("wool") == wool0 + 2 and Game.best_stars("wool") == 3 and Game.count("coyote_fibre") == coy0 + 2 and Game.coins == coins0 + 120 + 250
+	m._check("a one-star chest gives its own contents (%s); a three-star one 250c, two ★★★ wool and the land's fibre on top (%s)" % [str(one_ok), str(three_ok)], one_ok and three_ok)
+	var two: Array = ex.star_bonus(2, "hills")
+	var four: Array = ex.star_bonus(4, "hills")
+	m._check("two stars add 150c and 2 two-star wool (%s), four 500c and 2 Legendary wool (%s)" % [str(two), str(four)],
+		two == [["coins", 150, 0], ["starred", "wool", 2, 2]] and four == [["coins", 500, 0], ["starred", "wool", 2, 5]])
+	# five stars: 1,000c, two Legendary wool and the golden needles
+	var floor1: int = m.empire.needle_floor()
+	coins0 = Game.coins
 	ex.open_chest(five)
 	await m._wait(0.3)
 	var led: Array = (Game.flags.get("yarn_stars", {}) as Dictionary).get("wool", [0, 0, 0, 0])
-	m._check("a five-star chest glows (%s) and gives three ★★★★★ wool (best %d, ledger %s), two cashmere (%d), the land's fibre (%d) and the stereo for the house (%d)" % [str(glow), Game.best_stars("wool"), str(led), Game.count("cashmere") - cash0, Game.count("fox_fibre") - fox0, Catalog.given("stereo_set") - given0],
-		glow and Game.count("wool") == wool0 + 5 and Game.best_stars("wool") == 5 and int(led[3]) == 3 and int(led[1]) == 2 and Game.count("cashmere") == cash0 + 2
-		and Game.count("fox_fibre") == fox0 + 3 and Catalog.given("stereo_set") == given0 + 1 and five.opened.visible and five.get_node_or_null("StarBadge") == null)
+	m._check("a five-star chest glows (%s) and gives 1,000c on top of its own 100c (%d), two ★★★★★ wool (best %d, ledger %s) and the golden needles: every knit %s now (floor %d -> %d)" % [str(glow), Game.coins - coins0, Game.best_stars("wool"), str(led), KnitGame.rarity_name(m.empire.needle_floor()), floor1, m.empire.needle_floor()],
+		glow and Game.coins == coins0 + 1100 and Game.count("wool") == wool0 + 4 and Game.best_stars("wool") == 5 and int(led[3]) == 2 and int(led[1]) == 2
+		and Game.has_item("golden_needles") and m.empire.needle_floor() == 5 and five.opened.visible and five.get_node_or_null("StarBadge") == null)
 	await m._shot("75_explore_chest_open.png")
 	m.hud.hide_dialogue()
 	Explore.force_stars = {}

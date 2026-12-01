@@ -165,8 +165,8 @@ static func chest_stars(id: String) -> int:
 
 
 ## What a chest of `stars` holds on top of its own contents (data "chest_stars" "bonus"), as lines
-## give() takes: starred wool at the chest's stars, the fibre of the land it stands in, items, a
-## piece of furniture for the house.
+## give() takes: coins, starred wool (at the chest's stars, or the stars its line names), the fibre
+## of the land it stands in, found needles, items, a piece of furniture for the house.
 func star_bonus(stars: int, land: String) -> Array:
 	var cs: Dictionary = data.get("chest_stars", {})
 	var out: Array = []
@@ -174,10 +174,14 @@ func star_bonus(stars: int, land: String) -> Array:
 		var e: Array = b
 		match str(e[0]):
 			"starred":
-				out.append(["starred", str(e[1]), int(e[2]), stars])
+				out.append(["starred", str(e[1]), int(e[2]), int(e[3]) if e.size() > 3 else stars])
 			"fibre":
 				var fibre := str((cs.get("fibre", {}) as Dictionary).get(land, "angora"))
 				out.append(["item", fibre, int(e[1])])
+			"coins":
+				out.append(["coins", int(e[1]), 0])
+			"needles":
+				out.append(["needles", str(e[1]), 1])
 			_:
 				out.append(e)
 	return out
