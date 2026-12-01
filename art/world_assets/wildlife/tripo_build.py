@@ -60,6 +60,15 @@ SPECIES = {
     "wolf_medium": {"gait": "dog", "tail": 3},
     "wolf_large": {"gait": "dog", "tail": 3},
     "cashmere_goat": {"gait": "dog", "tail": 2},
+    # her horse (2026-12-01). poles: its knees point forward and its hocks back (gait.py). trot: a Trot
+    # loop too (the dog's, tools/rig_dog.py). calm: its back bobs and arches this much of a dog's, for
+    # the rider on it. cap: how straight its long legs may go, standing and moving (a dog's 92% and 95% leave
+    # a horse's knees and hocks visibly bent). tail_drop: the tail was modelled streaming out behind; standing
+    # and walking, its first bone hangs it by this many degrees. walk, trot, run: its own stride over a dog's (step in metres, T in seconds).
+    "horse": {"gait": "dog", "tail": 3, "poles": {"F": -1.0, "H": 1.0}, "trot": True, "calm": 0.45, "cap": (0.99, 0.975), "tail_drop": (-62.0, -30.0),
+              "walk": {"T": 1.0, "step": 0.74, "fold_fore": 38, "fold_hind": 18},
+              "trot_g": {"T": 0.56, "duty": 0.42, "step": 0.80},
+              "run": {"T": 0.56, "duty": 0.27, "step": 0.84, "fold_fore": 70, "fold_hind": 30, "narrow": 0.9}},
 }
 # The spine, neck, head pivot and tail, (y, z) in metres at x = 0, read off each animal's side view on
 # its 5 cm grid (out_tripo/<id>/views/side.png). The paws (and so the legs' x and y) and the nose are
@@ -120,6 +129,20 @@ HAND["cashmere_goat"] = {  # Hyper3D, 2026-12-01 (hyper_to_glb.py): the coat han
     # shoulders and hips are read off where the legs come out under it
     "chest": (-0.25, 0.55), "hips": (0.24, 0.56), "neck": (-0.36, 0.68), "head": (-0.50, 0.78),
     "tail": [(0.36, 0.62), (0.42, 0.66), (0.47, 0.64)]}
+# Her horse (Hyper3D, 2026-12-01) is modelled mid-stride: the right foreleg reaching forward and the
+# right hind leg trailing, both off the ground. So its legs aren't found from its hooves: each one's
+# joints are read off its own side's view (legviews, in the log) as (x, y, z): the top of the leg in the
+# body, the knee or hock, the fetlock, the toe. stand: where each fetlock stands (y) when it stands
+# square; stance: half the track's width, fore and hind; sole: a standing hoof's slope (degrees below
+# level, fetlock to toe), which each hoof is turned to.
+HAND["horse"] = {
+    "chest": (-1.00, 1.15), "hips": (0.10, 1.20), "neck": (-1.20, 1.45), "head": (-1.55, 1.82),
+    "tail": [(0.28, 1.38), (0.65, 1.45), (0.85, 1.10), (1.15, 0.82)],
+    "legs": {"LF": [(0.15, -1.10, 1.00), (0.13, -0.87, 0.60), (0.13, -0.64, 0.27), (0.13, -0.94, 0.02)],
+             "RF": [(-0.17, -1.10, 1.00), (-0.20, -1.50, 0.73), (-0.18, -1.76, 0.38), (-0.17, -2.08, 0.17)],
+             "LH": [(0.18, 0.05, 1.05), (0.19, 0.07, 0.53), (0.18, -0.18, 0.26), (0.15, -0.52, 0.02)],
+             "RH": [(-0.16, 0.05, 1.05), (-0.11, 0.43, 0.68), (-0.09, 0.69, 0.38), (-0.08, 0.91, 0.08)]},
+    "stand": {"F": -1.05, "H": 0.14}, "stance": {"F": 0.15, "H": 0.17}, "sole": {"F": 39.0, "H": 35.0}}
 # joint -> (dx, dy, dz) metres added to what measure() found, for both sides of a leg pair when the
 # name has no side ("Arm" moves LeftArm and RightArm, mirrored)
 FIX = {}
@@ -274,6 +297,21 @@ class Build:
         tip = min(up, key=lambda c: c.y)
         J["HeadEnd"] = Vector((0, tip.y, tip.z))
         J["tail"] = [P(t) for t in hand.get("tail", [])]
+        self.stand_y, self.levels = None, None
+        if "legs" in hand:  # a model that isn't standing square: its legs as read off its views
+            names = {"F": ("Arm", "ForeArm", "Hand", "HandEnd"), "H": ("UpLeg", "Leg", "Foot", "FootEnd")}
+            self.stand_y, self.levels = {}, {}
+            for key, pts in hand["legs"].items():
+                side = "Left" if key[0] == "L" else "Right"
+                for n, q in zip(names[key[1]], pts):
+                    J[side + n] = Vector(q)
+                d = Vector(pts[3]) - Vector(pts[2])
+                slope = math.degrees(math.atan2(-d.z, -d.y))  # the hoof as modelled: degrees below level, toe forward
+                self.levels[key] = hand["sole"][key[1]] - slope
+                self.stand_y[key] = hand["stand"][key[1]]
+                say("LEG %s: upper %.3f m, lower %.3f m, hoof at %.0f deg (turned %.0f to stand)" % (
+                    key, (Vector(pts[1]) - Vector(pts[0])).length, (Vector(pts[2]) - Vector(pts[1])).length, slope, self.levels[key]))
+            xf, xh = hand["stance"]["F"], hand["stance"]["H"]
         say("HEAD nose at y %.3f z %.3f; head %.3f m long; tail %d points" % (tip.y, tip.z, (J["HeadEnd"] - J["Head"]).length, len(J["tail"])))
         for name, d in FIX.get(self.sid, {}).items():
             d = Vector(d)
@@ -390,16 +428,19 @@ class Build:
         # hips allow, so long ears (the rabbit's, the chinchilla's) don't make a small body bounce
         # like a big one.
         U = min(self.H, L / 0.35)
-        stand_y = {"LF": J["LeftHand"].y, "RF": J["RightHand"].y, "LH": J["LeftFoot"].y, "RH": J["RightFoot"].y}
-        g = G.Gaits(rig, body, U, self.stance, stand_y, tails=self.n_tail)
+        stand_y = self.stand_y or {"LF": J["LeftHand"].y, "RF": J["RightHand"].y, "LH": J["LeftFoot"].y, "RH": J["RightFoot"].y}
+        g = G.Gaits(rig, body, U, self.stance, stand_y, tails=self.n_tail, poles=self.sp.get("poles"), levels=self.levels)
+        calm = self.sp.get("calm", 1.0)
         tempo = math.sqrt(max(L, 0.05) / 0.37)
         kind = self.sp.get("gait", "dog")
         still = {"phase": {"LH": 0, "LF": 0, "RH": 0, "RF": 0}, "duty": 1.0, "step": 0.0, "lift_fore": 0, "lift_hind": 0,
                  "fold_fore": 0, "fold_hind": 0, "crouch": 0.0, "cap": 0.92}
         nt = self.n_tail
 
-        def tail_wave(t, amp, freq=1.0, lift=0.0):
-            return [(lift, amp * math.sin(G.TAU * (t * freq - 0.18 * i))) for i in range(nt)]
+        drop = self.sp.get("tail_drop", (0.0, 0.0))
+
+        def tail_wave(t, amp, freq=1.0, lift=0.0, hang=0.0):
+            return [(lift + (hang if i == 0 else 0.0), amp * math.sin(G.TAU * (t * freq - 0.18 * i))) for i in range(nt)]
 
         def idle(t):
             p = g.pose()
@@ -411,7 +452,7 @@ class Build:
             g.body(p, dz=-still["crouch"] + 0.004 * U * br, dx=0.01 * U * shift, roll=1.5 * shift,
                    chest=(-0.8 * br, 0, -1.0 * shift), neck=(12.0 * sniff + 1.0 * br, 18.0 * look, 0),
                    head=(10.0 * sniff + 4 * twitch, 14.0 * look, 6.0 * G.bump(t, 0.2, 0.03, 0.08, 0.05)),
-                   tail=tail_wave(t, 7.0 + 6.0 * G.bump(t, 0.7, 0.03, 0.15, 0.05), 3.0))
+                   tail=tail_wave(t, 7.0 + 6.0 * G.bump(t, 0.7, 0.03, 0.15, 0.05), 3.0, hang=drop[0]))
             g.paws(p, still, 0.0)
             return p
 
@@ -449,6 +490,11 @@ class Build:
                          "lift_fore": 0.08 * S, "lift_hind": 0.07 * S, "fold_fore": 60, "fold_hind": 25, "crouch": 0.035 * S, "carry": 0.16,
                          "narrow": 0.85}
 
+            if "cap" in self.sp:
+                walk_g["cap"] = run_g["cap"] = self.sp["cap"][1]
+            walk_g.update(self.sp.get("walk", {}))
+            run_g.update(self.sp.get("run", {}))
+
             def walk_f(t):
                 gg = walk_g
                 p = g.pose()
@@ -458,7 +504,7 @@ class Build:
                 g.body(p, dz=-gg["crouch"] + 0.004 * S * dip, dx=0.007 * S * sway * (2.0 if kind == "waddle" else 1.0),
                        roll=1.8 * sway * (2.2 if kind == "waddle" else 1.0), yaw=2.2 * math.sin(G.TAU * t),
                        chest=(0.8 * dip, -3.4 * math.sin(G.TAU * t), -2.4 * sway), neck=(3.0 + 5.0 * nod, 1.2 * math.sin(G.TAU * t), 0),
-                       head=(-4.0 * nod, 0, 1.4 * sway), tail=tail_wave(t, 9.0, 1.0, 4.0))
+                       head=(-4.0 * nod, 0, 1.4 * sway), tail=tail_wave(t, 9.0, 1.0, 4.0, hang=drop[1]))
                 g.paws(p, gg, t)
                 return p
 
@@ -470,9 +516,9 @@ class Build:
                     g.body(p, dz=-gg["crouch"] + 0.012 * S * bob, roll=3.0 * math.sin(G.TAU * t), pitch=0.6 * bob,
                            neck=(-3.0, 0, 0), head=(2.0, 0, 0), tail=tail_wave(t, 6.0, 1.0))
                 else:
-                    arch = 9.0 * math.cos(G.TAU * (t - 0.93))
-                    pitch = 3.0 * math.sin(G.TAU * (t - 0.36))
-                    height = 0.02 * S * math.cos(2 * G.TAU * (t - 0.42)) + 0.008 * S * math.cos(G.TAU * (t - 0.42))
+                    arch = 9.0 * calm * math.cos(G.TAU * (t - 0.93))
+                    pitch = 3.0 * calm * math.sin(G.TAU * (t - 0.36))
+                    height = calm * (0.02 * S * math.cos(2 * G.TAU * (t - 0.42)) + 0.008 * S * math.cos(G.TAU * (t - 0.42)))
                     reach = math.cos(G.TAU * (t - 0.40))
                     g.body(p, dz=-gg["crouch"] + height, pitch=pitch, arch=arch, dy=-0.012 * S * reach,
                            neck=(4.0 - 0.75 * arch - 0.7 * pitch + 5.0 * reach, 0, 0), head=(-2.0 - 0.3 * pitch - 3.0 * reach, 0, 0),
@@ -495,8 +541,29 @@ class Build:
                         gg[k] *= 0.88
                     self.say("RETRY %s (%s): step now %.3f m" % (name, e, gg["step"]))
 
+        if "cap" in self.sp:
+            still["cap"] = self.sp["cap"][0]
         g.make_action("Idle", 6.0, idle, still)
         keyed("Walk", walk_f, walk_g)
+        if self.sp.get("trot"):  # the dog's trot (tools/rig_dog.py): diagonal pairs, a moment in the air between
+            trot_g = {"T": 0.40 * tempo, "duty": 0.44, "step": 0.25 * S, "phase": {"LH": 0.0, "RF": 0.0, "RH": 0.5, "LF": 0.5},
+                      "lift_fore": 0.075 * S, "lift_hind": 0.06 * S, "fold_fore": 55, "fold_hind": 20, "crouch": 0.03 * S, "carry": 0.25}
+            trot_g.update(self.sp.get("trot_g", {}))
+            if "cap" in self.sp:
+                trot_g["cap"] = self.sp["cap"][1]
+
+            def trot_f(t):
+                gg = trot_g
+                p = g.pose()
+                bob = -math.cos(2 * G.TAU * (t - gg["duty"] / 2))
+                sway = math.sin(G.TAU * (t + 0.05))
+                g.body(p, dz=-gg["crouch"] + 0.018 * S * calm * bob, roll=1.4 * calm * sway, yaw=1.6 * calm * math.sin(G.TAU * t),
+                       pitch=0.6 * bob, chest=(0, -2.4 * calm * math.sin(G.TAU * t), -1.8 * calm * sway), neck=(-5.0 - 1.6 * bob, 0, 0),
+                       head=(2.0 + 1.2 * math.sin(2 * G.TAU * (t - 0.3)), 0, 1.0 * sway),
+                       tail=[(-10 + 4 * math.sin(2 * G.TAU * (t - 0.32 - 0.1 * i)), 9 * math.sin(G.TAU * (t - 0.1 * i))) for i in range(nt)])
+                g.paws(p, gg, t)
+                return p
+            keyed("Trot", trot_f, trot_g)
         keyed("Run", run_f, run_g)
         bpy.context.scene.render.fps = g.fps
         self.strides = g.strides
@@ -568,7 +635,9 @@ class Build:
         tracks = {t.name: t for t in rig.animation_data.nla_tracks}
         for t in tracks.values():
             t.mute = True
-        for name in ("Idle", "Walk", "Run"):
+        for name in ("Idle", "Walk", "Trot", "Run"):
+            if name not in tracks:
+                continue
             tr = tracks[name]
             tr.mute = False
             strip = tr.strips[0]

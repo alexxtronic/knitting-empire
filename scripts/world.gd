@@ -266,6 +266,14 @@ static var barn_open := 0.0 # the doors: 0 shut .. 1 swung open
 const BARN_STALLS := [Vector2(1.8, -0.2), Vector2(-1.8, -0.2), Vector2(1.8, -1.66), Vector2(-1.8, -1.66)]
 const BARN_GATES := {"gate_r0": Vector2(0.95, -0.2), "gate_l0": Vector2(-0.95, -0.2), "gate_r1": Vector2(0.95, -1.66), "gate_l1": Vector2(-0.95, -1.66)}
 static var barn_gate := {} # each stall gate: 0 shut .. 1 swung into its stall
+## Her horse's stall (horse.gd, 2026-12-01): the last of BARN_STALLS is the horse's while `barn_horse`
+## is set, and the flock shares the other three. `barn_gate_hold` names gates held open (the horse's,
+## whose chest stands in its gateway); `barn_extra_movers` are places the doors and gates open for
+## beside the sheep's (the horse on its way in or out).
+const BARN_HORSE_STALL := 3
+static var barn_horse := false
+static var barn_gate_hold := {}
+static var barn_extra_movers: Array = []
 static var _barn_light: OmniLight3D
 
 
@@ -341,12 +349,29 @@ static func barn_ready() -> bool:
 ## she turns in from, "yaw": the way she faces (toward the aisle)}. Past four sheep, a second one
 ## shares each stall.
 static func barn_stall(i: int) -> Dictionary:
-	var c: Vector2 = BARN_STALLS[i % BARN_STALLS.size()]
-	var dz := -0.28 if (i / BARN_STALLS.size()) % 2 == 0 else 0.33
+	var n := BARN_STALLS.size() - (1 if barn_horse else 0)
+	var c: Vector2 = BARN_STALLS[i % n]
+	var dz := -0.28 if (i / n) % 2 == 0 else 0.33
 	var xf := barn.global_transform
 	var face: Vector3 = xf.basis * Vector3(-signf(c.x), 0, 0)
 	return {"stall": xf * Vector3(c.x, 0, c.y + dz), "aisle": xf * Vector3(signf(c.x) * 0.3, 0, c.y + dz * 0.5),
 		"yaw": atan2(face.x, face.z)}
+
+
+## Where her horse stands in its stall: {"stall", "aisle", "yaw" (facing the aisle, head over the
+## gateway), "gate", "front" (open ground outside the doors)}. `behind` is how far its tail end is
+## behind the point it stands by, so its tail clears the barn's wall.
+static func barn_horse_stall(behind: float) -> Dictionary:
+	var c: Vector2 = BARN_STALLS[BARN_HORSE_STALL]
+	var xf := barn.global_transform
+	var sx := signf(c.x)
+	var face: Vector3 = xf.basis * Vector3(-sx, 0, 0)
+	var gate := ""
+	for g in BARN_GATES:
+		if (BARN_GATES[g] as Vector2).distance_to(Vector2(sx * 0.95, c.y)) < 0.1:
+			gate = str(g)
+	return {"stall": xf * Vector3(sx * (BARN_SIZE.x * 0.5 - 0.25 - behind), 0, c.y), "aisle": xf * Vector3(sx * 0.3, 0, c.y),
+		"yaw": atan2(face.x, face.z), "gate": gate, "front": xf * Vector3(0, 0, BARN_SIZE.y * 0.5 + 2.4)}
 
 
 ## Every frame: the doors swing open as she comes up to them and shut behind her when she leaves
@@ -361,7 +386,9 @@ static func update_barn(who: Vector3, cam_yaw: float, walls_up: bool, delta: flo
 	barn_inside = barn.visible and absf(p.x) < BARN_SIZE.x * 0.5 and absf(p.z) < BARN_SIZE.y * 0.5
 	var at_door: bool = barn.visible and absf(p.x) < 2.2 and p.z > 0.0 and p.z < BARN_SIZE.y * 0.5 + 2.6
 	var gate_wanted := {}
-	for m in movers:
+	for g in barn_gate_hold:
+		gate_wanted[g] = true
+	for m in movers + barn_extra_movers:
 		var q: Vector3 = inv * (m as Vector3)
 		if absf(q.x) < 2.2 and absf(q.z) < BARN_SIZE.y * 0.5 + 2.2:
 			at_door = at_door or barn.visible

@@ -1,35 +1,46 @@
 extends Node3D
-## Her horse (2026-11-26; data/horse.json). Alex: "a horse that she can ride ... so she can travel
-## places faster; a placeholder for now until we get Tripo assets again."
+## Her horse (data/horse.json). Alex, 2026-12-01: "add this horse so we can ride it, it's in the
+## stable of the barn by farmer lars, costs 1500 coin to own. rig it similarly to the dog, default
+## speed is 2x faster than our running speed and helps her save on energy. It will always be stored
+## in the barn when she's done using it he'll just walk there himself."
 ##
-## - Lars sells it once Act 1 is done (his menu, rows_for()). It stands where she left it, and it's
-##   kept in the save there: Game.flags["horse"] = [x, z, yaw].
-## - G (the "ride" key) gets her on when it's within mount_reach, and off again; from further away
-##   G whistles and it trots over to her. A click on it does the same from its menu.
-## - Riding, she walks and runs `speed` times faster (player.ride_mult), sat in the saddle (her
-##   SitIdle loop, her body lifted by `saddle`), and the horse walks, trots or gallops under her.
+## - It lives in a stall of Lars's barn (World.barn_horse_stall(): the barn's own node, so it follows
+##   the world editor). Before she owns it, it stands there to be looked at; Lars's menu sells it
+##   once Act 1 is done (rows_for()), and so does a click on the horse itself.
+## - G (the "ride" key) gets her on when it's beside her out of doors, and off again; from further
+##   away (call_reach) G whistles and it trots out of its stall to her, and she gets on when it
+##   arrives. A click on it does the same from its menu.
+## - Riding, she goes at `speed` times her RUNNING speed whether or not Shift is held
+##   (player.ride_mult), sat in the saddle (her SitIdle loop, her body lifted by `saddle`), and the
+##   tiredness of hunger and cold counts `energy_mult` (Game.ride_energy_mult). Wading costs her
+##   nothing on horseback (hazards.gd).
+## - When she gets off, it waits `home_wait` seconds, then walks home on the walking grid, into the
+##   barn and its stall, and waits there. Saved as Game.flags["horse"] = [x, z, yaw]; a loaded game
+##   finds it in its stall (an old save's horse too).
 ## - She gets off by herself for anything that isn't travelling: a story scene, sleep, knitting,
 ##   first person, the cinematic camera, the world editor, build mode, playing the dog, starting an
 ##   activity, or going indoors. It never herds and never counts as a herder (only she and the dog
 ##   do: Alex, 2026-11-16).
 ##
-## The model is the dog's (dog.glb) scaled up and tinted: a STAND-IN until a horse model is made
-## (docs/DIRECTION.md "Models still needed"). Its loops' strides are the dog's (dog.gd STRIDE)
-## times the scale.
+## The model is Alex's Hyper3D horse (assets/wildlife/horse.glb, art/world_assets/wildlife), with its
+## own Idle, Walk, Trot and Run and their strides in the data.
 
 const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Interiors = preload("res://scripts/interiors.gd")
-const DOG_STRIDE := {"Walk": 0.669, "Trot": 1.459, "Run": 3.424} # dog.gd STRIDE
+const World = preload("res://scripts/world.gd")
 
 var main # main.gd
 var data := {}
 var riding := false
 var owned := false
+var state := "" # "stall" in its stall, "coming" to her whistle, "loose" where she left it, "homing" on its way back
 var _model: Node3D
 var _anim: AnimationPlayer
 var _loop := ""
-var _coming: Array = [] # its path while it trots over to her
+var _route: Array = [] # the way it's walking, coming or homing
+var _mount_on_arrival := false
+var _home_t := 0.0
 var _t := 0.0
 
 
@@ -43,10 +54,24 @@ func econ(key: String, fallback):
 	return data.get(key, fallback)
 
 
-## From the save: hers, and where she left it.
+func size() -> float:
+	return float(econ("scale", 1.0))
+
+
+## Its stall in the barn as the barn stands now ({} without the barn's model).
+func stall() -> Dictionary:
+	if not World.barn_ready():
+		return {}
+	return World.barn_horse_stall(float(econ("behind", 1.2)) * size())
+
+
+## From the save: whether it's hers. Either way it stands in its stall (where there is one).
 func apply() -> void:
 	riding = false
-	_coming = []
+	_route = []
+	_mount_on_arrival = false
+	Game.ride_energy_mult = 1.0
+	World.barn_extra_movers = []
 	if main != null and main.player != null: # on foot, whatever the last game had her doing
 		main.player.riding = false
 		main.player.ride_mult = 1.0
@@ -54,12 +79,34 @@ func apply() -> void:
 			main.player.body.position.y = 0.0
 	var e = Game.flags.get("horse", null)
 	owned = e is Array and (e as Array).size() >= 3
-	visible = owned
-	if not owned:
-		return
 	_ensure_model()
-	position = Vector3(float(e[0]), 0, float(e[1]))
-	rotation.y = float(e[2])
+	state = ""
+	if _stable():
+		return
+	# no barn to live in: an owned horse stands where the save left it, an unowned one isn't about
+	visible = owned
+	if owned:
+		state = "loose"
+		_home_t = INF
+		position = Vector3(float(e[0]), 0, float(e[1]))
+		rotation.y = float(e[2])
+
+
+## Puts it in its stall. False when there's no barn.
+func _stable() -> bool:
+	var st := stall()
+	World.barn_horse = not st.is_empty()
+	World.barn_gate_hold = {}
+	if st.is_empty():
+		return false
+	position = st["stall"]
+	rotation.y = float(st["yaw"])
+	if str(st["gate"]) != "":
+		World.barn_gate_hold[str(st["gate"])] = true
+	state = "stall"
+	visible = true
+	_route = []
+	return true
 
 
 func _save() -> void:
@@ -70,21 +117,12 @@ func _save() -> void:
 func _ensure_model() -> void:
 	if _model != null:
 		return
-	_model = Catalog.model(str(econ("model", "res://assets/props/dog.glb")), self)
+	_model = Catalog.model(str(econ("model", "res://assets/wildlife/horse.glb")), self)
 	if _model == null:
 		return
-	_model.scale *= float(econ("scale", 2.35))
-	var tint := Color.html(str(econ("tint", "#9a5a34")))
-	for mi in _model.find_children("*", "MeshInstance3D", true, false):
-		var inst := mi as MeshInstance3D
-		if inst.mesh == null:
-			continue
-		for i in inst.mesh.get_surface_count():
-			var mat := inst.get_active_material(i)
-			if mat is StandardMaterial3D:
-				var own := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-				own.albedo_color = own.albedo_color * tint
-				inst.set_surface_override_material(i, own)
+	var s := size()
+	_model.scale *= s
+	_model.position.z = -float(econ("seat_forward", 0.45)) * s # the saddle over the point she stands at
 	var aps := _model.find_children("*", "AnimationPlayer", true, false)
 	_anim = aps[0] if not aps.is_empty() else null
 	if _anim:
@@ -98,12 +136,22 @@ func _ensure_model() -> void:
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.9, 1.6, 2.0)
+	bs.size = Vector3(0.9, 1.9, 2.5) * s
 	cs.shape = bs
-	cs.position.y = 0.8
+	cs.position = Vector3(0, 0.95, 0.4) * s
 	body.add_child(cs)
 	body.set_meta("target", self)
 	add_child(body)
+
+
+## Its loop for a ground speed: each plays near the speed its stride was keyed for.
+func _play_for(v: float) -> void:
+	var st: Dictionary = econ("stride", {})
+	var s := size()
+	var walk := float(st.get("Walk", 1.156)) * s
+	var trot := float(st.get("Trot", 3.401)) * s
+	var run := float(st.get("Run", 5.556)) * s
+	_play("Idle" if v < 0.1 else ("Walk" if v < (walk + trot) * 0.5 else ("Trot" if v < (trot + run) * 0.5 else "Run")), v)
 
 
 func _play(loop: String, ground_speed: float) -> void:
@@ -112,77 +160,115 @@ func _play(loop: String, ground_speed: float) -> void:
 	if not _anim.has_animation(loop):
 		loop = "Walk" if loop != "Idle" and _anim.has_animation("Walk") else "Idle"
 	if loop != _loop:
-		_anim.play(loop, 0.2)
+		_anim.play(loop, 0.25)
 		_loop = loop
-	var stride := float(DOG_STRIDE.get(loop, 1.0)) * float(econ("scale", 2.35))
-	_anim.speed_scale = 1.0 if loop == "Idle" else clampf(ground_speed / maxf(stride, 0.01), 0.3, 2.5)
+	var stride := float((econ("stride", {}) as Dictionary).get(loop, 1.0)) * size()
+	_anim.speed_scale = 1.0 if loop == "Idle" else clampf(ground_speed / maxf(stride, 0.01), 0.3, 2.0)
 
 
-# --- buying it from Lars ------------------------------------------------------------------------
+# --- buying it ----------------------------------------------------------------------------------
 
-func rows_for(v) -> Array:
+func price() -> int:
+	return int(econ("price", 1500))
+
+
+## Whether Lars is selling yet: not during Act 1's guided part.
+func for_sale() -> bool:
 	var story: bool = Game.flag("story_farm", false) == true
 	var done: bool = Game.flag("act1_done", false) == true
-	if story and not done:
-		return []
+	return not owned and (done or not story)
+
+
+## Lars's rows.
+func rows_for(_v) -> Array:
 	if owned:
-		return [main._act("noop", "%s is yours. G to ride her" % str(econ("name", "Your horse")), false)]
-	var price := int(econ("price", 1200))
-	return [main._act("horse_buy", "Buy a horse  (%sc · ride to get places faster)" % main._thousands(price), Game.coins >= price)]
+		return [main._act("noop", "%s is yours. She's in the barn: G to whistle for her" % display_name(), false)]
+	if not for_sale():
+		return []
+	return [main._act("horse_buy", "Buy his horse  (%sc · twice your running speed)" % main._thousands(price()), Game.coins >= price())]
 
 
 func action(v, id: String) -> void:
-	if id != "horse_buy" or owned:
-		return
-	var price := int(econ("price", 1200))
-	if not Game.spend(price):
-		return
+	if id == "horse_buy":
+		buy(v)
+
+
+## Hers for the price. `v`: Lars, when it's bought from his menu (he says his line).
+func buy(v = null) -> bool:
+	if not for_sale() or not Game.spend(price()):
+		return false
 	owned = true
 	_ensure_model()
-	var p: Vector3 = main._open_near(main.player.position, 2.5)
-	position = Vector3(p.x, 0, p.z)
-	rotation.y = main.player.rotation.y
-	visible = true
+	if state != "stall" and not _stable(): # no barn: she stands by Nora
+		var p: Vector3 = main._open_near(main.player.position, 2.5)
+		position = Vector3(p.x, 0, p.z)
+		rotation.y = main.player.rotation.y
+		visible = true
+		state = "loose"
+		_home_t = INF
 	_save()
-	main._say(v, str(econ("line", "She's yours.")))
-	main.hud.show_toast("New: a horse. Press G beside her to ride (G again to get off; from further off, G whistles her over).")
+	if v != null:
+		main._say(v, str(econ("line", "She's yours.")))
+	main.hud.show_toast(str(econ("bought_toast", "New: a horse. Press G to whistle for her, G beside her to ride, G again to get off. She walks back to the barn by herself.")))
+	return true
 
 
-# --- riding ----------------------------------------------------------------------------------------
+# --- her menu -------------------------------------------------------------------------------------
 
 func display_name() -> String:
 	return str(econ("name", "Your horse"))
 
 
 func ke_actions() -> Array:
+	if not owned:
+		if not for_sale():
+			return [{"id": "noop", "label": str(econ("not_yet", "Lars's horse. He isn't selling her yet")), "enabled": false}]
+		return [{"id": "buy", "label": "Buy her from Lars  (%sc)" % main._thousands(price()), "enabled": Game.coins >= price()}]
 	if riding:
 		return [{"id": "dismount", "label": "Get off", "enabled": true}]
-	return [{"id": "mount", "label": "Ride her  (G)", "enabled": why_not() == ""}]
+	return [{"id": "mount", "label": "Ride her  (G)", "enabled": _blocked() == ""}]
 
 
 func ke_action(id: String) -> void:
 	match id:
+		"buy":
+			buy(main._villager("lars") if main.has_method("_villager") else null)
 		"mount":
-			main.player.walk(main._find_path(main.player.position, position + global_transform.basis.x * 1.1), func(): mount())
+			if _indoors(position) or _indoors(main.player.position):
+				call_over()
+			else:
+				main.player.walk(main._find_path(main.player.position, position + global_transform.basis.x * 1.1), func(): mount())
 		"dismount":
 			dismount()
 
 
-## Why she can't ride now ("" when she can).
-func why_not() -> String:
+## Why she can't ride at all just now ("" when she could, once out of doors).
+func _blocked() -> String:
 	if not owned:
 		return "You have no horse."
 	if main.fp_blocked() or main.fps.active:
 		return "Not now."
 	if main.player.busy:
 		return "Finish what you're doing first."
-	if _indoors(main.player.position):
-		return "Not indoors!"
 	return ""
+
+
+## Why she can't get on now ("" when she can).
+func why_not() -> String:
+	var why := _blocked()
+	if why == "" and _indoors(main.player.position):
+		return "Not indoors!"
+	return why
 
 
 func _indoors(p: Vector3) -> bool:
 	return main.building_at(p) or Interiors.inside_of(p) != ""
+
+
+## Inside the barn's walls (worked out here: World.barn_inside is a frame old).
+func _in_barn(p: Vector3) -> bool:
+	var q: Vector3 = World.barn.global_transform.affine_inverse() * p
+	return absf(q.x) < World.BARN_SIZE.x * 0.5 and absf(q.z) < World.BARN_SIZE.y * 0.5
 
 
 ## The G key (main.gd): on, off, or whistle her over.
@@ -193,12 +279,12 @@ func key() -> void:
 		dismount()
 		return
 	var d := Vector2(position.x - main.player.position.x, position.z - main.player.position.z).length()
-	if d <= float(econ("mount_reach", 4.0)):
+	if d <= float(econ("mount_reach", 4.0)) and not _indoors(position) and not _indoors(main.player.position):
 		mount()
-	elif d <= float(econ("call_reach", 90.0)):
+	elif d <= float(econ("call_reach", 150.0)):
 		call_over()
 	else:
-		main.hud.show_toast("She's too far off to hear you whistle.")
+		main.hud.show_toast(str(econ("too_far", "She's too far off to hear you whistle. She'll be in Lars's barn.")))
 
 
 func mount() -> bool:
@@ -206,14 +292,26 @@ func mount() -> bool:
 	if why != "":
 		main.hud.show_toast(why)
 		return false
-	_coming = []
+	_route = []
+	_mount_on_arrival = false
+	World.barn_extra_movers = []
+	World.barn_gate_hold = {}
+	state = "ridden"
 	riding = true
 	main.player.walk([])
 	position = main.player.position
 	rotation.y = main.player.rotation.y
-	main.player.ride_mult = float(econ("speed", 2.5))
+	_set_speed()
 	main.player.riding = true
+	Game.ride_energy_mult = float(econ("energy_mult", 0.5))
 	return true
+
+
+## Riding, both her paces are `speed` times her run: no need to hold Shift on a horse.
+func _set_speed() -> void:
+	var pl = main.player
+	var k := float(econ("speed", 2.0))
+	pl.ride_mult = k if pl.running else k * pl.run_speed / maxf(pl.walk_speed, 0.01)
 
 
 func dismount() -> void:
@@ -222,6 +320,7 @@ func dismount() -> void:
 	riding = false
 	main.player.ride_mult = 1.0
 	main.player.riding = false
+	Game.ride_energy_mult = 1.0
 	if main.player.body:
 		main.player.body.position.y = 0.0
 	# she steps down beside it
@@ -230,53 +329,143 @@ func dismount() -> void:
 		if main._walkable(main._cell(q)):
 			main.player.position = Vector3(q.x, 0, q.z)
 			break
+	state = "loose"
+	_home_t = float(econ("home_wait", 3.0))
 	_save()
 
 
-## A whistle: she trots over on the walking grid to stand beside her.
+## A whistle: she trots over on the walking grid (out of her stall and the barn, if she's home) to
+## stand beside Nora, who gets on when she arrives. With Nora inside the barn she comes out to the
+## yard in front of its doors.
 func call_over() -> void:
-	var to: Vector3 = main._open_near(main.player.position, 1.6)
-	_coming = main._find_path(position, to)
-	if _coming.is_empty():
-		main.hud.show_toast("She can't find a way to you from there.")
+	var why := _blocked()
+	if why != "":
+		main.hud.show_toast(why)
+		return
+	var to: Vector3
+	var st := stall()
+	var in_barn: bool = not st.is_empty() and _in_barn(main.player.position)
+	if in_barn:
+		to = main._open_near(st["front"], 0.6)
+	elif _indoors(main.player.position):
+		main.hud.show_toast(str(econ("whistle_indoors", "Whistle for her out of doors.")))
+		return
 	else:
-		main.hud.show_toast("You whistle. %s comes trotting." % display_name())
+		to = main._open_near(main.player.position, 1.6)
+	var way: Array = _way_out(to)
+	if way.is_empty():
+		main.hud.show_toast("She can't find a way to you from there.")
+		return
+	_route = way
+	_mount_on_arrival = not in_barn
+	state = "coming"
+	World.barn_gate_hold = {}
+	main.hud.show_toast(str(econ("out_toast", "%s walks out to the yard. G beside her to get on.") if in_barn else econ("whistle_toast", "You whistle. %s comes trotting.")) % display_name())
+
+
+## The way from where it stands to `to`: from its stall, by the aisle (the stall itself is solid on
+## the walking grid, as the sheep's are).
+func _way_out(to: Vector3) -> Array:
+	if state == "stall":
+		var st := stall()
+		if not st.is_empty():
+			var way: Array = main._find_path(st["aisle"], to)
+			if way.is_empty():
+				return []
+			way.push_front(st["aisle"])
+			return way
+	return main._find_path(position, to)
+
+
+## Home by itself: the walking grid to the barn's aisle, then into its stall.
+func go_home() -> bool:
+	var st := stall()
+	if st.is_empty():
+		return false
+	var way: Array = []
+	if position.distance_to(st["aisle"]) > 0.6:
+		way = main._find_path(position, st["aisle"])
+		if way.is_empty():
+			return false
+	way.append(st["aisle"])
+	way.append(st["stall"])
+	_route = way
+	_mount_on_arrival = false
+	state = "homing"
+	return true
 
 
 func _process(delta: float) -> void:
-	if not owned or main == null or main.player == null:
+	if main == null or main.player == null or _model == null:
 		return
+	if state == "" and not riding: # the barn wasn't built yet when the game loaded
+		if not _stable():
+			return
 	if riding:
 		if _must_get_off():
 			dismount()
 			return
+		_set_speed()
 		position = main.player.position
 		rotation.y = main.player.rotation.y
 		if main.player.body:
-			main.player.body.position.y = float(econ("saddle", 0.95))
-		var v: float = main.player.speed
-		_play("Idle" if v < 0.1 else ("Walk" if v < 2.4 else ("Trot" if v < 5.0 else "Run")), v)
+			main.player.body.position.y = float(econ("saddle", 1.5)) * size()
+		_play_for(main.player.speed)
 		_t -= delta
 		if _t <= 0.0:
 			_t = 1.0
 			_save()
 		return
-	if not _coming.is_empty():
-		var next: Vector3 = _coming[0]
-		var to := next - position
-		to.y = 0.0
-		var spd := 4.0
-		if to.length() <= spd * delta:
-			position = Vector3(next.x, main.regions.relief(next.x, next.z) if main.regions else 0.0, next.z)
-			_coming.remove_at(0)
-			if _coming.is_empty():
+	match state:
+		"coming":
+			if _walk(delta, float(econ("come_speed", 4.6))):
+				state = "loose"
+				_home_t = float(econ("wait_for_her", 20.0))
 				_save()
-		else:
-			position += to.normalized() * spd * delta
+				if _mount_on_arrival and position.distance_to(main.player.position) <= float(econ("mount_reach", 4.0)) and why_not() == "":
+					mount()
+				_mount_on_arrival = false
+		"homing":
+			var st := stall()
+			var last := _route.size() <= 1 # the last step, into the stall
+			if _walk(delta, float(econ("stall_speed", 1.2)) if last else float(econ("home_speed", 3.0))):
+				if not _stable():
+					state = "loose"
+					_home_t = INF
+				_save()
+			elif last and not st.is_empty():
+				rotation.y = lerp_angle(rotation.y, float(st["yaw"]), 1.0 - exp(-delta * 3.0))
+		"loose":
+			_play("Idle", 0.0)
+			_home_t -= delta
+			if _home_t <= 0.0 and not go_home():
+				_home_t = 5.0 # no way home just now (or no barn): try again shortly
+		_:
+			_play("Idle", 0.0)
+	World.barn_extra_movers = [position] if state == "coming" or state == "homing" else []
+
+
+## One frame along `_route`. True when it has arrived.
+func _walk(delta: float, spd: float) -> bool:
+	if _route.is_empty():
+		_play("Idle", 0.0)
+		return true
+	var next: Vector3 = _route[0]
+	var to := next - position
+	to.y = 0.0
+	if to.length() <= spd * delta:
+		position = Vector3(next.x, main.regions.relief(next.x, next.z) if main.regions else 0.0, next.z)
+		_route.remove_at(0)
+		if _route.is_empty():
+			_play("Idle", 0.0)
+			return true
+	else:
+		position += to.normalized() * spd * delta
+		position.y = main.regions.relief(position.x, position.z) if main.regions else 0.0
+		if state != "homing" or _route.size() > 1:
 			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-delta * 6.0))
-		_play("Trot", spd)
-		return
-	_play("Idle", 0.0)
+	_play_for(spd)
+	return false
 
 
 func _must_get_off() -> bool:

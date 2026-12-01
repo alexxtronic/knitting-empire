@@ -4,8 +4,8 @@ extends RefCounted
 ## data/wildlife.json). The huts and their chests, the treasure patches on open ground, digging one
 ## with the shovel (Gran's first, a refill one greening over again, a one-off staying dug), a chest's
 ## found needles lifting the needle floor, the Deep Mire out of reach until Steve's waders, the tent
-## (pitched, a short night without a fire, every bar full with one, packed up), the horse (bought from
-## Lars, G on and off, faster in the saddle, whistled over), the crabs digging in, the far lands'
+## (pitched, a short night without a fire, every bar full with one, packed up), the horse
+## (horse_check.gd; alone with `--only=explore --horse`), the crabs digging in, the far lands'
 ## animals and their fibres only wanted once seen, and the save keeping it all.
 ## Saves 75_explore_*.png. Leaves the flags, her things, the coins and where she stood as it found them.
 
@@ -17,6 +17,7 @@ const KnitGame = preload("res://scripts/knit_game.gd")
 const Explore = preload("res://scripts/explore.gd")
 const Regions = preload("res://scripts/regions.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const HorseCheck = preload("res://scripts/horse_check.gd")
 
 var m: Node
 
@@ -174,6 +175,9 @@ func _desert_checks(ex, farm: Vector3) -> void:
 
 func run(main: Node) -> void:
 	m = main
+	if "--horse" in OS.get_cmdline_user_args(): # her horse alone, in half a minute
+		await HorseCheck.new().run_alone(main)
+		return
 	var ex = m.explore
 	var keep := {"flags": Game.flags.duplicate(true), "inv": Game.inv.duplicate(true), "coins": Game.coins, "day": Game.day,
 		"hour": Game.hour, "energy": Game.energy, "fullness": Game.fullness, "happiness": Game.happiness, "warmth": Game.warmth,
@@ -332,52 +336,9 @@ func run(main: Node) -> void:
 	m.bonfire.put_out(f)
 	ex.pack_up()
 	m._check("packed up, the tent is back in her bag", Game.has_item("tent") and ex.tent == null and not Game.flags.has("tent"))
-	# --- the horse
+	# --- the horse (horse_check.gd)
 	var hz = m.horse
-	var lars = m._villager("lars")
-	var lrows: Array = m._villager_actions(lars).map(func(a): return str(a["id"]))
-	Game.hour = 11.0
-	m.player.position = m._open_near(Vector3(14.0, 0, 4.0), 1.0)
-	m._villager_action(lars, "horse_buy")
-	await m._wait(0.3)
-	m._check("Lars sells a horse (%s): bought, she stands by Nora" % str(lrows.filter(func(r): return r.begins_with("horse"))),
-		lrows.has("horse_buy") and hz.owned and hz.visible and Game.flags.has("horse") and hz.position.distance_to(m.player.position) < 4.5)
-	hz.key()
-	m._check("G beside her: Nora rides (x%.1f speed, sat in the saddle)" % m.player.ride_mult, hz.riding and m.player.riding and m.player.ride_mult > 2.0)
-	var start: Vector3 = m.player.position
-	var dest: Vector3 = m._open_near(start + Vector3(-24.0, 0, 0), 1.0)
-	m.player.walk(m._find_path(start, dest))
-	var t0 := Time.get_ticks_msec()
-	waited = 0.0
-	while not m.player.path.is_empty() and waited < 20.0:
-		await m._wait(0.2)
-		waited += 0.2
-	var secs := float(Time.get_ticks_msec() - t0) / 1000.0
-	var ride_speed: float = start.distance_to(m.player.position) / maxf(secs, 0.01)
-	await _look(m.player.position, 6.0, 22.0, 0.8)
-	await m._shot("75_explore_horse.png")
-	m._check("riding she covers ground at %.1f m/s (her walk is %.1f), the horse under her" % [ride_speed, m.player.walk_speed],
-		ride_speed > m.player.walk_speed * 1.6 and hz.position.distance_to(m.player.position) < 0.1)
-	hz.key()
-	m._check("G again: she's off, standing beside her", not hz.riding and not m.player.riding and is_equal_approx(m.player.ride_mult, 1.0))
-	m.player.position = m._open_near(hz.position + Vector3(20.0, 0, 0), 1.0)
-	hz.key()
-	waited = 0.0
-	while not hz._coming.is_empty() and waited < 15.0:
-		await m._wait(0.25)
-		waited += 0.25
-	m._check("from 20 m off, G whistles her over (%.1f s, %.1f m off now)" % [waited, hz.position.distance_to(m.player.position)], hz._coming.is_empty() and hz.position.distance_to(m.player.position) < 4.0)
-	# a game without a horse, loaded while she rides: on foot, at her own speed, no horse about
-	hz.key()
-	var horse_flag = Game.flags.get("horse")
-	var mounted: bool = hz.riding and m.player.riding
-	Game.flags.erase("horse")
-	hz.apply()
-	await m._wait(1.2)
-	m._check("a horseless game loaded while she rides: on foot at her own speed, no horse (was riding: %s)" % str(mounted),
-		mounted and not hz.owned and not hz.visible and not m.player.riding and is_equal_approx(m.player.ride_mult, 1.0) and not Game.flags.has("horse"))
-	Game.flags["horse"] = horse_flag
-	hz.apply()
+	await HorseCheck.new().run(m)
 	# --- the far lands' animals, the crabs, and who wants their fibre
 	m.wildlife.build()
 	await m._wait(0.6)

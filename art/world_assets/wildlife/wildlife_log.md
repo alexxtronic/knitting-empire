@@ -189,3 +189,65 @@ sweaters called Cashmere)". Source: Alex's Hyper3D (Rodin) export (`base.obj`, 5
   shapes; nothing was cut. Its colours came out a little greyer under the review's light than
   Hyper3D's own render; to judge in the game (`92_goat.png`). No shorn model: combing takes the
   undercoat and leaves the long coat looking the same.
+
+## Her horse (2026-12-01)
+
+Alex: "add this horse so we can ride it ... rig it similarly to the dog". Source: his Hyper3D (Rodin)
+export (`base.obj`, 500k faces, with diffuse, normal, roughness and metallic maps), in his Downloads,
+not the repo. A cartoon chestnut cob in a western saddle with a bedroll, bridle and reins, white
+feathered socks and a long mane and tail.
+
+- **It is modelled mid-stride**, not standing: the right foreleg reaches forward and the right hind
+  leg trails, both off the ground (the fore hoof 15 cm up, the hind one toe down). Everything the
+  pipeline assumed about four hooves on the ground had to be told otherwise:
+  - `hyper_to_glb.py` as it was (it found the head: the ears are the highest points).
+  - `tripo_split.py -- horse.glb horse`: `MID_STRIDE` skips the levelling (it had tilted the horse
+    3.7 degrees to bring the two lifted hooves down) and turns and centres it by its barrel, not its
+    hooves (they put it 4 degrees off the axis and 13 cm off centre). `HEIGHTS` 2.27 m to the ears'
+    top, which puts the withers at 1.6 m; 3.48 m nose to tail's end, 1.08 m across the stirrups.
+  - `HAND["horse"]` has `legs`: each leg's four joints (the top of the leg inside the body, the knee
+    or hock, the fetlock, the toe) read off that side's own view. The side views were made by cutting
+    the model in half down its spine and rendering each half on a 10 cm grid, with the legs'
+    cross-sections printed every 5 cm of height (a scratch script, not kept). `stand` is where each
+    fetlock stands when it stands square, `sole` a standing hoof's slope, which each hoof is turned to
+    (the trailing hind hoof by 91 degrees).
+  - `gait.py` took two options: `poles` (a horse's knee points forward and its hock back, where a
+    dog's elbow points back and its knee forward) and `levels` (each hoof's turn to level, given
+    rather than read off the sole, since a hoof in the air has no level sole).
+- The solver aims each bone in the world, so the mid-stride rest pose costs nothing: the legs are
+  solved to their spots from wherever they were modelled. Upper and lower leg lengths came out within
+  4 cm left to right (0.46 / 0.40 and 0.48 / 0.44 fore, 0.52 / 0.37 and 0.53 / 0.40 hind).
+- `SPECIES["horse"]`: dog gait with its own strides; `trot` adds a Trot (the dog's, from
+  `tools/rig_dog.py`); `calm` 0.45 keeps the back's bob and arch under a rider; `cap` lets the legs
+  go 99% straight standing and 97.5% moving (a dog's 92% and 95% left the knees and hocks visibly
+  bent on legs this long); `tail_drop` hangs the tail standing (62 degrees) and walking (30): it was
+  modelled streaming out behind, 1 m past the rump, which no stall has room for.
+- 30k triangles, 2048 px colour and normal, 19 bones, rigid head. Every hoof planted (0.00 mm).
+
+STRIDE (m/s), in `data/horse.json` `stride`:
+
+| Loop | Seconds | STRIDE |
+|---|---|---|
+| Walk | 1.00 | 1.156 |
+| Trot | 0.56 | 3.401 |
+| Run | 0.56 | 5.556 |
+
+The Run is keyed for twice Nora's running speed (5.5 to 6.7 m/s with her fitness).
+
+In the game it is shown at 0.8 (`data/horse.json` `scale`; the strides are multiplied by it there): at
+full size its cartoon head and barrel dwarfed Nora (1.70 m) in the saddle and it filled the barn's
+aisle. So the Run plays about 1.3 times its keyed speed at her pace.
+
+- Realism pass (against photos of a cob under western tack): a real cob is 1.45 to 1.55 m at the
+  withers with feathered fetlocks, a short thick neck and a round barrel; this one is all of that,
+  drawn as a cartoon, at 1.6 m. A saddle sits on a pad with a girth under the belly and stirrups
+  hanging from leathers; all there, and the bedroll is tied behind the cantle where one goes. Kept as
+  Hyper3D made them. What doesn't hold up, and isn't fixed:
+  - Standing, the forelegs keep a slight bend at the knee and the hind legs stand a little under
+    him: the bend the mid-stride pose baked into the mesh. A real horse's forelegs are straight.
+  - The reins run from the bit to the saddle horn and are skinned between neck and back, so they
+    stretch a little when the head nods. The head moves little; nothing tears.
+  - The mane and tail were sculpted streaming in the wind of a gallop. They read right at a run and
+    windswept standing still.
+  - Two small scraps of tail hair float free of the tail (Hyper3D's). Too small to see in the game.
+  - One hind hoof was modelled toe down; turned level it is slightly foreshortened.

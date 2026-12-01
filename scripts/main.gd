@@ -8506,7 +8506,7 @@ func _flock_checks() -> void:
 	var in_place := true
 	for i in sheep_list.size():
 		in_place = in_place and sheep_list[i].position.distance_to(World.barn_stall(i)["stall"]) < 0.35
-	var gates_shut: bool = World.barn_gate.values().all(func(g): return float(g) < 0.05)
+	var gates_shut: bool = World.barn_gate.keys().all(func(g): return World.barn_gate_hold.has(g) or float(World.barn_gate[g]) < 0.05) # the horse's own gate stands open (horse.gd)
 	_check("at dusk the flock walks from the pen to its stalls in the barn (%d setting off, %d of %d housed after %.0f s, gates %s, doors %.0f%% open)" % [walking, housed, sheep_list.size(), t, "shut" if gates_shut else "open", World.barn_open * 100.0],
 		walking >= 1 and housed == sheep_list.size() and in_place and gates_shut and World.barn_open < 0.05)
 	# a look inside: she steps into the aisle, which lifts the roof off

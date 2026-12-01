@@ -185,6 +185,8 @@ var energy_cost_mult := 1.0
 var work_time_mult := 1.0
 var work_activities: Array = []
 var knit_warmth := 0.0
+## On her horse (horse.gd sets it; 1 on foot): the tiredness of going hungry and of the cold times this.
+var ride_energy_mult := 1.0
 
 
 func _process(delta: float) -> void:
@@ -194,10 +196,10 @@ func _process(delta: float) -> void:
 		hour += delta / hour_seconds()
 	fullness = maxf(0.0, fullness - delta * HUNGER) # about one full bar over three days
 	if fullness <= 0.0:
-		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN * energy_cost_mult)
+		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN * energy_cost_mult * ride_energy_mult)
 	warmth = move_toward(warmth, warmth_target, delta * 1.2 * warmth_rate)
 	if warmth < 25.0:
-		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN * energy_cost_mult * cold_bite) # shivering is tiring
+		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN * energy_cost_mult * ride_energy_mult * cold_bite) # shivering is tiring
 	# happiness slips slowly, faster when she's hungry, cold, exhausted or lonely
 	var low := 0.0
 	for v in [fullness, warmth, energy, love]:

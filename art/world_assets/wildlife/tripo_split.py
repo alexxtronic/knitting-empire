@@ -39,7 +39,10 @@ HEIGHTS = {"rabbit": 0.42, "fox": 0.68, "raccoon": 0.42, "beaver": 0.38, "coyote
            # the birds in flight, for their wings: tripo_birds.py scales each to its standing bird
            "sparrow_fly": 0.26, "gull_fly": 0.52,
            # the cashmere goat (2026-12-01: Hyper3D, one animal; hyper_to_glb.py first): to the horns' top
-           "cashmere_goat": 1.0}
+           "cashmere_goat": 1.0,
+           # her horse (2026-12-01: Hyper3D, hyper_to_glb.py first): to the top of its ears, which puts
+           # its withers at 1.6 m
+           "horse": 2.27}
 # a shorn animal (<id>_shorn, the naked form shown after a comb) stands as tall as its furry self to
 # the top of its ears, so its head and legs match at the swap; a factor here where they don't
 SHORN_HEIGHT = {}
@@ -53,6 +56,7 @@ def height(sid):
 BIRDS = ("sparrow", "robin", "gull")
 YAW = {"raccoon": 15.0, "chinchilla": 90.0}  # degrees added to the measured turn, where the feet don't line up with the body
 FLYING = ("sparrow_fly", "gull_fly")  # no feet to line up: only the quarter turn to face -Y
+MID_STRIDE = ("horse",)  # modelled mid-stride, two hooves in the air: it's level as it comes, and it's turned and centred by its barrel, not its feet
 
 
 def reset():
@@ -243,9 +247,26 @@ def stand(ob, sid):
     yaw = math.atan2(ax.x, -ax.y) + math.radians(YAW.get(sid, 0.0))  # how far it is turned from -Y
     if sid in FLYING:
         yaw = 0.0
+    if sid in MID_STRIDE:
+        # the barrel: the slice of the body between its legs and its neck, without what sticks out
+        # sideways (stirrups, a bedroll) or trails behind (the tail)
+        mid = [v.co for v in me.vertices if z0 + 0.42 * (z1 - z0) < v.co.z < z0 + 0.58 * (z1 - z0)]
+        ys = sorted(c.y for c in mid)
+        mid = [c for c in mid if ys[len(ys) // 10] < c.y < ys[len(ys) * 6 // 10]]
+        n = 12
+        ya, yb = min(c.y for c in mid), max(c.y for c in mid)
+        cen = []
+        for i in range(n):
+            band = [c.x for c in mid if ya + (yb - ya) * i / n <= c.y < ya + (yb - ya) * (i + 1) / n]
+            if band:
+                cen.append(((min(band) + max(band)) / 2.0, ya + (yb - ya) * (i + 0.5) / n))
+        mxx = sum(c[0] for c in cen) / len(cen)
+        myy = sum(c[1] for c in cen) / len(cen)
+        slope = sum((c[0] - mxx) * (c[1] - myy) for c in cen) / sum((c[1] - myy) ** 2 for c in cen)
+        yaw = -math.atan(slope)  # how far its spine is turned from the Y axis
     me.transform(Matrix.Rotation(-yaw, 4, "Z"))
     print("TURN %s: its body ran %.0f deg off the Y axis" % (sid, math.degrees(yaw)))
-    if sid not in BIRDS and sid not in FLYING:
+    if sid not in BIRDS and sid not in FLYING and sid not in MID_STRIDE:
         level(me, sid)
         zs = [v.co.z for v in me.vertices]
         z0, z1 = min(zs), max(zs)
@@ -253,6 +274,11 @@ def stand(ob, sid):
     ground = [v.co for v in me.vertices if v.co.z < z0 + 0.04 * (z1 - z0)]
     cx = (min(c.x for c in ground) + max(c.x for c in ground)) / 2.0
     cy = (min(c.y for c in ground) + max(c.y for c in ground)) / 2.0
+    if sid in MID_STRIDE:  # its spine over the origin, not its hooves
+        mid = [v.co for v in me.vertices if z0 + 0.42 * (z1 - z0) < v.co.z < z0 + 0.58 * (z1 - z0)]
+        ys = sorted(c.y for c in mid)
+        mid = [c for c in mid if ys[len(ys) // 10] < c.y < ys[len(ys) * 6 // 10]]
+        cx = (min(c.x for c in mid) + max(c.x for c in mid)) / 2.0
     me.transform(Matrix.Scale(s, 4) @ Matrix.Translation(Vector((-cx, -cy, -z0))))
     me.update()
     co = [v.co for v in me.vertices]

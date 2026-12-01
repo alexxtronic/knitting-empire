@@ -18,7 +18,8 @@ CELL = 260
 
 def sheet(sid):
     d = os.path.join(HERE, "review", sid)
-    rows = [(loop, view) for loop in ("idle", "walk", "run") for view in ("side", "q")]
+    loops = [l for l in ("idle", "walk", "trot", "run") if os.path.exists(os.path.join(d, "tripo_%s_side_0.png" % l))]
+    rows = [(loop, view) for loop in loops for view in ("side", "q")]
     W, H = 4 * CELL + 120, len(rows) * CELL + 40
     out = Image.new("RGB", (W, H), (200, 200, 200))
     dr = ImageDraw.Draw(out)

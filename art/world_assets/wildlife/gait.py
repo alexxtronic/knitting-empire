@@ -59,8 +59,14 @@ def path(u, duty, step, lift, carry=0.3):
 
 
 class Gaits:
-    def __init__(self, rig, ob, S, stance_x, stand_y, fps=60, tails=0):
+    def __init__(self, rig, ob, S, stance_x, stand_y, fps=60, tails=0, poles=None, levels=None):
+        """poles: {"F": -1, "H": 1} turns a pair's middle joint the other way (a horse's knee points
+        forward and its hock back, where a dog's elbow points back and its knee forward). levels: per
+        paw, the turn in degrees that sets its sole level, for a model whose paws aren't all on the
+        ground (left out, it's read off the sole's normals)."""
         self.rig, self.ob, self.S, self.fps = rig, ob, S, fps
+        self.pole = {k: float((poles or {}).get(k[1], v[3])) for k, v in LEGS.items()}
+        self.levels = levels or {}
         self.me = ob.data
         ad = rig.data
         self.REST = {b.name: b.matrix_local.copy() for b in ad.bones}
@@ -91,7 +97,9 @@ class Gaits:
                 if me.vertices[i].normal.z < -0.6:
                     n += me.vertices[i].normal
             level = 0.0
-            if n.length > 0:
+            if key in self.levels:
+                level = self.levels[key]
+            elif n.length > 0:
                 n.normalize()
                 level = -math.degrees(math.atan2(n.y, -n.z))
             r = rot_x(level)
@@ -156,7 +164,7 @@ class Gaits:
         slip = max(s[1] for p in poses for s in p.stats.values())
         worst = max(((k, f, s) for f, p in enumerate(poses) for k, s in p.stats.items()), key=lambda x: x[2][1])
         longest = max(((k, f, s[0]) for f, p in enumerate(poses) for k, s in p.stats.items()), key=lambda x: x[2])
-        assert ext <= MAX_EXTENSION + 1e-3, "%s: a leg reaches %.0f%% of its length (%s at frame %d; crouch %.3f m)" % (
+        assert ext <= max(cap, MAX_EXTENSION) + 1e-3, "%s: a leg reaches %.0f%% of its length (%s at frame %d; crouch %.3f m)" % (
             name, ext * 100, longest[0], longest[1], gait["crouch"] if gait else 0.0)
         assert slip < 0.001, "%s: a paw misses its spot by %.4f m (%s at frame %d, reach %.0f%%; crouch %.3f m)" % (
             name, slip, worst[0], worst[1], worst[2][0] * 100, gait["crouch"] if gait else 0.0)
@@ -229,7 +237,8 @@ class _Pose:
     def leg(self, key, joint, pitch=0.0):
         """Solves a leg so its wrist or hock is at `joint`; the paw level, tipped by `pitch` degrees."""
         g = self.g
-        up, lo, paw, s = LEGS[key]
+        up, lo, paw, _s = LEGS[key]
+        s = g.pole[key]
         l1, l2 = g.LEN[key]
         h = self.zero(up).translation
         to = joint - h
