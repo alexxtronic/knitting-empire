@@ -82,8 +82,8 @@ const Hazards = preload("res://scripts/hazards.gd")
 const GiantNpc = preload("res://scripts/giant.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
 const Workers = preload("res://scripts/workers.gd")
-const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Stars = preload("res://scripts/stars.gd")
+const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Knitwear = preload("res://scripts/knitwear.gd")
@@ -213,9 +213,9 @@ var audio: GameAudio
 var story: StoryPlayer
 var villagers: Array = []
 var minimap: Minimap # the map under the coins (minimap.gd): click it to walk there
+var world_map # M: the whole map, full screen (world_map.gd)
 var see_through: SeeThrough # scenery between the camera and the people fades (see_through.gd)
 var decor: Array = [] # town lanterns/benches: furniture you can use but not pick up
-var world_map # M: the whole map, full screen (world_map.gd)
 var fireflies # fireflies.gd: glowing orbs round things near her at night
 var lighting # lighting.gd: morning mist and its light shafts, SDFGI on High and Ultra
 var regions # regions.gd: the swamp, the foothills and mountains, the beach and the sea, the east meadows
@@ -283,9 +283,9 @@ func _ready() -> void:
 			if FileAccess.file_exists(Game.save_path):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path))
 			Game.reset()
+	Stars.on = _autotest_dir == "" or "--only=stars" in OS.get_cmdline_user_args() # each animal's own stars: off in the autotest but for its own check (stars_check.gd)
 	if _autotest_dir != "":
 		# the test window opens over whatever you're doing: let your mouse pass through it, so a
-	Stars.on = _autotest_dir == "" or "--only=stars" in OS.get_cmdline_user_args() # each animal's own stars: off in the autotest but for its own check (stars_check.gd)
 		# stray click or hover can't send Nora somewhere else or move a piece being placed
 		get_window().mouse_passthrough = true
 	_setup_environment()
@@ -424,11 +424,11 @@ func _ready() -> void:
 	Interiors.ReadSpot.main = self
 	minimap.main = self
 	hud.add_minimap(minimap)
-	if _autotest_dir != "":
-		Cinematic.dir = _autotest_dir.path_join("photos") # never the player's own album
 	world_map = preload("res://scripts/world_map.gd").new()
 	world_map.main = self
 	hud.root.add_child(world_map)
+	if _autotest_dir != "":
+		Cinematic.dir = _autotest_dir.path_join("photos") # never the player's own album
 	cinema = Cinematic.new()
 	cinema.main = self
 	add_child(cinema)
@@ -547,12 +547,12 @@ func _ready() -> void:
 	Hamlets.on = _autotest_dir == "" # keepers and discovery: off in the autotest but for its own check (hamlets_check.gd)
 	hamlets.apply()
 	GiantNpc.on = _autotest_dir == "" # off in the autotest but for its own check (giant_check.gd)
+	Hamlets.WinterSpirit.on = _autotest_dir == "" # the storm that starts the Spirit of Winter's quest: off but for spirit_check.gd
 	giant = GiantNpc.new()
 	giant.main = self
 	add_child(giant)
 	giant.apply()
 	fog = FogOfWar.new()
-	Hamlets.WinterSpirit.on = _autotest_dir == "" # the storm that starts the Spirit of Winter's quest: off but for spirit_check.gd
 	fog.main = self
 	fog.enabled = _autotest_dir == "" # the autotest clears none of it but for its own check (_fog_checks)
 	add_child(fog)
@@ -2067,6 +2067,12 @@ func _input(e: InputEvent) -> void:
 	if not k.pressed or k.echo:
 		return
 	var kc := k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+	if world_map != null and world_map.active:
+		# the full map is open: M or Esc closes it, and nothing else reaches the world behind it
+		if kc == KEY_ESCAPE or Keys.map(kc, ["world"]) == KEY_M:
+			world_map.close()
+		get_viewport().set_input_as_handled()
+		return
 	if story.is_playing():
 		# during a scene, keys only advance it or pick a choice
 		match kc:
@@ -2074,12 +2080,6 @@ func _input(e: InputEvent) -> void:
 				hud.story_click()
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				hud.story_key_choice(kc - KEY_0)
-	if world_map != null and world_map.active:
-		# the full map is open: M or Esc closes it, and nothing else reaches the world behind it
-		if kc == KEY_ESCAPE or Keys.map(kc, ["world"]) == KEY_M:
-			world_map.close()
-		get_viewport().set_input_as_handled()
-		return
 		get_viewport().set_input_as_handled()
 		return
 	if cinema.active:
@@ -2125,6 +2125,8 @@ func _input(e: InputEvent) -> void:
 			hud.toggle_bag()
 		KEY_O:
 			objectives.toggle()
+		KEY_M:
+			world_map.toggle()
 		KEY_Q:
 			cam_yaw_goal -= PI * 0.5
 		KEY_E:
@@ -2132,11 +2134,11 @@ func _input(e: InputEvent) -> void:
 		KEY_R:
 			_rotate_ghost()
 		KEY_C:
-		KEY_M:
-			world_map.toggle()
 			walls_up = not walls_up
 		KEY_TAB:
 			toggle_dog()
+		KEY_H:
+			send_dog_home() # only while she plays him
 		KEY_G:
 			if horse != null:
 				horse.key() # on her horse, off, or whistle her over (horse.gd)
@@ -2320,11 +2322,79 @@ func toggle_dog(on = null) -> void:
 	if dog == null or not dog.visible:
 		return
 	dog.controlled = (not dog.controlled) if on == null else bool(on)
+	dog.home_state = "" # played again, or handed back: he's no longer on his own way home
 	dog.path = []
 	if dog.controlled:
 		player.walk([])
 		hud.show_toast("You're the dog now. Bark (right-click) at a wild animal until its Fright bar fills, then lead it home to your pen.")
 	_set_cam_lock(true)
+
+
+## H while the player plays him (Alex, 2026-12-01: "press a key to send him home on autopilot, he'll
+## wait for you there and then you can put the animals in the pen accordingly"): he runs home by
+## himself with whatever follows him, the clicks and the camera go back to Nora, and he waits a few
+## metres outside the pen (her porch with no pen) until she comes up to him or the player plays him
+## again. Nothing is penned while he's on his own (wildlife._update_home): that's hers to do.
+const DOG_HOME_GAP := 5.0 # m outside the pen's edge that he waits
+
+## Where home is now, from the pens as they stand: [what to call it, its rect].
+func dog_home() -> Array:
+	if wildlife:
+		var all: Array = wildlife.pens()
+		if not all.is_empty():
+			return ["the pen", all[0]]
+	return ["the porch", house_rect()]
+
+
+## A spot DOG_HOME_GAP outside home's edge that he can reach, the side he's coming from first:
+## [spot, his path there], or [] when there's no way from where he is.
+func dog_home_way() -> Array:
+	var r: Rect2 = dog_home()[1]
+	var c := Vector3(r.get_center().x, 0, r.get_center().y)
+	var toward := dog.position - c
+	toward.y = 0.0
+	var a0 := atan2(toward.z, toward.x) if toward.length() > 0.1 else PI * 0.5
+	for i in 16:
+		var a := a0 + TAU * (((i + 1) / 2) * (1 if i % 2 == 1 else -1)) / 16.0
+		var dir := Vector3(cos(a), 0, sin(a))
+		# out to the rect's edge along dir, then the gap
+		var tx := (r.size.x * 0.5) / maxf(absf(dir.x), 0.001)
+		var tz := (r.size.y * 0.5) / maxf(absf(dir.z), 0.001)
+		var p := c + dir * (minf(tx, tz) + DOG_HOME_GAP)
+		if not _walkable(_cell(p)):
+			continue
+		if Vector2(p.x - dog.position.x, p.z - dog.position.z).length() < 1.2:
+			return [p, [p]]
+		var way := _find_path(dog.position, p)
+		if not way.is_empty():
+			return [p, way]
+	return []
+
+
+func send_dog_home() -> bool:
+	if dog == null or not dog.visible or not dog.controlled:
+		return false
+	var way := dog_home_way()
+	if way.is_empty():
+		hud.show_toast("The dog can't find a way home from here.")
+		return false
+	dog.home_spot = way[0]
+	dog.home_state = "going" # before control leaves him, or he'd make for Nora's side instead
+	dog.controlled = false
+	dog.path = way[1]
+	hud.hide_menu()
+	_set_cam_lock(true)
+	var n: int = wildlife.following().size() if wildlife else 0
+	var where := str(dog_home()[0])
+	hud.show_toast(("The dog heads home with %d following. He'll wait by %s for you to pen them." % [n, where]) if n > 0 else "The dog heads home. He'll wait by %s for you." % where)
+	return true
+
+
+## He's there (dog.gd): say so.
+func dog_got_home() -> void:
+	var n: int = wildlife.following().size() if wildlife else 0
+	var where := str(dog_home()[0])
+	hud.show_toast(("The dog is home, waiting by %s with %d to pen. Walk over to him, or play him (%s), and lead them in." % [where, n, _key("dog")]) if n > 0 else "The dog is home, waiting by %s." % where)
 
 
 ## The dog barks (a right click while you play him, or by himself when sent to round an animal up): the
@@ -2353,12 +2423,13 @@ func _update_dog() -> void:
 			dog.position = player.position + Vector3(-9.0, 0, 6.0)
 	if not here:
 		dog.controlled = false
+		dog.home_state = ""
 		hud.set_dog(false, false, "")
 		return
 	# the Dog button on the bar, and what the keys do for as long as she's him
 	var dk := Keys.key_name(Keys.bound("dog"))
 	hud.set_dog(dog_playable() or dog.controlled, dog.controlled,
-		"%s|You're the dog   ·   Click: run   ·   %s: gallop   ·   Right-click: bark   ·   %s: back to Nora" % [dk, Keys.key_name(Keys.bound("run")), dk])
+		"%s|You're the dog   ·   Click: run   ·   %s: gallop   ·   Right-click: bark   ·   %s: send him home   ·   %s: back to Nora" % [dk, Keys.key_name(Keys.bound("run")), Keys.key_name(Keys.bound("dog_home")), dk])
 	if homestead:
 		var herds := dog_herds() and dog.controlled
 		if herds and not homestead.herders.has(dog):
@@ -2367,6 +2438,8 @@ func _update_dog() -> void:
 			homestead.herders.erase(dog)
 	if dog.controlled and (story.is_playing() or sleeping):
 		dog.controlled = false
+	if dog.home_state != "" and story.is_playing(): # a scene wants him at her side
+		dog.home_state = ""
 	dog.running = dog.controlled and (autotest_jog or _held(KEY_SHIFT))
 	if kennel:
 		kennel.update(get_process_delta_time())
@@ -2886,14 +2959,14 @@ func _actions_for(t) -> Array:
 					return workers.actions(knitter)
 				var mine := Patterns.pattern(Patterns.chosen()) # a pattern of her own on the needles (patterns.gd)
 				var knit_label: String = "Knit Sweater…  (3 wool)" if mine.is_empty() else "Knit Sweater: %s…  (3 wool)" % str(mine.get("name", ""))
+				if Game.best_stars("wool") >= 2: # her best-starred wool goes in, and sets the least it can be (stars.gd)
+					knit_label = knit_label.replace("(3 wool)", "(3 wool, one %s · %s or better)" % [Stars.text(Game.best_stars("wool")), KnitGame.rarity_name(maxi(Game.best_stars("wool"), empire.needle_floor()))])
 				var design_rows: Array = [_act("design_pattern", "Design a pattern…")] if Game.knit_xp > 0 else [] # once she has knitted one
 				return [_act("knit", knit_label, Game.has_item("wool", 3))] + wildlife.knit_rows() + scarves.knit_rows() + knitwear.knit_rows() + design_rows + [_act("rest", "Rest  (+energy)"), _act("read_book", "Read a book…")]
 			"sofa":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
 			"bench", "bench_short":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)")]
-				if Game.best_stars("wool") >= 2: # her best-starred wool goes in, and sets the least it can be (stars.gd)
-					knit_label = knit_label.replace("(3 wool)", "(3 wool, one %s · %s or better)" % [Stars.text(Game.best_stars("wool")), KnitGame.rarity_name(maxi(Game.best_stars("wool"), empire.needle_floor()))])
 			"bed":
 				return [_act("sleep", "Sleep until morning"), _act("nap", "Take a nap  (1 hour)")] + act_frame.bed_rows()
 			"kitchen":
@@ -3269,20 +3342,20 @@ func _finish_knit(rarity := 0) -> void:
 	var paid := false
 	# better needles set the least any sweater can be (empire.gd); a wild fibre lifts it to its own floor
 	rarity = maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor())
+	var star_floor := Game.spend_star_yarn(fibre, 1) if fibre != "" else Game.spend_star_yarn("wool", 3) # the animal's own stars, on its yarn (stars.gd)
 	if fibre != "":
 		paid = Game.take_item("wool", 2) and Game.take_item(fibre)
 		rarity = maxi(rarity, wildlife.knit_floor(fibre))
 	else:
 		paid = Game.take_item("wool", 3)
 	rarity = maxi(1, rarity - partners.knit_penalty()) # a sore man hid her needles today (partners.gd)
-	var star_floor := Game.spend_star_yarn(fibre, 1) if fibre != "" else Game.spend_star_yarn("wool", 3) # the animal's own stars, on its yarn (stars.gd)
+	rarity = maxi(rarity, star_floor) # never less than the stars of the animal it came from, whatever else (Alex, 2026-12-01)
 	if paid:
 		var worn0 := Game.worn_quality
 		var q := Game.knit_sweater(rarity)
 		if fibre != "": # what it was knitted with: the online store's orders ask for a fibre
 			Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
 			EmpireGoals.note("fibre_knits")
-	rarity = maxi(rarity, star_floor) # never less than the stars of the animal it came from, whatever else (Alex, 2026-12-01)
 		Game.add_need("happiness", 14.0)
 		if fibre != "" and empire.knitted(fibre, q): # the one a local asked for: put by for them
 			var who = _villager(str(empire.request().get("who", "")))
@@ -3834,13 +3907,13 @@ func _save_game() -> void:
 	d["furniture"] = fl
 	d["plots"] = plots.map(func(p): return p.to_dict())
 	d["sheep"] = sheep_list.map(func(s): return s.wool)
+	d["sheep_stars"] = sheep_list.map(func(s): return s.stars)
 	d["player"] = [player.position.x, player.position.z]
 	var fa := FileAccess.open(Game.save_path, FileAccess.WRITE)
 	if fa:
 		fa.store_string(JSON.stringify(d))
 
 
-	d["sheep_stars"] = sheep_list.map(func(s): return s.stars)
 func _load_game() -> bool:
 	if not FileAccess.file_exists(Game.save_path):
 		return false
@@ -3866,15 +3939,15 @@ func _load_game() -> bool:
 	var sh: Array = d.get("sheep", [])
 	for i in mini(sh.size(), sheep_list.size()):
 		sheep_list[i].wool = float(sh[i])
+	var ss: Array = d.get("sheep_stars", []) # a save from before sheep had stars keeps what _add_sheep rolled
+	for i in mini(ss.size(), sheep_list.size()):
+		sheep_list[i].stars = int(ss[i])
 	var pp: Array = d.get("player", [4.6, 4.9])
 	player.position = Vector3(float(pp[0]), 0, float(pp[1]))
 	return true
 
 
 # --- tips ------------------------------------------------------------------------------------------
-	var ss: Array = d.get("sheep_stars", []) # a save from before sheep had stars keeps what _add_sheep rolled
-	for i in mini(ss.size(), sheep_list.size()):
-		sheep_list[i].stars = int(ss[i])
 
 ## One-time tips, the first time each becomes useful: [id, when, text]. Each shows once per save
 ## (flag tip_<id>), only in open play (no scene, title or sleep), and at most one every 20 seconds.
@@ -4002,6 +4075,7 @@ func _update_new_talk(delta: float) -> void:
 	var check := _new_talk_t <= 0.0
 	if check:
 		_new_talk_t = 0.5
+		Stars.show_labels(get_tree(), not story.is_playing() and not title_on and not (cinema and cinema.active)) # the animals' stars, hidden with the rest
 	for v in villagers:
 		var g := v.get_node_or_null("NewTalk") as Sprite3D
 		if check:
@@ -4009,7 +4083,6 @@ func _update_new_talk(delta: float) -> void:
 			if want and g == null:
 				g = _new_talk_glow(v)
 			if g:
-		Stars.show_labels(get_tree(), not story.is_playing() and not title_on and not (cinema and cinema.active)) # the animals' stars, hidden with the rest
 				g.visible = want
 		if g and g.visible:
 			var k := 0.5 + 0.5 * sin(t * 3.0 + v.position.x)
@@ -4767,6 +4840,23 @@ func _act1_checks() -> void:
 	var wood_before := Game.count("wood")
 	var spare_ok := homestead.place(spare, "fence") == "" and homestead.remove(spare)
 	_check("a panel taken back up gives its wood back (%d→%d)" % [wood_before, Game.count("wood")], spare_ok and Game.count("wood") == wood_before)
+	# undo (Ctrl/Cmd+Z in the pen builder) and the Take up tool (2026-11-29, Alex)
+	homestead.undo_stack.clear()
+	var u_ok := homestead.place(spare, "fence") == "" and Game.count("wood") == wood_before - 1
+	homestead.undo()
+	_check("pen undo: Undo takes the panel it just put down back up, all its wood back as wood (%d→%d)" % [wood_before, Game.count("wood")], u_ok and not homestead.fences.has(spare) and Game.count("wood") == wood_before)
+	homestead.place(spare, "fence")
+	homestead.undo_stack.clear()
+	homestead.remove(spare)
+	homestead.undo()
+	_check("pen undo: undoing a take-up puts the panel back and takes its wood out of her bag again (%d)" % Game.count("wood"), homestead.fences.has(spare) and Game.count("wood") == wood_before - 1)
+	homestead.takeup = true
+	homestead._hover = spare
+	homestead.remove(homestead._hover)
+	homestead.takeup = false
+	_check("pen deconstruct: taking a panel up refunds the full wood (%d→%d), the Take up button exists" % [wood_before - 1, Game.count("wood")],
+		not homestead.fences.has(spare) and Game.count("wood") == wood_before and homestead.ui._takeup_btn != null and homestead.ui._undo_btn != null)
+	homestead.undo_stack.clear()
 	_check("eleven panels, and no pen until the gate is in (%d, pen %s)" % [placed, str(homestead.has_pen())], placed == 11 and not homestead.has_pen())
 	_check("the fence closes the path grid", not _walkable(_cell(Vector3(o.x + 1.5, 0, o.y))))
 	homestead.place(gate_key, "gate")
@@ -4788,23 +4878,6 @@ func _act1_checks() -> void:
 	_check("with the pen built the dog can herd, but only while she plays him: following her he leaves the strays be (can %s, herding now %s, strays %d, %d already in)" % [dog_herds(), homestead.herders.has(dog), homestead.strays.size(), sheep_list.size()],
 		dog_herds() and not homestead.herders.has(dog) and homestead.strays.size() >= 1 and homestead.strays.size() + sheep_list.size() == homestead.econ("strays", 2)
 		and hud.goal_label.text.begins_with("Rowan 2/4"))
-	# undo (Ctrl/Cmd+Z in the pen builder) and the Take up tool (2026-11-29, Alex)
-	homestead.undo_stack.clear()
-	var u_ok := homestead.place(spare, "fence") == "" and Game.count("wood") == wood_before - 1
-	homestead.undo()
-	_check("pen undo: Undo takes the panel it just put down back up, all its wood back as wood (%d→%d)" % [wood_before, Game.count("wood")], u_ok and not homestead.fences.has(spare) and Game.count("wood") == wood_before)
-	homestead.place(spare, "fence")
-	homestead.undo_stack.clear()
-	homestead.remove(spare)
-	homestead.undo()
-	_check("pen undo: undoing a take-up puts the panel back and takes its wood out of her bag again (%d)" % Game.count("wood"), homestead.fences.has(spare) and Game.count("wood") == wood_before - 1)
-	homestead.takeup = true
-	homestead._hover = spare
-	homestead.remove(homestead._hover)
-	homestead.takeup = false
-	_check("pen deconstruct: taking a panel up refunds the full wood (%d→%d), the Take up button exists" % [wood_before - 1, Game.count("wood")],
-		not homestead.fences.has(spare) and Game.count("wood") == wood_before and homestead.ui._takeup_btn != null and homestead.ui._undo_btn != null)
-	homestead.undo_stack.clear()
 	# herding: the strays move off from her
 	var s0 = homestead.strays[0]
 	s0.position = Vector3(o.x - 2.0, 0, o.y + 1.5)
@@ -6642,9 +6715,21 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=spirit" in OS.get_cmdline_user_args(): # the Spirit of Winter: his throne, the cauldron, Thistle's curse (spirit_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/spirit_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=witch" in OS.get_cmdline_user_args(): # Hexwood's witch: her model, errands and potion (witch_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/witch_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=stars" in OS.get_cmdline_user_args(): # each animal's own star quality, through the pen, the yarn and the knit (stars_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/stars_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -6654,21 +6739,9 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	if "--only=spirit" in OS.get_cmdline_user_args(): # the Spirit of Winter: his throne, the cauldron, Thistle's curse (spirit_check.gd)
-		await _wait(1.5)
-		await preload("res://scripts/spirit_check.gd").new().run(self)
-		print("AUTOTEST DONE")
-		get_tree().quit()
-		return
 	if "--only=hamlets" in OS.get_cmdline_user_args(): # the hidden hamlets: discovery, the keepers' sales (hamlets_check.gd)
 		await _wait(1.5)
 		await HamletsCheck.new().run(self)
-		print("AUTOTEST DONE")
-		get_tree().quit()
-		return
-	if "--only=stars" in OS.get_cmdline_user_args(): # each animal's own star quality, through the pen, the yarn and the knit (stars_check.gd)
-		await _wait(1.5)
-		await preload("res://scripts/stars_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -6744,6 +6817,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=worldmap" in OS.get_cmdline_user_args(): # the full-screen map on M (worldmap_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/worldmap_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=minimap" in OS.get_cmdline_user_args(): # just the minimap and walking by holding the mouse down
 		await _wait(1.5)
 		await _minimap_checks()
@@ -6781,12 +6860,6 @@ func _autotest() -> void:
 		get_tree().quit()
 		return
 	if "--only=build" in OS.get_cmdline_user_args(): # just building walls: rooms on the house, Gary's plots, a new house
-	if "--only=worldmap" in OS.get_cmdline_user_args(): # the full-screen map on M (worldmap_check.gd)
-		await _wait(1.5)
-		await preload("res://scripts/worldmap_check.gd").new().run(self)
-		print("AUTOTEST DONE")
-		get_tree().quit()
-		return
 		await _wait(1.5)
 		await _build_checks()
 		print("AUTOTEST DONE")
@@ -9199,9 +9272,46 @@ func _dog_checks() -> void:
 	await _shot("48_dog_far.png")
 	_check("he can run anywhere on the map: to the swamp's far edge (%.1f m short, %.0f s) and into the woods between the lands (off the trails %s, path ends %.1f m from it)" % [got_far, tw, off_trails, (to_woods[-1] as Vector3).distance_to(woods) if not to_woods.is_empty() else -1.0],
 		not to_far.is_empty() and got_far < 2.0 and off_trails and not to_woods.is_empty() and (to_woods[-1] as Vector3).distance_to(woods) < 1.5)
-	dog.position = player.position + Vector3(1.2, 0, 0.8)
-	cam_target = dog.position
+	# H: home by himself. Nora stays out in the field; he runs to a spot outside the pen and waits
 	autotest_jog = false
+	var home: Array = dog_home()
+	var hr: Rect2 = home[1]
+	var hc := Vector3(hr.get_center().x, 0, hr.get_center().y)
+	var field0: Vector3 = _open_near(hc + Vector3(0, 0, 30.0), 3.0)
+	player.position = field0
+	dog.position = _open_near(field0, 2.0)
+	dog.path = []
+	await _key_tap(Keys.key_for(KEY_H, ["world"]))
+	var went: bool = not dog.controlled and dog.home_state == "going" and not dog.path.is_empty()
+	var herds_alone: bool = homestead.herders.has(dog)
+	await _wait(0.4)
+	herds_alone = herds_alone and homestead.herders.has(dog)
+	var th := 0.0
+	var top := 0.0
+	while dog.home_state == "going" and th < 40.0:
+		await _wait(0.25)
+		th += 0.25
+		top = maxf(top, dog.speed)
+	var edge := maxf(maxf(hr.position.x - dog.position.x, dog.position.x - hr.end.x), maxf(hr.position.y - dog.position.z, dog.position.z - hr.end.y))
+	await _wait(2.0)
+	_check("H as the dog sends him home by himself (%s; the clicks back with Nora %s, herding alone %s): he runs there at a pace a herd keeps (%.1f m/s at most, %.1f s) and waits %.1f m outside %s, Nora still %.0f m off (%s, %.1f m from his spot)" % [went, not dog.controlled, herds_alone, top, th, edge, str(home[0]), player.position.distance_to(dog.position), dog.home_state, dog.position.distance_to(dog.home_spot)],
+		went and not herds_alone and dog.home_state == "waiting" and top <= Dog.HOME_PACE + 0.05 and top > 2.0 and edge > 3.6 and edge < DOG_HOME_GAP + 2.5 and dog.position.distance_to(dog.home_spot) < 1.5 and player.position.distance_to(field0) < 0.3 and dog.speed < 0.05)
+	await _shot("48_dog_home.png")
+	player.position = _open_near(dog.position, 2.5) # she walks up: he's hers again
+	await _wait(1.5)
+	_check("when Nora comes up to him he stops waiting and keeps to her side (%s, %.1f m away)" % [dog.home_state, dog.position.distance_to(player.position)],
+		dog.home_state == "" and dog.position.distance_to(player.position) < 3.2)
+	await _key_tap(Keys.key_for(KEY_H, ["world"]))
+	_check("H does nothing while she isn't playing him (%s)" % dog.home_state, dog.home_state == "" and not dog.controlled)
+	toggle_dog(true)
+	send_dog_home()
+	toggle_dog(true)
+	_check("playing him again takes him off autopilot (%s)" % dog.home_state, dog.home_state == "" and dog.controlled)
+	player.position = start
+	dog.position = player.position + Vector3(1.2, 0, 0.8)
+	dog.path = []
+	cam_target = dog.position
+	await _wait(0.3) # played again: _update_dog puts him among the herders
 	var herding_played: bool = homestead.herders.has(dog)
 	await _key_tap(KEY_TAB)
 	_check("Tab again gives the clicks back to Nora", not dog.controlled)
@@ -10083,8 +10193,23 @@ func _empire_checks() -> void:
 	_check("one dog herds %d: barking fills their meters and two give in and follow him (%d after %.1f s; the full meter says '%s'); a third only bolts (caught %s, fright %.2f -> %.2f, '%s')" % [hm, herd.size(), tw, gave_in, fourth.caught if fourth != null else true, f4, fourth.fright if fourth != null else -1.0, wildlife.round_up_problem(fourth) if fourth != null else "?"],
 		hm == 2 and herd.size() == 2 and gave_in == "Following!" and fourth != null and not fourth.caught and fourth.fright <= f4 + 0.001 and wildlife.round_up_problem(fourth).contains("2 at a time"))
 	Game.sheep_count = 2
-	# home: he runs back to the pen and they follow him in
 	var pen: Rect2 = wildlife.pen()
+	# H: he takes them home by himself and waits outside the pen with them, nothing penned
+	var sent: bool = send_dog_home()
+	var th := 0.0
+	while dog.home_state == "going" and th < 60.0:
+		await _wait(0.25)
+		th += 0.25
+	await _wait(3.0) # the herd catches up; twice the pens' own look-round
+	var with_him: int = herd.filter(func(a): return is_instance_valid(a) and a.caught and not a.penned and a.position.distance_to(dog.position) < 9.0).size()
+	var waited: bool = dog.home_state == "waiting" and wildlife.penned().size() == 0
+	player.position = _open_near(dog.position, 2.5) # she walks up to him, then to the pen: he and they come too
+	await _wait(0.6)
+	var released: bool = dog.home_state == ""
+	_check("H sends him home with the herd (%s, %.1f s): they follow him all the way and wait with him outside the pen, none penned by itself (%d of %d with him, %d penned, %s), and Nora walking up takes him off it (%s)" % [sent, th, with_him, herd.size(), wildlife.penned().size(), "waiting" if waited else "not waiting", released],
+		sent and waited and with_him == herd.size() and herd.size() == 2 and released)
+	toggle_dog(true)
+	# home: he runs back to the pen and they follow him in
 	var gate := Vector3(pen.get_center().x, 0, pen.end.y + 9.0)
 	for off in [Vector3(0, 0, pen.size.y * 0.5 + 9.0), Vector3(pen.size.x * 0.5 + 9.0, 0, 0), Vector3(-pen.size.x * 0.5 - 9.0, 0, 0), Vector3(0, 0, -pen.size.y * 0.5 - 9.0)]:
 		var c: Vector3 = Vector3(pen.get_center().x, 0, pen.get_center().y) + (off as Vector3)
@@ -11982,6 +12107,7 @@ func _update_flock(delta: float) -> void:
 
 func _add_sheep() -> void:
 	var s = Sheep.new()
+	s.stars = Game.roll_flock_stars()
 	s.pen = Rect2(pen_rect.position + Vector2(0.7, 0.7), pen_rect.size - Vector2(1.4, 1.4))
 	var i := sheep_list.size()
 	s.position = Vector3(pen_rect.position.x + 1.5 + (i % 3) * 1.5, 0, pen_rect.position.y + 1.5 + (i % 3) * 0.6 + (i / 3) * 1.8)
@@ -11994,7 +12120,6 @@ func _add_sheep() -> void:
 # (goal, weather, where a villager stands) lives in Game.flags.
 
 func _setup_story_staging() -> void:
-	s.stars = Game.roll_flock_stars()
 	var d := Data.load_json("areas")
 	for k in d.get("areas", {}):
 		var a: Array = d["areas"][k]
@@ -13528,7 +13653,6 @@ func _build_checks() -> void:
 	var rooms_n := builder.rooms.size()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
 	Game.flags.erase("built_walls")
-	await _undo_checks(room)
 	Game.flags.erase("plots_owned")
 	builder.refresh_world()
 	var cleared := builder.rooms.size()
@@ -13730,6 +13854,54 @@ func _floor_checks(c: Vector2) -> void:
 ## Paint (Alex, 2026-11-20): no minimap in build mode; the Paint tool colours the side of a wall run
 ## the camera sees, outside on the plaster and inside on the boards, for coins; a save keeps it, and
 ## No paint washes it off for nothing.
+## Undo and deconstruct for the wall tools (2026-11-29, Alex): a wall taken down comes back with its
+## coins, a wall built from wood is undone in wood, and the Take down tool refunds in what was paid.
+func _undo_checks(room: Array) -> void:
+	builder.set_tool("")
+	var k: String = room[3]
+	buildplus.undo_stack.clear()
+	Game.coins = 5000
+	var wood0 := Game.count("wood")
+	Game.add_item("wood", 20 - wood0)
+	var walls0: Dictionary = builder.edges().duplicate()
+	var paid0: Dictionary = (Game.flag("built_paid", {}) as Dictionary).duplicate(true)
+	# 1. a wall taken down (half back in coins), then undone: edge, record and every coin as before
+	var c0 := Game.coins
+	builder.set_tool("wall")
+	builder.click(_edge_mid(k))
+	var got := Game.coins - c0
+	_check("undo: taking a wall down pays half back (%dc) and drops the edge" % got, got == int(round(HouseBuilder.price("wall") * 0.5)) and not builder.edges().has(k))
+	buildplus.undo()
+	_check("undo: Ctrl/Cmd+Z puts that wall back with its record and takes the refund out of her purse again (edges %s, coins %d→%d)" % [str(builder.edges().size()), c0, Game.coins],
+		builder.edges() == walls0 and Game.coins == c0 and (Game.flag("built_paid", {}) as Dictionary) == paid0 and buildplus.undo_stack.is_empty())
+	# 2. a wall built from wood and undone: the wood comes back as wood, no coins move
+	builder.click(_edge_mid(k)) # down again
+	var c1 := Game.coins
+	var w1 := Game.count("wood")
+	builder.click(_edge_mid(k)) # up again: paid in wood (she has 20, a wall takes wall_wood)
+	var spent_w := w1 - Game.count("wood")
+	_check("undo: a wall built with wood takes wood, not coins (%d wood, %dc)" % [spent_w, c1 - Game.coins], spent_w > 0 and Game.coins == c1 and builder.edges().has(k))
+	buildplus.undo()
+	_check("undo: ...and undoing it gives the wood back as wood (%d→%d), no coins, wall gone" % [w1, Game.count("wood")], Game.count("wood") == w1 and Game.coins == c1 and not builder.edges().has(k))
+	# 3. the Take down tool: a wood-paid wall comes back as half its wood, and Undo restores it
+	builder.click(_edge_mid(k)) # wood again
+	var w2 := Game.count("wood")
+	builder.set_tool("deconstruct")
+	hud.set_wall_tool("deconstruct")
+	builder.click(_edge_mid(k))
+	var back_w := Game.count("wood") - w2
+	_check("deconstruct: the Take down tool removes the wall and refunds half its wood as wood (+%d wood, button lit %s)" % [back_w, hud.wall_btns["deconstruct"].button_pressed],
+		not builder.edges().has(k) and back_w == int(floor(spent_w * 0.5)) and hud.wall_btns["deconstruct"].button_pressed)
+	buildplus.undo()
+	_check("deconstruct: undo puts it back and takes that wood out again (wood %d→%d)" % [w2, Game.count("wood")], builder.edges().has(k) and Game.count("wood") == w2)
+	buildplus.undo_stack.clear()
+	builder.set_tool("")
+	Game.take_item("wood", Game.count("wood"))
+	if wood0 > 0:
+		Game.add_item("wood", wood0)
+	builder.refresh_world()
+
+
 func _paint_checks() -> void:
 	Game.flags.erase("wall_paint")
 	set_mode(Mode.BUILD)
@@ -13807,54 +13979,6 @@ func _edge_mid(k: String) -> Vector3:
 	var e := HouseBuilder.ends(k)
 	var m: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
 	return Vector3(m.x, 0, m.y)
-
-
-## Undo and deconstruct for the wall tools (2026-11-29, Alex): a wall taken down comes back with its
-## coins, a wall built from wood is undone in wood, and the Take down tool refunds in what was paid.
-func _undo_checks(room: Array) -> void:
-	builder.set_tool("")
-	var k: String = room[3]
-	buildplus.undo_stack.clear()
-	Game.coins = 5000
-	var wood0 := Game.count("wood")
-	Game.add_item("wood", 20 - wood0)
-	var walls0: Dictionary = builder.edges().duplicate()
-	var paid0: Dictionary = (Game.flag("built_paid", {}) as Dictionary).duplicate(true)
-	# 1. a wall taken down (half back in coins), then undone: edge, record and every coin as before
-	var c0 := Game.coins
-	builder.set_tool("wall")
-	builder.click(_edge_mid(k))
-	var got := Game.coins - c0
-	_check("undo: taking a wall down pays half back (%dc) and drops the edge" % got, got == int(round(HouseBuilder.price("wall") * 0.5)) and not builder.edges().has(k))
-	buildplus.undo()
-	_check("undo: Ctrl/Cmd+Z puts that wall back with its record and takes the refund out of her purse again (edges %s, coins %d→%d)" % [str(builder.edges().size()), c0, Game.coins],
-		builder.edges() == walls0 and Game.coins == c0 and (Game.flag("built_paid", {}) as Dictionary) == paid0 and buildplus.undo_stack.is_empty())
-	# 2. a wall built from wood and undone: the wood comes back as wood, no coins move
-	builder.click(_edge_mid(k)) # down again
-	var c1 := Game.coins
-	var w1 := Game.count("wood")
-	builder.click(_edge_mid(k)) # up again: paid in wood (she has 20, a wall takes wall_wood)
-	var spent_w := w1 - Game.count("wood")
-	_check("undo: a wall built with wood takes wood, not coins (%d wood, %dc)" % [spent_w, c1 - Game.coins], spent_w > 0 and Game.coins == c1 and builder.edges().has(k))
-	buildplus.undo()
-	_check("undo: ...and undoing it gives the wood back as wood (%d→%d), no coins, wall gone" % [w1, Game.count("wood")], Game.count("wood") == w1 and Game.coins == c1 and not builder.edges().has(k))
-	# 3. the Take down tool: a wood-paid wall comes back as half its wood, and Undo restores it
-	builder.click(_edge_mid(k)) # wood again
-	var w2 := Game.count("wood")
-	builder.set_tool("deconstruct")
-	hud.set_wall_tool("deconstruct")
-	builder.click(_edge_mid(k))
-	var back_w := Game.count("wood") - w2
-	_check("deconstruct: the Take down tool removes the wall and refunds half its wood as wood (+%d wood, button lit %s)" % [back_w, hud.wall_btns["deconstruct"].button_pressed],
-		not builder.edges().has(k) and back_w == int(floor(spent_w * 0.5)) and hud.wall_btns["deconstruct"].button_pressed)
-	buildplus.undo()
-	_check("deconstruct: undo puts it back and takes that wood out again (wood %d→%d)" % [w2, Game.count("wood")], builder.edges().has(k) and Game.count("wood") == w2)
-	buildplus.undo_stack.clear()
-	builder.set_tool("")
-	Game.take_item("wood", Game.count("wood"))
-	if wood0 > 0:
-		Game.add_item("wood", wood0)
-	builder.refresh_world()
 
 
 ## Whether a roof over this ground point is showing now.

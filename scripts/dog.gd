@@ -76,6 +76,13 @@ var _scarf_tint: Variant = null # the knitted scarf's colour (null: his own red 
 var model_path := MODEL # a coat's own model, for the breeds to come (kennel.gd)
 var pack_index := -1 # one of the pack she bought (kennel.gd), -1 for her first dog
 var pack_name := "" # its name, for a pack dog
+## Sent home on autopilot (main.send_dog_home, H while the player plays him; Alex, 2026-12-01):
+## "going" he runs to `home_spot` by himself at a pace his herd keeps, "waiting" he sits there until
+## Nora comes within HOME_RELEASE of him or the player plays him again. "" otherwise.
+var home_state := ""
+var home_spot := Vector3.ZERO
+const HOME_PACE := 3.8 # m/s at most on the way: a follower keeps up at his speed + 0.6, 4.6 at most (wild_animal.gd)
+const HOME_RELEASE := 4.5 # m: Nora this near while he waits, and he's at her side again
 var pack_leader: Node3D = null # whom a pack dog follows (Nora, or the dog she plays); null: he stays
 var pack_slot := Vector3.ZERO # his place behind the leader, in the leader's own frame (kennel.slot())
 var coat_id := "" # a pack dog's coat (data/economy.json "dogs" "coats")
@@ -320,7 +327,10 @@ func _move(delta: float, think: bool) -> void:
 		if think:
 			_follow_leader(maxf(delta, _lod_acc))
 	elif not controlled:
-		_follow_nora(delta)
+		if home_state != "":
+			_home_step(delta)
+		else:
+			_follow_nora(delta)
 	var walking := not path.is_empty()
 	if walking:
 		var next: Vector3 = path[0]
@@ -352,6 +362,8 @@ func _move(delta: float, think: bool) -> void:
 func _top_speed() -> float:
 	if controlled:
 		return gallop_speed() if running else trot_speed()
+	if home_state == "going":
+		return minf(gallop_speed(), HOME_PACE)
 	if pack_index >= 0: # keeping his place in the pack: a gallop to catch up, then the leader's pace
 		if pack_leader == null:
 			return trot_speed()
@@ -377,6 +389,34 @@ func _to_nora() -> Vector3:
 	var v: Vector3 = main.player.position - position
 	v.y = 0.0
 	return v
+
+
+## On his way home by himself, then waiting there. He leads only what already follows him: he
+## never barks and is never in homestead.herders, so only the player herds.
+func _home_step(delta: float) -> void:
+	if main == null or main.player == null:
+		home_state = ""
+		return
+	if home_state == "waiting":
+		path = []
+		if _to_nora().length() < HOME_RELEASE:
+			home_state = ""
+		return
+	var left := Vector2(home_spot.x - position.x, home_spot.z - position.z).length()
+	if left < 1.2 or (path.is_empty() and left < 3.0):
+		path = []
+		home_state = "waiting"
+		if main.has_method("dog_got_home"):
+			main.dog_got_home()
+		return
+	_repath -= delta
+	if path.is_empty() and _repath <= 0.0: # knocked off his way (the grid changed under him): find it again
+		_repath = 0.8
+		path = main._find_path(position, home_spot) if main.has_method("_find_path") else [home_spot]
+		if path.is_empty():
+			home_state = "waiting" # no way on from here: he waits where he is
+			if main.has_method("dog_got_home"):
+				main.dog_got_home()
 
 
 ## Off the lead he stays near her: when she's more than a few steps off he heads for a spot at her

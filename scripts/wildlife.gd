@@ -437,6 +437,8 @@ func _update_home() -> void:
 	var all := pens()
 	if all.is_empty():
 		return
+	if main.dog and main.dog.visible and str(main.dog.get("home_state")) != "":
+		return # sent home by himself (main.send_dog_home): they wait with him until she's there to pen them
 	var lead: Vector3 = leader().position
 	for a in following():
 		var at := Vector2(a.position.x, a.position.z)
