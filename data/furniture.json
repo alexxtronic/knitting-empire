@@ -963,6 +963,20 @@
     {"name": "Baskets and Throw", "price": 75, "size": [0.77, 0.76], "where": "in", "height": 0.6, "id": "basket_throw", "shop": "indoors", "model": "res://assets/props/basket_throw.glb", "cat": "Living"},
     {"name": "Iron Candelabra", "price": 95, "size": [0.59, 0.34], "where": "in", "height": 1.15, "id": "candelabra_iron", "shop": "indoors", "model": "res://assets/props/candelabra_iron.glb", "cat": "Living"},
     {"name": "Toadstool Stool", "price": 95, "size": [0.64, 0.62], "where": "in", "height": 0.6, "id": "toadstool_table", "shop": "indoors", "model": "res://assets/props/toadstool_table.glb", "cat": "Living"},
-    {"name": "Oak-top Tulip Table", "price": 105, "size": [0.67, 0.66], "where": "in", "height": 0.58, "id": "tulip_table_oak", "shop": "indoors", "model": "res://assets/props/tulip_table_oak.glb", "cat": "Living", "wood": 26}
+    {"name": "Oak-top Tulip Table", "price": 105, "size": [0.67, 0.66], "where": "in", "height": 0.58, "id": "tulip_table_oak", "shop": "indoors", "model": "res://assets/props/tulip_table_oak.glb", "cat": "Living", "wood": 26},
+    {"name": "Record Player Stereo", "price": 950, "size": [1.45, 0.5], "where": "in", "height": 1.05, "id": "stereo_set", "shop": "indoors", "model": "res://assets/props/stereo_set.glb", "cat": "Living"},
+    {"name": "Aquarium on a Stand", "price": 420, "size": [1.03, 0.52], "where": "in", "height": 0.95, "id": "aquarium", "shop": "indoors", "model": "res://assets/props/aquarium.glb", "cat": "Living"},
+    {"name": "Dome Table Lamp", "price": 90, "size": [0.55, 0.52], "where": "in", "height": 0.55, "id": "dome_lamp", "shop": "indoors", "model": "res://assets/props/dome_lamp.glb", "cat": "Bed & Study", "light": [0, 0.24, 0.03]},
+    {"name": "Desk Globe", "price": 85, "size": [0.47, 0.42], "where": "in", "height": 0.6, "id": "desk_globe", "shop": "indoors", "model": "res://assets/props/desk_globe.glb", "cat": "Bed & Study"},
+    {"name": "Sage Espresso Machine", "price": 240, "size": [0.36, 0.4], "where": "in", "height": 0.42, "id": "espresso_machine", "shop": "indoors", "model": "res://assets/props/espresso_machine.glb", "cat": "Kitchen"},
+    {"name": "Brass Bar Cart", "price": 180, "size": [0.91, 0.55], "where": "in", "height": 1.0, "id": "bar_cart", "shop": "indoors", "model": "res://assets/props/bar_cart.glb", "cat": "Kitchen"},
+    {"name": "Boucle Armchair", "price": 280, "size": [1.06, 1.08], "where": "in", "height": 0.78, "id": "boucle_chair", "shop": "indoors", "model": "res://assets/props/boucle_chair.glb", "cat": "Living"},
+    {"name": "Arched Bookcase", "price": 300, "size": [1.36, 0.42], "where": "in", "height": 1.75, "id": "arch_bookcase", "shop": "indoors", "model": "res://assets/props/arch_bookcase.glb", "cat": "Bed & Study", "wood": 75},
+    {"name": "Record Crate Stand", "price": 140, "size": [0.85, 0.79], "where": "in", "height": 0.66, "id": "record_stand", "shop": "indoors", "model": "res://assets/props/record_stand.glb", "cat": "Living", "wood": 35},
+    {"name": "Brass Arc Lamp", "price": 220, "size": [1.49, 0.83], "where": "in", "height": 1.95, "id": "arc_lamp_brass", "shop": "indoors", "model": "res://assets/props/arc_lamp_brass.glb", "cat": "Living", "light": [-0.55, 1.36, 0.06]},
+    {"name": "Chess Set", "price": 60, "size": [0.48, 0.54], "where": "in", "height": 0.13, "id": "chess_set", "shop": "indoors", "model": "res://assets/props/chess_set.glb", "cat": "Living", "wood": 15},
+    {"name": "Aroma Diffuser", "price": 35, "size": [0.18, 0.19], "where": "in", "height": 0.22, "id": "aroma_diffuser", "shop": "indoors", "model": "res://assets/props/aroma_diffuser.glb", "cat": "Bed & Study"},
+    {"name": "Knitting Basket", "price": 55, "size": [0.55, 0.49], "where": "in", "height": 0.48, "id": "knit_basket", "shop": "indoors", "model": "res://assets/props/knit_basket.glb", "cat": "Crafts"},
+    {"name": "Portable Speaker", "price": 120, "size": [0.18, 0.17], "where": "in", "height": 0.32, "id": "retro_speaker", "shop": "indoors", "model": "res://assets/props/retro_speaker.glb", "cat": "Living"}
   ]
 }

@@ -157,6 +157,21 @@ PROPS = {
     "candelabra_iron": (0.6, True),
     "toadstool_table": (0.6, True),
     "tulip_table_oak": (0.6, True),
+    # the fun house pieces (art/world_assets/fun_decor)
+    "stereo_set": (0.6, True),
+    "aquarium": (0.6, True),
+    "dome_lamp": (0.6, True),
+    "desk_globe": (0.6, True),
+    "espresso_machine": (0.6, True),
+    "bar_cart": (0.6, True),
+    "boucle_chair": (0.6, True),
+    "arch_bookcase": (0.6, True),
+    "record_stand": (0.6, True),
+    "arc_lamp_brass": (0.6, True),
+    "chess_set": (0.6, True),
+    "aroma_diffuser": (0.6, True),
+    "knit_basket": (0.6, True),
+    "retro_speaker": (0.6, True),
 }
 
 OPAQUE_NODE = "light_bake_opaque"
