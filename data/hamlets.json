@@ -67,24 +67,27 @@
         ["ice_pond", 0.5, 5.0, 0.0],
         ["snowman", 6.0, 5.5, 210.0],
         ["firepit", -3.5, 2.5, 0.0],
-        ["lantern", 3.5, -1.0, 0.0]
+        ["lantern", 3.5, -1.0, 0.0],
+        ["throne", -1.0, -0.2, 0.0]
       ],
       "keeper": {
-        "id": "hm_bramwell",
-        "name": "Bramwell",
-        "job": "Old trapper",
-        "model": "tf_hank",
-        "hat": "fur",
-        "spot": [-1.5, 3.0],
-        "yaw": -20.0,
+        "id": "hm_winter",
+        "name": "The Spirit of Winter",
+        "job": "",
+        "model": "winter",
+        "spirit": true,
+        "seat": "throne",
+        "hat": "",
+        "spot": [-1.0, -0.06],
+        "yaw": 0.0,
         "wants": ["wool", "alpaca_fibre", "cashmere", "lynx_fibre", "sable_fibre", "vicuna_fibre"],
         "mult": 1.4,
-        "greet": "Visitors! Up here! Come by the fire. Winter never quite leaves Rimefall, so a warm sweater's worth more here than anywhere down the hill.",
+        "greet": "Ho! A visitor, up at the top of the world. Sit, sit, if you can find a seat that isn't mine. Every storm that comes down on your valley starts right here, in my beard. A warm sweater is worth more in Rimefall than anywhere below.",
         "lines": [
-          "The snow's never melted on that pond in forty years. I skate on it on my birthday.",
+          "The pond's been frozen since I first sat down here. I'd let it thaw, but the children skate on it.",
           "Alpaca, cashmere, lynx: warm as a hearth. I'll pay well for any of them.",
-          "The mountains go on forever behind us. Nobody's been over. Nobody sensible.",
-          "Mind the snowman. He bites."
+          "The mountains go on forever behind me. I made most of the snow on them.",
+          "Mind the snowman. He's one of mine."
         ]
       }
     },

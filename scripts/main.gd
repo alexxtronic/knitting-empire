@@ -547,6 +547,7 @@ func _ready() -> void:
 	add_child(giant)
 	giant.apply()
 	fog = FogOfWar.new()
+	Hamlets.WinterSpirit.on = _autotest_dir == "" # the storm that starts the Spirit of Winter's quest: off but for spirit_check.gd
 	fog.main = self
 	fog.enabled = _autotest_dir == "" # the autotest clears none of it but for its own check (_fog_checks)
 	add_child(fog)
@@ -6644,6 +6645,12 @@ func _autotest() -> void:
 	if "--only=goat" in OS.get_cmdline_user_args(): # the cashmere goat: one, Fabled, its circle and hours, wary (goat_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/goat_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=spirit" in OS.get_cmdline_user_args(): # the Spirit of Winter: his throne, the cauldron, Thistle's curse (spirit_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/spirit_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return

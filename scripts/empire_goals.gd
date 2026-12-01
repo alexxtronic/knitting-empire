@@ -42,6 +42,9 @@ const STATS := ["caught", "combed", "fibre_knits", "face_sales"]
 static var on := true
 ## Told of every payment for sweaters, after the ledger (workers.gd takes her grannies' share of theirs).
 static var after_took: Callable
+## Asked first of every payment for sweaters: returns the coins it takes back out of Game.coins (Thistle's
+## curse, winter_spirit.gd), and the ledger and after_took count what's left.
+static var cut_took: Callable
 
 var main: Node # main.gd
 ## The goals of the act she's in (data/goals.json, each goal's "act", 1 when it has none; scripts/acts.gd).
@@ -138,6 +141,10 @@ static func ledger() -> Dictionary:
 static func took(channel: String, coins: int) -> void:
 	if coins <= 0:
 		return
+	if cut_took.is_valid():
+		coins -= int(cut_took.call(channel, coins))
+		if coins <= 0:
+			return
 	var d := ledger()
 	for part in ["today", "total"]:
 		var m: Dictionary = d.get(part, {})

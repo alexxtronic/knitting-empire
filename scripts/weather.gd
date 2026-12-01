@@ -107,6 +107,9 @@ static func winter() -> bool:
 static func spells(day: int, season: String) -> Array:
 	var d := Data.load_json("weather")
 	var chance: Dictionary = d.get("chance", {})
+	if Game.flags.get("winter_eased", false) == true: # the Spirit of Winter keeps his storms on the peaks (winter_spirit.gd)
+		chance = chance.duplicate()
+		chance.merge(d.get("eased_chance", {}), true)
 	var hours: Array = d.get("hours", [2.0, 5.0])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 * day + 104729

@@ -37,6 +37,9 @@ SETUP = {
     # a knee-length dress: her hands hang beside its top at rest, and her shins show below it
     "kid_girl_hyper": dict(top=(0.80, 0.70), lap=(0.06, 0.08), under=0.05, bell=0.3, wide=(0.85, 0.75),
                            boot=(0.085, 0.13), hem=0.39, pose="SitIdle"),
+    # the Spirit of Winter's long coat (2026-12-01): open down the front over his trousers, its hem at the boots
+    "winter_hyper": dict(top=(1.04, 0.90), lap=(0.08, 0.10), under=0.07, bell=0.3, wide=(0.9, 0.8),
+                         boot=(0.10, 0.15), hem=0.23, pose="SitIdle"),
 }
 
 

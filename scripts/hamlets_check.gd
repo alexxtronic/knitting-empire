@@ -52,10 +52,14 @@ func run(main: Node) -> void:
 	for h in hm.hamlets:
 		var n: Node3D = h["node"]
 		var k = h["keeper"]
-		if k == null or not m._walkable(m._cell(k.position)):
+		var at: Vector3 = k.position if k != null else Vector3.ZERO
+		if k != null and hm.seated(h): # the Spirit on his throne: the ground in front of it
+			at = (hm._throne_of(h) as Node3D).global_transform * Vector3(0, 0, 1.3)
+			at.y = 0.0
+		if k == null or not m._walkable(m._cell(at)):
 			keepers_ok = false
 			unreachable.append(str(h["cfg"]["id"]) + " (blocked)")
-		if k == null or not _reaches(farm, k.position):
+		if k == null or not _reaches(farm, at):
 			unreachable.append(str(h["cfg"]["id"]))
 		for bc in h["cfg"].get("buildings", []):
 			var c: Vector3 = n.global_transform * Vector3(float(bc[1]), 0, float(bc[2]))
@@ -146,14 +150,14 @@ func run(main: Node) -> void:
 	# --- the hats, close up
 	var hats := 0
 	for k in hm.keepers:
-		if hm.is_witch(k) or (k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty()): # the witch wears her own model's hat
+		if hm.is_witch(k) or hm.is_spirit(k) or (k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty()): # the witch wears her own model's hat
 			hats += 1
 		await _look(k.position + Vector3(0, 0, 2.4), 3.2, 8.0, 1.2)
 		m.cam_glide = {"pos": k.position + Vector3(0, 1.4, 0), "dist": 2.6, "pitch": 6.0}
 		m.hud.hide_dialogue()
 		await m._wait(1.0)
 		await m._shot("79_hamlet_keeper_%s.png" % k.hamlet_id)
-	m._check("every keeper wears a hat of the theme (%d)" % hats, hats == 4)
+	m._check("every keeper wears a hat of the theme (%d; the witch's and the Spirit of Winter's are their models' own)" % hats, hats == 4)
 	# --- moved in the world editor, the keeper goes with it
 	var p0: Vector3 = hex.position
 	hex.position += Vector3(3.0, 0, 0)

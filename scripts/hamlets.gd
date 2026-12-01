@@ -30,6 +30,7 @@ const Town = preload("res://scripts/town.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Townsfolk = preload("res://scripts/townsfolk.gd")
 const Witch = preload("res://scripts/witch.gd")
+const WinterSpirit = preload("res://scripts/winter_spirit.gd")
 
 static var on := true
 
@@ -41,6 +42,10 @@ var _t := 0.0
 var _pin_tex: Texture2D
 var _found_toast := ""
 var witch: Witch # Hexwood's witch: her errands and her potion (witch.gd)
+var spirit: WinterSpirit # Rimefall's Spirit of Winter: his throne and his questline (winter_spirit.gd)
+## His seat on the throne, in the throne's own space (art/world_assets/winter_throne/build.py SIT, +Z front).
+const THRONE_SEAT := Vector3(0.0, 0.54, 0.14)
+const THRONE_MODEL := "res://assets/props/winter_throne.glb"
 
 
 func _ready() -> void:
@@ -93,7 +98,7 @@ func build() -> Array:
 		node.rotation_degrees.y = float(cfg.get("yaw", 0.0))
 		main.add_child(node)
 		var rects := []
-		var h := {"cfg": cfg, "node": node, "keeper": null, "sails": []}
+		var h := {"cfg": cfg, "node": node, "keeper": null, "sails": [], "props": []}
 		for b in cfg.get("buildings", []):
 			var bn := Node3D.new()
 			bn.position = Vector3(float(b[1]), 0.0, float(b[2]))
@@ -107,6 +112,7 @@ func build() -> Array:
 			pn.rotation_degrees.y = float(p[3])
 			node.add_child(pn)
 			var size := _prop(pn, str(p[0]), cfg)
+			h["props"].append([str(p[0]), pn])
 			if size != Vector2.ZERO:
 				rects.append(_rect_of(pn, size))
 		if cfg.has("snow"):
@@ -115,6 +121,12 @@ func build() -> Array:
 		hamlets.append(h)
 		Town.built.append([node, "hamlet", str(cfg.get("name", "Hamlet")), rects])
 		blocks.append_array(rects)
+	if spirit == null:
+		spirit = WinterSpirit.new()
+		spirit.main = main
+		spirit.hamlets = self
+		add_child(spirit)
+	spirit.setup()
 	return blocks
 
 
@@ -395,6 +407,9 @@ func _windmill(n: Node3D, w: float, h: float, st: Dictionary) -> Node3D:
 func _prop(n: Node3D, kind: String, cfg: Dictionary) -> Vector2:
 	var light := Color(str(cfg.get("light", "#ffd08a")))
 	match kind:
+		"throne": # the Spirit of Winter's (art/world_assets/winter_throne); he sits on it (THRONE_SEAT)
+			Catalog.model(THRONE_MODEL, n)
+			return Vector2(1.72, 1.46)
 		"cauldron":
 			var iron := _m(Color(0.09, 0.09, 0.1), 0.45, 0.6)
 			for k in 3:
@@ -609,12 +624,17 @@ func apply() -> void:
 		_hat(k, str(kc.get("hat", "")))
 		if kc.get("witch", false) == true:
 			Witch.dress(k.body)
+		if seated(h):
+			_seat(h, k)
 		h["keeper"] = k
 		keepers.append(k)
 		SweaterSale.themed[k.vid] = {"fibres": kc.get("wants", ["wool"]), "mult": float(kc.get("mult", 1.0))}
 
 
 func _keeper_spot(h: Dictionary) -> Vector3:
+	var th := _throne_of(h)
+	if th != null: # seated on his throne: his origin on its seat
+		return th.global_transform * THRONE_SEAT
 	var s: Array = h["cfg"].get("keeper", {}).get("spot", [0, 2])
 	var p: Vector3 = (h["node"] as Node3D).global_transform * Vector3(float(s[0]), 0, float(s[1]))
 	return Vector3(p.x, 0, p.z)
@@ -730,9 +750,12 @@ func _process(delta: float) -> void:
 			k.visible = n.visible and not main.story.is_playing()
 			k.process_mode = Node.PROCESS_MODE_INHERIT if k.visible else Node.PROCESS_MODE_DISABLED
 			var spot := _keeper_spot(h)
-			if k.home.distance_to(spot) > 0.5: # the hamlet was moved in the world editor
-				k.home = spot
-				k.position = spot
+			if Vector2(k.home.x - spot.x, k.home.z - spot.z).length() > 0.5: # the hamlet was moved in the world editor
+				if seated(h):
+					_seat(h, k)
+				else:
+					k.home = spot
+					k.position = spot
 		if on and not is_found(str(h["cfg"]["id"])) and not main.title_on:
 			var r := float(h["cfg"].get("discover", 18.0))
 			var dog_near: bool = main.dog != null and main.dog.controlled and Vector2(n.global_position.x - main.dog.position.x, n.global_position.z - main.dog.position.z).length() < r
@@ -775,7 +798,43 @@ func actions(k) -> Array:
 		acts.append({"id": "noop", "label": "Bought one today: come back tomorrow", "enabled": false})
 	if is_witch(k) and witch:
 		acts.append_array(witch.rows(k))
+		if spirit:
+			acts.append_array(spirit.witch_rows(k)) # paying for a new cauldron while she curses
+	if is_spirit(k) and spirit:
+		acts.append_array(spirit.rows(k))
 	return acts
+
+
+## Whether keeper `k` is the Spirit of Winter (winter_spirit.gd).
+func is_spirit(k) -> bool:
+	return cfg_of(k.hamlet_id).get("keeper", {}).get("spirit", false) == true
+
+
+## Whether hamlet `h`'s keeper sits on a prop of the hamlet's (the Spirit on his throne).
+func seated(h: Dictionary) -> bool:
+	return _throne_of(h) != null
+
+
+func _throne_of(h: Dictionary) -> Node3D:
+	var want := str(h["cfg"].get("keeper", {}).get("seat", ""))
+	if want == "":
+		return null
+	for p in h.get("props", []):
+		if str(p[0]) == want and is_instance_valid(p[1]):
+			return p[1]
+	return null
+
+
+## Sits keeper `k` on hamlet `h`'s throne, facing the way it does.
+func _seat(h: Dictionary, k) -> void:
+	var th := _throne_of(h)
+	if th == null:
+		return
+	k.settle_at(th.global_transform * THRONE_SEAT)
+	k.roam = Vector2.ZERO
+	k.rest_yaw = th.global_rotation.y
+	k.rotation.y = th.global_rotation.y
+	k.anim_override = "SitIdle"
 
 
 ## Whether keeper `k` is the witch of the errands (witch.gd).
@@ -784,7 +843,9 @@ func is_witch(k) -> bool:
 
 
 func action(k, id: String) -> void:
-	k.face_point(main.player.position, 6.0)
+	var h_of: Array = hamlets.filter(func(h): return str(h["cfg"]["id"]) == k.hamlet_id)
+	if h_of.is_empty() or not seated(h_of[0]): # he stays facing the way his throne does
+		k.face_point(main.player.position, 6.0)
 	discover(k.hamlet_id)
 	match id:
 		"talk":
@@ -802,7 +863,21 @@ func action(k, id: String) -> void:
 					text += "  Today I'm after %s." % SweaterSale.wanted_text(k.vid)
 				if is_witch(k) and witch:
 					text += witch.talk_extra()
+			if is_spirit(k) and spirit and spirit.talk_line() != "":
+				text = spirit.talk_line()
+			if is_witch(k) and spirit and spirit.witch_talk() != "":
+				text = spirit.witch_talk()
 			main.hud.show_dialogue(k.title, -1, text, k.vid)
+		"spirit_ask", "spirit_give":
+			if spirit:
+				var said := spirit.action(k, id)
+				if said != "":
+					main.hud.show_dialogue(k.title, -1, said, k.vid)
+		_ when id.begins_with("curse_pay_"):
+			if spirit:
+				var paid := spirit.witch_action(k, id)
+				if paid != "":
+					main.hud.show_dialogue(k.title, -1, paid, k.vid)
 		"witch_ask", "witch_give":
 			if witch:
 				var said := witch.action(k, id)

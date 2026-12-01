@@ -401,6 +401,9 @@ func build_list() -> Array:
 			var wo: Dictionary = main.hamlets.witch.objective()
 			if not wo.is_empty():
 				out.append(_o(str(wo["id"]), "side", str(wo["text"]), wo["target"]))
+		if main.hamlets != null and main.hamlets.spirit != null: # the Spirit of Winter's storms and Thistle's curse (winter_spirit.gd)
+			for so in main.hamlets.spirit.objectives():
+				out.append(_o(str(so["id"]), "side", str(so["text"]), so["target"]))
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):
 		out.append(_o("talk:" + str(v.vid), "side", "Talk to %s: they have something to tell you" % v.display_name(), v))

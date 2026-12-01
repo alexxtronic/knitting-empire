@@ -1,0 +1,28 @@
+{
+  "_about": "The Spirit of Winter's questline (scripts/winter_spirit.gd, 2026-12-01). Alex: 'He makes the winter storms happen in the city. In act 2 after the first winter storm the townspeople ask you to negotiate with him to make the weather less aggressive. He has beef with the witch and asks you to steal her cauldron and bring it to him. After doing this the witch gets mad at you and puts a curse on you until you pay her 5000 coin to buy a new one (can pay in installments) the curse makes it so that you earn 20% less on all sweater sales.' He is Rimefall's keeper (data/hamlets.json 'spirit': true), seated on his throne. 'from_act': the act whose first snowstorm starts it (Game.flags['weather'] == 'snow'); the townspeople then ask through data/scenes/winter.scene (Wren, Rosa or Giorgio, whoever she talks to first). The stages are Game.flags['winter_quest']['stage']: 'asked' (by the town), 'steal' (he's asked for the cauldron), 'carrying' (she has it), 'done' (handed over: Game.flags['winter_eased'] makes data/weather.json's 'eased_chance' the snow's chance, and Thistle's curse starts). The curse: 'cut' of every sweater payment goes back (EmpireGoals.cut_took, so every sale path pays it), until 'price' has been paid to Thistle from her menu, in any of 'instalments' or the rest at once (Game.flags['witch_curse']: owed, paid, day). Thistle sets no errands while she's cursing. Every line and number is a DRAFT until Alex approves it.",
+  "from_act": 2,
+  "curse": {"cut": 0.2, "price": 5000, "instalments": [250, 1000]},
+  "cauldron_by_throne": [1.6, 0.4],
+  "lines": {
+    "storm_toast": "A winter storm comes howling down off the mountains. Maple Grove disappears under the snow.",
+    "ask_row": "Ask him to go easier on Maple Grove's winters",
+    "ask": "Easier? Ho! The town asks winter to be easier, as if I were a tap. Listen, little knitter. I'd soften my storms gladly, for a price. Three valleys over, a hedge-witch called Thistle stirs a cauldron that's been warming my woods since before your grandmother was born. Every spring comes early round that pot. Bring it to me, and I'll keep my storms in the mountains where they belong.",
+    "steal_wait": "The cauldron, knitter. Hexwood Hollow, in the dark woods west of your farm. Don't let the old crow see you go.",
+    "give_row": "Give him Thistle's cauldron",
+    "give": "Ah! Feel that? Not a breath of spring left in it. You've done the town a kindness. My storms will keep to the peaks now: a dusting now and then for the children, nothing worse. And Thistle, well. She'll be cross. She was always cross.",
+    "after": [
+      "The storms keep to the peaks now, as I promised. A spirit's word holds better than ice.",
+      "Thistle's pot makes a fine footstool.",
+      "Tell the mayor she may have her snowball fight. One afternoon. I'm not unreasonable."
+    ],
+    "cauldron_name": "Thistle's cauldron",
+    "take_row": "Take Thistle's cauldron",
+    "take_toast": "You lift Thistle's cauldron off its fire and hurry out of the Hollow with it. Take it to the Spirit of Winter in Rimefall.",
+    "curse_toast": "A cold prickle runs down your neck. Thistle knows. Her curse is on you: every sweater pays 20% less until you buy her a new cauldron for 5,000c.",
+    "cut_toast": "Thistle's curse took %dc of that sale.",
+    "witch_talk": "You. Thief. My cauldron is sitting under a fat old man's boots in Rimefall and you put it there. Every coin you take for your knitting, I'll take a fifth of. Five thousand for a new pot and the curse lifts, not a copper less.",
+    "witch_paid": "Hmph. %dc. That's a start. %dc to go.",
+    "witch_lifted": "Five thousand. A good pot, cast iron, from the smith in town. Fine. The curse is lifted. Don't let it happen again, knitter.",
+    "lifted_toast": "Thistle's curse is lifted: your sweaters sell at their full price again."
+  }
+}

@@ -46,6 +46,7 @@
     "resting": "The cauldron's resting. Come back in a few days and I'll have a job for you.",
     "holding": "You've a potion of mine in your bag still. Drink it before you come asking for more.",
     "working": "My brew is still in you. I can see it in your cheeks. Come back when it wears off.",
-    "waiting": "Still waiting on {what}. Try {where}."
+    "waiting": "Still waiting on {what}. Try {where}.",
+    "cursing": "Errands? From you? Not while my cauldron sits in Rimefall. Pay for a new one and we'll talk."
   }
 }

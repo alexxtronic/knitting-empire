@@ -17,6 +17,7 @@ const Data = preload("res://scripts/data.gd")
 const OnlineStore = preload("res://scripts/online_store.gd")
 const Hud = preload("res://scripts/hud.gd")
 const POTION := "witch_potion"
+const WinterSpirit = preload("res://scripts/winter_spirit.gd")
 
 var main
 var data := {}
@@ -73,6 +74,8 @@ func why_not() -> String:
 	var f := str(data.get("from_flag", ""))
 	if f != "" and Game.flag(f) != true:
 		return _line("not_yet")
+	if WinterSpirit.cursed(): # her cauldron is in Rimefall: no errands until Nora pays for a new one
+		return _line("cursing")
 	if Game.count(POTION) > 0:
 		return _line("holding")
 	if active():
@@ -91,6 +94,8 @@ func what(e: Dictionary) -> String:
 
 ## Her rows, after the keeper's own (hamlets.actions()).
 func rows(_k) -> Array:
+	if WinterSpirit.cursed(): # she only takes payment for a new cauldron (winter_spirit.gd witch_rows)
+		return []
 	var e := current()
 	if not e.is_empty():
 		var n := int(e.get("n", 1))
@@ -145,6 +150,8 @@ func action(k, id: String) -> String:
 ## The talk line while an errand is open (hamlets.action "talk").
 func talk_extra() -> String:
 	var e := current()
+	if WinterSpirit.cursed():
+		return ""
 	if e.is_empty():
 		return ""
 	return "  " + _line("waiting").format({"what": what(e), "where": str(e.get("where", "town"))})
@@ -182,7 +189,7 @@ func _process(_delta: float) -> void:
 ## For the Objectives list: {text, target} while an errand is open, else {}.
 func objective() -> Dictionary:
 	var e := current()
-	if e.is_empty():
+	if e.is_empty() or WinterSpirit.cursed():
 		return {}
 	var short := Game.count(str(e.get("item", ""))) < int(e.get("n", 1))
 	var t: Variant = null

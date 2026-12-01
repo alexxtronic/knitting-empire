@@ -116,11 +116,13 @@
     {
       "id": "lars",
       "name": "Lars",
-      "model": "res://assets/lars_tripo_eyes.glb",
-      "model_painted_eyes": "res://assets/lars_tripo.glb",
-      "walk_anim_speed": 1.33,
-      "brisk_anim_speed": 1.42,
-      "run_anim_speed": 3.86,
+      "_about": "Alex's Hyper3D model (2026-12-01), imported by tools/import_hyper3d.py at 1.85 m to the top of his hair (his old Tripo model's height); model_tripo is the one before.",
+      "model": "res://assets/lars_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/lars_hyper.glb",
+      "model_tripo": "res://assets/lars_tripo_eyes.glb",
+      "walk_anim_speed": 1.23,
+      "brisk_anim_speed": 1.33,
+      "run_anim_speed": 3.70,
       "label_height": 2.05
     },
     {
@@ -165,6 +167,17 @@
       "brisk_anim_speed": 1.95,
       "run_anim_speed": 5.4,
       "label_height": 3.2
+    },
+    {
+      "id": "winter",
+      "name": "The Spirit of Winter",
+      "_about": "The Spirit of Winter, Rimefall's keeper (scripts/hamlets.gd, scripts/winter_spirit.gd, data/winter_spirit.json): Alex's Hyper3D model (2026-12-01), imported by tools/import_hyper3d.py at 1.95 m to the tip of his hat and shown at 1.0. His long coat swings as one (tools/skirt_weights.py) and lies over his lap when he sits (tools/sit_skirt.py), his wide sleeves follow his arms (tools/sleeve_weights.py). He sits on his throne (assets/props/winter_throne.glb). Name a DRAFT.",
+      "model": "res://assets/winter_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/winter_hyper.glb",
+      "walk_anim_speed": 1.18,
+      "brisk_anim_speed": 1.27,
+      "run_anim_speed": 3.7,
+      "label_height": 2.1
     },
     {
       "id": "kid_girl",
