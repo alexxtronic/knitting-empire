@@ -153,7 +153,6 @@ func update(rain: float, dl: float) -> void:
 	env.fog_height = 0.6
 	env.fog_height_density = (0.32 if gfx == 0 else 0.03) * mist
 	env.fog_sun_scatter = 0.25 * mist * lit
-
 	_dim_indoors(dl, lerpf(1.0, moon, 1.0 - dl))
 
 
@@ -179,6 +178,7 @@ func _dim_indoors(dl: float, night: float) -> void:
 	env.ambient_light_energy *= lerpf(1.0, INDOOR_FILL * kept, _indoors)
 	var night_exposure := lerpf(_exposure * NIGHT_EXPOSURE, _exposure, dl)
 	env.tonemap_exposure = lerpf(env.tonemap_exposure, lerpf(_exposure, night_exposure, INDOOR_NIGHT), _indoors)
+
 
 ## Against the flat look by day: a stronger, warmer sun over a cool blue fill (the shade under the
 ## trees and on the sides away from the sun turns bluish instead of the same green, just darker),
@@ -225,13 +225,12 @@ static func bake_of(mesh: Mesh, surface: int) -> Texture2D:
 		return null
 	if not (mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV2):
 		return null
-	mat.ao_on_uv2 = true
 	if bake_swapped(mesh, surface):
 		return mat.ao_texture # read on UV, where the import put the bake's map: the flag stays off
+	mat.ao_on_uv2 = true
 	return mat.ao_texture
 
 
-## How many of a model's surfaces carry the Cycles light bake (ambient occlusion on UV2): for the autotest.
 ## Whether the import swapped this surface's two UV maps. Godot's glTF import does that for a
 ## material whose only texture is on TEXCOORD_1 (a plain colour with just the light bake: brass
 ## pulls, paper, books, plant pots): the bake's map arrives as UV, the model's own as UV2, and the
@@ -246,6 +245,7 @@ static func bake_swapped(mesh: Mesh, surface: int) -> bool:
 	return mat.albedo_texture == null and mat.normal_texture == null and mat.roughness_texture == null and mat.metallic_texture == null and mat.emission_texture == null
 
 
+## How many of a model's surfaces carry the Cycles light bake (ambient occlusion on UV2): for the autotest.
 static func baked_ao_count(root: Node) -> int:
 	var n := 0
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
