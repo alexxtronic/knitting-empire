@@ -759,7 +759,7 @@ func _song_card(i: int) -> Rect2:
 func _draw_select() -> void:
 	var mid := PANEL_W * 0.5
 	_text("Choose a pattern", Vector2(mid, 90), 40, CREAM, 1)
-	_text("Harder patterns can knit rarer %ss" % what, Vector2(mid, 122), 16, Color(0.85, 0.8, 0.7), 1)
+	_text("Harder patterns can knit a rarer %s" % what, Vector2(mid, 122), 16, Color(0.85, 0.8, 0.7), 1)
 	for i in songs.size():
 		var s: Dictionary = songs[i]
 		var r := _song_card(i)
@@ -829,7 +829,7 @@ func _draw_result() -> void:
 	_text("Score %d   ·   Longest run %d" % [int(result.get("score", 0)), int(result.get("max_combo", 0))], Vector2(mid, 404), 18, Color(0.9, 0.85, 0.76), 1)
 	var cap := max_rarity(int(result.get("difficulty", 1)))
 	if rar > got:
-		_text("Her yarn and needles make it %s whatever the game says." % rarity_name(rar), Vector2(mid, 462), 15, col, 1)
+		_text("Her yarn and needles make it %s all the same." % rarity_name(rar), Vector2(mid, 462), 15, col, 1)
 	elif rar >= cap and cap < 5:
 		_text("That's the most this pattern can give. Try a harder one!", Vector2(mid, 462), 15, col, 1)
 	elif bool(result.get("new_best", false)):
