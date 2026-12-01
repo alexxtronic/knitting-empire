@@ -806,9 +806,9 @@ func _slot(i: int) -> Slot:
 	b.custom_minimum_size = Vector2(48, 48)
 	b.key = i + 1 if i < HOTBAR else 0
 	b.pressed.connect(func(): click(); _slot_clicked(i))
+	b.eat.connect(func(item): eat_pressed.emit(item))
 	slot_btns.append(b)
 	return b
-	b.eat.connect(func(item): eat_pressed.emit(item))
 
 
 ## The bar along the bottom: nine slots (keys 1 to 9), then the bag and Build & Buy.
@@ -898,11 +898,11 @@ func _slot_clicked(i: int) -> void:
 ## Number keys 1 to 9 (main.gd): puts that hotbar slot in her hand.
 func hotbar_key(n: int) -> void:
 	var slot := clampi(n - 1, 0, HOTBAR - 1)
-	if slot == hot_sel and Slot.EDIBLE.has(selected_item()):
-		eat_pressed.emit(selected_item())
 	if Slot.food.has(str(Game.slots[slot])): # a food's own number eats one, whatever is in her hand
 		eat_pressed.emit(str(Game.slots[slot]))
 		return
+	if slot == hot_sel and Slot.EDIBLE.has(selected_item()):
+		eat_pressed.emit(selected_item())
 		return
 	hot_sel = slot
 	click()

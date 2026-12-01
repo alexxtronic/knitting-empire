@@ -310,6 +310,8 @@ static func model(path: String, r: Node3D) -> Node3D:
 			var sm := m.mesh.surface_get_material(i)
 			var mname := sm.resource_name if sm else ""
 			var baked := Lighting.bake_of(m.mesh, i)
+			if baked != null and mname.begins_with("wool_") and Lighting.bake_swapped(m.mesh, i):
+				baked = null # the wool shader reads the bake on UV2, and the import put this one's on UV
 			if mname.begins_with("wool_"):
 				m.set_surface_override_material(i, wool(mname.substr(5), baked))
 			elif mname.begins_with("glass_") or mname == "cafe_glow": # a walk-in shop's window panes (the café's had been lamplight before it had a room behind them)
@@ -319,8 +321,6 @@ static func model(path: String, r: Node3D) -> Node3D:
 	if path.get_file().begins_with("building_") or path.get_file() == "barn.glb":
 		BuildingSkin.dress(inst) # the house's hand-made textures on the town's buildings and the barn
 	r.add_child(inst)
-			if baked != null and mname.begins_with("wool_") and Lighting.bake_swapped(m.mesh, i):
-				baked = null # the wool shader reads the bake on UV2, and the import put this one's on UV
 	return inst
 
 
