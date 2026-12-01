@@ -6590,6 +6590,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=rig" in OS.get_cmdline_user_args(): # just the characters' rigs and loops: her walk and jog, Rowan's skeleton and loops
+		await _wait(1.5)
+		await _character_checks()
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=face" in OS.get_cmdline_user_args(): # just the eyes: blink, moods, sleep, where they look
 		await _wait(1.5)
 		await _face_checks()
@@ -9041,20 +9047,36 @@ func _character_checks() -> void:
 	await _wait(1.0)
 	player.walk(_find_path(player.position, home))
 	await _wait(1.5)
-	# Rowan wears the same skeleton and plays the same loops as the heroine
+	# Rowan and the heroine play the same loops, each on a skeleton with our bone names. Since
+	# 2026-12-01 she is Alex's Hyper3D model, which has finger bones as well, so the two rigs are no
+	# longer bone for bone the same: his body bones must all be hers too, and every loop must only
+	# move bones its own skeleton has.
 	var rowan := _villager("rowan")
 	var rb = rowan.body if rowan else null
+	var his: Array = Array(rb.bone_names()) if rb else []
+	var hers: Array = Array(player.body.bone_names())
+	var missing: Array = his.filter(func(b): return not hers.has(b))
 	# 22 body bones, and two eye bones on models with real eyes (tools/add_eyes.py)
-	var same_bones: bool = rb != null and rb.bone_names() == player.body.bone_names() and rb.bone_names().size() in [22, 24]
-	_check("Rowan is in Maplewood on the heroine's skeleton (%d bones, same names=%s)" % [rb.bone_names().size() if rb else 0, same_bones], same_bones)
+	var same_bones: bool = rb != null and his.size() in [22, 24] and missing.is_empty() and hers.size() >= his.size()
+	_check("Rowan is in Maplewood on our skeleton, and the heroine's has every bone of his (his %d, hers %d, missing from hers %s)" % [his.size(), hers.size(), str(missing)], same_bones)
 	var shared := 0
+	var stray: Array = []
 	if rb:
 		for n in player.body.ANIMS:
 			var a: Animation = player.body.anim.get_animation(n)
 			var b: Animation = rb.anim.get_animation(n)
-			if a and b and _anim_bones(a) == _anim_bones(b) and absf(a.length - b.length) < 0.001:
+			if a == null or b == null or a.length <= 0.0 or b.length <= 0.0:
+				continue
+			var ok := true
+			for pair in [[a, hers], [b, his]]:
+				for t in _anim_bones(pair[0]):
+					var bone := str(t).get_slice(":", 0)
+					if bone != "" and not (pair[1] as Array).has(bone):
+						ok = false
+						stray.append("%s/%s" % [n, bone])
+			if ok:
 				shared += 1
-	_check("Rowan and the heroine share all %d animation loops (%d match)" % [player.body.ANIMS.size(), shared], shared == player.body.ANIMS.size())
+	_check("Rowan and the heroine both have all %d animation loops, each moving only its own skeleton's bones (%d good, stray %s)" % [player.body.ANIMS.size(), shared, str(stray.slice(0, 6))], shared == player.body.ANIMS.size())
 	if rowan:
 		rowan.face_point(rowan.position + Vector3(0, 0, 2), 2.5)
 		var follow0 := cam_follow
