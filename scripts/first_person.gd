@@ -460,7 +460,7 @@ func use() -> bool:
 	if main._tool_click(main.hud.selected_item(), t, c):
 		return true
 	if t == null:
-		return false
+		return main.tree_menu(c) # a tree's trunk: fell it, or why not yet
 	var acts: Array = main._actions_for(t)
 	if acts.is_empty():
 		return false

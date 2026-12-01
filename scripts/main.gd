@@ -2527,6 +2527,8 @@ func _live_click(mpos: Vector2) -> void:
 		if not acts.is_empty():
 			hud.show_menu(mpos, _name_of(t), acts, func(id): _do_action(t, id))
 			return
+	if t == null and tree_menu(mpos): # a tree's trunk: fell it, or why not yet
+		return
 	var g = _ground_point(mpos)
 	if g != null and dog and dog.controlled:
 		dog.walk(_find_path(dog.position, g))
@@ -2864,18 +2866,9 @@ func _tool_click(tool: String, t, mpos: Vector2) -> bool:
 				_tool_walk(t.position, t.position + Vector3(0, 0, 0.9), 3.0, "Clearing the bed", 1.4, _finish_clear_plot.bind(t))
 				return true
 		"axe":
-			var tree = god.pick_kind(mpos, "tree_") if t == null else null
+			var tree = forage.tree_at(mpos) if t == null and forage else null # any tree, the lands' own too
 			if tree != null:
-				var why: String = forage.fell_problem(tree)
-				if why != "":
-					hud.show_toast(why)
-					return true
-				var trunk: Vector3 = tree.xf.origin
-				trunk.y = 0.0
-				var away := (player.position - trunk)
-				away.y = 0.0
-				away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
-				_tool_walk(trunk, trunk + away * 1.3, 6.0, "Chopping", 2.6, _finish_chop.bind(tree))
+				_fell(tree)
 				return true
 		"scythe":
 			var g = _ground_point(mpos)
@@ -2960,6 +2953,35 @@ func _finish_clear_plot(p) -> void:
 	p.queue_free()
 	_regrass(at)
 	Game.add_need("fitness", 1.0)
+
+
+## She walks up to a tree and fells it, or the toast says whose it is (forage.fell_problem()).
+func _fell(tree) -> void:
+	var why: String = forage.fell_problem(tree)
+	if why != "":
+		hud.show_toast(why)
+		return
+	var trunk: Vector3 = tree.xf.origin
+	trunk.y = 0.0
+	var away := (player.position - trunk)
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
+	_tool_walk(trunk, trunk + away * 1.3, 6.0, "Chopping", 2.6, _finish_chop.bind(tree))
+
+
+## A click on a tree's trunk without the axe in hand: the ring's one row, "Fell it for wood", greyed
+## with what's missing while she has no axe (forage.fell_row()). True if the ring opened.
+func tree_menu(mpos: Vector2) -> bool:
+	if forage == null or (dog and dog.controlled):
+		return false
+	var tree = forage.tree_at(mpos, true)
+	if tree == null:
+		return false
+	var row: Dictionary = forage.fell_row(tree)
+	hud.show_menu(mpos, "Tree", [_act("fell", str(row["label"]), bool(row["enabled"]))], func(id):
+		if id == "fell" and Game.count("axe") > 0 and not tree.cut:
+			_fell(tree))
+	return true
 
 
 ## The tree comes down (forage.gd): it's gone until it grows back, and its wood is hers.
@@ -6956,6 +6978,12 @@ func _autotest() -> void:
 	if "--only=town" in OS.get_cmdline_user_args(): # the town expansion: roads that reach town, companies, keepers, newcomers (town_check.gd)
 		await _wait(1.5)
 		await TownGrowthCheck.new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=kits" in OS.get_cmdline_user_args(): # felling anywhere, wood for walls, the Buildings tab and its kits (kits_check.gd)
+		await _wait(1.5)
+		await load("res://scripts/kits_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -13067,7 +13095,7 @@ func _buy_from_store(v, id: String) -> void:
 		Game.add_item(t, 1)
 		Game.sync_slots()
 		var said := {"hoe": "Hoe. Breaks ground for a bed. Right-click the grass.", "watering_can": "Fill it at the pump. Crops grow faster wet.",
-			"shovel": "Digs a bed back out. Or anything else.", "scythe": "Long grass. Hay for the sheep.", "axe": "Farm trees only. They grow back. Mind your feet."}
+			"shovel": "Digs a bed back out. Or anything else.", "scythe": "Long grass. Hay for the sheep.", "axe": "Any tree but the town's. They grow back. Mind your feet."}
 		_say(v, str(said.get(t, "Good tool. Look after it.")))
 		var hint := Hud.Slot.tool_hint(t)
 		hud.show_toast("New tool: %s. %s." % [Hud.Slot.item_name(t), hint.left(1).to_upper() + hint.substr(1)])

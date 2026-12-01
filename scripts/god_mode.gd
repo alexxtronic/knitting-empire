@@ -1216,12 +1216,18 @@ func select(el: El) -> void:
 ## The nearest thing under the mouse whose kind starts with `prefix` ("tree_" for the axe), or
 ## null. Unlike pick() it never falls back to whatever is near the ground point.
 func pick_kind(mpos: Vector2, prefix: String) -> El:
+	return pick_if(mpos, func(e): return e.kind.begins_with(prefix))
+
+
+## The nearest thing under the mouse that `want` (a Callable taking the El) says yes to, or null.
+## `hit`, if given, gets "at": where the ray met it, in the world.
+func pick_if(mpos: Vector2, want: Callable, hit_out = null) -> El:
 	var from: Vector3 = main.cam.project_ray_origin(mpos)
 	var dir: Vector3 = main.cam.project_ray_normal(mpos)
 	var best: El = null
 	var best_t := INF
 	for el in els:
-		if el.deleted or el.cut or not el.kind.begins_with(prefix):
+		if el.deleted or el.cut or not want.call(el):
 			continue
 		var to_c: Vector3 = el.xf * el.bounds.get_center() - from
 		var along := to_c.dot(dir)
@@ -1235,6 +1241,8 @@ func pick_kind(mpos: Vector2, prefix: String) -> El:
 		if t < best_t:
 			best_t = t
 			best = el
+			if hit_out is Dictionary:
+				hit_out["at"] = el.xf * (hit["position"] as Vector3)
 	return best
 
 

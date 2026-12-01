@@ -199,7 +199,7 @@ var needs_meters := {} # need -> Meter
 ## The needs strip is small by default (Alex, 2026-11-30: "clean the hud"): energy, hunger and warmth
 ## as an icon and a short bar, the other three only when they run low. A click on the strip, or
 ## Settings > "Show all six needs", opens it out with every name. main.gd keeps the choice.
-const NEED_COLUMNS := 3 # all six needs, always: two rows of three, bottom left
+const NEED_COLUMNS := 2 # all six needs, always: two across and three down, bottom left (Alex, 2026-12-01)
 var needs_cells := {} # need -> the cell (for tooltips)
 var _need_prev := {}
 var _need_rate := {}
@@ -713,7 +713,7 @@ class Slot extends Button:
 		"watering_can": ["Watering can", Color(0.45, 0.5, 0.6), "click a growing crop to water it"],
 		"shears": ["Shears", Color(0.8, 0.3, 0.25), "click a woolly sheep to shear it, or a bush or flowers to trim them for leaves"],
 		"shovel": ["Shovel", Color(0.5, 0.45, 0.45), "click a bed you dug to clear it away"],
-		"axe": ["Axe", Color(0.55, 0.4, 0.3), "click a tree on the farm to fell it for wood"],
+		"axe": ["Axe", Color(0.55, 0.4, 0.3), "click any tree to fell it for wood (not the town's)"],
 		"scythe": ["Scythe", Color(0.5, 0.55, 0.5), "click long grass to cut hay"],
 	}
 	## What she can eat straight from her hand, and how she's told so.
