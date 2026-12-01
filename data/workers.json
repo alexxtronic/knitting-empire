@@ -10,7 +10,7 @@
     "share": [0.15, 0.3],
     "skill": [1, 3],
     "yarn_cap": 12,
-    "hours": {"wool": 6, "1": 8, "2": 10, "3": 14, "4": 20, "5": 28},
+    "hours": {"wool": 4, "1": 5, "2": 7, "3": 9, "4": 12, "5": 16},
     "names": ["Mabel", "Edith", "Agnes", "Hilda", "Winnie", "Maud", "Ida", "Elsie", "Peggy", "Ruth", "Opal", "Clover"],
     "title": "Granny"
   },

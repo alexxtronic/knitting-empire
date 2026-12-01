@@ -3370,7 +3370,7 @@ func ship_rows() -> Array:
 		locked["hint"] = "Needs a computer: sell in town or at the stall until then" # the pie menu's second line: short
 		return [locked]
 	# only sweaters (Alex, 2026-11-15: sweaters are the economy): crops are to eat, wool and wild fibre to knit
-	return [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, Game.sweater_worth(Game.SELL_PRICES["sweater"])], sw > 0)]
+	return [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share")], sw > 0)]
 
 
 func _ship(kind: String) -> void:
@@ -3379,7 +3379,7 @@ func _ship(kind: String) -> void:
 		hud.show_toast("You need a computer to sell online. Until then, sell in town or at the market stall.")
 		return
 	if kind == "ship_sweater": # sweaters sell by rarity, at the plain price: less than in person
-		earned = Game.sweater_worth(int(Game.SELL_PRICES["sweater"]))
+		earned = sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share") # or a share of its fibre's price (sweater_sale.gd)
 		Game.take_item("sweater", Game.count("sweater"))
 	if earned > 0:
 		Game.coins += earned
@@ -5503,7 +5503,7 @@ func _cast_checks() -> void:
 	var coins0 := Game.coins
 	_villager_action(lars, "pay_barn_rent")
 	_check("he rents her the barn's stalls: %dc due after %d days, paid to him (row before: %s, then: %s; coins %d -> %d, owed now %d)" % [owed, month, str(before), str(row), coins0, Game.coins, homestead.barn_rent_owed()],
-		not before and owed == homestead.econ("barn_rent", 60) and row and Game.coins == coins0 - owed and homestead.barn_rent_owed() == 0)
+		not before and owed == homestead.barn_rent_now() and row and Game.coins == coins0 - owed and homestead.barn_rent_owed() == 0)
 	hud.hide_dialogue()
 	for k in rent0:
 		if rent0[k] == null:
@@ -12732,7 +12732,7 @@ func _cottage_price() -> int:
 
 func _update_price_board() -> void:
 	if price_board:
-		price_board.text = "TODAY'S PRICES\nSweater   %dc\nPumpkin   %dc\nTurnip     %dc" % [_rosa_price(), Game.market_price("pumpkin"), Game.market_price("turnip")]
+		price_board.text = "TODAY'S PRICES\nSweater   %dc" % _rosa_price() # only sweaters sell (crops are to eat)
 
 
 ## What Builder's Delight sells over Steve's counter besides wood: data/economy.json "store".
@@ -12774,7 +12774,7 @@ func _villager_actions(v) -> Array:
 	match v.vid:
 		"rosa": # the Yarn Barn, and some mornings the market stall
 			var sw := Game.count("sweater")
-			acts.append(_act("sell_sweater", "Sell sweaters  (%d, %dc)" % [sw, Game.sweater_worth(_rosa_price())], sw > 0))
+			acts.append(_act("sell_sweater", "Sell sweaters  (%d, %dc)" % [sw, sale.bulk_worth(_rosa_price(), "rosa_share")], sw > 0))
 			var wp := _yarn_price(Game.WOOL_PACK_PRICE)
 			if _wool_packs_left() > 0:
 				acts.append(_act("buy_wool", "Buy 3 wool  (%dc · %d left today)" % [wp, _wool_packs_left()], Game.coins >= wp))
@@ -12957,7 +12957,7 @@ func _villager_action(v, id: String) -> void:
 		"sell_sweater":
 			var n := Game.count("sweater")
 			var price := _rosa_price()
-			var worth := Game.sweater_worth(price) # by rarity
+			var worth: int = sale.bulk_worth(price, "rosa_share") # by rarity, or a share of its fibre's price (sweater_sale.gd)
 			if n > 0 and Game.take_item("sweater", n):
 				Game.coins += worth
 				EmpireGoals.took("rosa", worth)
@@ -13886,7 +13886,7 @@ func _store_checks() -> void:
 		sane = sane and wildlife.is_fibre(str(o["fibre"])) and int(o["pay"]) > 0 \
 			and int(o["stars"]) >= Sweaters.stars_for(wildlife.knit_floor(str(o["fibre"])))
 	_check("once it stands in her house, orders come in, each for a wild fibre's sweater (%s, rating %.1f)" % [str(first.map(func(o): return "%s %d★ %dc" % [o["fibre"], o["stars"], o["pay"]])), store.rating()],
-		store.started() and first.size() == int(store.data.get("seed_orders", 2)) and sane and is_equal_approx(store.rating(), float(store.data.get("start_rating", 3.0))))
+		store.started() and first.size() == maxi(int(store.data.get("seed_orders", 2)), store.min_open()) and sane and is_equal_approx(store.rating(), float(store.data.get("start_rating", 3.0))))
 	var acts := _actions_for(comp)
 	_check("its menu says 'Use the computer…' with the orders waiting (%s)" % str(acts.map(func(a): return a["label"])),
 		acts.size() == 1 and str(acts[0]["id"]) == "computer" and str(acts[0]["label"]).begins_with("Use the computer…"))
@@ -13942,14 +13942,15 @@ func _store_checks() -> void:
 	store.fill(store.orders().find(late))
 	_check("an order sent late scores fewer stars (%.1f after %.0f of %.0f h)" % [late_score, store.age(late), store.expire_hours(late)],
 		late_score < 3.0 and late_score > 1.0 and is_equal_approx(float(store.state().get("last_score", 0.0)), late_score))
-	# one left to expire costs her
+	# one left to expire lapses: no harm to her rating (the endless stream, 2026-12-01)
 	var rate1: float = store.rating()
 	var exp0 := int(store.state().get("expired", 0))
 	var old := store.place_order(-1.0, "angora", 0)
 	old["placed"] = float(old["placed"]) - store.expire_hours(old) - 0.5
 	store.update()
-	_check("an order left past its time expires and lowers her rating (%.2f -> %.2f)" % [rate1, store.rating()],
-		store.orders().find(old) < 0 and int(store.state().get("expired", 0)) == exp0 + 1 and store.rating() < rate1)
+	_check("an order left past its time lapses without lowering her rating (%.2f -> %.2f), and the list is topped up (%d, at least %d)" % [rate1, store.rating(), store.orders().size(), store.min_open()],
+		store.orders().find(old) < 0 and int(store.state().get("expired", 0)) == exp0 + 1 and is_equal_approx(store.rating(), rate1)
+		and store.orders().size() >= store.min_open() and store.min_open() >= 3)
 	# a better rating brings orders sooner and more of them at once
 	var sc0: Array = store.scores().duplicate()
 	store.state()["scores"] = [1.0]
@@ -13967,8 +13968,8 @@ func _store_checks() -> void:
 	store.state()["next_at"] = OnlineStore.now_h() - 0.01
 	store.state()["orders"] = []
 	store.update()
-	_check("orders keep coming: %d after a long night (at most %d), one more when the timer's up (%d)" % [after, many, store.orders().size()],
-		after > 1 and after <= many and store.orders().size() == 1)
+	_check("orders keep coming: %d after a long night (at most %d); an empty list fills straight back to %d (%d)" % [after, many, store.min_open(), store.orders().size()],
+		after > 1 and after <= many and store.orders().size() == maxi(1, store.min_open()))
 	store.state()["orders"] = []
 	store.state()["next_at"] = OnlineStore.now_h() - 200.0 # the computer gone for days, then back
 	var exp_a := int(store.state().get("expired", 0))

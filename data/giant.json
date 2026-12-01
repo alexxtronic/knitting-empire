@@ -6,7 +6,7 @@
   "yaw": 210.0,
   "scale": 1.8,
   "area_price": 2000,
-  "hint_price": 200,
+  "hint_price": 60,
   "from_act1_done": true,
   "fallback_area": {"x": 236.0, "z": -78.0, "r": 14.0, "land": "downs"},
   "fallback_hours": [5, 8],

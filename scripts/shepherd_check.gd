@@ -89,7 +89,7 @@ func run(main: Node) -> void:
 	m._check("a penned wild animal sets the scarf talk's flag (%s)" % Game.flag("rowan_tip_wild_due"), Game.flag("rowan_tip_wild_due") == true)
 	# hiring him to watch the pen: half the barn's rent, paid ahead
 	var fee: int = Shepherd.fee()
-	var barn: int = m.homestead.econ("barn_rent", 120)
+	var barn: int = m.homestead.barn_rent_now()
 	Game.flags.erase("shepherd_until")
 	Game.flags.erase("act1_done")
 	var rows_early: Array = m.shepherd.rows_for(rowan)

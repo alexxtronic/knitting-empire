@@ -151,12 +151,42 @@ static func itchy(vid: String) -> bool:
 
 
 ## The fair price of a sweater: Rosa's price for its rarity, times its fibre's tier "value" in
-## data/economy.json "wants" ("wool", sheep's wool, is 1).
+## data/economy.json "wants" ("wool", sheep's wool, is 1). A fibre of a tier buyers don't ask for
+## yet (open_tiers(): the act's, and one more once she has combed an animal of it) is valued at the
+## top tier that is open (2026-12-01 balance pass: a cashmere or mythic sweater sold in Act 1
+## mustn't jump the acts' pacing).
 func fair(rarity: int, fibre: String = "wool") -> int:
 	var f := float(main._wear_price(rarity))
 	if fibre_on and fibre != "wool" and fibre != "":
-		f *= float((_wants().get("value", {}) as Dictionary).get(fibre_tier(fibre), 1.0))
+		f *= value_of(fibre)
 	return int(round(f))
+
+
+## The "value" multiplier a sweater of `fibre` is priced at now, capped at the top open tier.
+static func value_of(fibre: String) -> float:
+	var t := fibre_tier(fibre)
+	var open := open_tiers()
+	if not open.has(t):
+		var rank := TIERS.find(t)
+		t = str(open.back()) if not open.is_empty() and TIERS.find(str(open.back())) < rank else t
+	return float((_wants().get("value", {}) as Dictionary).get(t, 1.0))
+
+
+## What Rosa or the mailbox pays for all the sweaters in her bag (2026-12-01 balance pass): each at
+## the old price by rarity (`unit` times its rarity's share), or `share` of its fair face-to-face
+## price for its fibre, whichever is more, so a wild-fibre sweater no longer goes for a plain one's
+## price, and a plain one goes for what it always did. Shares: data/economy.json "haggle"
+## "rosa_share" and "ship_share".
+func bulk_worth(unit: int, share_key: String) -> int:
+	var share := cfg(share_key, 0.6)
+	var total := 0
+	for i in Game.sweaters.size():
+		var r := clampi(int(Game.sweaters[i]), 1, 5)
+		var plain := int(round(float(unit) * float(Game.RARITY_PRICE[r - 1])))
+		var fib := str(Game.sweater_fibres[i]) if i < Game.sweater_fibres.size() else ""
+		var by_fibre := int(round(share * float(fair(r, fib)))) if fib != "" else 0
+		total += maxi(plain, by_fibre)
+	return total
 
 
 # --- which fibre they want (Alex, 2026-11-24: specific fibres, nothing she can't get yet) ---------

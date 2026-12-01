@@ -17,7 +17,10 @@ extends Node
 ## her rating) up to max_open at once, and each wants a sweater knitted with one wild fibre, sometimes
 ## with more stars than the fibre gives by itself. Which sweater was knitted with what is
 ## Game.sweater_fibres. Filling one scores it 5 if it's within the order's grace, falling to 1 at its
-## expiry; an order left to expire scores expired_score. The rating is the average of the last
+## expiry. An order left to expire just lapses (2026-12-01 balance pass, Alex: "an endless stream pretty
+## much of potential orders you can fill"): it scores nothing unless "lapse_scores" is true, when it
+## scores expired_score, and the list never runs below min_open, so there is always something to fill.
+## The rating is the average of the last
 ## `window` scores. Payment comes with the morning post: the coins arrive on the next Game.day_started.
 ## Every number is in data/store_orders.json. The state is Game.flags["store"]:
 ##   orders: [{id, fibre, tier, stars, pay, placed (game hour), who, note}], next_at (game hour),
@@ -29,6 +32,7 @@ const Data = preload("res://scripts/data.gd")
 const FirstPerson = preload("res://scripts/first_person.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
+const SweaterSale = preload("res://scripts/sweater_sale.gd")
 
 const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
 const STAND := 0.28 # how far in front of the desk she stands
@@ -160,6 +164,11 @@ func max_open() -> int:
 	return maxi(1, int(round(_between("max_open", 3.0, 8.0))))
 
 
+## The fewest orders standing open at any time: fill or lose one and another comes in at once.
+func min_open() -> int:
+	return clampi(int(round(_between("min_open", 0.0, 0.0))), 0, max_open())
+
+
 func expire_hours(o: Dictionary) -> float:
 	return float((data.get("expire_hours", {}) as Dictionary).get(str(o.get("tier", "common")), 48.0))
 
@@ -261,6 +270,10 @@ func update() -> void:
 	if float(s["next_at"]) <= now:
 		s["next_at"] = now + interval()
 	_expire(now)
+	guard = 0
+	while orders().size() < min_open() and guard < 16: # never runs dry
+		guard += 1
+		place_order(now)
 
 
 ## A new order, placed at game hour `at` (now if not given). Returns it.
@@ -275,7 +288,13 @@ func place_order(at := -1.0, fibre := "", stars := 0) -> Dictionary:
 	var tier := ""
 	if fibre == "" or not fibres.has(fibre):
 		tier = _pick_tier()
-		var pool: Array = fibres.keys().filter(func(k): return str(fibres[k].get("tier", "")) == tier and EmpireGoals.fibre_open(str(k)))
+		# only fibres she has seen, of a tier buyers ask for now (SweaterSale.open_tiers(): the act's,
+		# one more once she has combed an animal of it), so a cashmere order waits for its act
+		var open: Array = SweaterSale.open_tiers()
+		var ok := func(k) -> bool: return EmpireGoals.fibre_open(str(k)) and open.has(str(fibres[k].get("tier", "")))
+		var pool: Array = fibres.keys().filter(func(k): return str(fibres[k].get("tier", "")) == tier and ok.call(k))
+		if pool.is_empty():
+			pool = fibres.keys().filter(func(k): return ok.call(k))
 		if pool.is_empty():
 			pool = fibres.keys().filter(func(k): return EmpireGoals.fibre_open(str(k)))
 		pool.sort()
@@ -322,13 +341,17 @@ func _expire(now: float) -> void:
 	for o in orders():
 		if float(o.get("placed", 0.0)) + expire_hours(o) <= now:
 			gone += 1
-			_add_score(float(data.get("expired_score", 1.0)))
+			if bool(data.get("lapse_scores", true)):
+				_add_score(float(data.get("expired_score", 1.0)))
 		else:
 			keep.append(o)
 	if gone > 0:
 		s["orders"] = keep
 		s["expired"] = int(s.get("expired", 0)) + gone
-		main.hud.show_toast("%s online order%s ran out before you sent %s. Your rating is %.1f." % ["An" if gone == 1 else str(gone), "" if gone == 1 else "s", "it" if gone == 1 else "them", rating()])
+		if bool(data.get("lapse_scores", true)):
+			main.hud.show_toast("%s online order%s ran out before you sent %s. Your rating is %.1f." % ["An" if gone == 1 else str(gone), "" if gone == 1 else "s", "it" if gone == 1 else "them", rating()])
+		else:
+			main.hud.show_toast("%s online order%s lapsed: the customer%s found one elsewhere. New orders are in." % ["An" if gone == 1 else str(gone), "" if gone == 1 else "s", "" if gone == 1 else "s"])
 
 
 ## Sends the plainest sweater that will do for the k-th order. The rating takes its score now; the

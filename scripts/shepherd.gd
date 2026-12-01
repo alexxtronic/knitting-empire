@@ -18,6 +18,7 @@ extends Node
 ## Every line and number is a draft until Alex approves it.
 
 const Data = preload("res://scripts/data.gd")
+const Homestead = preload("res://scripts/homestead.gd")
 
 var main: Node # main.gd
 var force_roll := -1.0 # tests: the roll a night's cover is judged by (0..1); below 0, the night's own
@@ -34,7 +35,7 @@ static func cfg(key: String, fallback: float) -> float:
 
 ## What a stretch of his watch costs: a share of Lars's barn rent.
 static func fee() -> int:
-	var rent := float(Data.economy().get("story", {}).get("barn_rent", 120))
+	var rent := float(Homestead.barn_rent_now())
 	return maxi(1, int(round(rent * cfg("fee_share", 0.5))))
 
 

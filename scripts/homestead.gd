@@ -868,6 +868,14 @@ func barn_rent_owed() -> int:
 	return int(Game.flag("barn_rent_owed", 0))
 
 
+## The barn's rent now (2026-12-01 balance pass): "barn_rent" in Act 1, then "barn_rent_by_act" for the
+## act ({"2": ..}), so it keeps pace with what she earns. Shepherd Rowan's fee is a share of it.
+static func barn_rent_now() -> int:
+	var story: Dictionary = Data.economy().get("story", {})
+	var by_act: Dictionary = story.get("barn_rent_by_act", {})
+	return int(by_act.get(str(clampi(Game.act, 1, 4)), story.get("barn_rent", 120)))
+
+
 func _barn_rent_day(day: int) -> void:
 	if not barn_rent_on():
 		if not story_farm() and Game.sheep_count > 0:
@@ -875,7 +883,7 @@ func _barn_rent_day(day: int) -> void:
 		return
 	var due := int(Game.flag("barn_rent_due", day))
 	if day >= due:
-		Game.set_flag("barn_rent_owed", barn_rent_owed() + econ("barn_rent", 60))
+		Game.set_flag("barn_rent_owed", barn_rent_owed() + barn_rent_now())
 		Game.set_flag("barn_rent_due", due + econ("barn_rent_days", 28))
 		main.hud.show_toast("The barn rent is due: %dc to Lars, next door." % barn_rent_owed())
 
