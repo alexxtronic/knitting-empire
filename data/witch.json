@@ -1,0 +1,51 @@
+{
+  "_about": "The witch of Hexwood Hollow (scripts/witch.gd, 2026-12-01): Thistle, the hamlet's keeper (data/hamlets.json 'witch': true), in Alex's Hyper3D witch model (data/characters.json 'witch'). Besides buying a sweater a day like any keeper, she sends Nora on one errand at a time into Maple Grove: 'errands' in order, round again after the last. Each wants 'n' of a bag item ('item'), got from the villager 'from' (the Objectives list points there while Nora is short, then back to the witch). Done, she gives a 'witch_potion' for the bag; drunk from the hand, it keeps all six needs full for 'potion_days' game days. So it can't be farmed: no errands before 'from_flag'; none while Nora carries a potion or one is working; and the next errand waits 'rest_days' game days after she hands one over; a second potion is never drunk on top of the first. Every line and number is a DRAFT until Alex approves it.",
+  "from_flag": "act1_done",
+  "potion_days": 7,
+  "rest_days": 9,
+  "errands": [
+    {
+      "id": "pastry",
+      "item": "pastry",
+      "n": 1,
+      "from": "giorgio",
+      "where": "Heart Bakery",
+      "ask": "My nose tells me Giorgio has been baking. Bring me one of his pastries, still warm if your legs are quick, and I'll brew you something worth the walk.",
+      "thanks": "Butter and sugar and a baker's good mood. That's three ingredients I can't grow. Here: drink it when the days run long."
+    },
+    {
+      "id": "wool",
+      "item": "wool",
+      "n": 3,
+      "from": "rosa",
+      "where": "the Yarn Barn",
+      "ask": "My shawl's gone thin where the cauldron spits. Three balls of wool from that bright girl at the Yarn Barn, and you'll have a potion for your trouble.",
+      "thanks": "Soft as a cat's ear. Rosa never sells a bad ball, whatever else she chatters about. Your potion, dear."
+    },
+    {
+      "id": "wood",
+      "item": "wood",
+      "n": 10,
+      "from": "steve",
+      "where": "Builder's Delight",
+      "ask": "The fire under the cauldron eats more than I do. Ten lengths of wood from Steve's yard. He'll grunt at you; grunt back, he likes that.",
+      "thanks": "Good dry oak. The brew will hold its colour now. Take this and mind you don't drink it on an empty stomach. Ha! You won't have one."
+    },
+    {
+      "id": "lantern",
+      "item": "lantern",
+      "n": 1,
+      "from": "steve",
+      "where": "Builder's Delight",
+      "ask": "A lantern blew out on the path and the toads have been bumping into each other ever since. Steve sells them. Fetch me one?",
+      "thanks": "There. The toads thank you, and so do I. One potion, brewed under last night's moon."
+    }
+  ],
+  "lines": {
+    "not_yet": "Come back when you've found your feet, dear. The Hollow keeps.",
+    "resting": "The cauldron's resting. Come back in a few days and I'll have a job for you.",
+    "holding": "You've a potion of mine in your bag still. Drink it before you come asking for more.",
+    "working": "My brew is still in you. I can see it in your cheeks. Come back when it wears off.",
+    "waiting": "Still waiting on {what}. Try {where}."
+  }
+}

@@ -29,6 +29,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Town = preload("res://scripts/town.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Townsfolk = preload("res://scripts/townsfolk.gd")
+const Witch = preload("res://scripts/witch.gd")
 
 static var on := true
 
@@ -39,6 +40,7 @@ var keepers: Array = []
 var _t := 0.0
 var _pin_tex: Texture2D
 var _found_toast := ""
+var witch: Witch # Hexwood's witch: her errands and her potion (witch.gd)
 
 
 func _ready() -> void:
@@ -77,6 +79,10 @@ func is_found(id: String) -> bool:
 ## Builds every hamlet (before the walking grid). Returns their buildings' blocks.
 func build() -> Array:
 	data = Data.load_json("hamlets")
+	if witch == null:
+		witch = Witch.new()
+		witch.main = main
+		add_child(witch)
 	var blocks := []
 	for c in data.get("hamlets", []):
 		var cfg: Dictionary = c
@@ -593,7 +599,7 @@ func apply() -> void:
 		k.hamlets = self
 		k.hamlet_id = str(h["cfg"]["id"])
 		k.job = str(kc.get("job", ""))
-		k.setup(str(kc["id"]), str(kc.get("name", "Keeper")), "", "", _keeper_spot(h), {"model": str(kc.get("model", "tf_theo"))})
+		k.setup(str(kc["id"]), str(kc.get("name", "Keeper")), "", "", _keeper_spot(h), {"model": str(kc.get("model", "tf_theo")), "scale": float(kc.get("scale", 1.0))})
 		k.roam = Vector2(0.4, 0.3)
 		k.rest_yaw = deg_to_rad(float(kc.get("yaw", 180.0)) + (h["node"] as Node3D).rotation_degrees.y)
 		k.rotation.y = float(k.rest_yaw)
@@ -601,6 +607,8 @@ func apply() -> void:
 		if k.tag:
 			k.tag.text = k.display_name()
 		_hat(k, str(kc.get("hat", "")))
+		if kc.get("witch", false) == true:
+			Witch.dress(k.body)
 		h["keeper"] = k
 		keepers.append(k)
 		SweaterSale.themed[k.vid] = {"fibres": kc.get("wants", ["wool"]), "mult": float(kc.get("mult", 1.0))}
@@ -765,7 +773,14 @@ func actions(k) -> Array:
 		acts.append(row)
 	elif SweaterSale.bought_today(k.vid):
 		acts.append({"id": "noop", "label": "Bought one today: come back tomorrow", "enabled": false})
+	if is_witch(k) and witch:
+		acts.append_array(witch.rows(k))
 	return acts
+
+
+## Whether keeper `k` is the witch of the errands (witch.gd).
+func is_witch(k) -> bool:
+	return cfg_of(k.hamlet_id).get("keeper", {}).get("witch", false) == true
 
 
 func action(k, id: String) -> void:
@@ -785,7 +800,14 @@ func action(k, id: String) -> void:
 				text = str(lines[(Game.day + k.talks) % maxi(1, lines.size())])
 				if wants(k):
 					text += "  Today I'm after %s." % SweaterSale.wanted_text(k.vid)
+				if is_witch(k) and witch:
+					text += witch.talk_extra()
 			main.hud.show_dialogue(k.title, -1, text, k.vid)
+		"witch_ask", "witch_give":
+			if witch:
+				var said := witch.action(k, id)
+				if said != "":
+					main.hud.show_dialogue(k.title, -1, said, k.vid)
 		"sale":
 			if Game.count("sweater") == 0:
 				return

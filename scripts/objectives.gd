@@ -397,6 +397,10 @@ func build_list() -> Array:
 		if main.workers != null and main.workers.on: # a hired granny or kid waiting on her (workers.gd)
 			for wn in main.workers.wants():
 				out.append(_o(str(wn["id"]), "side", str(wn["text"]), wn["target"]))
+		if main.hamlets != null and main.hamlets.witch != null: # Thistle's errand for her potion (witch.gd)
+			var wo: Dictionary = main.hamlets.witch.objective()
+			if not wo.is_empty():
+				out.append(_o(str(wo["id"]), "side", str(wo["text"]), wo["target"]))
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):
 		out.append(_o("talk:" + str(v.vid), "side", "Talk to %s: they have something to tell you" % v.display_name(), v))

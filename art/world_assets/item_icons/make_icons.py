@@ -271,6 +271,27 @@ def tent():
         K.cyl("peg", 0.004, 0.002, 0.03, (x, y, 0.01), pole, verts=6)
 
 
+def witch_potion():
+    """The witch's potion (scripts/witch.gd): a round glass flask of glowing violet brew, a cork and a
+    twine tie with a little moon tag, like the gem on her robe."""
+    glass = K.plain("potion_glass", "#dfe8f0", rough=0.08, alpha=0.35)
+    brew = K.plain("potion_brew", "#8a3fd6", rough=0.2, emit=1.6)
+    cork = K.plain("potion_cork", "#a9784a", rough=0.85)
+    twine = K.plain("potion_twine", "#cdb48a", rough=0.9)
+    tag = K.plain("potion_tag", "#e9c46a", rough=0.4)
+    K.lathe("flask", [(0.0, 0.0), (0.06, 0.004), (0.1, 0.04), (0.112, 0.1), (0.1, 0.16), (0.06, 0.2),
+                      (0.034, 0.215), (0.032, 0.28), (0.038, 0.29)], glass, steps=32)
+    K.ball("brew", 0.1, (0, 0, 0.095), brew, scale=(1, 1, 0.82), u=24, v=12)
+    K.cyl("cork", 0.03, 0.034, 0.055, (0, 0, 0.3), cork, verts=16, bevel=0.006)
+    K.torus("tie", 0.036, 0.004, (0, 0, 0.255), twine, major=24, minor=6)
+    CL.tube("string", [Vector((0.034, -0.01, 0.255)), Vector((0.06, -0.04, 0.2)), Vector((0.07, -0.06, 0.16))],
+            [0.0025, 0.0025, 0.0025], twine, sides=5)
+    K.disc("moon_tag", 0.026, 0.0, tag, steps=20)
+    m = bpy.data.objects["moon_tag"]
+    m.location = (0.074, -0.075, 0.14)
+    m.rotation_euler = (math.radians(80), 0, math.radians(-30))
+
+
 def needles_for(item):
     def build():
         mat = K.plain(item, NEEDLES[item], rough=0.4 if item != "bone_needles" else 0.55)
@@ -282,7 +303,7 @@ def needles_for(item):
 ITEMS = {
     "turnip": turnip, "pumpkin": pumpkin, "turnip_seeds": turnip_seeds, "pumpkin_seeds": pumpkin_seeds,
     "wood": wood, "hay": hay, "leaves": leaves, "gate": gate, "gran_note": gran_note, "lantern": lantern,
-    "pastry": pastry, "sweater": sweater, "waders": waders, "tent": tent,
+    "pastry": pastry, "sweater": sweater, "waders": waders, "tent": tent, "witch_potion": witch_potion,
 }
 for nid in NEEDLES:
     ITEMS[nid] = needles_for(nid)

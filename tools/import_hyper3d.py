@@ -41,7 +41,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps = 30
 bpy.ops.import_scene.gltf(filepath=SRC)
 rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-body = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+body = max((o for o in bpy.context.scene.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices)) # the biggest mesh (an export can carry a stray icosphere)
 for o in list(bpy.context.scene.objects):
     if o not in (rig, body):
         bpy.data.objects.remove(o)

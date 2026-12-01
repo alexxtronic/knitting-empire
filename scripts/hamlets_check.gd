@@ -146,7 +146,7 @@ func run(main: Node) -> void:
 	# --- the hats, close up
 	var hats := 0
 	for k in hm.keepers:
-		if k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty():
+		if hm.is_witch(k) or (k.body and k.body.skeleton and not k.body.skeleton.find_children("Hat", "Node3D", true, false).is_empty()): # the witch wears her own model's hat
 			hats += 1
 		await _look(k.position + Vector3(0, 0, 2.4), 3.2, 8.0, 1.2)
 		m.cam_glide = {"pos": k.position + Vector3(0, 1.4, 0), "dist": 2.6, "pitch": 6.0}

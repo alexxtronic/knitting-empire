@@ -6567,6 +6567,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=witch" in OS.get_cmdline_user_args(): # Hexwood's witch: her model, errands and potion (witch_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/witch_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=hamlets" in OS.get_cmdline_user_args(): # the hidden hamlets: discovery, the keepers' sales (hamlets_check.gd)
 		await _wait(1.5)
 		await HamletsCheck.new().run(self)
@@ -12672,6 +12678,8 @@ func _pastry_checks(giorgio) -> void:
 ## Eats one of a food she carries (hud.eat_pressed: a second click on it in her hand). Returns
 ## whether she ate it: not while she's busy, in a story scene or asleep.
 func eat_item(item: String) -> bool:
+	if item == "witch_potion" and hamlets and hamlets.witch and not (player.busy or story.is_playing() or sleeping):
+		return hamlets.witch.drink() # Thistle's potion: every need full for a week (witch.gd)
 	if item != "pastry" or not Game.has_item(item) or player.busy or story.is_playing() or sleeping:
 		return false
 	var p := pastry()

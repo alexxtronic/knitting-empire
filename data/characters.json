@@ -141,6 +141,17 @@
       "label_height": 1.66
     },
     {
+      "id": "witch",
+      "name": "Thistle",
+      "_about": "The witch of Hexwood Hollow, Thistle, the hamlet's keeper (scripts/hamlets.gd, scripts/witch.gd, data/witch.json): Alex's Hyper3D model (2026-12-01), imported by tools/import_hyper3d.py at 2.0 m to the tip of her hat and shown at 0.9 (data/hamlets.json keeper 'scale'); these speeds and the label height are the shown ones. Her gems glow from assets/textures/characters/witch_emissive.png (witch.gd dress()).",
+      "model": "res://assets/witch_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/witch_hyper.glb",
+      "walk_anim_speed": 1.05,
+      "brisk_anim_speed": 1.2,
+      "run_anim_speed": 3.2,
+      "label_height": 1.95
+    },
+    {
       "id": "kid_girl",
       "name": "Kid",
       "_about": "A kid she hires to mind her animals (scripts/workers.gd): Alex's Hyper3D model (2026-11-30), imported at 1.75 m and shown at 0.68.",

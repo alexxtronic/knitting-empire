@@ -704,6 +704,7 @@ class Slot extends Button:
 		"turnip_seeds": ["Turnip seeds", Color(0.78, 0.66, 0.86)],
 		"pumpkin_seeds": ["Pumpkin seeds", Color(0.95, 0.8, 0.55)],
 		"pastry": ["Pastry", Color(0.93, 0.7, 0.38)], # from Heart Bakery, eaten from her hand (EDIBLE)
+		"witch_potion": ["Thistle's potion", Color(0.62, 0.35, 0.85)], # from Hexwood's witch, drunk from her hand (EDIBLE, witch.gd)
 		# tools: a third entry says what a click does with it in her hand
 		"hoe": ["Hoe", Color(0.6, 0.45, 0.3), "right-click open ground on the farm and pick Dig bed"],
 		"watering_can": ["Watering can", Color(0.45, 0.5, 0.6), "click a growing crop to water it"],
@@ -713,7 +714,8 @@ class Slot extends Button:
 		"scythe": ["Scythe", Color(0.5, 0.55, 0.5), "click long grass to cut hay"],
 	}
 	## What she can eat straight from her hand, and how she's told so.
-	const EDIBLE := {"pastry": "click it again in your hand (or press its key again) to eat it"}
+	const EDIBLE := {"pastry": "click it again in your hand (or press its key again) to eat it",
+		"witch_potion": "click it again in your hand (or press its key again) to drink it: every need stays full for 7 days"}
 	static var _icons := {}
 	## More things she can carry, added as the game loads their data: id -> [name, colour] (the wild
 	## fibres, scripts/wildlife.gd).
