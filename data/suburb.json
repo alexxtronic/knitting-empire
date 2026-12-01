@@ -24,8 +24,8 @@
      "plants": [["arborvitae", 1.4, 10.9, 1.1], ["arborvitae", 3.6, 10.9, 1.1], ["hydrangea", 6.6, 10.6, 1.0]]}
   ],
   "residents": {"wren": 0, "rowan": 3, "rosa": 2, "barbara": 2, "giorgio": 3, "steve": 4, "gary": 4, "sabrina": 5, "rebecca": 5},
-  "night_from": 21.0,
+  "night_from": 23.0,
   "night_to": 6.0,
-  "lights": 23.0,
+  "lights": 23.75,
   "lights_morning": 5.5
 }

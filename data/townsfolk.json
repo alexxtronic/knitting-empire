@@ -1,7 +1,7 @@
 {
 	"_about": "Maple Grove's townsfolk (Alex, 2026-11-17): people with no part in the story, there to make the town feel alive (scripts/townsfolk.gd). They wander the town, sit on its benches, drop into the Cappuccino Cafe to read, and go home at dusk. Talking to one gets a single short line, picked from 'lines' by who they are (a line's 'who' lists the tags a speaker must have; none means anyone). Some days one wants a sweater ('want_chance'): a red pin bobs over their head and Nora can sell them one with the haggle panel. 'people' are also character entries for Body.load_character (Data.character falls back to this file): 'model' is the rigged model, the anim speeds are already multiplied by 'scale', 'lid_rest' holds the upper lids partly down at rest (face.gd; at 0 the eyes stare) (the model is rigged at a grown-up's height and shrunk in the game for the children). 'max_out' caps how many are about at once, 'hours' is when the town is out (each person keeps their own hours inside it), 'exits' are where they leave town at dusk (until Bretton Oaks gives them houses: townsfolk.gd home_spot()). Names, lines and numbers are drafts until Alex approves them.",
 	"max_out": 6,
-	"hours": [7.0, 20.0],
+	"hours": [6.0, 23.0],
 	"want_chance": 0.3,
 	"cafe_chance": 0.2,
 	"bench_chance": 0.3,

@@ -1966,11 +1966,24 @@ func _build_goal() -> void:
 	_place(goal_panel, 0.5, 0.0, Vector2(0, 16))
 
 
+## A long line wraps instead of running off both sides of the screen (Alex, 2026-12-01): the banner
+## keeps to the space between the Objectives box and the minimap.
+func _fit_banner() -> void:
+	var font := goal_label.get_theme_font("font")
+	var fs := goal_label.get_theme_font_size("font_size")
+	var w: float = font.get_string_size(goal_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var room: float = maxf(320.0, root.size.x - 2.0 * 450.0)
+	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > room else TextServer.AUTOWRAP_OFF
+	goal_label.custom_minimum_size.x = room if w > room else 0.0
+	goal_panel.reset_size.call_deferred()
+
+
 ## Shows the current goal ("" hides it). The story's line; the objectives (objectives.gd) may show
 ## the one she tracks instead, through set_banner().
 func set_goal(text: String) -> void:
 	goal_text = text
 	goal_label.text = text
+	_fit_banner()
 	goal_panel.visible = text != "" and not story_layer.visible
 	if goal_panel.visible:
 		goal_panel.modulate.a = 0.0
@@ -1983,6 +1996,7 @@ func set_goal(text: String) -> void:
 func set_banner(text: String, tracking: bool) -> void:
 	var was := goal_label.text
 	goal_label.text = text
+	_fit_banner()
 	_goal_more.visible = false
 	_goal_mark.text = "◆" if tracking else "▸"
 	_goal_mark.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0) if tracking else GOLD)
