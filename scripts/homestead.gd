@@ -157,7 +157,7 @@ func apply() -> void:
 	var loose = Game.flag("strays", [])
 	if loose is Array:
 		for p in loose:
-			_add_stray(Vector3(float(p[0]), 0, float(p[1])), int(p[2]) if (p as Array).size() > 2 else 0)
+			_add_stray(Vector3(float(p[0]), 0, float(p[1])))
 	_place_note_and_tin()
 	ui.refresh()
 
