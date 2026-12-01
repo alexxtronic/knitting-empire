@@ -27,8 +27,11 @@ const Town = preload("res://scripts/town.gd")
 const Interiors = preload("res://scripts/interiors.gd")
 const Hud = preload("res://scripts/hud.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Stars = preload("res://scripts/stars.gd")
+const Catalog = preload("res://scripts/catalog.gd")
 
 const CLEAR_R := 4.5 # metres round a hut kept clear of scenery
+const CHEST_CLEAR_R := 2.6 # ... and round a chest that stands by itself
 
 var main # main.gd
 var data := {}
@@ -119,13 +122,72 @@ func build() -> Array:
 			c.home = self
 			c.hut_id = str(cfg["id"])
 			c.loot = cfg["chest"]
+			c.land = str(cfg.get("land", "near"))
 			c.position = _chest_spot(str(cfg.get("kind", "")), size)
 			node.add_child(c)
 			c.build()
 			chests.append(c)
 		huts.append([node, cfg])
 		Town.built.append([node, str(cfg.get("kind", "hut")), _title(str(cfg.get("kind", ""))), [rect]])
+	# chests that stand by themselves out in the lands (data "chests"), each its own thing in the world editor
+	for e in data.get("chests", []):
+		var cfg: Dictionary = e
+		var at: Array = cfg.get("at", [0, 0])
+		var c := Chest.new()
+		c.home = self
+		c.hut_id = str(cfg.get("id", "chest"))
+		c.loot = cfg.get("chest", [])
+		c.land = str(cfg.get("land", "near"))
+		c.alone = true
+		c.position = Vector3(float(at[0]), 0.0, float(at[1]))
+		c.rotation_degrees.y = float(cfg.get("yaw", 0.0))
+		main.add_child(c)
+		c.build()
+		chests.append(c)
+		Town.built.append([c, "chest", "Treasure chest", []])
 	return blocks
+
+
+# --- a chest's stars --------------------------------------------------------------------------------
+
+## For the checks: chest id -> stars, instead of its roll.
+static var force_stars: Dictionary = {}
+
+
+## A chest's stars, 1 to 5 (Alex, 2026-12-01: "chests have rarity levels just like animals 1-5 stars,
+## 5 stars gives something of very high value"): rolled like an animal's (Stars.roll, the same
+## 50 / 20 / 15 / 10 / 5) from the chest's id, so the same chest has the same stars in every game and
+## a reload can't roll again. One star while Stars.on is off (the autotest but for its own checks).
+static func chest_stars(id: String) -> int:
+	if force_stars.has(id):
+		return int(force_stars[id])
+	return Stars.roll("chest/" + id)
+
+
+## What a chest of `stars` holds on top of its own contents (data "chest_stars" "bonus"), as lines
+## give() takes: starred wool at the chest's stars, the fibre of the land it stands in, items, a
+## piece of furniture for the house.
+func star_bonus(stars: int, land: String) -> Array:
+	var cs: Dictionary = data.get("chest_stars", {})
+	var out: Array = []
+	for b in (cs.get("bonus", {}) as Dictionary).get(str(stars), []):
+		var e: Array = b
+		match str(e[0]):
+			"starred":
+				out.append(["starred", str(e[1]), int(e[2]), stars])
+			"fibre":
+				var fibre := str((cs.get("fibre", {}) as Dictionary).get(land, "angora"))
+				out.append(["item", fibre, int(e[1])])
+			_:
+				out.append(e)
+	return out
+
+
+## Rolls every chest's stars again and shows them (after Stars.on or force_stars changes).
+func restar() -> void:
+	for c in chests:
+		c.stars = chest_stars(c.hut_id)
+		c.refresh()
 
 
 func _title(kind: String) -> String:
@@ -169,6 +231,9 @@ func clears(at: Vector3) -> bool:
 	for h in huts:
 		var n: Node3D = h[0]
 		if is_instance_valid(n) and Vector2(at.x - n.global_position.x, at.z - n.global_position.z).length() < CLEAR_R:
+			return true
+	for c in chests:
+		if is_instance_valid(c) and c.alone and Vector2(at.x - c.global_position.x, at.z - c.global_position.z).length() < CHEST_CLEAR_R:
 			return true
 	return false
 
@@ -432,6 +497,15 @@ func give(f: Array, coins_if_owned := 60) -> String:
 		"item":
 			Game.add_item(str(f[1]), int(f[2]))
 			return "+%d %s" % [int(f[2]), Hud.Slot.item_name(str(f[1]))]
+		"starred": # yarn that carries stars: [.., id, how many, stars]
+			Game.add_starred(str(f[1]), int(f[2]), int(f[3]))
+			return "+%d %s %s" % [int(f[2]), Stars.text(int(f[3])) if Stars.on else "", Hud.Slot.item_name(str(f[1]))]
+		"piece": # a piece of furniture, hers to place from the catalogue for nothing
+			var pid := str(f[1])
+			var g: Dictionary = (Game.flag("given", {}) as Dictionary).duplicate()
+			g[pid] = int(g.get(pid, 0)) + 1
+			Game.set_flag("given", g)
+			return "a %s for the house (in Build & Buy, yours to place)" % str(Catalog.ITEMS.get(pid, {}).get("name", pid)).to_lower()
 		"needles":
 			var id := str(f[1])
 			if Game.has_item(id):
@@ -487,10 +561,14 @@ func open_chest(c) -> void:
 	for f in c.loot:
 		var e: Array = f
 		words.append(give([str(e[0]), e[1] if str(e[0]) != "coins" else int(e[1]), int(e[2]) if e.size() > 2 else 1], 120))
+	for b in star_bonus(c.stars, c.land): # the better the chest, the more on top
+		words.append(give(b, 120))
 	state()["opened"][c.hut_id] = Game.day
 	c.refresh()
-	Game.add_need("happiness", 6.0)
-	main.hud.show_toast("Inside the chest: %s" % ", ".join(words))
+	Game.add_need("happiness", 6.0 + 2.0 * (c.stars - 1))
+	if c.stars >= Stars.MAX:
+		main.audio.play("journal")
+	main.hud.show_toast("Inside the %s: %s" % [("%s chest" % Stars.text(c.stars)) if Stars.on else "chest", ", ".join(words)])
 
 
 # --- Steve's rows: waders and the tent ------------------------------------------------------------
@@ -767,15 +845,24 @@ class Patch extends Node3D:
 		glint.scale = Vector3.ONE * s
 
 
-## A hut's old chest: opened once.
+## An old chest, by a hut or standing by itself: opened once. Shut it is Alex's closed chest model
+## (assets/props/chest_closed.glb), opened his open one (chest_open.glb); its stars ride over it
+## until it's opened, and a five-star one glows like a five-star animal.
 class Chest extends Node3D:
+	const CLOSED := "res://assets/props/chest_closed.glb"
+	const OPEN := "res://assets/props/chest_open.glb"
 	var home # explore.gd
-	var hut_id := ""
+	var hut_id := "" # its id: the hut's for a hut's chest, its own for one that stands alone
 	var loot: Array = []
-	var lid: Node3D
+	var land := "near" # whose fibre a starred one adds (data "chest_stars" "fibre")
+	var alone := false # not a hut's: listed in the world editor by itself
+	var stars := 1
+	var shut: Node3D
+	var opened: Node3D
+	var lid: Node3D # the stand-in's lid, when the models are missing
 
 	func display_name() -> String:
-		return "Old chest"
+		return "Old chest %s" % Stars.text(stars) if Stars.on else "Old chest"
 
 	func is_open() -> bool:
 		return home.state()["opened"].has(hut_id)
@@ -790,27 +877,58 @@ class Chest extends Node3D:
 			var p: Vector3 = global_position + global_transform.basis.z * 0.9
 			home.main._tool_walk(global_position, p, 0.5, "Opening the chest", 1.0, func(): home.open_chest(self))
 
+	func _model(path: String) -> Node3D:
+		if not ResourceLoader.exists(path):
+			return null
+		var n: Node3D = (load(path) as PackedScene).instantiate()
+		add_child(n)
+		return n
+
 	func build() -> void:
-		name = "Chest"
-		var wood := StandardMaterial3D.new()
-		wood.albedo_color = Color(0.45, 0.28, 0.15)
-		var iron := StandardMaterial3D.new()
-		iron.albedo_color = Color(0.25, 0.24, 0.22)
-		iron.metallic = 0.6
-		iron.roughness = 0.5
-		home._box(self, Vector3(0.8, 0.42, 0.5), Vector3(0, 0.21, 0), wood)
-		home._box(self, Vector3(0.82, 0.06, 0.52), Vector3(0, 0.06, 0), iron)
-		lid = Node3D.new()
-		lid.position = Vector3(0, 0.42, -0.25)
-		add_child(lid)
-		home._box(lid, Vector3(0.8, 0.14, 0.5), Vector3(0, 0.07, 0.25), wood)
-		home._box(lid, Vector3(0.1, 0.12, 0.04), Vector3(0, 0.0, 0.51), iron)
-		home._hitbox(self, Vector3(1.0, 0.8, 0.8), Vector3(0, 0.4, 0))
+		name = "Chest" if not alone else "Chest_" + hut_id
+		stars = home.chest_stars(hut_id)
+		shut = _model(CLOSED)
+		opened = _model(OPEN)
+		if shut == null or opened == null: # no models: the plain box it was before 2026-12-01
+			for n in [shut, opened]:
+				if n:
+					n.queue_free()
+			shut = null
+			opened = null
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = Color(0.45, 0.28, 0.15)
+			var iron := StandardMaterial3D.new()
+			iron.albedo_color = Color(0.25, 0.24, 0.22)
+			iron.metallic = 0.6
+			iron.roughness = 0.5
+			home._box(self, Vector3(0.8, 0.42, 0.5), Vector3(0, 0.21, 0), wood)
+			home._box(self, Vector3(0.82, 0.06, 0.52), Vector3(0, 0.06, 0), iron)
+			lid = Node3D.new()
+			lid.position = Vector3(0, 0.42, -0.25)
+			add_child(lid)
+			home._box(lid, Vector3(0.8, 0.14, 0.5), Vector3(0, 0.07, 0.25), wood)
+			home._box(lid, Vector3(0.1, 0.12, 0.04), Vector3(0, 0.0, 0.51), iron)
+		home._hitbox(self, Vector3(1.0, 0.9, 0.8), Vector3(0, 0.45, 0))
 		refresh()
 
 	func refresh() -> void:
+		var open := is_open()
+		if shut:
+			shut.visible = not open
+			opened.visible = open
 		if lid:
-			lid.rotation_degrees.x = -70.0 if is_open() else 0.0
+			lid.rotation_degrees.x = -70.0 if open else 0.0
+		# the stars over it, and a five-star chest's glow, until it's opened
+		var badge := get_node_or_null("StarBadge")
+		if open or not Stars.on:
+			if badge:
+				remove_child(badge)
+				badge.queue_free()
+		elif badge == null or badge.get_meta("stars", 0) != stars:
+			Stars.badge(self, stars, 1.05, 1.5)
+			badge = get_node_or_null("StarBadge")
+			if badge:
+				badge.set_meta("stars", stars)
 
 
 ## Her tent: a canvas ridge tent, its door at +Z. Click it to sleep in it or pack it up.

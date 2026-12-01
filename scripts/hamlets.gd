@@ -501,6 +501,9 @@ func _prop(n: Node3D, kind: String, cfg: Dictionary) -> Vector2:
 				Explore._cyl(n, 0.02, hh, Vector3(cos(a) * 2.7, hh * 0.5, sin(a) * 2.7), reed, Vector3(6.0 * sin(k * 2.0), 0, 6.0 * cos(k * 1.3)))
 			return Vector2(6.4, 6.4)
 		"palm":
+			if ResourceLoader.exists("res://assets/props/tree_palm.glb"): # Alex's palm (2026-12-01), for the plain shapes below
+				Catalog.model("res://assets/props/tree_palm.glb", n)
+				return Vector2(0.6, 0.6)
 			var bark := _m(Color(0.5, 0.38, 0.26))
 			var leaf := _m(Color(0.3, 0.52, 0.2), 0.8)
 			leaf.cull_mode = BaseMaterial3D.CULL_DISABLED

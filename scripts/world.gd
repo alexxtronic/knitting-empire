@@ -111,8 +111,20 @@ static func _litter(root: Node3D, pts: Array, rng: RandomNumberGenerator) -> Mul
 
 ## The tree model's mesh with its leaf surfaces switched to the wind-sway shader (the painted
 ## texture is kept). null if the model is missing.
+## A try-out switch for the frame rate (2026-12-01, Alex: would replacing every tree with his Tripo
+## ones hurt?): `-- --treeswap=maple_green:oak,maple_autumn:maple_red,spruce:fir` draws every tree of
+## the first kind with the second's model, everywhere the game scatters them. Nothing is saved.
+static func _swapped(kind: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--treeswap="):
+			for pair in a.get_slice("=", 1).split(","):
+				if pair.get_slice(":", 0) == kind:
+					return pair.get_slice(":", 1)
+	return kind
+
+
 static func _tree_mesh(kind: String) -> ArrayMesh:
-	var path := "res://assets/props/tree_%s.glb" % kind
+	var path := "res://assets/props/tree_%s.glb" % _swapped(kind)
 	if not ResourceLoader.exists(path):
 		return null
 	var inst := (load(path) as PackedScene).instantiate()

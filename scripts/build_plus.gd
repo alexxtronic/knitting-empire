@@ -48,7 +48,7 @@ const BRUSH := 1.0 # metres: the ground brush's radius
 const NATURE_TAB := "Garden & Nature"
 const OUTDOOR_TAB := "Farm" # what isn't nature (the fence parts) goes in with the pen's fence
 const SHOP_TAB := "Shop & Town"
-const NATURAL := ["tree_", "rock_", "bush_", "tuft_", "flowers_", "clover", "leaf_", "maple_", "hedge", "arborvitae", "red_shrub"]
+const NATURAL := ["tree_", "rock_", "bush_", "tuft_", "flowers_", "clover", "leaf_", "maple_", "hedge", "arborvitae", "red_shrub", "cactus_"]
 const FLAT := ["tuft_", "flowers_", "clover", "leaf_", "crop_"] # nothing walks round these
 
 static var _econ := {}

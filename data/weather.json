@@ -9,7 +9,7 @@
   "to": 20.0,
   "hours": [1.5, 5.0],
   "cover_secs": 5.0,
-  "snow_free": [148.0, -6.0, 262.0, 52.0],
+  "snow_free": [148.0, -14.0, 262.0, 55.0],
   "flakes": 900,
   "rain_waters": true
 }

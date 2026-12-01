@@ -12,6 +12,10 @@ extends RefCounted
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Town = preload("res://scripts/town.gd")
+const Stars = preload("res://scripts/stars.gd")
+const Explore = preload("res://scripts/explore.gd")
+const Regions = preload("res://scripts/regions.gd")
+const Catalog = preload("res://scripts/catalog.gd")
 
 var m: Node
 
@@ -26,6 +30,141 @@ func _look(at: Vector3, dist: float, pitch: float, secs := 2.0) -> void:
 func _reaches(a: Vector3, b: Vector3) -> bool:
 	var path: Array = m._find_path(a, b)
 	return not path.is_empty() and Vector2((path[path.size() - 1] as Vector3).x - b.x, (path[path.size() - 1] as Vector3).z - b.z).length() < 1.2
+
+
+## The chests of 2026-12-01: Alex's closed model on every one and his open one once it's opened,
+## three more that stand by themselves, each chest's stars and what a starred one adds.
+func _chest_checks(ex, beach_chest, farm: Vector3) -> void:
+	var alone: Array = ex.chests.filter(func(c): return c.alone)
+	var listed: int = Town.built.filter(func(b): return b[1] == "chest" and alone.has(b[0])).size()
+	var reach: bool = alone.all(func(c): return _reaches(farm, m._open_near(c.global_position + c.global_transform.basis.z * 0.9, 0.6)))
+	m._check("three chests stand by themselves (%s), each in the world editor (%d) and walkable to from the farm (%s): ten chests where there were seven" % [str(alone.map(func(c): return c.hut_id)), listed, str(reach)],
+		alone.size() == 3 and listed == 3 and reach and ex.chests.size() == 10)
+	var modelled: bool = ex.chests.all(func(c): return c.shut != null and c.opened != null and c.lid == null and not c.shut.find_children("*", "MeshInstance3D", true, false).is_empty() and not c.opened.find_children("*", "MeshInstance3D", true, false).is_empty())
+	var shut_ok: bool = ex.chests.all(func(c): return c == beach_chest or (c.shut.visible and not c.opened.visible))
+	m._check("every chest is the closed chest model (%s), shut until it's opened (%s); the opened one shows the open model" % [str(modelled), str(shut_ok)],
+		modelled and shut_ok and beach_chest.opened.visible and not beach_chest.shut.visible)
+	for c in ex.chests: # what a load does (explore.apply())
+		c.refresh()
+	m._check("... and still does after a load", beach_chest.opened.visible and not beach_chest.shut.visible)
+	# --- stars
+	var plain: bool = ex.chests.all(func(c): return c.stars == 1 and c.get_node_or_null("StarBadge") == null)
+	var on0: bool = Stars.on
+	Stars.on = true
+	ex.restar()
+	var rolls := {}
+	for c in ex.chests:
+		rolls[c.hut_id] = c.stars
+	ex.restar()
+	var same: bool = ex.chests.all(func(c): return int(rolls[c.hut_id]) == c.stars and c.stars >= 1 and c.stars <= 5)
+	print("EXPLORE chest stars ", rolls)
+	var badged: bool = ex.chests.all(func(c): return (c.get_node_or_null("StarBadge") == null) == c.is_open())
+	m._check("with the stars off every chest is one star with nothing over it (%s); on, each rolls its own from its id, the same again (%s), and wears them until it's opened (%s)" % [str(plain), str(same), str(badged)],
+		plain and same and badged and str(beach_chest.display_name()) != "")
+	var by_id := {}
+	for c in ex.chests:
+		by_id[c.hut_id] = c
+	Explore.force_stars = {"hills_chest": 3, "meadow_chest": 5, "dunes_north_chest": 1}
+	ex.restar()
+	var five = by_id["meadow_chest"]
+	var glow: bool = five.get_node_or_null("StarBadge/StarGlow") != null and by_id["hills_chest"].get_node_or_null("StarBadge/StarGlow") == null
+	Game.hour = 20.5
+	await _look(five.global_position + five.global_transform.basis.z * 1.3, 5.0, 24.0)
+	await m._shot("75_explore_chest_five_star.png")
+	Game.hour = 11.0
+	await _look(five.global_position + five.global_transform.basis.z * 1.3, 4.5, 30.0, 1.2)
+	await m._shot("75_explore_chest_closed.png")
+	# one star: only what's in it
+	var wool0: int = Game.count("wool")
+	var fen0: int = Game.count("fennec_fibre")
+	var coins0: int = Game.coins
+	ex.open_chest(by_id["dunes_north_chest"])
+	var one_ok: bool = Game.count("wool") == wool0 and Game.count("fennec_fibre") == fen0 + 2 and Game.coins == coins0 + 180
+	# three stars: two three-star balls of wool and one of the land's fibre on top
+	var coy0: int = Game.count("coyote_fibre")
+	ex.open_chest(by_id["hills_chest"])
+	var three_ok: bool = Game.count("wool") == wool0 + 2 and Game.best_stars("wool") == 3 and Game.count("coyote_fibre") == coy0 + 2
+	m._check("a one-star chest gives its own contents (%s); a three-star one two ★★★ wool and the land's fibre on top (%s)" % [str(one_ok), str(three_ok)], one_ok and three_ok)
+	# five stars: the big one
+	var cash0: int = Game.count("cashmere")
+	var fox0: int = Game.count("fox_fibre")
+	var given0: int = Catalog.given("stereo_set")
+	ex.open_chest(five)
+	await m._wait(0.3)
+	var led: Array = (Game.flags.get("yarn_stars", {}) as Dictionary).get("wool", [0, 0, 0, 0])
+	m._check("a five-star chest glows (%s) and gives three ★★★★★ wool (best %d, ledger %s), two cashmere (%d), the land's fibre (%d) and the stereo for the house (%d)" % [str(glow), Game.best_stars("wool"), str(led), Game.count("cashmere") - cash0, Game.count("fox_fibre") - fox0, Catalog.given("stereo_set") - given0],
+		glow and Game.count("wool") == wool0 + 5 and Game.best_stars("wool") == 5 and int(led[3]) == 3 and int(led[1]) == 2 and Game.count("cashmere") == cash0 + 2
+		and Game.count("fox_fibre") == fox0 + 3 and Catalog.given("stereo_set") == given0 + 1 and five.opened.visible and five.get_node_or_null("StarBadge") == null)
+	await m._shot("75_explore_chest_open.png")
+	m.hud.hide_dialogue()
+	Explore.force_stars = {}
+	Stars.on = on0
+	ex.restar()
+
+
+## Sunscald Dunes a fifth bigger, its cactuses and palms, the beach's palms, and every new tree on
+## the world editor's Place list (2026-12-01).
+func _desert_checks(ex, farm: Vector3) -> void:
+	var rg = m.regions
+	var walk: Rect2 = Regions._rect(rg.defs["dunes"]["walk"])
+	var was := 110.0 * 54.0
+	var inside: bool = Regions.BOUNDS.encloses(walk) and walk.encloses(Rect2(150.0, -4.0, 110.0, 54.0))
+	var sunwell: Node3D = m.hamlets.node_of("sunwell") if m.get("hamlets") else null
+	var kept: bool = (sunwell == null or walk.has_point(Vector2(sunwell.global_position.x, sunwell.global_position.z)))
+	for h in ex.huts:
+		if str(h[1].get("id", "")) == "dune_ruin":
+			kept = kept and walk.has_point(Vector2((h[0] as Node3D).global_position.x, (h[0] as Node3D).global_position.z))
+	for p in ex.patches:
+		if str(p.id).begins_with("dunes_"):
+			kept = kept and walk.has_point(Vector2(p.position.x, p.position.z)) and _reaches(farm, p.position)
+	var corners: bool = true
+	for c in [Vector3(walk.position.x + 2.0, 0, walk.position.y + 2.0), Vector3(walk.end.x - 3.0, 0, walk.position.y + 2.0), Vector3(walk.position.x + 2.0, 0, walk.end.y - 2.0)]:
+		corners = corners and _reaches(farm, m._open_near(c, 4.0))
+	m._check("Sunscald Dunes is a fifth bigger (%.0f m2, was %.0f: +%.1f%%), inside the map and round the old dunes (%s), its ruin, patches and Sunwell still in it and reachable (%s), the new corners walkable to (%s)" % [walk.get_area(), was, 100.0 * (walk.get_area() / was - 1.0), str(inside), str(kept), str(corners)],
+		walk.get_area() >= was * 1.195 and walk.get_area() <= was * 1.22 and inside and kept and corners)
+	# what grows there now
+	var counts := {}
+	var stray := 0
+	var grounds := {"dunes": Regions._rect(rg.defs["dunes"]["ground"]), "beach": Regions._rect(rg.defs["beach"]["ground"])}
+	var a_palm = null
+	var a_cactus = null
+	for el in m.god.els:
+		if not el.scenery or el.deleted:
+			continue
+		var land: String = str(el.kind).get_slice("-", 0)
+		if not grounds.has(land) or not ("tree_palm" in el.kind or "cactus_" in el.kind):
+			continue
+		counts[el.kind] = int(counts.get(el.kind, 0)) + 1
+		if not (grounds[land] as Rect2).has_point(Vector2(el.xf.origin.x, el.xf.origin.z)):
+			stray += 1
+		if el.kind == "dunes-tree_palm" and a_palm == null:
+			a_palm = el
+		if el.kind == "dunes-cactus_saguaro" and not el.cut and a_cactus == null and rg.relief(el.xf.origin.x, el.xf.origin.z) < 0.3:
+			a_cactus = el
+	print("EXPLORE desert plants ", counts)
+	var want := ["dunes-tree_palm", "dunes-tree_palm_small", "dunes-cactus_saguaro", "dunes-cactus_barrel", "dunes-cactus_prickly", "dunes-cactus_organ", "beach-tree_palm", "beach-tree_palm_small"]
+	m._check("palms along the beach and in the dunes, four kinds of cactus in the dunes (%s), none off its land (%d)" % [str(counts), stray],
+		want.all(func(k): return int(counts.get(k, 0)) >= 8) and stray == 0)
+	var trunk: Array = m.god._block_rects(a_palm) if a_palm != null else []
+	m._check("a palm blocks the walking grid by its trunk only (%s)" % str(trunk), trunk.size() == 1 and (trunk[0] as Rect2).size.x <= 1.2)
+	# the world editor's Place list has every tree of the three packs, the cactuses and the chests
+	var opts := {}
+	for o in m.god.place_options():
+		opts[str(o[0])] = str(o[2])
+	var trees := ["tree_palm", "tree_palm_small", "tree_willow", "tree_maple_red", "tree_oak", "tree_fir", "tree_sapling"]
+	var others := ["cactus_saguaro", "cactus_barrel", "cactus_prickly", "cactus_organ", "chest_closed", "chest_open"]
+	m._check("all seven new trees are under Trees in the world editor's Place list, the cactuses and chests listed too",
+		trees.all(func(t): return str(opts.get("scenery:" + t, "")) == "Trees") and others.all(func(t): return opts.has("scenery:" + t)))
+	if a_cactus != null:
+		await _look(a_cactus.xf.origin, 15.0, 22.0, 2.5)
+		await m._shot("75_explore_cactus.png")
+	if a_palm != null:
+		await _look(a_palm.xf.origin, 22.0, 20.0, 2.5)
+		await m._shot("75_explore_dunes_palms.png")
+	await _look(Vector3(30, 0, 46), 30.0, 24.0, 2.5)
+	await m._shot("75_explore_beach_palms.png")
+	await _look(Vector3(200, 0, -8), 40.0, 40.0, 2.5)
+	await m._shot("75_explore_dunes_north.png")
 
 
 func run(main: Node) -> void:
@@ -54,9 +193,9 @@ func run(main: Node) -> void:
 	var listed: int = Town.built.filter(func(b): return ex.huts.any(func(h): return h[0] == b[0])).size()
 	var solid: bool = ex.huts.all(func(h): return not m._walkable(m._cell((h[0] as Node3D).global_position)))
 	m._check("the huts stand (%s), each in the world editor (%d) and solid on the walking grid (%s), with %d chests" % [str(kinds), listed, str(solid), ex.chests.size()],
-		int(kinds.get("beach_hut", 0)) == 5 and kinds.has("stilt_hut") and kinds.has("ruin") and kinds.has("bothy") and kinds.has("stone_circle") and kinds.has("cairn") and listed == ex.huts.size() and solid and ex.chests.size() == 7)
+		int(kinds.get("beach_hut", 0)) == 5 and kinds.has("stilt_hut") and kinds.has("ruin") and kinds.has("bothy") and kinds.has("stone_circle") and kinds.has("cairn") and listed == ex.huts.size() and solid and ex.chests.size() == 10)
 	var open_chests: bool = ex.chests.all(func(c): return m._walkable(m._cell(c.global_position + c.global_transform.basis.z * 0.9)))
-	m._check("every chest can be walked up to", open_chests)
+	m._check("every chest can be walked up to (not: %s)" % str(ex.chests.filter(func(c): return not m._walkable(m._cell(c.global_position + c.global_transform.basis.z * 0.9))).map(func(c): return c.hut_id)), open_chests)
 	# --- the patches
 	var on_open: bool = ex.patches.all(func(p): return m._walkable(m._cell(p.position)))
 	m._check("%d treasure patches, each on open ground" % ex.patches.size(), ex.patches.size() == (ex.data.get("patches", []) as Array).size() and on_open)
@@ -130,6 +269,7 @@ func run(main: Node) -> void:
 	ex.open_chest(beach_chest)
 	m._check("the beach hut's chest holds driftwood needles: the floor goes %d -> %d (%s), and it stays empty" % [floor0, m.empire.needle_floor(), m.empire.needle_name()],
 		Game.has_item("driftwood_needles") and m.empire.needle_floor() == maxi(floor0, 2) and beach_chest.is_open() and m._actions_for(beach_chest)[0]["id"] == "noop")
+	await _chest_checks(ex, beach_chest, farm)
 	# --- Steve's waders (they make the wading easy; the island was never shut)
 	var steve = m._villager("steve")
 	var rows: Array = m._villager_actions(steve).map(func(a): return str(a["id"]))
@@ -251,6 +391,7 @@ func run(main: Node) -> void:
 		var w: Vector3 = spot2[0]
 		await _look(w, 34.0, 34.0, 2.5)
 		await m._shot(spot2[1])
+	await _desert_checks(ex, farm)
 	# --- over the hills (Alex, 2026-11-27: the hills and dunes were invisible walls)
 	var rg = m.regions
 	var hill: Array = []

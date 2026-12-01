@@ -100,7 +100,9 @@ func build(m: Node) -> Array:
 	for id in defs:
 		# each land's patch a couple of millimetres over the last, so where they overlap they don't
 		# sit flush and flicker (the trails still lie over all of them)
-		_ground(id, defs[id], GROUND_Y + (0.002 * mini(k, 3) if k < 4 else 0.001)) # the lands added later lie under the first four where they meet
+		# the lands added later lie under the first four where they meet; the dunes' sand lies over the
+		# downs' southern edge, which it reaches since it grew north (at the same height the two flickered)
+		_ground(id, defs[id], GROUND_Y + (0.002 * mini(k, 3) if k < 4 else (0.003 if id == "dunes" else 0.001)))
 		k += 1
 	for t in trails:
 		_trail(t)
@@ -680,7 +682,7 @@ func _mountains() -> void:
 func _view_for(model: String) -> float:
 	if model.begins_with("tree"):
 		return VIEW["tree"]
-	if model.begins_with("rock"):
+	if model.begins_with("rock") or model.begins_with("cactus"): # a saguaro stands as tall as a boulder is wide
 		return VIEW["rock"]
 	if model.begins_with("bush"):
 		return VIEW["bush"]
