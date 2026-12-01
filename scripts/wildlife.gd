@@ -1,7 +1,10 @@
 extends Node3D
 ## The wild animals and birds round the farm (data/wildlife.json).
 ##
-## Animals come in five tiers, Common to Mythic. The commoner the animal, the more of them there
+## Animals come in six tiers, Common to Mythic, and above them Fabled: the one cashmere goat (Alex,
+## 2026-12-01), which grazes a circle in the downs only for a few hours round dawn (goat_area(),
+## goat_hours(); the giant, scripts/giant.gd, sells both) and bolts when she comes near at any pace.
+## Below that, The commoner the animal, the more of them there
 ## are and the nearer the farm they live: wild sheep and rabbits in the fields by the house, foxes
 ## and raccoons in the woods and at the edge of town, beavers and mink in the swamp, coyotes in the
 ## low foothills, sables in the far east meadows, lynxes higher in the foothills, and one wild
@@ -85,6 +88,19 @@ func tier_rank(t: String) -> int:
 	return (data.get("tiers", []) as Array).find(t)
 
 
+## The rects an animal wanders: its habitats, or for one with a grazing circle ("graze", the
+## cashmere goat) the square inside that circle.
+func rects_for(info: Dictionary) -> Array:
+	var g: Variant = info.get("graze", null)
+	if g is Dictionary:
+		var r := float((g as Dictionary).get("r", 10.0)) * 0.7
+		return [Rect2(float(g.get("x", 0.0)) - r, float(g.get("z", 0.0)) - r, 2.0 * r, 2.0 * r)]
+	var rects: Array = []
+	for h in info.get("habitats", []):
+		rects.append(habitat(str(h)))
+	return rects
+
+
 func habitat(id: String) -> Rect2:
 	var a: Array = (data.get("habitats", {}) as Dictionary).get(id, [0, 0, 1, 1])
 	return Rect2(float(a[0]), float(a[1]), float(a[2]), float(a[3]))
@@ -98,9 +114,7 @@ func build() -> void:
 	var species: Dictionary = data.get("animals", {})
 	for id in species:
 		var info: Dictionary = species[id]
-		var rects: Array = []
-		for h in info.get("habitats", []):
-			rects.append(habitat(str(h)))
+		var rects: Array = rects_for(info)
 		var herd := maxi(1, int(info.get("herd", 1)))
 		var centre := Vector3.ZERO
 		for n in int(info.get("count", 1)):
@@ -147,9 +161,7 @@ func build() -> void:
 
 func _spawn(id: String, n: int, p: Vector3) -> Node3D:
 	var info: Dictionary = data.get("animals", {}).get(id, {})
-	var rects: Array = []
-	for h in info.get("habitats", []):
-		rects.append(habitat(str(h)))
+	var rects: Array = rects_for(info)
 	var a := WildAnimal.new()
 	a.setup(main, self, id, n, info, rects)
 	a.position = p
@@ -208,9 +220,68 @@ func _cull(force: bool) -> void:
 			if near or d < CULL:
 				near = true
 				break
+		if near and not _about_now(n):
+			near = false
 		if force or near != (n as Node3D).visible:
 			(n as Node3D).visible = near
 			n.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
+
+
+## False for the cashmere goat outside its hours: it isn't there (hidden, still, and no bark reaches
+## it). One being chased when its hours end stays until the dog lets it calm down. Back in hours, it
+## is where it grazes again.
+func _about_now(n: Node) -> bool:
+	if not (n is WildAnimal) or not (n.info as Dictionary).has("graze") or n.caught or n.penned:
+		return true
+	if goat_out():
+		if not n.visible and _spots.has(n.key) and not _in_area(n.global_position):
+			n.position = _spots[n.key][2] # it comes out where it grazes
+		return true
+	return n.visible and float(n.fright) > 0.0
+
+
+func _in_area(p: Vector3) -> bool:
+	var g := goat_area()
+	return Vector2(p.x - float(g.get("x", 0.0)), p.z - float(g.get("z", 0.0))).length() <= float(g.get("r", 10.0))
+
+
+# --- the cashmere goat (Alex, 2026-12-01; the contract with the giant: side-session notes) ------
+
+static func _goat_info() -> Dictionary:
+	return (Data.load_json("wildlife").get("animals", {}) as Dictionary).get("cashmere_goat", {})
+
+
+## Its grazing circle: {"x", "z", "r", "land"} from the data, so moving it there moves the giant's
+## gold circle on the minimap too.
+static func goat_area() -> Dictionary:
+	var g: Variant = _goat_info().get("graze", {})
+	return (g as Dictionary).duplicate() if g is Dictionary else {}
+
+
+## The general time it comes out ("dawn"), what the giant says first.
+static func goat_time() -> String:
+	return str(_goat_info().get("time_of_day", "dawn"))
+
+
+## Vector2i(from hour, to hour) on game day `day`: worked out from the day's number like the
+## weather (weather.gd spells()), so the same day always gives the same hours.
+static func goat_hours(day: int) -> Vector2i:
+	var h: Dictionary = _goat_info().get("hours", {})
+	var from: Array = h.get("from", [5, 7])
+	var length: Array = h.get("length", [2, 3])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6151 * day + 49157
+	var a := rng.randi_range(int(from[0]), int(from[1]))
+	return Vector2i(a, mini(24, a + rng.randi_range(int(length[0]), int(length[1]))))
+
+
+## Whether the goat is out grazing now (today's hours, by Game.hour). `goat_force` (the check)
+## holds it out (1) or in (0) whatever the hour.
+static func goat_out() -> bool:
+	if Game.flags.has("goat_force"):
+		return int(Game.flags["goat_force"]) == 1
+	var hrs := goat_hours(Game.day)
+	return Game.hour >= float(hrs.x) and Game.hour < float(hrs.y)
 
 
 # --- catching them for the pen ---------------------------------------------------------------
@@ -470,6 +541,9 @@ func restock() -> void:
 func threat_to(a: Node3D) -> Variant:
 	var shy := float(a.info.get("shy", 5.0))
 	var p = main.player
+	var wary := float(a.info.get("wary", 0.0)) # the goat: she can't walk up to it at all
+	if p and wary > 0.0 and not (main.dog and main.dog.controlled) and _flat(p.global_position, a.global_position) < wary:
+		return p.global_position
 	if p and p.running and p.speed > p.walk_speed + 0.3 and _flat(p.global_position, a.global_position) < shy:
 		return p.global_position
 	var d = main.dog

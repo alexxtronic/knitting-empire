@@ -165,3 +165,27 @@ STRIDE (m/s) for the wolves session (data/wildlife.json `stride`, if they go in 
 
 - Not added to `data/wildlife.json`: that file places the wild animals and the autotest checks its tiers
   and counts; the wolves session wires them in.
+
+## The cashmere goat (2026-12-01)
+
+Alex: "a legendary Cashmere Goat (the rarest animal in the game that produces the rarest wool for
+sweaters called Cashmere)". Source: Alex's Hyper3D (Rodin) export (`base.obj`, 500k faces, with
+`texture_diffuse.png` and `texture_normal.png`), in his Downloads, not the repo.
+
+- `hyper_to_glb.py`: the OBJ is Y up with no .mtl. Its head is found as the end of the body's long
+  axis holding the highest points (the horns), and it's turned to face -X, as a lineup's animals do.
+  It's written out as one GLB with the colour and normal maps.
+- `tripo_split.py -- goat.glb cashmere_goat`: one piece, level within 0.4 degrees, 1.0 m to the horns'
+  top (`HEIGHTS`), 1.21 m nose to tail, 0.80 m across the horns.
+- `HAND`: the coat hangs to its knees, so the shoulders (y -0.25, z 0.55) and hips (0.24, 0.56) are
+  where the legs come out under it on the side view; neck (-0.36, 0.68), head (-0.50, 0.78), a short
+  two-bone tail. `--bones` checked before the bake. Dog gait.
+- 30k triangles, 2048 px, 18 bones. Every hoof planted (0.00 mm), legs at most 95% straight.
+  STRIDE: Walk 0.801, Run 2.653 m/s (in `data/wildlife.json`).
+- Realism pass: a real cashmere goat is about 60 to 70 cm at the withers, with long guard hair over the
+  down, a beard, cloven hooves and horns that sweep back and out. This one has all of them, and its
+  shoulder sits at 0.72 m, a large buck. The horns and face are rigid with the head, and the coat
+  swings with the body without tearing. The model's own stylised smile was kept, as were Hyper3D's
+  shapes; nothing was cut. Its colours came out a little greyer under the review's light than
+  Hyper3D's own render; to judge in the game (`92_goat.png`). No shorn model: combing takes the
+  undercoat and leaves the long coat looking the same.

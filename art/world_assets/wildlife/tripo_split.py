@@ -37,7 +37,9 @@ HEIGHTS = {"rabbit": 0.42, "fox": 0.68, "raccoon": 0.42, "beaver": 0.38, "coyote
            # the wolves (Alex, 2026-11-16: one small, one medium, one large and scary; tripo/ref/lineup_4.png)
            "wolf_small": 0.55, "wolf_medium": 0.92, "wolf_large": 1.25,
            # the birds in flight, for their wings: tripo_birds.py scales each to its standing bird
-           "sparrow_fly": 0.26, "gull_fly": 0.52}
+           "sparrow_fly": 0.26, "gull_fly": 0.52,
+           # the cashmere goat (2026-12-01: Hyper3D, one animal; hyper_to_glb.py first): to the horns' top
+           "cashmere_goat": 1.0}
 # a shorn animal (<id>_shorn, the naked form shown after a comb) stands as tall as its furry self to
 # the top of its ears, so its head and legs match at the swap; a factor here where they don't
 SHORN_HEIGHT = {}

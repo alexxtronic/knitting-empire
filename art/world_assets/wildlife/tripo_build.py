@@ -59,6 +59,7 @@ SPECIES = {
     "wolf_small": {"gait": "dog", "tail": 3},
     "wolf_medium": {"gait": "dog", "tail": 3},
     "wolf_large": {"gait": "dog", "tail": 3},
+    "cashmere_goat": {"gait": "dog", "tail": 2},
 }
 # The spine, neck, head pivot and tail, (y, z) in metres at x = 0, read off each animal's side view on
 # its 5 cm grid (out_tripo/<id>/views/side.png). The paws (and so the legs' x and y) and the nose are
@@ -115,6 +116,10 @@ HAND = {
                          "tail": [(0.12, 0.08), (0.17, 0.07), (0.21, 0.09), (0.24, 0.13)], "ground_y": 0.12,
                          "ear_reach": 2.4, "bend": 2.2},
 }
+HAND["cashmere_goat"] = {  # Hyper3D, 2026-12-01 (hyper_to_glb.py): the coat hangs to its knees, so the
+    # shoulders and hips are read off where the legs come out under it
+    "chest": (-0.25, 0.55), "hips": (0.24, 0.56), "neck": (-0.36, 0.68), "head": (-0.50, 0.78),
+    "tail": [(0.36, 0.62), (0.42, 0.66), (0.47, 0.64)]}
 # joint -> (dx, dy, dz) metres added to what measure() found, for both sides of a leg pair when the
 # name has no side ("Arm" moves LeftArm and RightArm, mirrored)
 FIX = {}

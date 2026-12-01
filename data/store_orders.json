@@ -9,14 +9,16 @@
 		"rare": [3.0, 4.0],
 		"ultra_rare": [0.6, 2.4],
 		"legendary": [0.1, 1.0],
-		"mythic": [0.0, 0.3]
+		"mythic": [0.0, 0.3],
+		"fabled": [0.0, 0.08]
 	},
 	"pay": {
 		"common": 120,
 		"rare": 210,
 		"ultra_rare": 360,
 		"legendary": 640,
-		"mythic": 1400
+		"mythic": 1400,
+		"fabled": 2600
 	},
 	"bonus_per_grade": 0.1,
 	"stars_extra_pay": 0.2,
@@ -26,7 +28,8 @@
 		"rare": 48.0,
 		"ultra_rare": 72.0,
 		"legendary": 96.0,
-		"mythic": 144.0
+		"mythic": 144.0,
+		"fabled": 192.0
 	},
 	"grace": 0.25,
 	"expired_score": 1.0,

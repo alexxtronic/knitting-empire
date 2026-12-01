@@ -49,7 +49,7 @@ static var force_looking: Array = []
 static var themed := {}
 ## The townsfolk's own "wants one today" (townsfolk.gd sets it): vid -> bool.
 static var tf_looking := Callable()
-const TIERS := ["plain", "common", "rare", "ultra_rare", "legendary", "mythic"]
+const TIERS := ["plain", "common", "rare", "ultra_rare", "legendary", "mythic", "fabled"] # fabled: cashmere, the one goat (2026-12-01)
 
 var _who: Label
 var _said: Label

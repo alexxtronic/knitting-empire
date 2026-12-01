@@ -6573,6 +6573,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=goat" in OS.get_cmdline_user_args(): # the cashmere goat: one, Fabled, its circle and hours, wary (goat_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/goat_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=hamlets" in OS.get_cmdline_user_args(): # the hidden hamlets: discovery, the keepers' sales (hamlets_check.gd)
 		await _wait(1.5)
 		await HamletsCheck.new().run(self)
@@ -9405,7 +9411,7 @@ func _wildlife_checks() -> void:
 			bad.append(id)
 	var kinds: Dictionary = wildlife.data.get("animals", {})
 	_check("every wild animal has its model and loops (%d species of %d; without: %s)" % [by.size(), kinds.size(), str(bad)], by.size() == kinds.size() and bad.is_empty())
-	var bare := by.keys().filter(func(id): return not by[id][0].shorn_ok())
+	var bare := by.keys().filter(func(id): return not by[id][0].shorn_ok() and not (kinds[id] as Dictionary).get("no_shorn", false))
 	_check("every wild animal has its shorn model with its loops too (without: %s)" % str(bare), by.size() == kinds.size() and bare.is_empty())
 	var farm := Vector3(10.0, 0, -3.0)
 	var n := [0, 0, 0, 0, 0]
@@ -9414,6 +9420,8 @@ func _wildlife_checks() -> void:
 		if (kinds[a.species] as Dictionary).has("land"):
 			continue # a far land's own: its own ladder, below
 		var r: int = wildlife.tier_rank(a.tier())
+		if r >= 5:
+			continue # Fabled: the one cashmere goat, by its own rules (goat_check.gd)
 		n[r] += 1
 		far[r] += Vector2(a.position.x - farm.x, a.position.z - farm.z).length()
 	var fewer := true
@@ -9435,6 +9443,8 @@ func _wildlife_checks() -> void:
 			if str((kinds[a.species] as Dictionary).get("land", "")) != land:
 				continue
 			var r: int = wildlife.tier_rank(a.tier())
+			if r >= 5:
+				continue # the cashmere goat (goat_check.gd)
 			ln[r] += 1
 			lf[r] += Vector2(a.position.x - float(e[0]), a.position.z - float(e[1])).length()
 		var ok := true

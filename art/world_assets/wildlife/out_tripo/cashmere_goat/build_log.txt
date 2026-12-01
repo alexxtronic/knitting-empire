@@ -1,0 +1,7 @@
+THINNED cashmere_goat: 499996 -> 30000 triangles
+MEASURE cashmere_goat: height 1.000, paws fore y -0.287 x +-0.084, hind y 0.265 x +-0.099
+HEAD nose at y -0.669 z 0.703; head 0.186 m long; tail 3 points
+BAKED cashmere_goat colour and normal at 2048 px
+SKIN 14956 vertices on 18 bones, 919 rigid on the head
+STRIDE {'Walk': 0.801, 'Run': 2.653}
+EXPORTED cashmere_goat: 30000 triangles, 18 bones -> assets/wildlife/cashmere_goat.glb
