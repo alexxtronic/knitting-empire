@@ -8,7 +8,8 @@ extends RefCounted
 ## cauldron stands by his throne; Thistle's curse takes a fifth of every sweater payment (EmpireGoals.took,
 ## through a real face-to-face sale) and pauses her errands; Nora pays in instalments and then the rest,
 ## the curse lifts, Thistle has a pot again and sets errands again; every step on the Objectives list.
-## Saves 94_spirit_throne.png, 94_spirit_close.png, 94_spirit_hollow_empty.png and 94_spirit_cauldron.png.
+## Saves 94_spirit_throne.png, 94_spirit_close.png, 94_spirit_lap.png, 94_spirit_lap_2.png, 94_spirit_lap_side.png,
+## 94_spirit_hollow_empty.png and 94_spirit_cauldron.png.
 ## Leaves the flags, her things, coins, the act, the clock and where she stood as it found them.
 
 const Hamlets = preload("res://scripts/hamlets.gd")
@@ -84,6 +85,19 @@ func run(main: Node) -> void:
 	m.cam_glide = {"pos": ws.position + Vector3(0, 0.25, 0), "dist": 2.6, "pitch": 4.0}
 	await m._wait(1.2)
 	await m._shot("94_spirit_close.png")
+	# his lap, knees and shins close up, a moment apart and from the side: his coat lies over his legs on the
+	# throne, nothing torn (Alex, 2026-12-01: "glitching a lot especially his legs on the chair")
+	var fwd := Vector3(sin(th.global_rotation.y), 0, cos(th.global_rotation.y))
+	var knees: Vector3 = ws.position + fwd * 0.15 + Vector3(0, 0.05, 0)
+	m.cam_glide = {"pos": knees - Vector3(0, 0.6, 0), "dist": 1.5, "pitch": 24.0}
+	await m._wait(1.5)
+	await m._shot("94_spirit_lap.png")
+	await m._wait(1.7)
+	await m._shot("94_spirit_lap_2.png")
+	m.cam_yaw = th.global_rotation.y + deg_to_rad(70.0)
+	m.cam_yaw_goal = m.cam_yaw
+	await m._wait(1.0)
+	await m._shot("94_spirit_lap_side.png")
 	# --- Act 1's snow starts nothing; Act 2's first storm does
 	Game.act = 1
 	Game.flags["weather"] = "snow"

@@ -31,15 +31,27 @@ REVIEW = "--review" in argv
 # is kept below the knees. wide: how much of its width is kept over the thighs and below the knees.
 # boot: a point (boot, or bare shin under a shorter dress) within the first distance of a shin or foot bone below `hem` is boot and stays; the
 # key fades in to the second.
+# legs (optional): (radius, keep, thigh radius, reach). The legs are found by walking the mesh's edges up
+# from the soles, only through points within `radius` of a shin or foot bone or the thigh radius of a thigh
+# bone, and under `reach`; `boot` and `hem` aren't used then. Everything reached is weighted to its own leg
+# again (the shin and foot below the knee, the thigh above). What's reached under `keep` (the boots' feet)
+# stays as skinned; what's reached above it, which the coat hides standing and its lifting would show, is
+# drawn into the leg bones, eased in over 8 cm. For a coat whose boots reach above its hem and whose open
+# front hangs right against the shins, where no distance or height line parts the two.
 SETUP = {
     "granny_hyper": dict(top=(0.90, 0.76), lap=(0.07, 0.09), under=0.06, bell=0.3, wide=(0.85, 0.72),
                          boot=(0.10, 0.15), hem=0.27, pose="SitIdle"),
     # a knee-length dress: her hands hang beside its top at rest, and her shins show below it
     "kid_girl_hyper": dict(top=(0.80, 0.70), lap=(0.06, 0.08), under=0.05, bell=0.3, wide=(0.85, 0.75),
                            boot=(0.085, 0.13), hem=0.39, pose="SitIdle"),
-    # the Spirit of Winter's long coat (2026-12-01): open down the front over his trousers, its hem at the boots
+    # the Spirit of Winter's long coat (2026-12-01): open down the front, its hem at the boots. His boots'
+    # fur cuffs (0.29 m) flare past the boot line and above them his legs are only scraps under the coat,
+    # and tools/skirt_weights.py gave the cuffs and scraps half to the thighs, so when he sat they were
+    # dragged up and torn into shards round his knees and shins (Alex, 2026-12-01: "glitching a lot
+    # especially his legs on the chair"). His legs are walked up from the soles instead, the boots kept to
+    # 0.20 m, the rest drawn in under the coat, which now hangs from his knees over them
     "winter_hyper": dict(top=(1.04, 0.90), lap=(0.08, 0.10), under=0.07, bell=0.3, wide=(0.9, 0.8),
-                         boot=(0.10, 0.15), hem=0.23, pose="SitIdle"),
+                         boot=(0.10, 0.15), hem=0.23, legs=(0.17, 0.20, 0.15, 0.85), pose="SitIdle"),
 }
 
 
@@ -52,6 +64,62 @@ def seg_dist(p, a, b):
     ab = b - a
     t = min(1.0, max(0.0, (p - a).dot(ab) / ab.length_squared))
     return (p - (a + ab * t)).length
+
+
+def leg_points(me, mw, boots, thighs, radius, keep, thigh_radius, cap):
+    """The points of the legs and boots: walked along the mesh's edges from the soles, through points within
+    `radius` of a shin or foot bone or `thigh_radius` of a thigh bone, and under `cap`, only."""
+    ok = [False] * len(me.vertices)
+    for v in me.vertices:
+        p = mw @ v.co
+        ok[v.index] = p.z < cap and (min(seg_dist(p, a, b) for a, b in boots) < radius
+                                     or min(seg_dist(p, a, b) for a, b in thighs) < thigh_radius)
+    nb = [[] for _ in me.vertices]
+    for e in me.edges:
+        a, b = e.vertices
+        nb[a].append(b)
+        nb[b].append(a)
+    todo = [v.index for v in me.vertices if ok[v.index] and (mw @ v.co).z < 0.03]
+    seen = set(todo)
+    while todo:
+        i = todo.pop()
+        for j in nb[i]:
+            if ok[j] and j not in seen:
+                seen.add(j)
+                todo.append(j)
+    return seen
+
+
+def reweight_legs(body, rig, legs):
+    """Each leg point follows its own leg only: below its knee the shin (its foot and toe weights kept), above
+    it the thigh."""
+    me, mw, rw = body.data, body.matrix_world, rig.matrix_world
+    vg = {g.name: g for g in body.vertex_groups}
+    for side in ("Left", "Right"):
+        for b in ("UpperLeg", "LowerLeg"):
+            if side + b not in vg:
+                vg[side + b] = body.vertex_groups.new(name=side + b)
+    names = {g.index: g.name for g in body.vertex_groups}
+    knee = {s: rw @ rig.data.bones[s + "LowerLeg"].head_local for s in ("Left", "Right")}
+    for i in legs:
+        v = me.vertices[i]
+        p = mw @ v.co
+        side = min(knee, key=lambda s: abs(p.x - knee[s].x))
+        keep = {}
+        if p.z < knee[side].z:
+            for g in v.groups:
+                n = names[g.group]
+                if n in (side + "Foot", side + "Toes"):
+                    keep[n] = g.weight
+            foot = min(1.0, sum(keep.values()))
+            keep[side + "LowerLeg"] = 1.0 - foot
+        else:
+            keep[side + "UpperLeg"] = 1.0
+        for g in list(v.groups):
+            body.vertex_groups[g.group].remove([i])
+        for n, w in keep.items():
+            if w > 0.0:
+                vg[n].add([i], w, "REPLACE")
 
 
 def main():
@@ -104,10 +172,29 @@ def main():
     key = body.shape_key_add(name="sit", from_mix=False)
     inv = mw.inverted()
     moved = 0
+    thighs = [rest(s + "UpperLeg") for s in ("Left", "Right")]
+    legs = leg_points(me, mw, boots, thighs, *S["legs"]) if "legs" in S else None
+    inside = set()
+    if legs is not None:
+        reweight_legs(body, rig, legs)
+        keep = S["legs"][1]
+        inside = {i for i in legs if (mw @ me.vertices[i].co).z >= keep}
+        print("[sit] %d boot points kept as skinned, %d scraps of leg under the coat drawn in" % (len(legs) - len(inside), len(inside)))
+        bones = boots + thighs
+        for i in inside:
+            p = mw @ me.vertices[i].co
+            a, b = min(bones, key=lambda ab: seg_dist(p, *ab))
+            ab = b - a
+            c = a + ab * min(1.0, max(0.0, (p - a).dot(ab) / ab.length_squared))
+            f = 1.0 - 0.95 * smooth(keep, keep + 0.08, p.z)  # eased in over 8 cm above the cuffs
+            key.data[i].co = inv @ (c + (p - c) * f)
     for v in me.vertices:
         p = mw @ v.co
         g = smooth(S["top"][0], S["top"][1], p.z)
-        if p.z < S["hem"]:
+        if legs is not None:
+            if v.index in legs:
+                continue
+        elif p.z < S["hem"]:
             d = min(seg_dist(p, a, b) for a, b in boots)
             g *= smooth(S["boot"][0], S["boot"][1], d)
         if g > 0.0 and sum(vg.weight for vg in v.groups if "Arm" in names[vg.group] or "Hand" in names[vg.group]) > 0.2:
