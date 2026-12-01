@@ -191,11 +191,14 @@ func _hold(id: String, p: Vector3) -> bool:
 
 ## The first spot in rect r (stepping 1 m) where the kit could go down, or Vector3.INF.
 func _spot(id: String, r: Rect2) -> Vector3:
-	for j in range(0, int(r.size.y)):
-		for i in range(0, int(r.size.x)):
-			var q := Vector3(r.position.x + i, 0, r.position.y + j)
-			if _hold(id, q):
-				return m.ghost.position
+	for turn in (4 if id == "kit_farm" else 1): # the farm is long: try it each way round
+		for j in range(0, int(r.size.y)):
+			for i in range(0, int(r.size.x)):
+				var q := Vector3(r.position.x + i, 0, r.position.y + j)
+				if _hold(id, q):
+					return m.ghost.position
+		if m.ghost != null:
+			m._rotate_ghost()
 	return Vector3.INF
 
 
@@ -394,6 +397,32 @@ func _wood_and_house() -> void:
 	_check("with the wood for it the walls are built from wood (%s: %d wood and %dc taken, every wall recorded as wood %s)" % [Catalog.price_text("kit_house"), int(cost["wood"]) + 5 - Game.count("wood"), 10000 - Game.coins, all_wood],
 		int(cost["wood"]) + 5 - Game.count("wood") == int(cost["wood"]) and 10000 - Game.coins == int(cost["wood_coins"]) and all_wood and b.edges().size() - walls0 == 10)
 	m.buildplus.undo()
+	# on her own farm, the only ground a new player has: placed clear of her house, a room of its own, walked into
+	m._cancel_ghost()
+	Game.coins = 10000
+	Game.inv["wood"] = 0
+	var fspot := _spot("kit_house", m.LOT)
+	var rooms1: int = b.rooms.size()
+	if fspot != Vector3.INF:
+		await _look(fspot, 26.0)
+		m._build_click(m.cam.unproject_position(fspot), false)
+	await m._wait(0.8)
+	m.set_mode(m.Mode.LIVE)
+	await m._wait(0.6)
+	await m._shot("80_kits_house_farm.png")
+	var froom: Dictionary = b.rooms.back() if b.rooms.size() > rooms1 else {}
+	var fdoor := Vector3.ZERO
+	for k in b.edges():
+		if str(b.edges()[k]) == "hdoor":
+			var fe: Array = HouseBuilder.ends(str(k))
+			fdoor = Vector3(((fe[0] as Vector2).x + (fe[1] as Vector2).x) * 0.5, 0, ((fe[0] as Vector2).y + (fe[1] as Vector2).y) * 0.5)
+	var fpath: Array = m._find_path(fdoor + (fdoor - fspot).normalized() * 2.5, fspot + Vector3(0.6, 0, 0.6)) if fspot != Vector3.INF else []
+	_check("on her own farm it goes down at %s, clear of her house (%.1f m off), a room of its own (%d cells, joined %s), for %dc, and there's a way in through its door (%d steps)" % [
+		fspot, (m.house_rect() as Rect2).get_center().distance_to(Vector2(fspot.x, fspot.z)) if fspot != Vector3.INF else -1.0, (froom.get("cells", []) as Array).size(), froom.get("joined", true), 10000 - Game.coins, fpath.size()],
+		fspot != Vector3.INF and (froom.get("cells", []) as Array).size() == 6 and froom.get("joined", true) == false and str(froom.get("plot", "x")) == "" and 10000 - Game.coins == int(cost["coins"]) and not fpath.is_empty())
+	m.set_mode(m.Mode.BUILD)
+	m.buildplus.undo()
+	_check("and one undo clears it off the farm again (%d walls of it left)" % [b.edges().size() - walls0], b.edges().size() == walls0)
 	# a piece built from her wood gives wood back, never coins
 	Game.inv["wood"] = 100
 	Game.coins = 500
@@ -498,6 +527,29 @@ func _farm() -> void:
 	_check("the farm goes down on her land at %s: the barn (%s), %d m of real fence with %d gate, one more pen (%d -> %d), for %dc with no wood (paid %d); her flock's pen is still its home (%s, pen_inner the same %s)" % [
 		spot, barn != null, added, gates, pens0, hs.pens.size(), int(cost["coins"]), 10000 - Game.coins, flock_now == flock_pen, hs.pen_inner == home],
 		spot != Vector3.INF and barn != null and added == 22 and gates == 1 and pens0 == 1 and hs.pens.size() == 2 and 10000 - Game.coins == int(cost["coins"]) and hs.pen_inner == home and flock_now == flock_pen)
+	var bsz: Vector2 = Catalog.ITEMS["w_barn"]["size"]
+	var turned: int = barn.rot if barn != null else 0
+	var pen_r: Rect2 = m.buildings.farm_pen(spot, turned)["rect"] if spot != Vector3.INF else Rect2()
+	var ksz := Vector2(12.0, 7.0) if turned % 2 == 1 else Vector2(7.0, 12.0)
+	var kit_r := Rect2(spot.x - ksz.x * 0.5, spot.z - ksz.y * 0.5, ksz.x, ksz.y)
+	_check("the barn (measured %s) stands inside the farm's 7 x 12 m ground and clear of its pen (barn %s, pen %s)" % [bsz, barn.footprint() if barn != null else Rect2(), pen_r],
+		barn != null and kit_r.grow(0.3).encloses(barn.footprint()) and not pen_r.intersects((barn.footprint() as Rect2).grow(-0.05)))
+	# a panel taken up with the pen builder (refunded there) and the kit can't be undone for a second refund
+	var some_key: String = ""
+	for k in hs.fences:
+		if not own.has(k) and str(hs.fences[k]) == "fence" and some_key == "":
+			some_key = str(k)
+	var wood_b: int = Game.count("wood")
+	if some_key != "":
+		hs.remove(some_key, false, false)
+	var coins_b: int = Game.coins
+	m.buildplus.undo()
+	_check("with one of its panels taken up (wood %d -> %d) the kit's undo is refused (coins unchanged %s, the barn still there %s)" % [wood_b, Game.count("wood"), Game.coins == coins_b, m.furniture.has(barn) if barn != null else false],
+		Game.count("wood") == wood_b + 1 and Game.coins == coins_b and barn != null and m.furniture.has(barn))
+	if some_key != "":
+		hs.fences[some_key] = "fence"
+		Game.take_item("wood", 1)
+		hs._changed()
 	m.buildplus.undo()
 	await m._wait(0.3)
 	_check("Undo takes the farm back: the barn gone (%s), her own fence as it was (%d panels), the coins back (%d)" % [not m.furniture.has(barn) if barn != null else true, hs.fences.size(), Game.coins],

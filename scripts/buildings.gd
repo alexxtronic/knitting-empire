@@ -13,7 +13,7 @@ extends Node
 ##     gable roof, she walks in through its door, and the wall tools extend it, cut windows in it,
 ##     floor it, paint it and take it down like any room she built. It goes on her farm (clear of her
 ##     own house) or on any plot from Gary.
-##   - The farm, a KIT ("kit_farm"): the barn with a 6 x 5 m pen in front of it, a gate in the pen's
+##   - The farm, a KIT ("kit_farm", 7 x 12 m: the barn measures 7 x 6.1 m): the barn with a 6 x 5 m pen in front of it, a gate in the pen's
 ##     front. The pen is real fence in homestead.gd's Game.flags["fences"], so it holds animals and the
 ##     pen builder (F) edits it; the barn is the town's own barn model as an ordinary piece of hers
 ##     and shelters nothing by itself (Lars's barn and its rent are what stalls come from). On her farm
@@ -66,9 +66,9 @@ func register() -> void:
 	var fd := def("farm")
 	if not fd.is_empty() and Catalog.ITEMS.has(BARN):
 		var c := farm_cost()
-		var pen: Array = fd.get("pen", [-3, 0, 6, 5])
+		var pen: Array = fd.get("pen", [-3.5, 1, 6, 5])
 		Catalog.ITEMS[FARM] = {"id": FARM, "name": str(fd.get("name", "New Farm")), "price": int(c["coins"]), "wood": int(c["wood"]), "wood_coins": int(c["wood_coins"]),
-			"size": Data.vec2(fd.get("size", [6, 10])), "height": 4.0, "where": "out", "shop": "yard", "cat": Catalog.BUILD_CAT, "kit": "farm", "grid": 1,
+			"size": Data.vec2(fd.get("size", [7, 12])), "height": 4.0, "where": "out", "shop": "yard", "cat": Catalog.BUILD_CAT, "kit": "farm", "grid": 1,
 			"barn_model": str(Catalog.ITEMS[BARN].get("model", "")), "barn_at": Data.vec2(fd.get("barn_at", [0, -2.9])),
 			"pen": Rect2(float(pen[0]), float(pen[1]), float(pen[2]), float(pen[3])), "world": true}
 		_list(FARM)
@@ -182,7 +182,7 @@ static func house_cost() -> Dictionary:
 ## The pen's fence in wood: a panel for each metre but the gate's, and the gate.
 static func farm_wood() -> int:
 	var fd := def("farm")
-	var pen: Array = fd.get("pen", [-3, 0, 6, 5])
+	var pen: Array = fd.get("pen", [-3.5, 1, 6, 5])
 	var edges := 2 * (int(pen[2]) + int(pen[3]))
 	var story: Dictionary = Data.economy().get("story", {})
 	return (edges - 1) * int(story.get("fence_wood", 1)) + int(fd.get("gate_wood", 2))
@@ -350,7 +350,7 @@ func _place_farm(f) -> bool:
 	main._rebuild_grid()
 	var wood: int = int(before["wood"]) - Game.count("wood")
 	var coins: int = int(before["coins"]) - Game.coins
-	main.buildplus.push_undo("kit", {"flags": before["flags"], "coins": coins, "wood": wood, "nodes": [barn.get_instance_id()], "fences": fences0, "what": "farm"})
+	main.buildplus.push_undo("kit", {"flags": before["flags"], "coins": coins, "wood": wood, "nodes": [barn.get_instance_id()], "fences": fences0, "laid": (pen["fences"] as Dictionary).keys(), "what": "farm"})
 	main.hud.show_toast("The barn's up and its pen is fenced, gate and all (%s). F edits the fence." % ("%d wood and %dc" % [wood, coins] if wood > 0 else "%dc" % coins))
 	return true
 
@@ -365,6 +365,10 @@ func undo(u: Dictionary) -> bool:
 			main.hud.show_toast("That %s isn't as it was any more: take it down with the tools instead." % str(u["what"]))
 			return false
 		nodes.append(n)
+	for k in u.get("laid", []): # a panel taken up with the pen builder was refunded there: no second refund here
+		if main.homestead == null or not main.homestead.fences.has(k):
+			main.hud.show_toast("That %s isn't as it was any more: take it down with the tools instead." % str(u["what"]))
+			return false
 	if not main.builder.undo_record(u):
 		return false
 	for n in nodes:

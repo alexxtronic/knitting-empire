@@ -611,10 +611,12 @@ func _town_checks(furn0: Array) -> void:
 		return
 	var lr: Rect2 = b.plot_rect(large)
 	var edit_ok := true
+	var edit_why := ""
 	for k in [Vector2(0.5, 0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(-0.5, -0.5), Vector2.ZERO]:
 		if b.can_edit_at(_corner(large, k)) != "":
 			edit_ok = false
-	_check("a large plot is for sale (%s, %s, %dc), out past her farm and the town, clear of Bretton Oaks (every corner hers to edit: %s)" % [str(large.get("name", "-")), str(large.get("rect", [])), int(large.get("price", 0)), edit_ok],
+			edit_why = "%s at %s" % [b.can_edit_at(_corner(large, k)), _corner(large, k)]
+	_check("a large plot is for sale (%s, %s, %dc), out past her farm and the town, clear of Bretton Oaks (every corner hers to edit: %s %s)" % [str(large.get("name", "-")), str(large.get("rect", [])), int(large.get("price", 0)), edit_ok, edit_why],
 		edit_ok and not lr.intersects(m.LOT) and not lr.intersects(Town.TOWN))
 	var lid := str(large["id"])
 	var plots0: Array = (Game.flag("plots_owned", []) as Array).duplicate()

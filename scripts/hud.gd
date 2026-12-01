@@ -1294,7 +1294,7 @@ func _build_catalog() -> void:
 		sections.append([Catalog.BUILD_CAT, Catalog.BUILDINGS.duplicate()])
 	var scroll := ScrollContainer.new()
 	catalog_scroll = scroll
-	scroll.custom_minimum_size = Vector2(408, 300)
+	scroll.custom_minimum_size = Vector2(408, 276) # (300 until 2026-12-01: at a 16:9 window the panel reached up over the coin chip)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL

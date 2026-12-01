@@ -125,6 +125,7 @@ func start_story() -> void:
 		Game.inv.erase(id)
 	Game.sheep_count = 0
 	Game.flags.erase("fences")
+	Game.flags.erase("home_pen")
 	Game.flags.erase("strays")
 	apply()
 
@@ -166,6 +167,7 @@ func apply() -> void:
 func reset_sandbox() -> void:
 	Game.flags.erase("story_farm")
 	Game.flags.erase("fences")
+	Game.flags.erase("home_pen")
 	Game.flags.erase("strays")
 	set_builder(false)
 	fences = {}
