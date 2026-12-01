@@ -753,7 +753,7 @@ func _scatter_region(id: String, r: Dictionary, rng: RandomNumberGenerator) -> v
 				var b := Rect2(x - block * s, z - block * s, block * s * 2.0, block * s * 2.0)
 				blockers.append(b)
 				main.nature.block_at[Vector2i(roundi(x * 100.0), roundi(z * 100.0))] = b
-		_add_kind(kind, mesh, items, gap > 0.0, _view_for(model))
+		_add_kind(kind, mesh, items, gap > 0.0, _view_for(model) * float(r.get("view", 1.0)))
 
 
 ## A copy of a model with every surface's colour multiplied by `tint` (the dunes' bleached rocks).

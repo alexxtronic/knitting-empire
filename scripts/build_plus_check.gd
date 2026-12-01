@@ -479,6 +479,21 @@ func run(main_node: Node) -> void:
 	var fl2 = _piece_at(flower, spot)
 	_check("a save and a load bring back the flowers (%s), the gravel ('%s') and the cleared %s (%s), and nothing of them before (%s)" % [fl2 != null, god.road_at(pspot.x, pspot.z), wel.kind if wel else "-", wel.cut if wel else false, gone],
 		gone and fl2 != null and god.road_at(pspot.x, pspot.z) == "gravel" and (wel == null or wel.cut) and not flower_e.is_empty())
+	# her paint from a save made on the smaller map (before 2026-12-01: no "o", its pixels counted from
+	# the old corner) lies where she laid it
+	var paint_now: Dictionary = (Game.flag("ground_paint", {}) as Dictionary).duplicate(true)
+	if not paint_now.is_empty():
+		var old_paint: Dictionary = paint_now.duplicate(true)
+		var corner: Vector2 = (preload("res://scripts/regions.gd").OLD_BOUNDS.position - GodMode.ROAD_RECT.position) * GodMode.ROAD_PX
+		old_paint["at"] = [int(old_paint["at"][0]) - int(corner.x), int(old_paint["at"][1]) - int(corner.y)]
+		old_paint.erase("o")
+		Game.flags["ground_paint"] = old_paint
+		bp.apply_saved()
+		var old_ok: bool = god.road_at(pspot.x, pspot.z) == "gravel"
+		Game.flags["ground_paint"] = paint_now
+		bp.apply_saved()
+		_check("ground paint saved on the smaller map (no corner kept, %d px further in) lies where she laid it ('%s'), and today's save keeps its corner (%s)" % [int(corner.x), "gravel" if old_ok else "moved!", str(paint_now.get("o", "none"))],
+			old_ok and paint_now.has("o") and god.road_at(pspot.x, pspot.z) == "gravel")
 
 	# a piece of the world's own, moved somewhere else: hers, kept with "w", worth nothing
 	var wel2 = null

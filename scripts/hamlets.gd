@@ -395,7 +395,7 @@ func _windmill(n: Node3D, w: float, h: float, st: Dictionary) -> Node3D:
 		arm.rotation_degrees.z = 90.0 * i
 		hub.add_child(arm)
 		_box(arm, Vector3(0.16, 4.2, 0.12), Vector3(0, 2.1, 0), wood)
-		_box(arm, Vector3(0.95, 3.3, 0.04), Vector3(0.55, 2.4, 0.04), cloth)
+		_box(arm, Vector3(0.95, 3.3, 0.04), Vector3(0.55, 2.4, 0.03), cloth) # its front 1 cm behind the arm's (they were flush)
 		for k in 5:
 			_box(arm, Vector3(1.0, 0.05, 0.06), Vector3(0.55, 0.9 + 0.75 * k, 0.07), wood)
 	return hub

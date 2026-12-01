@@ -96,6 +96,24 @@ func run(main: Node) -> void:
 	m._check("Rimefall is bitterly cold (%s): %.0f off her warmth in a plain sweater and %.0f in a five-star one, none at the farm (%.0f); her warmth heads for %.0f there against %.0f at the farm, %.0f in the five-star; it moves %.1fx as fast and bites %.0fx as hard" % [
 		str(cold1[1]), float(cold1[0]), float(cold5[0]), float(cold0[0]), warm1, warm_farm, warm5, float(cold1[2]), float(cold1[3])],
 		float(cold1[0]) >= 30.0 and float(cold5[0]) <= float(cold1[0]) - 20.0 and float(cold0[0]) == 0.0 and warm1 <= warm_farm - 25.0 and warm5 >= warm1 + 20.0 and float(cold1[2]) > 2.0 and float(cold1[3]) > 4.0 and str(cold1[1]) != "")
+	# ... and live: standing there in a plain sweater with the clock running, her warmth falls and she's told why
+	var warm_was: float = Game.warmth
+	var run_was: bool = Game.time_running
+	Game.worn_quality = 1
+	Game.warmth = 70.0
+	Game.time_running = true
+	m.hazards._told.clear()
+	m.player.walk([])
+	m.player.position = rime_p
+	await m._wait(2.5)
+	var fell: float = 70.0 - Game.warmth
+	var told: bool = m.hazards._told.keys().any(func(k): return str(k).begins_with("cold_"))
+	await m._shot("79_hamlet_cold.png")
+	Game.time_running = run_was
+	Game.worn_quality = was_q
+	Game.warmth = warm_was
+	m.player.position = was_at
+	m._check("two and a half seconds at Rimefall in a plain sweater: her warmth falls %.0f (to %.0f, heading for %.0f) and a toast says why (%s)" % [fell, 70.0 - fell, Game.warmth_target, str(told)], fell >= 5.0 and told)
 	for h in hm.hamlets: # all four in sight for a moment (far ones are hidden by distance)
 		(h["node"] as Node3D).visible = true
 	var flush: Array = m.coplanar_faces()
