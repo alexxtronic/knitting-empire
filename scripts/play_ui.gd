@@ -135,7 +135,7 @@ func refresh() -> void:
 		return
 	var hud = home.main.hud
 	_bar.visible = home.building
-	_bar_text.text = "Wood: %d   Gates: %d   (T switches)" % [Game.count("wood"), Game.count("gate")]
+	_bar_text.text = "Wood: %d   Gates: %d   (T: fence, gate, take up)" % [Game.count("wood"), Game.count("gate")]
 	_takeup_btn.modulate = Color.WHITE if home.takeup else Color(1, 1, 1, 0.55)
 	_fence_btn.modulate = Color.WHITE if home.tool == "fence" and not home.takeup else Color(1, 1, 1, 0.55)
 	_gate_btn.modulate = Color.WHITE if home.tool == "gate" and not home.takeup else Color(1, 1, 1, 0.55)

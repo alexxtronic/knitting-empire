@@ -580,7 +580,14 @@ func _unhandled_input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 			KEY_T:
 				if building:
-					tool = "gate" if tool == "fence" else "fence"
+					# T cycles fence, gate, take up (Alex, 2026-12-01)
+					if takeup:
+						takeup = false
+						tool = "fence"
+					elif tool == "fence":
+						tool = "gate"
+					else:
+						takeup = true
 					ui.refresh()
 					get_viewport().set_input_as_handled()
 			KEY_ESCAPE:
