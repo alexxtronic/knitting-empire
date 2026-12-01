@@ -5,7 +5,7 @@ fingers), every vertex weighted, a few of its own clips (walk, idle, sit, run ..
 (400k points). Its "base.glb" may carry no texture at all, with the maps in the zip beside it.
 
   Blender -b --factory-startup -P tools/import_hyper3d.py -- <project_dir> <base.glb> <out_id>
-      [--texture <texture_diffuse.png>] [--faces 30000] [--height m] [--rig-name Name]
+      [--texture <texture_diffuse.png>] [--faces 30000] [--height m] [--rig-name Name] [--tidy]
 
 It:
   1. imports the GLB, drops Hyper3D's clips (tools/retarget_anims.py puts our loops on next), bakes any
@@ -13,6 +13,10 @@ It:
   2. renames the bones the game knows to ours, as tools/import_mixamo.py does (fingers keep Mixamo's names);
   3. thins the mesh to about --faces with a collapse decimate, which carries the UVs and the bone weights
      along (each kept point's weights are interpolated), then keeps four influences a point, normalised;
+     --tidy then drops the split normals the heavy mesh carried through the thinning (they no longer fit the
+     thinned faces and shade them in facets) and irons out the thinning's crumples: a face folded back
+     against two of its neighbours is relaxed with the ring round it (Lars had one under his right eye,
+     a dark smear in any light but flat);
   4. gives it a plain material with the base colour packed in: --texture, else the GLB's own;
   5. makes the head rigid (tools/rigid_head.py);
   6. saves tools/character_build/<out_id>/<out_id>.blend and exports assets/<out_id>.glb (no loops yet).
@@ -28,6 +32,7 @@ TEXTURE = opt("--texture")
 FACES = int(opt("--faces", "30000"))
 HEIGHT = float(opt("--height")) if opt("--height") else None
 RIG_NAME = opt("--rig-name", "Rig")
+TIDY = "--tidy" in argv
 
 NAMES = {
     "Hips": "Hips", "Spine": "Spine", "Spine1": "Chest", "Spine2": "UpperChest", "Neck": "Neck", "Head": "Head",
@@ -105,6 +110,28 @@ bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=F
 for p in body.data.polygons:
     p.use_smooth = True
 print("THINNED", before, "faces ->", len(body.data.polygons))
+if TIDY:
+    import bmesh
+    from mathutils import Vector
+    if "custom_normal" in body.data.attributes:
+        body.data.attributes.remove(body.data.attributes["custom_normal"])
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    folded = [f for f in bm.faces
+              if sum(1 for e in f.edges for g in e.link_faces if g is not f and g.normal.dot(f.normal) < -0.2) >= 2]
+    ring = {v for f in folded for v in f.verts}
+    ring |= {e.other_vert(v) for v in ring for e in v.link_edges}
+    ring = [v for v in ring if not v.is_boundary]
+    for _ in range(10):
+        to = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in ring}
+        for v, c in to.items():
+            v.co = v.co.lerp(c, 0.5)
+    bm.normal_update()
+    left = sum(1 for f in bm.faces
+               if sum(1 for e in f.edges for g in e.link_faces if g is not f and g.normal.dot(f.normal) < -0.2) >= 2)
+    bm.to_mesh(body.data)
+    bm.free()
+    print("TIDY normals fresh;", len(folded), "folded faces relaxed with", len(ring), "points;", left, "still folded")
 
 # ---- 4. material
 if TEXTURE:
