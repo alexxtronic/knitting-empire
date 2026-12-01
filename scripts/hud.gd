@@ -5,6 +5,7 @@ extends CanvasLayer
 signal mode_selected(build: bool)
 signal expand_pressed
 signal color_chosen(cid: String) # a colour for the piece in her hands (furniture.gd set_color)
+signal fences_pressed # Build & Buy's Fences button: the pen builder (homestead.gd)
 signal wall_tool_chosen(kind: String) # a kind in house_builder.gd's KINDS, "floor", "paint", or ""
 signal floor_kind_chosen(kind: String) # the Floor tool's list: a kind in house_builder.gd's FLOORS
 signal paint_kind_chosen(kind: String) # the Paint tool's list: a colour in house_builder.gd's PAINTS
@@ -275,6 +276,8 @@ var title_continue_btn: Button
 var title_new_btn: Button
 var _title_new_armed := false
 var catalog_panel: PanelContainer
+var catalog_scroll: ScrollContainer # the shop's list: the wheel scrolls it in build mode
+var fence_btn: Button # Build & Buy's Fences (F): the pen builder
 var item_buttons := {}
 var town_buttons := {} # the town pieces' cards (build_plus.gd): in item_buttons only while the Town tab shows
 var town_tab: Button # the Town tab, hidden until she has a large plot in Act 2 or later
@@ -1179,6 +1182,14 @@ func _build_catalog() -> void:
 	wall_btn = wall_btns["wall"]
 	door_btn = wall_btns["door"]
 	vb.add_child(wrow)
+	# fences: the pen builder lives here and nowhere else (Alex, 2026-12-01)
+	var pen_row := HBoxContainer.new()
+	pen_row.add_theme_constant_override("separation", 6)
+	pen_row.add_child(_label("Pens", 15, GOLD))
+	fence_btn = _button("Fences (F)", func(): fences_pressed.emit())
+	fence_btn.tooltip_text = "Lay fence panels round a patch of your farm, 1 wood each, and set a gate in it: a closed fence with a gate is a pen. F does the same while Build & Buy is open."
+	pen_row.add_child(fence_btn)
+	vb.add_child(pen_row)
 	# floors: carpet, tile or oak boards over a whole room at a click (Alex, 2026-11-17)
 	var frow := HBoxContainer.new()
 	frow.add_theme_constant_override("separation", 6)
@@ -1260,6 +1271,7 @@ func _build_catalog() -> void:
 		if not ids.is_empty():
 			sections.append([c, ids])
 	var scroll := ScrollContainer.new()
+	catalog_scroll = scroll
 	scroll.custom_minimum_size = Vector2(408, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var stack := VBoxContainer.new()
@@ -1515,6 +1527,12 @@ func _build_help() -> void:
 
 
 # --- public API ----------------------------------------------------------------
+
+## The wheel over the world in build mode: the shop's list moves, the camera doesn't.
+func scroll_catalog(dir: int) -> void:
+	if catalog_scroll != null and catalog_panel.visible:
+		catalog_scroll.scroll_vertical += dir * 60
+
 
 func set_build_mode(on: bool) -> void:
 	catalog_panel.visible = on

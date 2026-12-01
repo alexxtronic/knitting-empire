@@ -677,9 +677,12 @@ func _connect_hud() -> void:
 	hud.god_freeze.connect(func(on: bool): Game.clock_frozen = on)
 	hud.item_chosen.connect(_begin_place)
 	hud.color_chosen.connect(recolor_held)
+	hud.fences_pressed.connect(func(): homestead.toggle_builder())
 	hud.wall_tool_chosen.connect(func(k: String):
 		if ghost:
 			_cancel_ghost()
+		if k != "" and homestead.building:
+			homestead.set_builder(false)
 		if mode != Mode.BUILD and k != "":
 			set_mode(Mode.BUILD)
 		builder.set_tool(k))
@@ -1958,9 +1961,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		var mb := e as InputEventMouseButton
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				cam_dist = clampf(cam_dist - 1.5, 8.0, 45.0)
+				if mode == Mode.BUILD and not god.active:
+					hud.scroll_catalog(-1) # in Build & Buy the wheel only scrolls the shop (Alex, 2026-12-01)
+				else:
+					cam_dist = clampf(cam_dist - 1.5, 8.0, 45.0)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				cam_dist = clampf(cam_dist + 1.5, 8.0, 45.0)
+				if mode == Mode.BUILD and not god.active:
+					hud.scroll_catalog(1)
+				else:
+					cam_dist = clampf(cam_dist + 1.5, 8.0, 45.0)
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 				if mb.pressed and ghost and mb.button_index == MOUSE_BUTTON_RIGHT:
 					_cancel_ghost()
@@ -3441,6 +3450,8 @@ func set_mode(m: Mode) -> void:
 	if ghost:
 		_cancel_ghost()
 	mode = m
+	if m != Mode.BUILD and homestead != null and homestead.building:
+		homestead.set_builder(false) # fences are laid only in build mode (Alex, 2026-12-01)
 	hud.set_build_mode(m == Mode.BUILD)
 	hud.hide_menu()
 	if builder != null and builder.tool != "":
@@ -3466,6 +3477,8 @@ func _setup_ghost_marker() -> void:
 
 
 func _begin_place(id: String) -> void:
+	if homestead != null and homestead.building:
+		homestead.set_builder(false)
 	if mode != Mode.BUILD:
 		set_mode(Mode.BUILD)
 	if builder.tool != "":
@@ -3860,7 +3873,7 @@ func _tips() -> Array:
 		["shear", after_act1 and Game.count("wool") < 3, "Sheep grow wool every day. Click a woolly one to shear it: three wool knit one sweater."],
 		["knit", after_act1 and Game.has_item("wool", 3), "Enough wool for a sweater. Click the rocking chair and choose Knit Sweater."],
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
-		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. Every pen keeps four animals: press F to fence another patch of the farm, and set a gate in it (G)."],
+		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. Every pen keeps four animals: open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
 		["rowan", after_act1 and Game.hearts("rowan") >= 1, "Rowan has more to say than he lets on. Talk to him once a day and a little more comes out."],
@@ -4677,6 +4690,28 @@ func _act1_checks() -> void:
 	await _shot("26_act1_crafting.png")
 	_check("crafting a gate takes 2 wood", homestead.craft("gate") and Game.count("gate") == 1 and Game.count("wood") == 28)
 	homestead.ui.close_all()
+	# fences only from Build & Buy (Alex, 2026-12-01): F does nothing out of it, F or the Fences button in it
+	await _key_tap(KEY_F)
+	var f_live: bool = homestead.building
+	set_mode(Mode.BUILD)
+	await _key_tap(KEY_F)
+	var f_build: bool = homestead.building
+	await _key_tap(KEY_F)
+	var f_off: bool = not homestead.building
+	hud.fence_btn.pressed.emit()
+	var f_btn: bool = homestead.building
+	var zoom0 := cam_dist
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	var at_test := _autotest_dir
+	_autotest_dir = "" # the autotest ignores the real mouse; this one is the check's own
+	_unhandled_input(wheel)
+	_autotest_dir = at_test
+	set_mode(Mode.LIVE)
+	_check("fences only in build mode: F out of it does nothing (%s), F in Build & Buy opens the pen builder (%s) and closes it (%s), the Fences button opens it (%s), leaving build mode puts it down (%s)" % [not f_live, f_build, f_off, f_btn, not homestead.building],
+		not f_live and f_build and f_off and f_btn and not homestead.building)
+	_check("build mode: the wheel leaves the camera's zoom alone (%.1f→%.1f)" % [zoom0, cam_dist], is_equal_approx(zoom0, cam_dist))
 	homestead.set_builder(true)
 	var origin := _act1_pen_spot()
 	_check("found room for a 3 by 3 pen near the strays (%s)" % str(origin), origin.x > -100)

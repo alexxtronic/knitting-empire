@@ -34,9 +34,9 @@ static func next_step(main: Node) -> Array:
 	if wl == null:
 		return ["", ""]
 	if wl.pens().is_empty():
-		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), press F and click to lay fence round a patch of your farm, then set a gate in it (G)."]
+		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), open Build (B), press F and click to lay fence round a patch of your farm, then set a gate in it (G)."]
 	if wl.pen_room() > 0:
 		if not wl.following().is_empty():
 			return ["lead", "Lead it home: walk the dog back to your pen and in through the gate."]
 		return ["catch", "Catch an animal for your pen: click the dog and choose Play as the dog (or press %s), go up to a wild animal, and bark (right-click) until its Fright bar fills. Then lead it home." % dog_key]
-	return ["full", "Your pens are full and the coats are growing back. Build another pen (F) for more animals, or buy wool from Rosa while you wait."]
+	return ["full", "Your pens are full and the coats are growing back. Build another pen (Build, then F) for more animals, or buy wool from Rosa while you wait."]

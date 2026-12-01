@@ -161,7 +161,5 @@ func refresh() -> void:
 	for c in _hints.get_children():
 		c.queue_free()
 	if home.story_farm() and not home.main.story.is_playing():
-		if Game.flag("act1_wood") == true and not home.building:
-			_hints.add_child(hud._button("Build pen (F)", func(): home.set_builder(true)))
 		if Game.count("wood") > 0 or Game.count("gate") > 0:
 			_hints.add_child(hud._button("Craft (G)", func(): toggle_craft()))

@@ -7,7 +7,7 @@
       "needs": {
         "wood": 2
       },
-      "about": "A gate for your sheep pen. Place it in the pen builder (F)."
+      "about": "A gate for your sheep pen. Place it in the pen builder (Build, then F)."
     }
   ]
 }

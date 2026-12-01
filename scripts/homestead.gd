@@ -157,7 +157,7 @@ func apply() -> void:
 	var loose = Game.flag("strays", [])
 	if loose is Array:
 		for p in loose:
-			_add_stray(Vector3(float(p[0]), 0, float(p[1])))
+			_add_stray(Vector3(float(p[0]), 0, float(p[1])), int(p[2]) if (p as Array).size() > 2 else 0)
 	_place_note_and_tin()
 	ui.refresh()
 
@@ -512,6 +512,33 @@ func _put_in_pen(s) -> void:
 
 # --- the fence builder -----------------------------------------------------------------
 
+## Build & Buy's Fences button and F in build mode: the pen builder on or off, or why not.
+func toggle_builder() -> void:
+	if building:
+		set_builder(false)
+		return
+	var why := builder_problem()
+	if why != "":
+		main.hud.show_toast(why)
+		return
+	if main.ghost:
+		main._cancel_ghost()
+	if main.builder != null and main.builder.tool != "":
+		main.builder.set_tool("")
+	set_builder(true)
+
+
+## "" when she can lay fences now, else the reason.
+func builder_problem() -> String:
+	if main.story.is_playing():
+		return "Not during a scene."
+	if not story_farm():
+		return "This farm's pen is already built."
+	if Game.flag("act1_wood") != true:
+		return "You need wood for fences first: Steve sells it, or fell a tree with an axe."
+	return ""
+
+
 func set_builder(on: bool) -> void:
 	if on and (main.story.is_playing() or not story_farm()):
 		return
@@ -567,8 +594,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		match kc:
 			KEY_F:
-				if story_farm() and Game.flag("act1_wood") == true:
-					set_builder(not building)
+				# fences are laid only from Build & Buy (Alex, 2026-12-01): F there, or its Fences button
+				if building or main.mode == main.Mode.BUILD:
+					toggle_builder()
 					get_viewport().set_input_as_handled()
 			KEY_G:
 				if story_farm():
@@ -666,8 +694,9 @@ func spawn_strays(n := -1) -> void:
 	_save_strays()
 
 
-func _add_stray(p: Vector3) -> void:
+func _add_stray(p: Vector3, stars := 0) -> void:
 	var s = Sheep.new()
+	s.stars = stars if stars > 0 else Game.roll_flock_stars() # her own stars, kept with her place (stars.gd)
 	s.position = p
 	s.pen = Rect2(p.x - 1.5, p.z - 1.5, 3.0, 3.0)
 	s.set_meta("stray", true)
@@ -679,7 +708,7 @@ func _save_strays() -> void:
 	var out := []
 	for s in strays:
 		if is_instance_valid(s):
-			out.append([snappedf(s.position.x, 0.01), snappedf(s.position.z, 0.01)])
+			out.append([snappedf(s.position.x, 0.01), snappedf(s.position.z, 0.01), int(s.stars)])
 	Game.set_flag("strays", out)
 
 

@@ -413,8 +413,8 @@ Rowan (warm): I'll talk you through it. It's your pen, though. That matters, wit
 @goal
 Nora (neutral): Right. A pen. Panels, posts and a gate. How hard can it be.
 @set act1_wood
-@toast Build the pen: press F (or Build pen) and click to lay fence panels round a patch of grass, 1 wood each. Then craft a gate (G) from 2 wood and set it in the fence. A closed fence with a gate is a pen.
-@goal Rowan 1/4. Build a pen near the strays: press F and fence in a patch, then set a gate in it (G). Your animals will live in it | 13.5 -14
+@toast Build the pen: open Build (B), press F (or Fences) and click to lay fence panels round a patch of grass, 1 wood each. Then craft a gate (G) from 2 wood and set it in the fence. A closed fence with a gate is a pen.
+@goal Rowan 1/4. Build a pen near the strays: open Build (B), press F and fence in a patch, then set a gate in it (G). Your animals will live in it | 13.5 -14
 
 == act1_pen
 @trigger event pen_built
