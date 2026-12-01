@@ -1,0 +1,27 @@
+{
+  "_about": "The giant of Larkspur Downs (scripts/giant.gd, 2026-12-01): a one-eyed giant who knows where the cashmere goats graze. Alex's Hyper3D model (assets/giant_hyper_eyes.glb, character 'giant'). For 'area_price' he tells her where they graze (Game.flags['goat_area_known'], a gold circle on the minimap); for 'hint_price' he tells her the best hours today (Game.flags['goat_hint'] = {day, from, to}). The goat itself, its area and its hours are the goat session's (data/wildlife.json 'cashmere_goat' 'graze' and 'time_of_day', Wildlife.goat_area(), Wildlife.goat_hours(day)); 'fallback_area' and 'fallback_hours' stand in until those exist. 'spot' is where he stands [x, z] (on the nearest open cell); 'scale' how big he's shown (the model is 1.75 m: 1.8 makes him about 3.15 m); 'yaw' the way he faces. 'from_act1_done': nothing for sale before Act 1 is done. Every name, line and number is a DRAFT.",
+  "name": "Brannoch",
+  "title": "Giant",
+  "spot": [196.0, -46.0],
+  "yaw": 210.0,
+  "scale": 1.8,
+  "area_price": 2000,
+  "hint_price": 200,
+  "from_act1_done": true,
+  "fallback_area": {"x": 236.0, "z": -78.0, "r": 14.0, "land": "downs"},
+  "fallback_hours": [5, 8],
+  "fallback_time_of_day": "dawn",
+  "circle_colour": "#f2c94c",
+  "greet": "Ho there, little one. Mind my toes. Brannoch's the name. I've walked these downs since the hills were pebbles, and there's not a beast on them I don't know.",
+  "lines": [
+    "The goats with the softest coats? Cashmere goats. Shy as mist. I know where they graze, if you've the coin to make an old giant talk.",
+    "One eye's plenty when it's this big. I see the whole of the downs from here.",
+    "Small folk always hurry. The hills don't. Neither do I.",
+    "Bring me a sweater big enough and I'll never leave you. Ha! No such sweater. Not yet."
+  ],
+  "before_act": "Come back when you've a farm to your name, little one. Then we'll talk about goats.",
+  "area_told": "Listen close, then. Out past {land}, where the grass grows sweet. That's where they graze. I've marked it on your map in gold. They come out mostly at {time}, but they're fickle.",
+  "hint_told": "Today? Between {from} and {to}. Not a minute after, mind, or they're gone like breath on a cold morning.",
+  "known_line": "You know where they graze. Want to know when they'll come out today? That'll cost you.",
+  "hint_known": "I told you already: today between {from} and {to}. Off you go."
+}

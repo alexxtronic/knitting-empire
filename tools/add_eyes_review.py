@@ -41,12 +41,13 @@ cd.type = "ORTHO"
 cam = bpy.data.objects.new("C", cd)
 sc.collection.objects.link(cam)
 sc.camera = cam
-head_z = (arm.matrix_world @ arm.data.bones["LeftEye"].head_local).z
+EYE_BONES = [n for n in ("LeftEye", "RightEye") if n in arm.data.bones]    # a cyclops has RightEye only
+head_z = (arm.matrix_world @ arm.data.bones[EYE_BONES[0]].head_local).z
 
 
 def look(yaw, pitch):
     """Turn both eyes: yaw to her left (+), pitch up (+), in degrees."""
-    for n in ("LeftEye", "RightEye"):
+    for n in EYE_BONES:
         pb = arm.pose.bones[n]
         rest = pb.bone.matrix_local
         c = rest.to_translation()

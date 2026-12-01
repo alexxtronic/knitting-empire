@@ -54,6 +54,8 @@ LID_PAST = 0.006                    # the lids reach this far above and below th
 #   R       the eyeball's radius (default: from the face's own curve round the eye)
 #   reach   paint touching the eye is painted out if it ends within this of the outline (default 16; Nora's
 #           liner flicks out 17 mm)
+#   one     1 for a single eye in the middle of the face (the giant, a cyclops): mid is its centre, dx is 0; it
+#           gets RightEye and blink_R, and an empty blink_L so scripts/face.gd drives it like any pair
 #   loose   1 also paints out dark marks near the eye that don't touch it (a lash flick painted above the outer
 #           corner, Lars), as long as they end within REACH; a brow or hair runs on past it and stays
 EYES = {
@@ -79,12 +81,13 @@ EYES = {
     "tf_lily_tripo": dict(mid=6.6, dx=72.2, z=1387.0, a=39.0, up=36.5, lo=36.5, p=0.55, lash=3.0, iris=22.0),
     # the hired hands (2026-11-30, Hyper3D models rigged on hyper3d.ai, imported at 1.75 m)
     "witch_hyper": dict(mid=5.9, dx=48.6, z=1584.75, a=23.0, up=21.0, lo=21.0, p=0.55, lash=2.0, iris=16.0),
+    "giant_hyper": dict(mid=9.3, dx=0.0, z=1559.0, a=60.0, up=40.0, lo=20.0, p=0.6, lash=3.0, iris=28.0, one=1),  # a cyclops
     "granny_hyper": dict(mid=0.0, dx=50.5, z=1534.0, a=20.0, up=14.0, lo=14.0, p=0.6, lash=2.0, iris=14.0),
     "kid_girl_hyper": dict(mid=0.0, dx=66.2, z=1440.0, a=35.0, up=29.0, lo=29.0, p=0.55, lash=3.0, iris=20.0),
     "kid_boy_hyper": dict(mid=0.2, dx=66.5, z=1430.0, a=34.0, up=25.0, lo=25.0, p=0.55, lash=3.0, iris=20.0),
     "barbara_hyper": dict(mid=-1.9, dx=51.9, z=1567.5, a=29.0, up=20.5, lo=15.5, p=0.55, lash=2.2, iris=14.0),  # behind her red glasses (2026-12-01)
 }
-DEFAULTS = dict(tilt=0.0, k_up=0.0, k_lo=0.0, p=0.85, lash=1.0, iris=0.0, rim=2.0, R=0.0, loose=0, reach=16.0)
+DEFAULTS = dict(tilt=0.0, k_up=0.0, k_lo=0.0, p=0.85, lash=1.0, iris=0.0, rim=2.0, R=0.0, loose=0, reach=16.0, one=0)
 SPEC = None
 if CID in EYES:
     SPEC = dict(DEFAULTS)
@@ -386,7 +389,7 @@ if PROBE or OVERLAY:
         log("y range of the face in the region", float(pos[..., 1][hit].min()), float(pos[..., 1][hit].max()))
     save_png(os.path.join(OUT, "_front_map.png"), draw_map(col))
     if OVERLAY and SPEC:
-        save_png(os.path.join(OUT, "_overlay.png"), draw_map(col, [Almond(0), Almond(1)], grid=False))
+        save_png(os.path.join(OUT, "_overlay.png"), draw_map(col, [Almond(0)] if SPEC["one"] else [Almond(0), Almond(1)], grid=False))
         log("overlay written:", os.path.join(OUT, "_overlay.png"))
     sys.exit(0)
 
@@ -404,7 +407,7 @@ surf = Surface(ob.data)                                  # the head as it came, 
 xs, zs, col, pos, hit, uvm = front_map(surf, tex)
 H, W = col.shape[:2]
 X, Z = np.meshgrid(xs, zs)
-als = [Almond(0), Almond(1)]
+als = [Almond(0)] if SPEC["one"] else [Almond(0), Almond(1)]
 col0 = col.copy()
 EX = np.min([al.excess(X, Z) for al in als], axis=0)     # each front pixel's distance outside the nearer outline
 
@@ -1349,6 +1352,8 @@ eo.modifiers.new("Armature", "ARMATURE").object = arm
 for gname in sorted(set(GRP)):
     vg = eo.vertex_groups.new(name=gname)
     vg.add([i for i, gg in enumerate(GRP) if gg == gname], 1.0, "REPLACE")
+if SPEC["one"] and "blink_L" not in KEYS:                # one eye: face.gd wants both keys, the left one moves nothing
+    KEYS["blink_L"] = {0: np.zeros(3)}
 eo.shape_key_add(name="Basis", from_mix=False)
 for name in sorted(KEYS):
     sk = eo.shape_key_add(name=name, from_mix=False)

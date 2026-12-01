@@ -19,7 +19,8 @@
 		"man": {"pitch": 0.92, "gap": 0.138, "max": 7, "why": "everyday grown-up"},
 		"old": {"pitch": 0.80, "gap": 0.188, "max": 6, "why": "slow, creaky"},
 		"granny": {"pitch": 1.0, "gap": 0.17, "max": 7, "why": "the hired grannies: warm, unhurried"},
-		"witch": {"pitch": 0.84, "gap": 0.16, "max": 8, "why": "Thistle, the witch of Hexwood: low and knowing"}
+		"witch": {"pitch": 0.84, "gap": 0.16, "max": 8, "why": "Thistle, the witch of Hexwood: low and knowing"},
+		"giant": {"pitch": 0.62, "gap": 0.22, "max": 6, "why": "Brannoch the giant: deep and slow"}
 	},
 	"like": {
 		"tf_lily": "kid", "tf_pip": "kid", "tf_jake": "teen", "tf_theo": "man", "tf_marcus": "man", "tf_dev": "man", "tf_hank": "old",
