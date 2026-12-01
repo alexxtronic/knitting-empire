@@ -44,7 +44,7 @@ import patterns as PT  # noqa: E402
 CHARS = {
     "nora": dict(blend="tools/character_build/nora_tripo_eyes/nora_tripo_eyes.blend", rig="Nora", body="nora_tripoMesh"),
     "steve": dict(blend="tools/character_build/steve_tripo_eyes/steve_tripo_eyes.blend", rig="Rowan", body="steve_tripoMesh", neck=0.075, collar_up=0.04),
-    "barbara": dict(blend="tools/character_build/barbara_tripo_eyes/barbara_tripo_eyes.blend", rig="Nora", body="barbara_tripoMesh", collar_up=0.05, collar_h=0.035, collar_head=True),
+    "barbara": dict(blend="tools/character_build/barbara_hyper_eyes/barbara_hyper_eyes.blend", rig="Barbara", body="barbara_hyperMesh", collar_up=0.05, collar_h=0.035, collar_head=True),
     "rowan": dict(blend="tools/character_build/rowan_tripo_eyes/rowan_tripo_eyes.blend", rig="Rowan", body="rowan_tripoMesh", neck=0.075, collar_up=0.04),
     "wren": dict(blend="tools/character_build/wren_tripo_eyes/wren_tripo_eyes.blend", rig="Nora", body="wren_tripoMesh"),
     "gary": dict(blend="tools/character_build/gary_tripo_eyes/gary_tripo_eyes.blend", rig="Rowan", body="gary_tripoMesh", neck=0.075),

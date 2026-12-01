@@ -40,11 +40,13 @@
     {
       "id": "barbara",
       "name": "Barbara",
-      "model": "res://assets/barbara_tripo_eyes.glb",
-      "model_painted_eyes": "res://assets/barbara_tripo.glb",
-      "walk_anim_speed": 1.01,
-      "brisk_anim_speed": 1.18,
-      "run_anim_speed": 3.04,
+      "_about": "Alex's Hyper3D model (2026-12-01), imported by tools/import_hyper3d.py at 1.85 m (her old Tripo model's height, cap included); model_tripo is the one before.",
+      "model": "res://assets/barbara_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/barbara_hyper.glb",
+      "model_tripo": "res://assets/barbara_tripo_eyes.glb",
+      "walk_anim_speed": 1.11,
+      "brisk_anim_speed": 1.17,
+      "run_anim_speed": 3.17,
       "label_height": 2.05
     },
     {

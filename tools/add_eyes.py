@@ -81,6 +81,7 @@ EYES = {
     "granny_hyper": dict(mid=0.0, dx=50.5, z=1534.0, a=20.0, up=14.0, lo=14.0, p=0.6, lash=2.0, iris=14.0),
     "kid_girl_hyper": dict(mid=0.0, dx=66.2, z=1440.0, a=35.0, up=29.0, lo=29.0, p=0.55, lash=3.0, iris=20.0),
     "kid_boy_hyper": dict(mid=0.2, dx=66.5, z=1430.0, a=34.0, up=25.0, lo=25.0, p=0.55, lash=3.0, iris=20.0),
+    "barbara_hyper": dict(mid=-1.9, dx=51.9, z=1567.5, a=29.0, up=20.5, lo=15.5, p=0.55, lash=2.2, iris=14.0),  # behind her red glasses (2026-12-01)
 }
 DEFAULTS = dict(tilt=0.0, k_up=0.0, k_lo=0.0, p=0.85, lash=1.0, iris=0.0, rim=2.0, R=0.0, loose=0, reach=16.0)
 SPEC = None
