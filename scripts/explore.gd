@@ -6,15 +6,15 @@ extends Node
 ##   table: coins, wool or a wild fibre, seeds, now and then a pair of found needles. Most are once
 ##   only; some fill in again after a while. The first, near the farm, is Gran's ("For a rainy day").
 ## - Huts with a chest each, opened once: a row of beach huts on Saltmeadow Beach, a stilt hut on the
-##   Deep Mire's island, a sandstone ruin deep in the Sunscald Dunes and a stone bothy high in the
-##   Larkspur Downs. They're Town.built, so the world editor can move them (the chest goes with its
+##   Deep Mire's island, a sandstone ruin deep in the Sunscald Dunes, a stone bothy high in the
+##   Larkspur Downs, and since 2026-12-01 standing stones and a hermit's cabin in the Gloamwood and a
+##   snow cairn at the back of Frostfell Vale. They're Town.built, so the world editor can move them (the chest goes with its
 ##   hut), and what grows on their ground is cleared (clears(), asked by forage.apply()).
 ## - Found needles: items in her bag; the best pair she owns sets the least a sweater can be, like
 ##   Rosa's (empire.needle_floor() asks found_floor()).
-## - Waders from Steve: the Deep Mire's moat is deep water on the walking grid (regions.mark_moat())
-##   until she has them; then the grid is built again and the island, its patch, its hut and its
-##   animals (the muskrat and the otter) are hers to reach. Walking up to the water without them
-##   says so.
+## - Waders from Steve: nothing is shut without them (Alex, 2026-12-01). The Deep Mire's moat and
+##   the swamp's pools are waded, slowly and at a cost; waders take the cost away (hazards.gd,
+##   "wading" in the data).
 ## - The tent from Steve: pitched from the ground ring anywhere open outside town, packed up again
 ##   from its menu. Sleeping in it with a bonfire of hers burning near fills every bar; without one
 ##   it's a fire's half a night's rest. Game.flags["tent"] = [x, z, yaw] while it's pitched.
@@ -134,6 +134,8 @@ func _title(kind: String) -> String:
 		"stilt_hut": return "Stilt hut"
 		"ruin": return "Old ruin"
 		"bothy": return "Stone bothy"
+		"stone_circle": return "Standing stones"
+		"cairn": return "Snow cairn"
 	return "Hut"
 
 
@@ -157,6 +159,8 @@ func _chest_spot(kind: String, size: Vector2) -> Vector3:
 		"stilt_hut": return Vector3(1.0, 0.0, size.y * 0.5 + 1.1)
 		"ruin": return Vector3(0.0, 0.0, size.y * 0.5 + 1.0)
 		"bothy": return Vector3(1.4, 0.0, size.y * 0.5 + 0.9)
+		"stone_circle": return Vector3(0.0, 0.0, size.y * 0.5 + 0.9)
+		"cairn": return Vector3(0.9, 0.0, size.y * 0.5 + 0.9)
 	return Vector3(0, 0, size.y * 0.5 + 1.0)
 
 
@@ -309,6 +313,36 @@ func _build_hut(node: Node3D, cfg: Dictionary) -> Vector2:
 			_gable(roof, d, w, 2.0, 36.0, slate, 0.2)
 			_box(node, Vector3(0.6, 1.2, 0.6), Vector3(w * 0.5 - 0.3, 3.2, 0), stone) # the chimney
 			return Vector2(w + 0.3, d + 0.3)
+		"stone_circle": # Gloamwood (2026-12-01): mossy standing stones round a flat altar; she walks among them
+			var grey := _mat(Color(0.42, 0.45, 0.4))
+			var moss := _mat(Color(0.3, 0.4, 0.24))
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 7719
+			for i in 9:
+				var a := TAU * float(i) / 9.0 + 0.2
+				var hs := rng.randf_range(1.5, 2.9)
+				var ws := rng.randf_range(0.6, 0.95)
+				var at := Vector3(cos(a) * 4.6, 0.0, sin(a) * 4.6)
+				_box(node, Vector3(ws, hs, 0.42), at + Vector3(0, hs * 0.5 - 0.1, 0), grey, Vector3(rng.randf_range(-5.0, 5.0), -rad_to_deg(a) + 90.0, rng.randf_range(-6.0, 6.0)))
+				_box(node, Vector3(ws + 0.04, 0.12, 0.46), at + Vector3(0, hs - 0.12, 0), moss, Vector3(0, -rad_to_deg(a) + 90.0, 0))
+			_box(node, Vector3(3.4, 0.4, 0.5), Vector3(cos(0.2) * 4.6 * 0.5 + cos(0.2 + TAU / 9.0) * 4.6 * 0.5, 2.5, sin(0.2) * 4.6 * 0.5 + sin(0.2 + TAU / 9.0) * 4.6 * 0.5), grey, Vector3(0, -rad_to_deg(0.2 + TAU / 18.0) + 90.0, 0)) # one lintel still up
+			_box(node, Vector3(1.9, 0.7, 1.1), Vector3(0, 0.35, 0), grey)
+			_box(node, Vector3(1.94, 0.08, 1.14), Vector3(0, 0.72, 0), moss)
+			return Vector2(2.1, 1.3)
+		"cairn": # Frostfell Vale (2026-12-01): a waymark of piled stones under snow
+			var stone := _mat(Color(0.62, 0.65, 0.7))
+			var snowm := _mat(Color(0.93, 0.95, 0.98))
+			var hgt := 0.0
+			for k in 5:
+				var r := 1.2 - 0.2 * float(k)
+				var hk := 0.55 - 0.04 * float(k)
+				_cyl(node, r, hk, Vector3(0.07 * float(k % 2), hgt + hk * 0.5, 0.05 * float(k % 3)), stone)
+				hgt += hk
+			_cyl(node, 0.32, 0.16, Vector3(0.07, hgt + 0.05, 0.05), snowm)
+			_cyl(node, 1.5, 0.1, Vector3(0, 0.05, 0), snowm)
+			_cyl(node, 0.05, 2.4, Vector3(-1.0, 1.2, 0.3), _mat(Color(0.3, 0.22, 0.16))) # a marker pole with a rag
+			_box(node, Vector3(0.5, 0.3, 0.02), Vector3(-0.74, 2.2, 0.3), _mat(Color(0.75, 0.2, 0.2)))
+			return Vector2(2.6, 2.6)
 	return Vector2(2, 2)
 
 
@@ -471,7 +505,7 @@ func steve_rows() -> Array:
 	if Game.has_item("waders"):
 		rows.append(main._act("noop", "Waders  (you have a pair)", false))
 	else:
-		rows.append(main._act("ex_waders", "Buy waders  (%dc · wade into the Deep Mire)" % wp, Game.coins >= wp))
+		rows.append(main._act("ex_waders", "Buy waders  (%dc · wade the swamp's water without tiring)" % wp, Game.coins >= wp))
 	var tp := int((econ("tent", {}) as Dictionary).get("price", 400))
 	if Game.has_item("tent") or Game.flags.has("tent"):
 		rows.append(main._act("noop", "Tent  (you have one)", false))
@@ -488,7 +522,7 @@ func action(v, id: String) -> void:
 				return
 			Game.add_item("waders", 1)
 			main._say(v, str((econ("waders", {}) as Dictionary).get("line", "Waders.")))
-			main.hud.show_toast("New: waders. The deep water round the Deep Mire, west in Mirewood Swamp, is yours to wade.")
+			main.hud.show_toast("New: waders. Mirewood's pools and the deep water round the Deep Mire won't slow, tire or chill you now.")
 			main._rebuild_grid()
 		"ex_tent":
 			var price := int((econ("tent", {}) as Dictionary).get("price", 400))
@@ -610,24 +644,11 @@ func _process(delta: float) -> void:
 	if _t > 0.0 or main == null or main.player == null:
 		return
 	_t = 0.5
-	_mire_hint()
 
 
-## Walking up to the Deep Mire's water without waders: once a day, a word about it.
+## (The Deep Mire's water used to stop her here without waders; hazards.gd says its piece when she wades in.)
 func _mire_hint() -> void:
-	if Game.has_item("waders") or _hint_day == Game.day or main.regions == null or main.regions.mire.is_empty():
-		return
-	var p: Vector3 = main.player.position
-	if main.regions.mire_zone(p.x, p.z) != 2:
-		return
-	var c: Vector2 = main.regions.mire["centre"]
-	var d := (c - Vector2(p.x, p.z))
-	if d.length() < 0.1:
-		return
-	var q := Vector2(p.x, p.z) + d.normalized() * 2.5
-	if main.regions.mire_zone(q.x, q.y) == 1:
-		_hint_day = Game.day
-		main.hud.show_toast("The water's too deep to wade here. Something lives on that island... Steve sells waders.")
+	pass
 
 
 # --- the nodes --------------------------------------------------------------------------------------

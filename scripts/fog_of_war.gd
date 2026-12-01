@@ -95,6 +95,36 @@ func _widened(old: PackedByteArray, w0: int) -> PackedByteArray:
 	return out
 
 
+## The map grew west and north on 2026-12-01 (Regions.OLD_BOUNDS -> BOUNDS), which moved the grid's
+## corner. Where a save's grid `w0` cells wide lay in this one, in cells: the old corner if it was
+## made on the old map (its width says so), (0, 0) for one from before 2026-11-26 (_widened() reads
+## that), (-1, -1) if it's none we know.
+func _old_origin(w0: int) -> Vector2i:
+	var ob: Rect2 = Regions.OLD_BOUNDS.grow(MARGIN)
+	if w0 == ceili(ob.size.x / cell) or w0 == OLD_WIDTH:
+		return Vector2i(((ob.position - origin) / cell).round())
+	return Vector2i(-1, -1)
+
+
+## `old` (`w0` cells wide, as many rows as fit its size) set down in this grid with its corner at `at`.
+func _moved(old: PackedByteArray, w0: int, at: Vector2i) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize((cells.x * cells.y + 7) / 8)
+	var h0 := ceili(Regions.OLD_BOUNDS.grow(MARGIN).size.y / cell)
+	if w0 <= 0 or old.size() != (w0 * h0 + 7) / 8:
+		return out # a grid we can't read: start again
+	for y in h0:
+		for x in w0:
+			var i := y * w0 + x
+			if old[i >> 3] & (1 << (i & 7)):
+				var tx := x + at.x
+				var ty := y + at.y
+				if tx >= 0 and ty >= 0 and tx < cells.x and ty < cells.y:
+					var j := ty * cells.x + tx
+					out[j >> 3] = out[j >> 3] | (1 << (j & 7))
+	return out
+
+
 ## The explored cells from the save (or none), and the texture drawn from them.
 func load_from_flags() -> void:
 	var n := (cells.x * cells.y + 7) / 8
@@ -103,7 +133,12 @@ func load_from_flags() -> void:
 	if s is String and s != "":
 		_bits = Marshalls.base64_to_raw(s)
 	if _bits.size() != n: # none yet, or a grid of another size
-		_bits = _widened(_bits, int(Game.flags.get("explored_w", OLD_WIDTH)))
+		var w0 := int(Game.flags.get("explored_w", OLD_WIDTH))
+		var at := _old_origin(w0)
+		if at != Vector2i(-1, -1) and at != Vector2i.ZERO:
+			_bits = _moved(_bits, w0, at)
+		else:
+			_bits = _widened(_bits, w0)
 	Game.flags["explored_w"] = cells.x
 	_saved = str(s) if s is String else ""
 	for i in cells.x * cells.y:
@@ -334,6 +369,23 @@ func checks() -> void:
 	load_from_flags()
 	m._check("the save keeps it (%d characters): cleared again after loading (%.2f, before loading %s), the rest still fogged" % [s.length(), fog_at(swamp), "fogged" if lost else "clear?"],
 		lost and fog_at(swamp) < 0.01 and fog_at(lands["meadows"]) > 0.95 and s.length() < 6000 and explored_share() > 0.0)
+	# a save from the smaller map (before 2026-12-01: 200 x 101 cells, its corner 64 m east and 48 m
+	# south of this one): what she'd explored is still explored, where it was
+	var ob: Rect2 = Regions.OLD_BOUNDS.grow(MARGIN)
+	var ow := ceili(ob.size.x / cell)
+	var oh := ceili(ob.size.y / cell)
+	var old := PackedByteArray()
+	old.resize((ow * oh + 7) / 8)
+	var oc := Vector2i(floori((swamp.x - ob.position.x) / cell), floori((swamp.z - ob.position.y) / cell))
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var oi := (oc.y + dy) * ow + oc.x + dx
+			old[oi >> 3] = old[oi >> 3] | (1 << (oi & 7))
+	Game.flags["explored"] = Marshalls.raw_to_base64(old)
+	Game.flags["explored_w"] = ow
+	load_from_flags()
+	m._check("an explored grid saved on the smaller map (%d x %d cells) is moved over: the swamp spot is still clear (%.2f), the meadows still fogged (%.2f)" % [ow, oh, fog_at(swamp), fog_at(lands["meadows"])],
+		fog_at(swamp) < 0.01 and fog_at(lands["meadows"]) > 0.95 and int(Game.flags.get("explored_w", 0)) == cells.x)
 	# at night it isn't a glowing sheet
 	Game.hour = 22.5
 	m.player.position = Vector3(-6.0, 0, -2.0)

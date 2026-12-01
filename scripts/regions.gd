@@ -20,7 +20,12 @@ const World = preload("res://scripts/world.gd")
 const Nature = preload("res://scripts/nature.gd")
 
 ## The whole walkable world: main.gd's walking grid and the camera's reach cover this.
-const BOUNDS := Rect2(-96.0, -100.0, 360.0, 162.0) # x -96..264, z -100..62 (east to 144 until 2026-11-26: the dunes and the downs)
+## 2026-12-01: 64 m more to the west (Gloamwood, past the swamp) and 48 m more to the north, where
+## Frostfell Vale is cut back into the mountains. OPEN is the part of it that is open ground from
+## edge to edge; north of it only a land's own walk rect is (the vale), the rest is mountain.
+const BOUNDS := Rect2(-160.0, -148.0, 424.0, 210.0) # x -160..264, z -148..62 (x -96..264, z -100..62 until 2026-12-01; east to 144 until 2026-11-26)
+const OPEN := Rect2(-160.0, -100.0, 424.0, 162.0)
+const OLD_BOUNDS := Rect2(-96.0, -100.0, 360.0, 162.0) # the map before 2026-12-01: saves made on it are moved over (fog_of_war.gd, build_plus.gd)
 const SEA_Y := -0.3
 const SAND_FLAT_TO := 55.0 # the beach starts to slope into the sea here (z)
 const SAND_SLOPE := 18.0 # ... and is this many metres further out at its lowest
@@ -47,10 +52,13 @@ var pool_mats: Array[ShaderMaterial] = []
 var sea_mat: ShaderMaterial
 ## The dunes' and the downs' mounds (data "relief"): [cx, cz, rx, rz, height, cos, sin, dune].
 var mounds: Array = []
+## Level ground kept among them (data "flats": [x, z, radius, fade]): a hamlet's site (Larkhill).
+var flats: Array = []
 var mire := {} # the swamp's Deep Mire: centre (Vector2), half (Vector2, the island), moat (metres)
 var moat: MeshInstance3D
 var _relief_cells: Array = [] # walking-grid cells the mounds block (worked out once)
-var _moat_cells: Array = [] # ... and the Deep Mire's moat, open only with waders
+var vale := Rect2() # the land cut back into the mountains ("vale": true): the range's foot runs round it
+var cold_lands: Array = [] # [Rect2 (walk), cold, per sweater grade, fade m, name, rate, bite]: lands that chill her (data "cold")
 
 
 static func _rect(a: Array) -> Rect2:
@@ -71,6 +79,17 @@ func build(m: Node) -> Array:
 		for md in defs[id].get("relief", []):
 			var a := deg_to_rad(float(md[5]))
 			mounds.append([float(md[0]), float(md[1]), float(md[2]), float(md[3]), float(md[4]), cos(a), sin(a), dune])
+		for fl in defs[id].get("flats", []):
+			flats.append([float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3])])
+		if defs[id].get("vale", false) == true:
+			vale = _rect(defs[id]["walk"])
+		if defs[id].has("cold"):
+			var cd: Dictionary = defs[id]["cold"]
+			cold_lands.append([_rect(defs[id]["walk"]), float(cd.get("cold", 30.0)), float(cd.get("per_grade", 0.0)),
+				float(cd.get("fade", 10.0)), str(defs[id].get("name", id)), float(cd.get("rate", 1.0)), float(cd.get("bite", 1.0))])
+		if defs[id].get("snow", false) == true: # snow lies here whatever the season (shaders/snow.gdshaderinc)
+			var sr := _rect(defs[id]["ground"])
+			RenderingServer.global_shader_parameter_set("snow_always", Vector4(sr.position.x, sr.position.y, sr.end.x, sr.end.y))
 	if defs.has("swamp") and defs["swamp"].has("deep_mire"):
 		var dm: Dictionary = defs["swamp"]["deep_mire"]
 		mire = {"centre": Vector2(float(dm["centre"][0]), float(dm["centre"][1])),
@@ -170,6 +189,11 @@ func relief(x: float, z: float) -> float:
 		var d2 := (lx / float(m[2])) * (lx / float(m[2])) + (lz / float(m[3])) * (lz / float(m[3]))
 		if d2 < 1.0:
 			best = maxf(best, float(m[4]) * (1.0 - d2) * (1.0 - d2))
+	if best > 0.0:
+		for f in flats:
+			var fd := Vector2(x - float(f[0]), z - float(f[1])).length()
+			if fd < float(f[2]) + float(f[3]):
+				best *= smoothstep(float(f[2]), float(f[2]) + float(f[3]), fd)
 	return best
 
 
@@ -211,14 +235,15 @@ func mark_relief() -> void:
 		main.astar.set_point_solid(id, true)
 
 
-# --- the Deep Mire: an island in the swamp behind deep water (waders from Steve, explore.gd) ----
+# --- the Deep Mire: an island in the swamp ringed by deep water she wades (hazards.gd) ----------
 
 ## How far out the moat's edge is at angle `a` (1 = the island's own ellipse), a little wobbly.
 static func _wobble(a: float) -> float:
 	return 1.0 + 0.07 * sin(a * 3.0 + 0.7) + 0.05 * sin(a * 5.0 + 2.1)
 
 
-## 0 on the island, 1 out in the moat, 2 beyond it (the rest of the swamp).
+## 0 on the island, 1 out in the moat, 2 beyond it (the rest of the swamp). The moat is waded, not
+## shut (water_depth()).
 func mire_zone(x: float, z: float) -> int:
 	if mire.is_empty():
 		return 2
@@ -234,6 +259,22 @@ func mire_zone(x: float, z: float) -> int:
 	return 1 if out <= 1.0 else 2
 
 
+## Circles along the moat's water (Vector3 x, z, radius), for the grass's mask: no blades grow in it.
+## (Until 2026-12-01 the swamp's tall grass grew right across the moat and hid the water, so the
+## deep water that stopped her couldn't be seen.)
+func moat_circles() -> Array:
+	var out: Array = []
+	if mire.is_empty():
+		return out
+	var h: Vector2 = mire["half"]
+	var mo: float = mire["moat"]
+	for i in 48:
+		var a := TAU * float(i) / 48.0
+		var w := _wobble(a)
+		out.append(Vector3(mire["centre"].x + cos(a) * (h.x + mo * 0.5) * w, mire["centre"].y + sin(a) * (h.y + mo * 0.5) * w, mo * 0.5 - 0.4))
+	return out
+
+
 ## The island's rect, for the habitat and the hut's chest.
 func mire_rect() -> Rect2:
 	if mire.is_empty():
@@ -241,20 +282,67 @@ func mire_rect() -> Rect2:
 	return Rect2(mire["centre"] - mire["half"], mire["half"] * 2.0)
 
 
-func mark_moat() -> void:
-	if mire.is_empty():
-		return
-	if _moat_cells.is_empty():
-		var h: Vector2 = mire["half"] + Vector2.ONE * (float(mire["moat"]) * 1.2 + 1.0)
-		var c0: Vector2i = main._cell(Vector3(mire["centre"].x - h.x, 0, mire["centre"].y - h.y))
-		var c1: Vector2i = main._cell(Vector3(mire["centre"].x + h.x, 0, mire["centre"].y + h.y))
-		for x in range(c0.x, c1.x + 1):
-			for y in range(c0.y, c1.y + 1):
-				var cc: Vector3 = main._cell_center(Vector2i(x, y))
-				if mire_zone(cc.x, cc.z) == 1:
-					_moat_cells.append(Vector2i(x, y))
-	for id in _moat_cells:
-		main.astar.set_point_solid(id, true)
+## How deep she stands in water at a point (metres, 0 on dry ground): the Deep Mire's moat and the
+## swamp's pools. Nothing on the map is shut (Alex, 2026-12-01: "every area should be accessible to
+## Nora but some present challenges"): the water is waded, slowly and at a cost (hazards.gd), and
+## walkers are lowered into it (ground_y()).
+const MOAT_DEPTH := 0.42
+const POOL_DEPTH := 0.24
+
+func water_depth(x: float, z: float) -> float:
+	var best := 0.0
+	if not mire.is_empty():
+		var d: Vector2 = Vector2(x, z) - mire["centre"]
+		var h: Vector2 = mire["half"]
+		var mo: float = mire["moat"]
+		if absf(d.x) < h.x + mo * 1.3 and absf(d.y) < h.y + mo * 1.3:
+			var w := _wobble(atan2(d.y / h.y, d.x / h.x))
+			var e := sqrt((d.x / h.x) * (d.x / h.x) + (d.y / h.y) * (d.y / h.y)) / w
+			var out := sqrt((d.x / (h.x + mo)) * (d.x / (h.x + mo)) + (d.y / (h.y + mo)) * (d.y / (h.y + mo))) / w
+			if e > 1.0 and out < 1.0:
+				var into := minf((e - 1.0) * minf(h.x, h.y), (1.0 - out) * (minf(h.x, h.y) + mo)) # metres from the nearer bank, roughly
+				best = MOAT_DEPTH * smoothstep(0.0, 1.4, into)
+	for p in pools:
+		var dd := Vector2(p.x, p.y).distance_to(Vector2(x, z))
+		if dd < p.z * 0.85:
+			best = maxf(best, POOL_DEPTH * (1.0 - smoothstep(p.z * 0.5, p.z * 0.85, dd)))
+	return best
+
+
+## The ground under a walker's feet: the hills and dunes, and down into the swamp's water.
+func ground_y(x: float, z: float) -> float:
+	var r := relief(x, z)
+	if r > 0.0 or pools.is_empty():
+		return r
+	return -water_depth(x, z)
+
+
+## How cold a place is for her: what it takes off her warmth's target, counted against the sweater
+## she wears (`grade` 1..5, Game.worn_quality), 0 on ordinary ground. Lands with "cold" in
+## data/regions.json (Frostfell Vale), fading in over the land's edge. Returns
+## [the drop, the land's name, how much quicker her warmth moves there, how much harder the cold bites].
+func cold_at(x: float, z: float, grade: int) -> Array:
+	var out: Array = [0.0, "", 1.0, 1.0]
+	for c in cold_lands:
+		var r: Rect2 = c[0]
+		var inside := minf(minf(x - r.position.x, r.end.x - x), minf(z - r.position.y, r.end.y - z))
+		var k := smoothstep(-float(c[3]) * 0.3, float(c[3]) * 0.7, inside)
+		if k <= 0.0:
+			continue
+		var drop := maxf(0.0, float(c[1]) - float(c[2]) * float(maxi(grade, 1) - 1)) * k
+		if drop >= float(out[0]):
+			out = [drop, str(c[4]) if k > 0.5 else "", lerpf(1.0, float(c[5]), k), lerpf(1.0, float(c[6]), k)]
+	return out
+
+
+## Where the mountains' slopes begin at `x` (a z): along the north edge of the open map, and round
+## the back of the vale where one is cut into them.
+func foot_at(x: float) -> float:
+	var base := OPEN.position.y
+	if vale.size.x <= 0.0:
+		return base
+	var k := smoothstep(vale.position.x - 14.0, vale.position.x + 2.0, x) * (1.0 - smoothstep(vale.end.x - 2.0, vale.end.x + 14.0, x))
+	return lerpf(base, vale.position.y - 4.0, k)
 
 
 ## The moat's water: a ring between the island's wobbly edge and the moat's, dark and still.
@@ -280,6 +368,14 @@ func _build_moat() -> void:
 		st.add_vertex(inner[i])
 		st.add_vertex(inner[i + 1])
 		st.add_vertex(outer[i + 1])
+		# ... and wound the other way too: as first written the ring faced down, so from above the
+		# water was culled and never seen (2026-12-01)
+		st.add_vertex(inner[i])
+		st.add_vertex(outer[i])
+		st.add_vertex(outer[i + 1])
+		st.add_vertex(inner[i])
+		st.add_vertex(outer[i + 1])
+		st.add_vertex(inner[i + 1])
 	moat = MeshInstance3D.new()
 	moat.name = "DeepMireMoat"
 	moat.mesh = st.commit()
@@ -289,8 +385,8 @@ func _build_moat() -> void:
 	wm.shader = preload("res://shaders/water.gdshader")
 	wm.set_shader_parameter("centre", Vector3(c.x, 0, c.y))
 	wm.set_shader_parameter("radius", maxf(h.x, h.y) + mo)
-	wm.set_shader_parameter("shallow", Color(0.09, 0.11, 0.07))
-	wm.set_shader_parameter("deep", Color(0.03, 0.045, 0.03))
+	wm.set_shader_parameter("shallow", Color(0.05, 0.1, 0.13)) # bluer than the swamp's olive ground, so the water reads as water
+	wm.set_shader_parameter("deep", Color(0.015, 0.035, 0.06))
 	moat.material_override = wm
 	pool_mats.append(wm)
 	add_child(moat)
@@ -435,13 +531,7 @@ func _swamp_pools(r: Dictionary, rng: RandomNumberGenerator) -> void:
 		mi.material_override = wm
 		pool_mats.append(wm)
 		add_child(mi)
-		# five strips that follow the water's round edge (one square stood its corners out on dry
-		# ground, an invisible wall beside the pool)
-		var pr := rad * 0.82
-		for k in 5:
-			var zc := (-0.8 + 0.4 * k) * pr
-			var hw := sqrt(maxf(0.0, pr * pr - zc * zc))
-			blockers.append(Rect2(x - hw, z + zc - 0.2 * pr, hw * 2.0, 0.4 * pr))
+		# the pools don't block the walking grid any more (2026-12-01): she wades them (water_depth())
 
 
 ## A flat, lumpy disc of radius about r (a pool's water).
@@ -460,6 +550,9 @@ static func _blob(r: float, rng: RandomNumberGenerator) -> ArrayMesh:
 		st.add_vertex(Vector3.ZERO)
 		st.add_vertex(rim[(i + 1) % n])
 		st.add_vertex(rim[i])
+		st.add_vertex(Vector3.ZERO) # both windings, like the moat's (see _build_moat)
+		st.add_vertex(rim[i])
+		st.add_vertex(rim[(i + 1) % n])
 	return st.commit()
 
 
@@ -507,10 +600,10 @@ func _sea() -> void:
 ## The Greyspine range: a ridge of peaks along the north edge, rising from the foothills,
 ## grass at their feet, grey rock above, snow on the tops. Too steep to walk.
 func _mountains() -> void:
-	var foot := _rect(defs["mountains"]["walk"]).position.y - 4.0 # z where the slopes begin
-	var x0 := -240.0
+	var foot := OPEN.position.y # z where the slopes begin, but round the vale (foot_at())
+	var x0 := -304.0
 	var x1 := 300.0
-	var z1 := foot - 150.0
+	var z1 := BOUNDS.position.y - 4.0 - 150.0
 	var step := 4.0
 	var nx := int((x1 - x0) / step)
 	var nz := int((foot - z1) / step)
@@ -529,12 +622,12 @@ func _mountains() -> void:
 		for i in nx + 1:
 			var x := x0 + i * step
 			var z := foot - j * step
-			var t := clampf((foot - z) / 55.0, 0.0, 1.0)
+			var t := clampf((foot_at(x) - z) / 55.0, 0.0, 1.0)
 			var rise := t * t * (3.0 - 2.0 * t)
 			var r := ridge.get_noise_2d(x, z) * 0.5 + 0.5
 			var h := rise * (14.0 + 62.0 * r * r + 6.0 * bumps.get_noise_2d(x, z))
-			if j == 0:
-				h = -0.2 # tucked just under the foothills' ground
+			if j == 0 or t <= 0.0:
+				h = -0.2 # tucked just under the foothills' ground (and the vale's)
 			hgt[j * (nx + 1) + i] = h
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -552,6 +645,11 @@ func _mountains() -> void:
 			var rock := Color(0.47, 0.44, 0.41).lerp(Color(0.38, 0.36, 0.35), n * 0.5 + 0.5)
 			col = col.lerp(rock, clampf((h - 6.0 - 6.0 * n) / 10.0, 0.0, 1.0) * 0.6 + (1.0 - smoothstep(0.55, 0.8, up)) * 0.4)
 			var snow := clampf((h - 40.0 - 8.0 * n) / 6.0, 0.0, 1.0) * smoothstep(0.45, 0.7, up)
+			if vale.size.x > 0.0: # the slopes round the vale are under snow from the foot up
+				var vx := x0 + i * step
+				var vz := foot - j * step
+				var near := 1.0 - smoothstep(6.0, 34.0, maxf(maxf(vale.position.x - vx, vx - vale.end.x), maxf(vale.position.y - vz - 40.0, vz - vale.end.y)))
+				snow = maxf(snow, near * smoothstep(0.25, 0.6, up) * (0.75 + 0.25 * n))
 			col = col.lerp(Color(0.93, 0.95, 0.98), snow)
 			st.set_color(col)
 			st.set_normal(nrm) # from the slope itself (generate_normals took the winding as facing down: flat, unlit hills)

@@ -67,6 +67,35 @@ func run(main: Node) -> void:
 	m._check("the hidden hamlets stand (%s), each in the world editor (%d), every building solid on the grid (%s)" % [str(ids), listed, str(solid)],
 		ids.size() == 4 and listed == 4 and solid and ids.has("hexwood") and ids.has("rimefall") and ids.has("sunwell") and ids.has("larkhill"))
 	m._check("each has its keeper on open ground, every one walkable to from the farm (not: %s)" % str(unreachable), keepers_ok and unreachable.is_empty() and hm.keepers.size() == 4)
+	# --- further apart (Alex, 2026-12-01: "further apart from one another, should take more effort to find them")
+	var near_pair := INF
+	var near_farm := INF
+	for a in hm.hamlets:
+		var pa := Vector2(float(a["cfg"]["at"][0]), float(a["cfg"]["at"][1]))
+		near_farm = minf(near_farm, pa.distance_to(Vector2(farm.x, farm.z)))
+		for b in hm.hamlets:
+			if a != b:
+				near_pair = minf(near_pair, pa.distance_to(Vector2(float(b["cfg"]["at"][0]), float(b["cfg"]["at"][1]))))
+	m._check("as the data places them, no two hamlets are within 100 m of each other (%.0f m) and none within 120 m of the farm (%.0f m)" % [near_pair, near_farm], near_pair >= 100.0 and near_farm >= 120.0)
+	# --- Rimefall's cold: a challenge, not a lock (hazards.gd)
+	var rime_p: Vector3 = hm.node_of("rimefall").global_position + Vector3(0, 0, 4.0)
+	var cold1: Array = m.hazards.cold_at(rime_p, 1)
+	var cold5: Array = m.hazards.cold_at(rime_p, 5)
+	var cold0: Array = m.hazards.cold_at(farm, 1)
+	var was_at: Vector3 = m.player.position
+	var was_q: int = Game.worn_quality
+	Game.worn_quality = 1
+	m.player.position = Vector3(-8.0, 0, 9.0)
+	var warm_farm: float = m.warmth_target()
+	m.player.position = rime_p
+	var warm1: float = m.warmth_target()
+	Game.worn_quality = 5
+	var warm5: float = m.warmth_target()
+	Game.worn_quality = was_q
+	m.player.position = was_at
+	m._check("Rimefall is bitterly cold (%s): %.0f off her warmth in a plain sweater and %.0f in a five-star one, none at the farm (%.0f); her warmth heads for %.0f there against %.0f at the farm, %.0f in the five-star; it moves %.1fx as fast and bites %.0fx as hard" % [
+		str(cold1[1]), float(cold1[0]), float(cold5[0]), float(cold0[0]), warm1, warm_farm, warm5, float(cold1[2]), float(cold1[3])],
+		float(cold1[0]) >= 30.0 and float(cold5[0]) <= float(cold1[0]) - 20.0 and float(cold0[0]) == 0.0 and warm1 <= warm_farm - 25.0 and warm5 >= warm1 + 20.0 and float(cold1[2]) > 2.0 and float(cold1[3]) > 4.0 and str(cold1[1]) != "")
 	for h in hm.hamlets: # all four in sight for a moment (far ones are hidden by distance)
 		(h["node"] as Node3D).visible = true
 	var flush: Array = m.coplanar_faces()

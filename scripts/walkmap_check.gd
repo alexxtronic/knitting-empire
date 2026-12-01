@@ -22,15 +22,17 @@ func run(m: Node, dir: String) -> void:
 			var col := Color(0.42, 0.52, 0.38)
 			if m.regions.relief(cc.x, cc.z) > Regions.RELIEF_BLOCK:
 				col = Color(0.62, 0.66, 0.42) # a hill she can walk over
+			elif m.regions.water_depth(cc.x, cc.z) > 0.05:
+				col = Color(0.45, 0.62, 0.85) # water she wades (the swamp's pools, the Deep Mire's moat)
 			var why := ""
 			if not m._walkable(id):
-				if not whole.has_point(Vector2(cc.x, cc.z)):
+				if not whole.has_point(Vector2(cc.x, cc.z)) and m.regions.region_at(cc.x, cc.z) == "":
 					why = "edge"
 					col = Color(0.05, 0.05, 0.07)
 				elif m.regions.relief(cc.x, cc.z) > Regions.RELIEF_BLOCK:
 					why = "hill"
 					col = Color(0.85, 0.2, 0.2)
-				elif m.regions.mire_zone(cc.x, cc.z) == 1 or m.regions.pools.any(func(p): return Vector2(cc.x - p.x, cc.z - p.y).length() < p.z + 0.4):
+				elif cc.z > whole.end.y - 0.6: # (the swamp's water is waded since 2026-12-01: only the sea is "water" now)
 					why = "water"
 					col = Color(0.2, 0.4, 0.9)
 				else:

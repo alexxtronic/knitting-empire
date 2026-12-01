@@ -54,7 +54,7 @@ func run(main: Node) -> void:
 	var listed: int = Town.built.filter(func(b): return ex.huts.any(func(h): return h[0] == b[0])).size()
 	var solid: bool = ex.huts.all(func(h): return not m._walkable(m._cell((h[0] as Node3D).global_position)))
 	m._check("the huts stand (%s), each in the world editor (%d) and solid on the walking grid (%s), with %d chests" % [str(kinds), listed, str(solid), ex.chests.size()],
-		int(kinds.get("beach_hut", 0)) == 5 and kinds.has("stilt_hut") and kinds.has("ruin") and kinds.has("bothy") and listed == ex.huts.size() and solid and ex.chests.size() == 4)
+		int(kinds.get("beach_hut", 0)) == 5 and kinds.has("stilt_hut") and kinds.has("ruin") and kinds.has("bothy") and kinds.has("stone_circle") and kinds.has("cairn") and listed == ex.huts.size() and solid and ex.chests.size() == 7)
 	var open_chests: bool = ex.chests.all(func(c): return m._walkable(m._cell(c.global_position + c.global_transform.basis.z * 0.9)))
 	m._check("every chest can be walked up to", open_chests)
 	# --- the patches
@@ -63,8 +63,35 @@ func run(main: Node) -> void:
 	var mire_p = ex.patches.filter(func(p): return p.id == "deep_mire")
 	var mire_hut = ex.huts.filter(func(h): return str(h[1].get("id", "")) == "mire_hut")
 	var farm := Vector3(10, 0, -3)
-	var no_way: bool = not mire_p.is_empty() and not _reaches(farm, mire_p[0].position)
-	m._check("without waders the Deep Mire's island can't be reached (its patch: %s)" % ("no path" if no_way else "a path!"), no_way and m.regions.mire_zone(mire_p[0].position.x, mire_p[0].position.z) == 0)
+	# nothing on the map is shut by an item (Alex, 2026-12-01): the moat is waded, at a cost
+	var way0: bool = not mire_p.is_empty() and _reaches(farm, mire_p[0].position)
+	m._check("without waders the Deep Mire's island can still be reached (its patch: %s)" % ("a path" if way0 else "no path!"), way0 and m.regions.mire_zone(mire_p[0].position.x, mire_p[0].position.z) == 0)
+	var pools_open: bool = m.regions.pools.all(func(p): return m._walkable(m._cell(Vector3(p.x, 0, p.y))) or not m._find_path(farm, m._open_near(Vector3(p.x, 0, p.y), 2.0)).is_empty())
+	m._check("every one of the swamp's %d pools can be walked into" % m.regions.pools.size(), pools_open and m.regions.pools.size() > 0)
+	var mc: Vector2 = m.regions.mire["centre"]
+	var in_moat := Vector3(mc.x + float(m.regions.mire["half"].x) + float(m.regions.mire["moat"]) * 0.55, 0, mc.y)
+	var back: Vector3 = m.player.position
+	var dry_drop: float = m.hazards.drop()
+	m.player.walk([])
+	m.player.position = in_moat
+	await m._wait(0.9)
+	var e0 := Game.energy
+	var running0: bool = Game.time_running
+	Game.time_running = true
+	m.player.walk([in_moat + Vector3(0.0, 0, 1.2), in_moat]) # along the moat and back
+	await m._wait(0.5)
+	Game.time_running = running0
+	m._check("in the moat she stands %.2f m deep (y %.2f), walks at %.0f%% speed, the cold takes %.0f more off her warmth and it tires her (%.2f energy in half a second of walking)" % [
+		m.regions.water_depth(in_moat.x, in_moat.z), m.player.position.y, m.player.wade_mult * 100.0, m.hazards.drop() - dry_drop, e0 - Game.energy],
+		m.regions.mire_zone(in_moat.x, in_moat.z) == 1 and m.regions.water_depth(in_moat.x, in_moat.z) > 0.3 and m.player.position.y < -0.25 and m.player.wade_mult < 0.6 and m.hazards.drop() > dry_drop + 5.0 and Game.energy < e0)
+	await m._shot("75_explore_wading.png")
+	Game.add_item("waders", 1)
+	await m._wait(0.9)
+	m._check("in waders she wades at %.0f%% speed and the water costs her nothing more" % (m.player.wade_mult * 100.0), m.player.wade_mult > 0.8 and is_equal_approx(m.hazards.drop(), dry_drop))
+	Game.inv.erase("waders")
+	m.player.walk([])
+	m.player.position = back
+	await m._wait(0.3)
 	# --- digging: Gran's first, with the shovel
 	Game.add_item("shovel", 1)
 	var gran = ex.patches.filter(func(p): return p.id == "gran_first")[0]
@@ -103,7 +130,7 @@ func run(main: Node) -> void:
 	ex.open_chest(beach_chest)
 	m._check("the beach hut's chest holds driftwood needles: the floor goes %d -> %d (%s), and it stays empty" % [floor0, m.empire.needle_floor(), m.empire.needle_name()],
 		Game.has_item("driftwood_needles") and m.empire.needle_floor() == maxi(floor0, 2) and beach_chest.is_open() and m._actions_for(beach_chest)[0]["id"] == "noop")
-	# --- Steve's waders open the Deep Mire
+	# --- Steve's waders (they make the wading easy; the island was never shut)
 	var steve = m._villager("steve")
 	var rows: Array = m._villager_actions(steve).map(func(a): return str(a["id"]))
 	m._check("Steve sells waders and a tent (%s)" % str(rows.filter(func(r): return r.begins_with("ex_"))), rows.has("ex_waders") and rows.has("ex_tent"))
@@ -111,7 +138,7 @@ func run(main: Node) -> void:
 	m._villager_action(steve, "ex_waders")
 	await m._wait(0.3)
 	var way: bool = _reaches(farm, mire_p[0].position)
-	m._check("with waders the island is reachable: its patch, its hut's chest", Game.has_item("waders") and way
+	m._check("Steve's waders are bought, and the island's patch and its hut's chest are reachable", Game.has_item("waders") and way
 		and _reaches(farm, m._open_near(ex.chests.filter(func(c): return c.hut_id == "mire_hut")[0].global_position, 1.0)))
 	await _look((mire_hut[0][0] as Node3D).global_position + Vector3(0, 0, -4.0), 12.0, 32.0)
 	await m._shot("75_explore_mire_hut.png")

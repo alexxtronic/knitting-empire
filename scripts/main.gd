@@ -78,6 +78,7 @@ const Bonfire = preload("res://scripts/bonfire.gd")
 const Explore = preload("res://scripts/explore.gd")
 const Horse = preload("res://scripts/horse.gd")
 const Hamlets = preload("res://scripts/hamlets.gd")
+const Hazards = preload("res://scripts/hazards.gd")
 const GiantNpc = preload("res://scripts/giant.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
 const Workers = preload("res://scripts/workers.gd")
@@ -91,8 +92,8 @@ const Patterns = preload("res://scripts/patterns.gd")
 const PatternDesigner = preload("res://scripts/pattern_designer.gd")
 
 const CELL := 0.5
-const GRID_ORIGIN := Vector2(-96.0, -100.0)
-const GRID_SIZE := Vector2i(720, 324) # covers x -96..264, z -100..62: the farm, Maple Grove and the lands round them (Regions.BOUNDS)
+const GRID_ORIGIN := Vector2(-160.0, -148.0)
+const GRID_SIZE := Vector2i(848, 420) # covers x -160..264, z -148..62: the farm, Maple Grove and the lands round them (Regions.BOUNDS; x -96.., z -100.. and 720 x 324 until 2026-12-01)
 const HOUSE_W := 8.0
 const HOUSE_FRONT := 6.0
 const WALL_H := 2.6
@@ -159,6 +160,7 @@ var bonfire: Bonfire # the bonfires she lights after dark, burning till dawn (bo
 var explore: Explore # treasure patches, huts with chests, waders and the tent (explore.gd)
 var horse: Horse # her horse, a stand-in from Lars: G to ride (horse.gd)
 var hamlets: Hamlets # the hidden hamlets out in the lands, and their keepers (hamlets.gd)
+var hazards: Hazards # wading the swamp's water, the cold of the snowy lands (hazards.gd)
 var giant: GiantNpc # the giant of Larkspur Downs, who knows where the cashmere goats graze (giant.gd)
 var fog: FogOfWar # the fog over land she hasn't explored yet (fog_of_war.gd)
 var wview: WardrobeView # the wardrobe from her eyes: her sweaters on hangers (wardrobe_view.gd)
@@ -324,12 +326,15 @@ func _ready() -> void:
 	explore = Explore.new()
 	explore.main = self
 	add_child(explore)
-	preload("res://scripts/split_house.gd").terrain = regions.relief # walkers follow the hills' and dunes' height (split_house.gd follow())
+	preload("res://scripts/split_house.gd").terrain = regions.ground_y # walkers follow the hills' and dunes' height, and stand down in the swamp's water (split_house.gd follow())
 	grid_blockers.append_array(explore.build()) # the huts, before god mode lists Town.built
 	hamlets = Hamlets.new()
 	hamlets.main = self
 	add_child(hamlets)
 	grid_blockers.append_array(hamlets.build()) # the hidden hamlets' buildings (hamlets.gd)
+	hazards = Hazards.new()
+	hazards.setup(self)
+	add_child(hazards)
 	grid_blockers.append_array(World.build_barn(self, Vector3(21.5, 0, -9.5)))
 	pond_rect = World.build_pond(self, Vector3(2.5, 0, -16.0), 2.0)
 	grid_blockers.append(pond_rect)
@@ -1107,7 +1112,7 @@ func _rebuild_grass(replant := true) -> void:
 		pond = pond + hamlets.grass_holes() # Rimefall's snowfield (hamlets.gd)
 	# the blades out in the lands (grass.gd streams them); Bretton Oaks' lawns stay short farm lawn, not meadow
 	var lawn: Array = [Vector3(suburb.centre.x, suburb.centre.z, float(suburb.cfg.get("ring", 21.0)) + 8.0)] if suburb != null else []
-	grass.set_lands(regions.defs, regions.pools, regions.shore_z, lawn)
+	grass.set_lands(regions.defs, regions.pools + regions.moat_circles(), regions.shore_z, lawn) # no blades in the pools or the Deep Mire's moat
 	if replant:
 		grass.build(dirt, clear, pond, roads, god.road_img if painted else null)
 	else:
@@ -1610,8 +1615,7 @@ func _rebuild_grid() -> void:
 	for r in rects:
 		_mark_rect((r as Rect2).grow(0.2))
 	regions.mark_relief() # only the faces too steep to climb: she walks over the hills and dunes (regions.gd)
-	if not Game.has_item("waders"):
-		regions.mark_moat() # the Deep Mire's deep water, till Steve's waders (explore.gd)
+	# (the Deep Mire's moat and the swamp's pools are waded, not solid: hazards.gd, 2026-12-01)
 	if suburb != null and suburb.walk_in != null:
 		suburb.walk_in.mark_grid() # Marcus's house: its own walls, on the floor she's on (split_house.gd)
 	grid_stamp += 1 # reading seats work out again where she can stand (interiors.gd ReadSpot)
@@ -1637,7 +1641,7 @@ func walk_areas() -> Array:
 
 ## All of the map she can walk on: the grid's bounds, short of the sea.
 func whole_map() -> Rect2:
-	var b := CAM_BOUNDS.grow(-0.5)
+	var b := Regions.OPEN.grow(-0.5) # north of it only the vale's own walk rect is open (regions.gd)
 	var shore: float = regions.shore_z - 1.5 if regions and regions.shore_z > 0.0 else b.end.y
 	return Rect2(b.position, Vector2(b.size.x, minf(b.end.y, shore) - b.position.y))
 
@@ -1857,6 +1861,8 @@ func warmth_target() -> float:
 		t -= 12.0 * weather.snowfall # out in falling snow
 	t += 8.0 * (Game.worn_quality - 1) # a good hand-knit sweater beats the city coat
 	t += Game.knit_warmth # her knitted hat and gloves (knitwear.gd)
+	if hazards != null:
+		t -= hazards.drop() # a cold land, or wading without waders (hazards.gd)
 	if bonfire != null and bonfire.warms(player.position): # by a bonfire (bonfire.gd)
 		t = maxf(t, bonfire.warmth())
 	return clampf(t, 0.0, 100.0)

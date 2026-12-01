@@ -5,6 +5,9 @@
 // that weather.gd lays over everything else out of doors (snow_overlay.gdshader).
 global uniform float snow_cover;
 global uniform vec4 snow_free;
+// One rectangle (x0, z0, x1, z1) where snow lies whatever the season: Frostfell Vale
+// (scripts/regions.gd sets it from the land with "snow" in data/regions.json). All zeros: none.
+global uniform vec4 snow_always;
 
 const vec3 SNOW = vec3(0.76, 0.8, 0.88);
 
@@ -23,7 +26,12 @@ float snow_noise(vec2 p) {
 // How much snow lies at this place on the map (0..1), whatever the surface.
 float snow_here(vec2 xz) {
 	vec2 d = max(snow_free.xy - xz, xz - snow_free.zw);
-	return snow_cover * smoothstep(0.0, 8.0, max(d.x, d.y));
+	float here = snow_cover * smoothstep(0.0, 8.0, max(d.x, d.y));
+	if (snow_always.z > snow_always.x) {
+		vec2 a = max(snow_always.xy - xz, xz - snow_always.zw);
+		here = max(here, 1.0 - smoothstep(-10.0, 0.0, max(a.x, a.y)));
+	}
+	return here;
 }
 
 // How much lies on a surface there: `up` is its world normal's y. It settles on what faces the sky

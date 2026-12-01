@@ -41,6 +41,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const Nature = preload("res://scripts/nature.gd")
 const GodMode = preload("res://scripts/god_mode.gd")
+const Regions = preload("res://scripts/regions.gd")
 const Forage = preload("res://scripts/forage.gd")
 
 const BRUSH := 1.0 # metres: the ground brush's radius
@@ -552,7 +553,7 @@ func _save_layer() -> void:
 	if used.size.x <= 0 or used.size.y <= 0:
 		Game.flags.erase("ground_paint")
 		return
-	Game.set_flag("ground_paint", {"px": GodMode.ROAD_PX, "at": [used.position.x, used.position.y],
+	Game.set_flag("ground_paint", {"px": GodMode.ROAD_PX, "at": [used.position.x, used.position.y], "o": [GodMode.ROAD_RECT.position.x, GodMode.ROAD_RECT.position.y],
 		"png": Marshalls.raw_to_base64(layer.get_region(used).save_png_to_buffer())})
 
 
@@ -593,7 +594,11 @@ func apply_saved() -> void:
 		god._enable_roads(true)
 	_ensure_layer()
 	var at: Array = d.get("at", [0, 0])
-	layer.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(int(at[0]), int(at[1])))
+	# "at" is in the road map's pixels, counted from its corner: "o" is where that corner was when it
+	# was saved (the map before 2026-12-01 when it isn't there), so her paint lies where she laid it
+	var o: Array = d.get("o", [Regions.OLD_BOUNDS.position.x, Regions.OLD_BOUNDS.position.y])
+	var shift := Vector2i(((Vector2(float(o[0]), float(o[1])) - GodMode.ROAD_RECT.position) * GodMode.ROAD_PX).round())
+	layer.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(int(at[0]), int(at[1])) + shift)
 	var used := layer.get_used_rect()
 	_composite(used)
 	_show(_world_rect(used))
