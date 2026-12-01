@@ -145,8 +145,8 @@ func _night(sb) -> void:
 	var home0: Vector3 = v.home
 	var spot0: Vector3 = v.position
 	var hour0: float = Game.hour
-	Game.hour = 21.5
-	main._check("bedtime at half past nine, not at noon", sb.bedtime() and not sb.bedtime(12.0))
+	Game.hour = float(sb.cfg.get("night_from", 23.0)) + 0.5
+	main._check("bedtime half an hour after night_from (11 PM), not at noon", sb.bedtime() and not sb.bedtime(12.0))
 	sb.update()
 	var walking: bool = sb.sleepers.has(who) and str(sb.sleepers[who]["state"]) == "walking"
 	var door: Vector3 = sb.door_for(who)
@@ -161,7 +161,7 @@ func _night(sb) -> void:
 	sb.update()
 	main._check("back at their spot they're themselves again (home, roam, route kept)", not sb.sleepers.has(who) and v.home.distance_to(home0) < 0.01)
 	# a scene starting wakes everyone at once
-	Game.hour = 22.0
+	Game.hour = float(sb.cfg.get("night_from", 23.0)) + 0.6
 	sb.update()
 	if sb.sleepers.has(who):
 		sb._hide(v, sb.sleepers[who])
@@ -277,7 +277,7 @@ func _pictures(sb) -> void:
 	await main._wait(2.5)
 	await main._shot("66_suburb_above.png")
 	# at night, the windows and the porch lights on
-	Game.hour = 21.0
+	Game.hour = float(sb.cfg.get("night_from", 23.0)) + 0.3
 	sb.update_lights(true)
 	var lit := 0
 	for h in sb.house_list:

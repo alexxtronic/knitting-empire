@@ -79,7 +79,7 @@ func is_evening() -> bool:
 func problem_at(g: Vector3) -> String:
 	var q := Vector2(g.x, g.z)
 	if not is_evening():
-		return "Save the wood for tonight: a bonfire only lasts till dawn."
+		return "From 6 PM: a bonfire burns till dawn, and you can sleep beside it."
 	if Game.count("wood") < wood_cost():
 		return "You need %d wood (half a tree). Fell one with the axe, or buy wood from Steve." % wood_cost()
 	if Town.TOWN.has_point(q):
@@ -96,10 +96,10 @@ func problem_at(g: Vector3) -> String:
 
 ## The ground ring's row for a spot (main.ground_actions()): only from dusk.
 func rows_for(g: Vector3) -> Array:
-	if not is_evening():
-		return []
+	# by day the row is there too, greyed, so she learns a fire is something she can make (Alex,
+	# 2026-12-01: "make it more clear on how to make a bonfire to sleep while exploring")
 	var why := problem_at(g)
-	var row: Dictionary = main._act("bonfire", "Start a bonfire  (%d wood · burns till dawn)" % wood_cost(), why == "")
+	var row: Dictionary = main._act("bonfire", "Start a bonfire  (%d wood · warm till dawn, sleep beside it)" % wood_cost(), why == "")
 	if why != "":
 		row["hint"] = why
 	return [row]
@@ -434,7 +434,8 @@ func checks() -> void:
 	Game.add_item("wood", wood_cost() + 1)
 	var spot := _test_spot(Vector3(-9.0, 0, 2.0))
 	Game.hour = 12.0
-	m._check("by day the ground ring has no bonfire row ('%s')" % problem_at(spot), rows_for(spot).is_empty() and problem_at(spot) != "")
+	var day_rows := rows_for(spot)
+	m._check("by day the ground ring's bonfire row is there but greyed, saying when ('%s')" % problem_at(spot), day_rows.size() == 1 and not bool(day_rows[0]["enabled"]) and str(day_rows[0].get("hint", "")).contains("6 PM"))
 	Game.hour = 21.0
 	Game.inv.erase("wood")
 	var rows := rows_for(spot)

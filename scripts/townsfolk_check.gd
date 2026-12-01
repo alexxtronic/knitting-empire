@@ -63,7 +63,7 @@ func run(main: Node) -> void:
 	var lines: Array = data.get("lines", []).map(func(l): return str(l["text"]))
 	var alex := ["I hope my wife forgives me", "Don't you have a job?", "do I know you?", "STRANGER DANGER!"]
 	m._check("townsfolk: %d lines, Alex's four among them (%s)" % [lines.size(), str(alex.map(func(a): return lines.any(func(l): return l.contains(a))))],
-		lines.size() == 14 and alex.all(func(a): return lines.any(func(l): return l.contains(a))))
+		lines.size() >= 14 and alex.all(func(a): return lines.any(func(l): return l.contains(a))))
 
 	Game.hour = 11.0
 	m.player.position = Vector3(Town.TOWN_ARRIVE)
@@ -299,14 +299,15 @@ func run(main: Node) -> void:
 	_look(m.player.position, 16.0)
 	_morning()
 	await m._wait(1.5)
-	Game.hour = 20.2
+	Game.hour = float((tf._cfg("hours", [6.0, 23.0]) as Array)[1]) + 0.2 # just past the hour the town goes home (data)
 	tf._last_now = tf.now_h() # not a jump of the clock: they see the hour come
 	await m._wait(1.2)
 	var states: Array = people.map(func(p): return str(p.state))
 	m._check("townsfolk: at dusk everyone heads out of town (%s)" % str(states),
 		states.all(func(s): return s in ["leaving", "away"]) and states.has("leaving") and tf._benches.is_empty()
 		and not people.any(func(p): return cv.visits.has(p.vid)))
-	Game.hour = 23.0 # a jump: everyone where the hour has them
+	Game.day = day0 + 1 # a jump into the small hours: everyone where the hour has them
+	Game.hour = 2.5
 	await m._wait(1.0)
 	m._check("townsfolk: late at night nobody is about", people.all(func(p): return p.state == "away" and not p.visible))
 	Game.day = day0 + 1

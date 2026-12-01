@@ -1018,6 +1018,8 @@ func _update_lighting() -> void:
 	env.volumetric_fog_enabled = gfx >= 1 and env.volumetric_fog_density > 0.0006
 	env.volumetric_fog_albedo = Color(0.9, 0.9, 0.95).lerp(horizon, 0.3)
 	lighting.update(gloom, dl)
+	_update_room_fill(dl)
+	_update_rooster()
 	env.adjustment_saturation = 1.1 - 0.3 * gloom
 	if World.foliage_mat:
 		World.foliage_mat.set_shader_parameter("wind", 0.18 + rain * 0.3)
@@ -1043,6 +1045,55 @@ func _zmin() -> float:
 func surface_at(p: Vector3) -> String:
 	var q := Vector2(p.x, p.z)
 	return "wood" if interior_rect().has_point(q) or builder.indoors(q) or (Town.COTTAGE_ON and Town.COTTAGE.has_point(q)) else "grass"
+
+
+## The rooster (Alex, 2026-12-01: "rooster sound at 6am when they start coming back"): once each
+## morning, when the clock reaches six, or when she wakes or loads a game before eight. Not on the
+## title or in a story scene. assets/audio/rooster.wav: "Rooster Crow 1" by BenjaminNelan on
+## Freesound, CC0 (assets/audio/CREDITS.md).
+var _rooster_day := -1
+
+func _update_rooster() -> void:
+	if _rooster_day == Game.day or Game.hour < 6.0:
+		return
+	if title_on or story.is_playing():
+		return
+	_rooster_day = Game.day
+	if Game.hour < 8.0:
+		audio.play("rooster", -7.0)
+
+
+## Daylight in a room with its roof on (Alex, 2026-12-01: "her new extended bedroom was very dark on
+## ultra settings, totally normal on lower settings"). With SDFGI (High and Ultra) a closed roof
+## shuts the sky's light out, as it should, but the bounce through the windows is far too little
+## to light the room, so from her eyes it went dark red-brown at noon. A soft shadowless light at
+## the ceiling over her stands in for the daylight a real room gets, by the hour, only while the
+## roof is on over her (first person) and only at the levels that have SDFGI.
+const ROOM_FILL_DAY := 1.25
+const ROOM_FILL_NIGHT := 0.22
+var _room_fill: OmniLight3D
+
+func _update_room_fill(dl: float) -> void:
+	var want := 0.0
+	if gfx >= GFX_HIGH and fps != null and fps.active and player != null and player_indoors():
+		want = lerpf(ROOM_FILL_NIGHT, ROOM_FILL_DAY, dl)
+	if _room_fill == null:
+		if want <= 0.0:
+			return
+		_room_fill = OmniLight3D.new()
+		_room_fill.name = "RoomFill"
+		_room_fill.shadow_enabled = false
+		_room_fill.set_meta("no_shadow", true)
+		_room_fill.omni_range = 9.0
+		_room_fill.omni_attenuation = 0.55
+		_room_fill.light_specular = 0.0
+		_room_fill.light_energy = 0.0
+		add_child(_room_fill)
+	_room_fill.light_color = Color(0.72, 0.8, 1.0).lerp(Color(1.0, 0.96, 0.88), dl)
+	_room_fill.light_energy = move_toward(_room_fill.light_energy, want, get_process_delta_time() * 2.5)
+	_room_fill.visible = _room_fill.light_energy > 0.005
+	if _room_fill.visible:
+		_room_fill.global_position = player.global_position + Vector3(0, 2.15, 0)
 
 
 func player_indoors() -> bool:
@@ -3991,6 +4042,8 @@ func _tips() -> Array:
 		["shear", after_act1 and Game.count("wool") < 3, "Sheep grow wool every day. Click a woolly one to shear it: three wool knit one sweater."],
 		["knit", after_act1 and Game.has_item("wool", 3), "Enough wool for a sweater. Click the rocking chair and choose Knit Sweater."],
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
+		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
+			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Start a bonfire (%d wood). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
 		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. Every pen keeps four animals: open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],

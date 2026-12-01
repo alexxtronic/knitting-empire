@@ -68,7 +68,7 @@ func setup(m: Node, mute := false) -> void:
 			var path := DIR + "%s_%d.wav" % [group, i]
 			if ResourceLoader.exists(path):
 				_sfx[group].append(load(path))
-	for one in ["ui_click", "ui_open", "journal", "coins", "flutter", "bark", "howl"]:
+	for one in ["ui_click", "ui_open", "journal", "coins", "flutter", "bark", "howl", "rooster"]:
 		if ResourceLoader.exists(DIR + one + ".wav"):
 			_sfx[one] = [load(DIR + one + ".wav")]
 	for i in range(1, 9):
