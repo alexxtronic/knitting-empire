@@ -259,11 +259,26 @@ class Fire extends Node3D:
 	var light: OmniLight3D
 	var _t := 0.0
 	var _base := 3.4
+	var party: Node = null # a town party's fire (town_events.gd): laid in the morning, hers to light
+	var lit := true
+	var _char: StandardMaterial3D # the logs' charred ends: they glow only while it burns
 
 	func display_name() -> String:
 		return "Bonfire"
 
+	## The embers in the charred logs: on with the fire, off for one that's laid and waiting (an
+	## unlit party fire was "just sticks", glowing orange in the daylight: Alex, 2026-12-01).
+	func glow(on: bool) -> void:
+		lit = on
+		if _char != null:
+			_char.emission_enabled = on
+			_char.albedo_color = Color(0.09, 0.07, 0.06) if on else Color(0.3, 0.2, 0.13)
+
 	func ke_actions() -> Array:
+		if party != null:
+			if not lit:
+				return [{"id": "light_party", "label": "Light the bonfire", "enabled": true}]
+			return [{"id": "warm_up", "label": "Warm up by the fire", "enabled": true}]
 		var left := maxf(0.0, until - home.now_h())
 		return [
 			{"id": "warm_up", "label": "Warm up by the fire", "enabled": true},
@@ -274,6 +289,9 @@ class Fire extends Node3D:
 
 	func ke_action(id: String) -> void:
 		match id:
+			"light_party":
+				if party != null:
+					party.light_by_her(self)
 			"warm_up":
 				home.warm_up(self)
 			"sleep_fire":
@@ -305,6 +323,7 @@ class Fire extends Node3D:
 		char_end.emission_enabled = true
 		char_end.emission = Color(1.0, 0.35, 0.08)
 		char_end.emission_energy_multiplier = 0.6
+		_char = char_end
 		var rng_stones := RandomNumberGenerator.new()
 		rng_stones.seed = hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
 		# a ring of eleven fieldstones
@@ -373,11 +392,12 @@ class Fire extends Node3D:
 		light = Catalog.omni(self, Vector3(0, 0.9, 0), Color(1.0, 0.58, 0.28), rng, energy, energy)
 		light.set_meta("fire", true)
 		light.omni_attenuation = 1.1
-		if plain:
+		if not plain:
+			# its crackle (Catalog.fire_sound(), as at every fireplace): louder and further-reaching
+			# outdoors, and gone with the fire (put_out() frees the node)
+			Catalog.fire_sound(self, Vector3(0, 0.5, 0), 18.0, 0.0)
+		if plain and party == null:
 			return
-		# its crackle (Catalog.fire_sound(), as at every fireplace): louder and further-reaching
-		# outdoors, and gone with the fire (put_out() frees the node)
-		Catalog.fire_sound(self, Vector3(0, 0.5, 0), 18.0, 0.0)
 		# its hitbox: click it for its menu
 		var body := StaticBody3D.new()
 		body.collision_layer = 2

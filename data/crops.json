@@ -1,17 +1,197 @@
 {
-  "_about": "Crops. 'seed' is the seed cost in coins; 'hours' is in-game hours of watered growth.",
-  "crops": [
-    {
-      "name": "Turnips",
-      "seed": 10,
-      "hours": 6.0,
-      "id": "turnip"
-    },
-    {
-      "name": "Pumpkins",
-      "seed": 30,
-      "hours": 14.0,
-      "id": "pumpkin"
-    }
-  ]
+ "_about": "Crops, which are also her food (scripts/food.gd). 'hours' is in-game hours of watered growth; 'yield' how many one bed gives; 'sell' the coins a townsperson pays for one from her storage crate; 'energy' and 'food' what eating one gives back (points of 100); 'happiness' a lift on eating; 'warm_days' / 'happy_days' keep her warm / happy for that many days after eating one (the rare crops). 'stock' is the chance Steve has its seeds on a given day (1 = always). 'rarity' is the word shown; 'color' the bag token until it has a picture. Seed packets and their prices are data/economy.json store.seeds. 'crate' is the storage crate by her door: how much it holds, how many game hours until a townsperson collects what they said they'd take, the most they take at once, and the friendship a sale adds. 'seed' is unused (kept for old readers). Every name and number here is a DRAFT until Alex approves it (turnips 5c and pumpkins 15c are his).",
+ "crate": {
+  "cap": 100,
+  "pickup_hours": 2.0,
+  "max_take": 3,
+  "friendship": 2,
+  "warm_floor": 78,
+  "happy_floor": 80
+ },
+ "crops": [
+  {
+   "id": "turnip",
+   "name": "Turnips",
+   "one": "Turnip",
+   "seed": 10,
+   "hours": 6.0,
+   "yield": 2,
+   "sell": 5,
+   "energy": 4,
+   "food": 8,
+   "stock": 1.0,
+   "rarity": "common",
+   "color": [
+    0.82,
+    0.62,
+    0.9
+   ]
+  },
+  {
+   "id": "carrot",
+   "name": "Carrots",
+   "one": "Carrot",
+   "seed": 30,
+   "hours": 8.0,
+   "yield": 2,
+   "sell": 8,
+   "energy": 5,
+   "food": 10,
+   "stock": 1.0,
+   "rarity": "common",
+   "color": [
+    0.95,
+    0.55,
+    0.2
+   ]
+  },
+  {
+   "id": "potato",
+   "name": "Potatoes",
+   "one": "Potato",
+   "seed": 30,
+   "hours": 10.0,
+   "yield": 2,
+   "sell": 10,
+   "energy": 6,
+   "food": 14,
+   "stock": 1.0,
+   "rarity": "common",
+   "color": [
+    0.78,
+    0.62,
+    0.4
+   ]
+  },
+  {
+   "id": "cabbage",
+   "name": "Cabbages",
+   "one": "Cabbage",
+   "seed": 30,
+   "hours": 12.0,
+   "yield": 1,
+   "sell": 12,
+   "energy": 7,
+   "food": 16,
+   "stock": 1.0,
+   "rarity": "common",
+   "color": [
+    0.6,
+    0.8,
+    0.5
+   ]
+  },
+  {
+   "id": "pumpkin",
+   "name": "Pumpkins",
+   "one": "Pumpkin",
+   "seed": 30,
+   "hours": 14.0,
+   "yield": 1,
+   "sell": 15,
+   "energy": 9,
+   "food": 22,
+   "stock": 1.0,
+   "rarity": "common",
+   "color": [
+    0.98,
+    0.55,
+    0.15
+   ]
+  },
+  {
+   "id": "tomato",
+   "name": "Tomatoes",
+   "one": "Tomato",
+   "seed": 30,
+   "hours": 16.0,
+   "yield": 2,
+   "sell": 20,
+   "energy": 12,
+   "food": 18,
+   "stock": 0.6,
+   "rarity": "uncommon",
+   "color": [
+    0.9,
+    0.25,
+    0.2
+   ]
+  },
+  {
+   "id": "corn",
+   "name": "Corn",
+   "one": "Corn cob",
+   "seed": 30,
+   "hours": 18.0,
+   "yield": 2,
+   "sell": 25,
+   "energy": 14,
+   "food": 24,
+   "stock": 0.6,
+   "rarity": "uncommon",
+   "color": [
+    0.97,
+    0.82,
+    0.3
+   ]
+  },
+  {
+   "id": "strawberry",
+   "name": "Strawberries",
+   "one": "Strawberry",
+   "seed": 30,
+   "hours": 20.0,
+   "yield": 2,
+   "sell": 35,
+   "energy": 18,
+   "food": 20,
+   "stock": 0.4,
+   "rarity": "uncommon",
+   "color": [
+    0.92,
+    0.2,
+    0.3
+   ],
+   "happiness": 12
+  },
+  {
+   "id": "ember_pepper",
+   "name": "Ember peppers",
+   "one": "Ember pepper",
+   "seed": 30,
+   "hours": 24.0,
+   "yield": 2,
+   "sell": 60,
+   "energy": 25,
+   "food": 25,
+   "stock": 0.2,
+   "rarity": "rare",
+   "color": [
+    0.95,
+    0.35,
+    0.1
+   ],
+   "warm_days": 2
+  },
+  {
+   "id": "honey_melon",
+   "name": "Honey melons",
+   "one": "Honey melon",
+   "seed": 30,
+   "hours": 30.0,
+   "yield": 1,
+   "sell": 90,
+   "energy": 40,
+   "food": 45,
+   "stock": 0.12,
+   "rarity": "rare",
+   "color": [
+    0.98,
+    0.85,
+    0.45
+   ],
+   "happy_days": 3,
+   "warm_days": 1
+  }
+ ]
 }

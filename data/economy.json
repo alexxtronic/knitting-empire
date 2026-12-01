@@ -195,7 +195,7 @@
   "_about_store": "Builder's Delight (Steve): her tools, seeds and wood over the counter (Alex, 2026-11-14: a new game starts with only Gran's shears). 'tools' is tool id -> price; 'seeds' is crop id -> [seeds in a packet, price]; 'seed_tin' is what Gran's seed tin on the kitchen counter holds. 'wool_packs_a_day' is how many packs of wool Rosa will sell her in one day, so her own animals matter.",
   "store": {
     "tools": {"hoe": 25, "watering_can": 40, "shovel": 45, "scythe": 60, "axe": 80},
-    "seeds": {"turnip": [5, 25], "pumpkin": [3, 30]},
+    "seeds": {"turnip": [5, 25], "carrot": [5, 30], "potato": [4, 30], "cabbage": [4, 30], "pumpkin": [3, 30], "tomato": [3, 45], "corn": [3, 50], "strawberry": [3, 70], "ember_pepper": [2, 90], "honey_melon": [2, 120]},
     "wool_packs_a_day": 2,
     "seed_tin": {"turnip": 6, "pumpkin": 2}
   },

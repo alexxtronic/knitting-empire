@@ -49,6 +49,7 @@ const FirstPerson = preload("res://scripts/first_person.gd")
 const Mail = preload("res://scripts/mail.gd")
 const Jobs = preload("res://scripts/jobs.gd")
 const Forage = preload("res://scripts/forage.gd")
+const Food = preload("res://scripts/food.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const WardrobePanel = preload("res://scripts/wardrobe_panel.gd")
 const WardrobeView = preload("res://scripts/wardrobe_view.gd")
@@ -172,6 +173,7 @@ var books_ui: BookPanel # the books she reads (book_panel.gd, data/books.json)
 var _reading := false # she's sitting (or standing) with a book open; the panel's `closed` gets her up
 var _read_spot = null # the café seat she has (Interiors.ReadSpot), so no villager is sent to it
 var cafe_visits: CafeVisits # villagers dropping into the Coffee Shop for a coffee and a book (cafe_visits.gd)
+var food: Food # what she grows, eats, stores in the crate by her door and sells from it (food.gd)
 var mail: Mail # the post (mail.gd): the mailbox by the porch, letters and sweater orders
 const MAILBOX_POS := Vector3(11.6, 0, 5.0) # beside the lane, just past the porch; its door faces the lane
 const MAILBOX_YAW := PI
@@ -352,6 +354,11 @@ func _ready() -> void:
 	add_child(house_root)
 	furniture_root = Node3D.new()
 	add_child(furniture_root)
+	food = Food.new()
+	food.main = self
+	add_child(food)
+	Food.register()
+	grid_blockers.append(food.build(self)) # the storage crate by the front door
 	for j in 3:
 		for i in 4:
 			var p = Plot.new()
@@ -1152,6 +1159,8 @@ func _rebuild_grass(replant := true) -> void:
 	if Town.COTTAGE_ON:
 		clear.append(Town.COTTAGE.grow(0.3))
 	clear.append(Rect2(8.1, 2.35, 1.0, 1.3)) # doormat
+	Grass.floors = forage.footprints() if forage != null else [] # every building's floor: bare wherever it stands
+	clear.append_array(Grass.floors.map(func(r): return (r as Rect2).grow(0.3)))
 	clear.append_array(World.barn_floor()) # its walls block the way; the floor between them only stops the grass
 	clear.append_array(Interiors.floors()) # and the shops' floors (their walls and furniture block the way)
 	if suburb != null: # Bretton Oaks' houses: Marcus's walk-in footprint isn't on the grid's blockers, but grass mustn't grow through its floor
@@ -1258,7 +1267,9 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 		if s0 > cur:
 			pieces.append([cur, s0, "wall"])
 		var c := (s0 + s1) * 0.5
-		var g := minf(HouseBuilder.DOORWAY, s1 - s0 - 0.3) * 0.5
+		# a joined room's doorway gets a door of its own (Alex, 2026-12-01: "right now it's an empty
+		# hole"), so the gap is the hinged door's width
+		var g := minf(float(HouseBuilder.GAPS["hdoor"]), s1 - s0 - 0.3) * 0.5
 		pieces.append([s0, c - g, "divider"])
 		pieces.append([c - g, c + g, "gap"])
 		pieces.append([c + g, s1, "divider"])
@@ -1295,7 +1306,9 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 		var pa := Vector2(p0, a.y) if horizontal else Vector2(a.x, p0)
 		var pb := Vector2(p1, a.y) if horizontal else Vector2(a.x, p1)
 		if p[2] == "gap":
-			_lintel(pa, pb, normal)
+			var gap_tall := _lintel(pa, pb, normal)
+			if p1 - p0 >= 1.0:
+				builder.hang_door(gap_tall, "hdoor", pa, pb)
 			continue
 		if p[2] == "edit":
 			_edge_piece(pa, pb, normal, str(p[3]), [], false)
@@ -1937,6 +1950,8 @@ func _update_camera(delta: float) -> void:
 		_apply_photo_dof()
 	# close-ups get a soft background
 	var near := cam_dist < 9.0 and _photo_dof.is_empty()
+	if food != null:
+		t = food.warm(t) # an ember pepper keeps her warm for days (food.gd)
 	if _photo_dof.is_empty():
 		cam_attr.dof_blur_far_enabled = near
 	# spend the shadow map on what's on screen: sharper shadows the closer the camera is
@@ -2061,7 +2076,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						return
 					hud.hide_dialogue()
 					if mode == Mode.BUILD and builder.tool != "":
-						builder.click(_ground_point(mb.position)) # lay a wall, or take one of hers down
+						builder.click(builder.aim(_ground_point(mb.position), cam.project_ray_origin(mb.position), cam.project_ray_normal(mb.position))) # lay a wall, or take one of hers down
 					elif mode == Mode.BUILD:
 						_build_click(mb.position, mb.shift_pressed)
 					else:
@@ -2079,7 +2094,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if ghost:
 			_update_ghost(mm.position)
 		elif mode == Mode.BUILD and builder.tool != "":
-			builder.hover_at(_ground_point(mm.position))
+			builder.hover_at(builder.aim(_ground_point(mm.position), cam.project_ray_origin(mm.position), cam.project_ray_normal(mm.position)))
 		else:
 			_update_hover(mm.position)
 	elif e is InputEventGesture and _is_repeat_gesture(e as InputEventGesture):
@@ -3029,8 +3044,8 @@ func _plant_row(crop: String) -> Dictionary:
 	var n := Game.count(crop + "_seeds")
 	var hours := int(Plot.CROPS[crop]["hours"])
 	if n <= 0:
-		return _act("plant_" + crop, "Plant %ss  (no seeds: Builder's Delight sells them)" % crop, false)
-	return _act("plant_" + crop, "Plant %ss  (%d seeds · %d hrs)" % [crop, n, hours], true)
+		return _act("plant_" + crop, "Plant %s  (no seeds: Builder's Delight sells them)" % what, false)
+	return _act("plant_" + crop, "Plant %s  (%d seeds · %d hrs)" % [what, n, hours], true)
 
 
 func _act(id: String, label: String, enabled := true) -> Dictionary:
@@ -3038,6 +3053,7 @@ func _act(id: String, label: String, enabled := true) -> Dictionary:
 
 
 func _actions_for(t) -> Array:
+	var what := str(Plot.CROPS[crop]["name"]).to_lower()
 	if t is Node and t.has_method("ke_actions"): # small things that list their own (Gran's tin)
 		return t.ke_actions()
 	if t is Furniture:
@@ -3080,7 +3096,7 @@ func _actions_for(t) -> Array:
 		return []
 	if t is Plot:
 		if t.crop == "":
-			return [_plant_row("turnip"), _plant_row("pumpkin")]
+			return food.plant_rows() # every crop she has seeds for (food.gd)
 		if t.is_ready():
 			return [_act("harvest", "Harvest %s" % t.display_name())]
 		var acts := []
@@ -3198,6 +3214,11 @@ func _perform(t, id: String) -> void:
 			_knit_scarf = false
 			_knit_wear = kind
 			_begin_knit(t)
+	if t is Plot and id.begins_with("plant_") and not id in ["plant_turnip", "plant_pumpkin"] and Plot.CROPS.has(id.substr(6)): # the other eight crops (food.gd)
+		var seed_crop := id.substr(6)
+		if t.crop == "" and Game.has_item(seed_crop + "_seeds") and Game.use_energy(2.0) and Game.take_item(seed_crop + "_seeds", 1):
+			player.start_activity("Planting", 1.2, _finish_plant.bind(t, seed_crop))
+		return
 		return
 	if id == "knit_scarf" or id.begins_with("knit_scarf:"): # a scarf for the dog: less wool, or a little and a wild fibre
 		var sf := id.trim_prefix("knit_scarf").trim_prefix(":")
@@ -3506,12 +3527,12 @@ func _finish_harvest(p) -> void:
 	if not p.is_ready():
 		return
 	var crop: String = p.crop
-	var n := 2 if crop == "turnip" else 1
+	var n := int(Plot.CROPS[crop].get("yield", 1))
 	Game.add_item(crop, n)
 	p.clear_crop()
 	Game.add_need("fitness", 1.5)
 	Game.add_need("happiness", 3.0)
-	hud.show_toast("Harvested %d %s!" % [n, crop + ("s" if n > 1 else "")])
+	hud.show_toast("Harvested %d %s!" % [n, Food._some(crop, n)])
 
 
 func _finish_shear(s) -> void:
@@ -3690,6 +3711,8 @@ func _pay_for(id: String) -> bool:
 		if int(g[id]) <= 0:
 			g.erase(id)
 		Game.set_flag("given", g)
+	if food:
+		food.collect_due(true) # whoever said they'd come for food from the crate has been
 		hud.show_toast("Placed the %s you were given." % str(Catalog.ITEMS[id]["name"]).to_lower())
 		return true
 	var w := Catalog.wood_cost(id)
@@ -5789,8 +5812,11 @@ func _cast_checks() -> void:
 	while Interiors.inside_of(rosa.position) != "shop" and t < 40.0:
 		await _wait(0.25)
 		t += 0.25
+	Game.energy = 30.0
+	Game.fullness = 30.0
 	_check("and she's back behind the Yarn Barn's counter after noon (%.1fs)" % t, Interiors.inside_of(rosa.position) == "shop" and not rosa_at_stall)
 	# Gary calls at the farm on her second day, then every two weeks
+	_check("a coffee gives back 40 energy and 40 hunger (%.0f, %.0f)" % [Game.energy, Game.fullness], is_equal_approx(Game.energy, 70.0) and is_equal_approx(Game.fullness, 70.0))
 	Game.day = maxi(Game.day, 2)
 	Game.flags.erase("gary_visit_day")
 	Game.flags.erase("gary_met")
@@ -6968,6 +6994,18 @@ func _autotest() -> void:
 		await _sweater_checks()
 		print("AUTOTEST DONE")
 		get_tree().quit()
+	if "--only=food" in OS.get_cmdline_user_args(): # the ten crops, eating, the storage crate and selling from it (food_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/food_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=notes" in OS.get_cmdline_user_args(): # the 2026-12-01 play-test notes: pens, the party, doors, take down, shading (notes_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/notes_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 		return
 	if "--only=wardrobe" in OS.get_cmdline_user_args(): # just the wardrobe from her eyes: hangers, browsing, picking
 		await _wait(1.5)
@@ -11130,7 +11168,7 @@ func _hud_checks() -> void:
 	var build_on := mode == Mode.BUILD and hud.build_btn.button_pressed and hud.catalog_panel.visible
 	await _key_tap(KEY_B)
 	_check("build: B opens Build & Buy and lights the bar's button (%s), B again leaves" % build_on, build_on and mode == Mode.LIVE and not hud.build_btn.button_pressed)
-	# all six needs, always, bottom left in two rows of three, clear of the hotbar (Alex, 2026-11-30)
+	# all six needs, always, bottom left, two across and three down since 2026-12-01, clear of the hotbar
 	await _wait(0.2)
 	var needs_at := hud.needs_panel.get_global_rect()
 	var all_six: Array = Game.NEEDS.filter(func(n): return hud.needs_cells[n].is_visible_in_tree())
@@ -11138,8 +11176,8 @@ func _hud_checks() -> void:
 	for n in Game.NEEDS:
 		rows_y[roundi(hud.needs_cells[n].get_global_rect().position.y)] = int(rows_y.get(roundi(hud.needs_cells[n].get_global_rect().position.y), 0)) + 1
 	var view_h: float = get_viewport().get_visible_rect().size.y
-	_check("needs: all six show bottom left in two rows of three (%d shown, rows %s, panel at %s, %s), clear of the hotbar (its left edge %.0f)" % [all_six.size(), str(rows_y.values()), str(needs_at.position), str(needs_at.size), hud.hotbar.get_global_rect().position.x],
-		all_six.size() == 6 and rows_y.values() == [3, 3] and needs_at.position.x < 40.0 and needs_at.end.y > view_h - 40.0
+	_check("needs: all six show bottom left, two across and three down (%d shown, rows %s, panel at %s, %s), clear of the hotbar (its left edge %.0f)" % [all_six.size(), str(rows_y.values()), str(needs_at.position), str(needs_at.size), hud.hotbar.get_global_rect().position.x],
+		all_six.size() == 6 and rows_y.values() == [2, 2, 2] and needs_at.position.x < 40.0 and needs_at.end.y > view_h - 40.0
 		and needs_at.end.x < hud.hotbar.get_global_rect().position.x)
 	# the frame counter and the camera buttons are off until settings turns them on
 	var off := not hud.fps_label.visible and not hud.cam_pad.visible
@@ -13001,7 +13039,7 @@ func _yarn_price(base: int) -> int:
 	return int(round(base * (1.0 - 0.05 * Game.hearts("rosa"))))
 
 
-const COFFEE_PRICE := 6 # a coffee from Sabrina: warms her up
+const COFFEE_PRICE := 6 # a coffee from Sabrina: warms her up, and a pick-me-up
 const COFFEE_WARMTH := 15.0
 
 
@@ -13106,8 +13144,8 @@ func _buy_from_store(v, id: String) -> void:
 		if pack.size() < 2 or not Game.spend(int(pack[1])):
 			return
 		Game.add_item(crop + "_seeds", int(pack[0]))
-		_say(v, "%d %s seeds. Plant them in a dug bed." % [int(pack[0]), crop.capitalize()])
-		hud.show_toast("+%d %s seeds" % [int(pack[0]), crop])
+		_say(v, "%d %s seeds. Plant them in a dug bed." % [int(pack[0]), Food.one(crop)])
+		hud.show_toast("+%d %s seeds" % [int(pack[0]), Food.one(crop).to_lower()])
 		_story_event_soon("seeds_bought") # Act 1: Wren sent her for seed
 
 
@@ -13116,6 +13154,7 @@ func _villager_actions(v) -> Array:
 	match v.vid:
 		"rosa": # the Yarn Barn, and some mornings the market stall
 			var sw := Game.count("sweater")
+const COFFEE_LIFT := 40.0 # and 40 points each of hunger and energy (Alex, 2026-12-01)
 			acts.append(_act("sell_sweater", "Sell sweaters  (%d, %dc)" % [sw, sale.bulk_worth(_rosa_price(), "rosa_share")], sw > 0))
 			var wp := _yarn_price(Game.WOOL_PACK_PRICE)
 			if _wool_packs_left() > 0:
@@ -13150,7 +13189,12 @@ func _villager_actions(v) -> Array:
 			var seeds: Dictionary = store.get("seeds", {})
 			for crop in seeds:
 				var pack: Array = seeds[crop]
-				acts.append(_act("buy_seeds_" + crop, "Buy %d %s seeds  (%dc)" % [int(pack[0]), crop, int(pack[1])], Game.coins >= int(pack[1])))
+				var rare := str(Food.info(str(crop)).get("rarity", "common"))
+				seed_rows.append(_act("buy_seeds_" + crop, "Buy %d %s seeds  (%dc%s)" % [int(pack[0]), Food.one(str(crop)).to_lower(), int(pack[1]), "" if rare == "common" else " · " + rare], Game.coins >= int(pack[1])))
+			if seed_rows.size() > 3:
+				for r in seed_rows:
+					r["group"] = "Seeds"
+			acts.append_array(seed_rows)
 			acts.append_array(empire.lantern_rows())
 			acts.append_array(explore.steve_rows()) # waders and the tent (explore.gd)
 		"giorgio":
@@ -13158,7 +13202,7 @@ func _villager_actions(v) -> Array:
 			var room: bool = Game.count("pastry") < int(pastry().get("max", 6))
 			acts.append(_act("buy_pastry", "Buy a pastry  (%dc)" % pp if room else "Your bag's full of pastries", Game.coins >= pp and room))
 		"sabrina":
-			acts.append(_act("buy_coffee", "Buy a coffee  (%dc)" % COFFEE_PRICE, Game.coins >= COFFEE_PRICE and Game.warmth < 99.0))
+			acts.append(_act("buy_coffee", "Buy a coffee  (%dc)" % COFFEE_PRICE, Game.coins >= COFFEE_PRICE))
 		"gary":
 			if not Town.COTTAGE_ON: # Rosewood Cottage is hidden for now (town.gd)
 				pass
@@ -13168,6 +13212,8 @@ func _villager_actions(v) -> Array:
 				var cp := _cottage_price()
 				acts.append(_act("buy_cottage", "Buy Rosewood Cottage  (%dc)" % cp, Game.coins >= cp))
 			for pl in HouseBuilder.plots(): # building plots: room for a new house (house_builder.gd)
+	if Food.is_food(item):
+		return food.eat(item) # what she grows (food.gd)
 				var pid := str(pl["id"])
 				var row: Dictionary
 				if builder.owns(pid):
@@ -13261,7 +13307,10 @@ func _villager_action(v, id: String) -> void:
 			empire.buy_needles(v)
 			return
 		"buy_lantern":
+			var seed_rows: Array = []
 			empire.buy_lantern(v)
+				if not Food.in_stock(str(crop)):
+					continue # the rarer seeds: only some days (data/crops.json "stock")
 			return
 		"request_ask":
 			empire.ask(v)
@@ -13308,6 +13357,7 @@ func _villager_action(v, id: String) -> void:
 				hud.show_toast("Sold %d sweater%s for %dc!" % [n, "s" if n > 1 else "", worth])
 				_story_event_soon("sweater_sold") # Act 1: Rowan's fourth task, Rosa counts
 				_first_sale_elsewhere()
+	acts.append_array(food.rows_for(v)) # food from her storage crate: they come and get it (food.gd)
 		"buy_wool":
 			if _wool_packs_left() > 0 and Game.spend(_yarn_price(Game.WOOL_PACK_PRICE)):
 				Game.set_flag("wool_bought", [Game.day, _wool_packs_bought() + 1])
@@ -13337,11 +13387,16 @@ func _villager_action(v, id: String) -> void:
 				hud.show_toast("A pastry, wrapped for later (%d in your bag). Click it in your hand to eat it." % Game.count("pastry"))
 		"buy_coffee":
 			if Game.spend(COFFEE_PRICE):
+	if id == "crate_offer": # food from her storage crate (food.gd)
+		var crate_said: String = food.offer(v)
+		if crate_said != "":
+			_say(v, crate_said)
+		return
 				Game.add_need("warmth", COFFEE_WARMTH)
 				Game.add_need("happiness", 2.0)
 				var said: Array = ["One coffee. Don't say it's cute in here.", "It's hot. Obviously. It's coffee.", "Here. You look like you needed it. Whatever."] if Game.stat("sabrina", "trust") < 10 else ["Made it the way you like. Don't make it weird.", "Extra hot. You're always freezing.", "On the house. Kidding. Six coins."]
 				_say(v, said[(Game.day + int(f["n"])) % said.size()])
-				hud.show_toast("A hot coffee. (+%d warmth)" % int(COFFEE_WARMTH))
+				hud.show_toast("A hot coffee. (+%d energy, +%d hunger, +%d warmth)" % [int(COFFEE_LIFT), int(COFFEE_LIFT), int(COFFEE_WARMTH)])
 		"pay_barn_rent":
 			if homestead.pay_barn_rent():
 				var thanks: Array = ["Cheers, neighbour. Stalls are mucked out and the straw's fresh.", "All good. Your lot are the best-behaved lodgers I've had.", "Thanks! I'll put it towards a new radio for the barn. The sheep have opinions."]
@@ -13452,6 +13507,8 @@ func _build_cottage() -> void:
 	HouseSkin.oak(Catalog.box(tall, Vector3(gap + 0.1, 0.1, WALL_T + 0.08), Vector3(0, 2.15, 0), Catalog.WOOD_DARK))
 	if Game.owns_cottage:
 		HouseSkin.oak(Catalog.box(tall, Vector3(0.06, 2.05, 1.2), Vector3(-gap * 0.5 + 0.06, 1.03, 0.64), Catalog.WOOD), HouseSkin.LIGHT_OAK)
+				Game.add_need("energy", COFFEE_LIFT)
+				Game.add_need("fullness", COFFEE_LIFT)
 	else:
 		HouseSkin.oak(Catalog.box(tall, Vector3(gap, 2.05, 0.08), Vector3(0, 1.03, 0), Catalog.WOOD), HouseSkin.LIGHT_OAK)
 		Catalog.ball(tall, 0.04, Vector3(gap * 0.32, 1.0, -0.06), Catalog.BRASS)

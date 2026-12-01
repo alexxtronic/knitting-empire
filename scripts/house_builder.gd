@@ -1579,6 +1579,48 @@ func _hover_deconstruct(g: Variant) -> void:
 		back = _refund_preview(_paid_part(k, "open", str(house_openings()[k])))
 	if what != "":
 		hover = k
+## Take down aims at the wall she points at, not at the ground behind it (Alex, 2026-12-01: "the
+## take down option didn't work for some walls"). The mouse's ground point is under a standing
+## wall only at its foot: anywhere higher up the face, the ray meets the ground up to a wall's
+## height beyond it, on another edge or on none. So when the ground point's own edge is nothing of
+## hers, the ray is tried against every wall and opening she built, and the nearest one it meets
+## answers with its middle. Every other tool keeps the ground point.
+func aim(g: Variant, from: Vector3, dir: Vector3) -> Variant:
+	if tool != "deconstruct" or main == null:
+		return g
+	if g != null:
+		var k0 := edge_at(g)
+		if edges().has(k0) or house_openings().has(k0):
+			return g
+		var cells := floor_cells_at(Vector2((g as Vector3).x, (g as Vector3).z))
+		if not cells.is_empty() and _floor_now(cells[0]) != "planks" and not _ray_wall(from, dir, (g as Vector3).distance_to(from)).is_empty():
+			pass # a wall stands in front of that laid floor: the wall is what she's pointing at
+		elif not cells.is_empty() and _floor_now(cells[0]) != "planks":
+			return g
+	var hit := _ray_wall(from, dir, INF)
+	if hit.is_empty():
+		return g
+	var e := ends(str(hit["k"]))
+	var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
+	return Vector3(mid.x, 0.0, mid.y)
+
+
+## The nearest wall or opening of hers a ray meets within `reach`: {"k", "d"}, or {}.
+func _ray_wall(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var keys: Array = edges().keys() + house_openings().keys()
+	for k in keys:
+		var r := edge_rect(str(k), 0.24)
+		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, float(main.WALL_H), r.size.y))
+		var p: Variant = box.intersects_ray(from, dir)
+		if p == null:
+			continue
+		var d := (p as Vector3).distance_to(from)
+		if d < reach and (best.is_empty() or d < float(best["d"])):
+			best = {"k": str(k), "d": d}
+	return best
+
+
 		var e := ends(k)
 		var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
 		var h: bool = e[2]

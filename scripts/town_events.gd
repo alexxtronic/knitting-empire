@@ -847,6 +847,27 @@ func _aabb(n: Node3D) -> AABB:
 	return out
 
 
+const TABLE_TOP := 0.807 # the top of the dining table's runner (art/world_assets/house_furniture/build.py)
+const TABLE_CENTREPIECE := ["dining_table_ceramic", "dining_table_band", "dining_table_stem", "dining_table_petal", "dining_table_eye"]
+
+## Rebuilds a model's meshes without the surfaces of the named materials (its own copy: the
+## imported mesh is shared with every other table in the game).
+func _without(model: Node3D, mats: Array) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var kept := ArrayMesh.new()
+		for i in m.mesh.get_surface_count():
+			var sm := m.mesh.surface_get_material(i)
+			if sm != null and str(sm.resource_name) in mats:
+				continue
+			kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.mesh.surface_get_arrays(i))
+			var over := m.get_surface_override_material(i)
+			kept.surface_set_material(kept.get_surface_count() - 1, over if over != null else sm)
+		for i in m.get_surface_override_material_count():
+			m.set_surface_override_material(i, null)
+		m.mesh = kept
+
+
 func _table(at: Vector3, cols: Array, birthday: bool) -> void:
 	var holder := Node3D.new()
 	holder.name = "Table"
@@ -854,15 +875,21 @@ func _table(at: Vector3, cols: Array, birthday: bool) -> void:
 	root.add_child(holder)
 	var t := Catalog.model(TABLE, holder)
 	var box := AABB(Vector3(-0.8, 0, -0.45), Vector3(1.6, 0.76, 0.9))
+	var top := 0.76
 	if t != null:
+		# the dining table comes laid with a jug of flowers in the middle, and the cake stood on top
+		# of the flowers (Alex, 2026-12-01: "cake on top of flowers"). The party's table goes without
+		# the jug, and the cake sits on the runner: the table's top, not the top of the whole model.
+		_without(t, TABLE_CENTREPIECE)
 		box = _aabb(holder)
+		top = TABLE_TOP
 	else:
 		Catalog.box(holder, Vector3(1.6, 0.06, 0.9), Vector3(0, 0.73, 0), WOOD)
 		for sx in [-0.7, 0.7]:
 			for sz in [-0.35, 0.35]:
 				Catalog.box(holder, Vector3(0.08, 0.7, 0.08), Vector3(sx, 0.35, sz), WOOD)
 	_blocks.append(Rect2(at.x + box.position.x, at.z + box.position.z, box.size.x, box.size.z))
-	var y := box.end.y
+	var y := top
 	# a cake on a board: two tiers, a band of icing round each
 	var icing: Color = cols[4 % cols.size()]
 	Catalog.cyl(holder, 0.3, 0.3, 0.02, Vector3(0, y + 0.01, 0), Color(0.85, 0.83, 0.8), Vector3.ZERO, 20)
@@ -913,8 +940,9 @@ func _fire(at: Vector3, rng: RandomNumberGenerator) -> void:
 	f.home = main.bonfire
 	f.until = INF
 	f.position = at
+	f.party = self # laid and waiting until the evening, or until she lights it herself
 	root.add_child(f)
-	f.build(11.0, 2.4, true) # the look alone: no menu, and not one of her fires
+	f.build(11.0, 2.4, true) # the same fire she builds, without its crackle, and not one of her own
 	f.name = "PartyFire"
 	f.rotation.y = rng.randf() * TAU
 	if f.light and not fires.is_empty(): # one of them may throw shadows; a square of five would cost too much
@@ -929,6 +957,8 @@ func _fire(at: Vector3, rng: RandomNumberGenerator) -> void:
 
 ## Lit, or laid and waiting (the stones and logs without the flames, sparks, light and crackle).
 func _light_fire(f: Node3D, lit: bool) -> void:
+	if f.has_method("glow"):
+		f.glow(lit)
 	for c in f.get_children():
 		if c is OmniLight3D or c is GPUParticles3D:
 			(c as Node3D).visible = lit
@@ -936,6 +966,19 @@ func _light_fire(f: Node3D, lit: bool) -> void:
 			(c as Node3D).visible = lit
 		elif c is AudioStreamPlayer3D:
 			(c as AudioStreamPlayer3D).stream_paused = not lit
+
+
+## She lights one of the square's laid fires herself, any time of the day (Alex, 2026-12-01: "use
+## our existing bonfire assets that she can set herself"). It burns till the party's end and warms
+## her like the rest.
+func light_by_her(f: Node3D) -> void:
+	if not is_instance_valid(f) or not fires.has(f):
+		return
+	_light_fire(f, true)
+	if main.bonfire and not main.bonfire.extra.has(f):
+		main.bonfire.extra.append(f)
+	main.hud.click("ui_open")
+	main.hud.show_toast("You light the bonfire. It'll burn for the party tonight.")
 
 
 ## Two hay bales to sit on, on the far side of the fire from the dancing.
@@ -1035,7 +1078,8 @@ func _start(placed: bool) -> void:
 	_place = placed
 	_at_h = -1.0
 	for f in fires:
-		_light_fire(f, true)
+		if not f.lit:
+			_light_fire(f, true)
 	if main.bonfire:
 		main.bonfire.extra = fires.duplicate()
 	_glow()

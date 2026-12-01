@@ -310,6 +310,8 @@ static func model(path: String, r: Node3D) -> Node3D:
 	if path.get_file().begins_with("building_") or path.get_file() == "barn.glb":
 		BuildingSkin.dress(inst) # the house's hand-made textures on the town's buildings and the barn
 	r.add_child(inst)
+			if baked != null and mname.begins_with("wool_") and Lighting.bake_swapped(m.mesh, i):
+				baked = null # the wool shader reads the bake on UV2, and the import put this one's on UV
 	return inst
 
 

@@ -154,6 +154,31 @@ func update(rain: float, dl: float) -> void:
 	env.fog_height_density = (0.32 if gfx == 0 else 0.03) * mist
 	env.fog_sun_scatter = 0.25 * mist * lit
 
+	_dim_indoors(dl, lerpf(1.0, moon, 1.0 - dl))
+
+
+## Low and Medium have no SDFGI, so a roof shuts none of the sky's light out: indoors she stood in
+## the full fill, the night's boost and its longer exposure on top of every lamp and candle (Alex,
+## 2026-12-01: "at low settings interior seems a bit too bright", the café at 11pm). While she's
+## inside a building the fill is taken down and most of the night's boost with it. High and Ultra
+## are left alone (main._update_room_fill looks after those).
+const INDOOR_FILL := 0.62 # the sky's fill indoors, times the open air's
+const INDOOR_NIGHT := 0.3 # how much of the night's extra fill and exposure is kept indoors
+var _indoors := 0.0 # eased 0..1
+var indoor_dim := 0.0 # what the last frame applied, for the check
+
+func _dim_indoors(dl: float, night: float) -> void:
+	var inside := false
+	if gfx < 2 and main != null and main.get("player") != null and main.player != null and main.has_method("building_at"):
+		inside = main.building_at(main.player.position)
+	_indoors = move_toward(_indoors, 1.0 if inside else 0.0, get_process_delta_time() * 1.5)
+	indoor_dim = _indoors
+	if _indoors <= 0.001:
+		return
+	var kept := lerpf(1.0, night, INDOOR_NIGHT) / maxf(night, 0.001) # the night's boost, mostly taken back
+	env.ambient_light_energy *= lerpf(1.0, INDOOR_FILL * kept, _indoors)
+	var night_exposure := lerpf(_exposure * NIGHT_EXPOSURE, _exposure, dl)
+	env.tonemap_exposure = lerpf(env.tonemap_exposure, lerpf(_exposure, night_exposure, INDOOR_NIGHT), _indoors)
 
 ## Against the flat look by day: a stronger, warmer sun over a cool blue fill (the shade under the
 ## trees and on the sides away from the sun turns bluish instead of the same green, just darker),
@@ -201,10 +226,26 @@ static func bake_of(mesh: Mesh, surface: int) -> Texture2D:
 	if not (mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV2):
 		return null
 	mat.ao_on_uv2 = true
+	if bake_swapped(mesh, surface):
+		return mat.ao_texture # read on UV, where the import put the bake's map: the flag stays off
 	return mat.ao_texture
 
 
 ## How many of a model's surfaces carry the Cycles light bake (ambient occlusion on UV2): for the autotest.
+## Whether the import swapped this surface's two UV maps. Godot's glTF import does that for a
+## material whose only texture is on TEXCOORD_1 (a plain colour with just the light bake: brass
+## pulls, paper, books, plant pots): the bake's map arrives as UV, the model's own as UV2, and the
+## material's ao_on_uv2 comes in off, which is right. Forcing the flag on read the bake with the
+## wrong map: the black and white noise on the drawers' handles and the things on the bookshelf
+## (Alex, 2026-12-01; measured on filing_cabinet, bookshelf, nightstand and wardrobe). Props baked
+## since 2026-11-18 carry a white base texture (light_bake/build.py white_base) and aren't swapped.
+static func bake_swapped(mesh: Mesh, surface: int) -> bool:
+	var mat := mesh.surface_get_material(surface) as BaseMaterial3D
+	if mat == null or mat.ao_texture == null or mat.ao_on_uv2:
+		return false
+	return mat.albedo_texture == null and mat.normal_texture == null and mat.roughness_texture == null and mat.metallic_texture == null and mat.emission_texture == null
+
+
 static func baked_ao_count(root: Node) -> int:
 	var n := 0
 	for mi in root.find_children("*", "MeshInstance3D", true, false):

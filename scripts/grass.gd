@@ -25,6 +25,18 @@ const MAX_TASKS := 3 # outer squares planted at once on worker threads
 var outer_frac := 1.0
 var outer_reach := 1.0
 const PX_PER_M := 2.0
+## Buildings' floors (forage.gd footprints(), set by main._rebuild_grass): a big square among them
+## is a room, not a tree's crown, so no grass grows through it wherever it stands.
+static var floors: Array = []
+
+
+static func _is_floor(rr: Rect2) -> bool:
+	for f in floors:
+		if (f as Rect2).grow(0.5).encloses(rr) or rr.encloses(f as Rect2):
+			return true
+	return false
+
+
 const CHUNK := 8.0
 const DENSITY := 34.0 # blades per square metre on full grass
 const VIEW_RANGE := 46.0 # chunks further than this from the camera aren't drawn
@@ -202,7 +214,7 @@ func _make_full(dirt: Array, clear: Array, circles: Array) -> void:
 			_fill_quad(img, r)
 			continue
 		var rr: Rect2 = r
-		if rr.size.x > 4.0 and rr.size.y > 4.0 and absf(rr.size.x - rr.size.y) < 1.0 and not REGION.intersects(rr) and not r in dirt:
+		if rr.size.x > 4.0 and rr.size.y > 4.0 and absf(rr.size.x - rr.size.y) < 1.0 and not REGION.intersects(rr) and not r in dirt and not _is_floor(rr):
 			continue # a big square out in the lands is a tree's crown on the walking grid: grass grows under it (pools come as circles)
 		var px := Rect2i(Vector2i(((rr.position - OUTER.position) * PX_PER_M).floor()), Vector2i((rr.size * PX_PER_M).ceil()))
 		img.fill_rect(px, Color(0, 0, 0))

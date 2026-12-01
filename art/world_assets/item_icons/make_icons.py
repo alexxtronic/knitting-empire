@@ -136,6 +136,152 @@ def pumpkin_seeds():
     seed_packet("pseeds", "#fbefd8", "#e0761e", "pumpkin")
 
 
+# --- the other eight crops (2026-12-01, scripts/food.gd): built here from plain shapes until each has
+# a model of its own in crops/build.py ------------------------------------------------------------
+
+def _green(tag="veg_leaf", col="#4f9a3a"):
+    return K.plain(tag, col, rough=0.7)
+
+
+def _tops(base, n, length, width, seed=1, lift=70, droop=25):
+    rng = random.Random(seed)
+    g = _green()
+    for k in range(n):
+        CL.strap_leaf("top", base, 360.0 * k / n + rng.uniform(-15, 15), length * rng.uniform(0.85, 1.1), width, g,
+                      petiole=0.3, lift=lift + rng.uniform(-8, 8), droop=droop, ns=6)
+
+
+def carrot():
+    o = K.plain("carrot_skin", "#ee7a22", rough=0.6)
+    prof = [(0.0, 0.0), (0.012, 0.01), (0.024, 0.08), (0.032, 0.16), (0.03, 0.2), (0.018, 0.215), (0.0, 0.215)]
+    K.lathe("carrot", prof, o, steps=16)
+    ring = K.plain("carrot_ring", "#c95f14", rough=0.7)
+    for z, r in ((0.05, 0.0185), (0.1, 0.0265), (0.15, 0.0315)):
+        K.torus("ring", r, 0.0018, (0, 0, z), ring, major=16, minor=4)
+    _tops((0, 0, 0.21), 6, 0.13, 0.03, seed=2, lift=78, droop=18)
+
+
+def potato():
+    skin = K.plain("potato_skin", "#c39a62", rough=0.9)
+    eye = K.plain("potato_eye", "#8a6638", rough=0.95)
+    rng = random.Random(4)
+    for (x, y, r, sc) in ((0.0, 0.0, 0.07, (1.25, 0.95, 0.8)), (0.1, 0.05, 0.055, (1.1, 1.0, 0.85))):
+        K.ball("potato", r, (x, y, r * sc[2]), skin, scale=sc, u=18, v=12).rotation_euler = (0, 0, rng.uniform(0, 3))
+        for k in range(5):
+            a, b = rng.uniform(0, 6.28), rng.uniform(0.3, 1.2)
+            K.ball("eye", 0.006, (x + r * sc[0] * 0.93 * math.cos(a) * math.sin(b), y + r * sc[1] * 0.93 * math.sin(a) * math.sin(b),
+                                  r * sc[2] * (1 + 0.93 * math.cos(b))), eye, scale=(1, 1, 0.4), u=6, v=4)
+
+
+def cabbage():
+    inner = K.plain("cabbage_heart", "#b9dc8c", rough=0.6)
+    K.ball("cabbage", 0.085, (0, 0, 0.08), inner, scale=(1, 1, 0.9), u=20, v=14)
+    outer = K.plain("cabbage_leaf", "#5c9c3e", rough=0.65)
+    vein = K.plain("cabbage_vein", "#d5ecb4", rough=0.6)
+    for k in range(5):  # outer leaves cupped round the heart, each a flattened shell leaning out
+        a = math.radians(72.0 * k + 20)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        leaf = K.ball("cleaf", 0.085, tuple(d * 0.045 + Vector((0, 0, 0.062))), outer, scale=(1.0, 0.3, 0.95), u=14, v=10)
+        leaf.rotation_euler = (math.radians(-16), 0, a + math.pi / 2)
+        CL.tube("vein", [d * 0.07 + Vector((0, 0, 0.0)), d * 0.074 + Vector((0, 0, 0.06)), d * 0.062 + Vector((0, 0, 0.125))], [0.005, 0.004, 0.002], vein, sides=6, caps=True)
+
+
+def tomato():
+    red = K.plain("tomato_skin", "#d9321f", rough=0.3)
+    CL.ribbed("tomato", 0.075, 0.12, red, ribs=5, depth=0.035, loc=(0, 0, 0.0))
+    g = _green("tomato_calyx", "#3f7f2c")
+    K.star("calyx", 0.045, (0, 0, 0.118), g, points=5, inner=0.3)
+    K.cyl("stalk", 0.006, 0.008, 0.035, (0, 0, 0.135), g, verts=8)
+
+
+def corn():
+    kern = K.plain("corn_kernel", "#f5c531", rough=0.45)
+    prof = [(0.0, 0.0), (0.03, 0.01), (0.038, 0.06), (0.036, 0.16), (0.022, 0.215), (0.0, 0.23)]
+    K.lathe("cob", prof, kern, steps=18)
+    for z in [0.02 + 0.0145 * i for i in range(14)]:
+        r = 0.038 if z < 0.16 else 0.038 - (z - 0.16) * 0.22
+        K.torus("row", r - 0.002, 0.0062, (0, 0, z), kern, major=18, minor=5)
+    husk = K.plain("corn_husk", "#8fbf55", rough=0.75)
+    for k in range(4):
+        CL.strap_leaf("husk", (0, 0, 0.0), 90.0 * k + 30, 0.2, 0.07, husk, petiole=0.0, lift=74, droop=28, fold=0.5, ns=7)
+
+
+def strawberry():
+    red = K.plain("berry_skin", "#d6243a", rough=0.35)
+    prof = [(0.0, 0.0), (0.02, 0.012), (0.045, 0.05), (0.058, 0.095), (0.05, 0.125), (0.025, 0.14), (0.0, 0.14)]
+    K.lathe("berry", prof, red, steps=18)
+    seed = K.plain("berry_seed", "#f3d98a", rough=0.5)
+    rng = random.Random(6)
+    for k in range(34):
+        z = rng.uniform(0.02, 0.125)
+        r = np.interp(z, [p[1] for p in prof[:6]], [p[0] for p in prof[:6]])
+        a = rng.uniform(0, 6.28)
+        K.ball("seed", 0.0032, (r * math.cos(a), r * math.sin(a), z), seed, u=6, v=4)
+    g = _green("berry_calyx", "#3f8a2e")
+    K.star("calyx", 0.05, (0, 0, 0.142), g, points=7, inner=0.35)
+    K.cyl("stalk", 0.004, 0.005, 0.04, (0, 0, 0.16), g, verts=8)
+
+
+def ember_pepper():
+    skin = K.plain("pepper_skin", "#e8431a", rough=0.25, emit=0.08)
+    pts, rad = [], []
+    for i in range(12):
+        t = i / 11.0
+        pts.append(Vector((0.11 * t - 0.03 * math.sin(math.pi * t), 0.0, 0.03 + 0.05 * math.sin(math.pi * t * 0.9))))
+        rad.append(0.026 * (1 - t) ** 0.7 + 0.002)
+    CL.tube("pepper", pts, rad, skin, sides=12, caps=True)
+    g = _green("pepper_stem", "#4b8a2c")
+    K.ball("cap", 0.02, (0, 0, 0.032), g, scale=(1, 1, 0.6), u=10, v=6)
+    CL.tube("stem", [Vector((0, 0, 0.035)), Vector((-0.015, 0, 0.06)), Vector((-0.04, 0, 0.07))], [0.006, 0.005, 0.004], g, sides=8, caps=True)
+
+
+def honey_melon():
+    skin = K.plain("melon_skin", "#f0c95a", rough=0.5)
+    CL.ribbed("melon", 0.12, 0.2, skin, ribs=12, depth=0.03)
+    g = K.plain("melon_stem", "#8a7a3a", rough=0.8)
+    K.cyl("stalk", 0.008, 0.011, 0.035, (0, 0, 0.21), g, verts=8)
+    CL.palm_leaf("mleaf", (0.13, 0.1, 0.02), 0.09, _green(), yaw=35, pitch=20)
+
+
+VEG = {"carrot": (carrot, "#fde9d2", "#ee7a22", "#7a5a3a"), "potato": (potato, "#f1e6d2", "#a9824c", "#c39a62"),
+       "cabbage": (cabbage, "#e6f3d8", "#5f9e3e", "#3a2a1c"), "tomato": (tomato, "#fbe1dc", "#d9321f", "#e9d9a0"),
+       "corn": (corn, "#fbf2c8", "#e0a91e", "#f5c531"), "strawberry": (strawberry, "#fbdfe4", "#d6243a", "#b98a4a"),
+       "ember_pepper": (ember_pepper, "#fbe0cf", "#c8320f", "#f1e2b0"), "honey_melon": (honey_melon, "#fbf1cf", "#d9a82c", "#efe2bd")}
+
+
+def veg_seeds(crop):
+    """The same packet as the turnip's, the crop small on its front, a few seeds at its foot."""
+    def build():
+        fn, paper, band, seedcol = VEG[crop]
+        before = set(bpy.data.objects)
+        fn()
+        bpy.context.view_layer.update()
+        new = [o for o in bpy.data.objects if o not in before]
+        lo = min((o.matrix_world @ Vector(c)).z for o in new for c in o.bound_box)
+        hi = max((o.matrix_world @ Vector(c)).z for o in new for c in o.bound_box)
+        wide = max(abs((o.matrix_world @ Vector(c)).x) for o in new for c in o.bound_box)
+        k = min(0.085 / max(hi - lo, 1e-4), 0.05 / max(wide, 1e-4))
+        root = bpy.data.objects.new("mini", None)
+        bpy.context.scene.collection.objects.link(root)
+        for o in new:
+            if o.parent is None:
+                o.parent = root
+        root.scale = (k, k, k)
+        root.location = (0.0, -0.03, 0.05 - lo * k)
+        W, H, T = 0.13, 0.17, 0.012
+        tilt = (-8, 0, -12)
+        pm = K.plain(crop + "_paper", paper, rough=0.8)
+        bm = K.plain(crop + "_band", band, rough=0.75)
+        K.box("packet", (W, T, H), (0, 0, H / 2), pm, bevel=0.004, rot=tilt)
+        K.box("flap", (W * 1.01, T * 1.3, 0.028), (0, 0, H - 0.016), bm, bevel=0.004, rot=tilt)
+        K.box("band", (W * 1.01, T * 1.15, 0.03), (0, 0, 0.03), bm, bevel=0.003, rot=tilt)
+        seed = K.plain(crop + "_seed", seedcol, rough=0.5)
+        rng = random.Random(11)
+        for i in range(5):
+            K.ball("seed", 0.006, (rng.uniform(-0.05, 0.05), rng.uniform(-0.075, -0.055), 0.004), seed, scale=(1, 0.7, 0.5), u=8, v=6)
+    return build
+
+
 def wood():
     """Three split logs stacked, bark round them and the end grain showing."""
     i, n = CL.wood_maps("bark", TEX, base="#6e4a2c", light="#8e6640", dark="#45301c")
@@ -307,6 +453,9 @@ ITEMS = {
 }
 for nid in NEEDLES:
     ITEMS[nid] = needles_for(nid)
+for vid in VEG:
+    ITEMS[vid] = VEG[vid][0]
+    ITEMS[vid + "_seeds"] = veg_seeds(vid)
 
 
 # --- the studio ------------------------------------------------------------------------------------

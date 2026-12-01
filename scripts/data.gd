@@ -54,11 +54,16 @@ static func furniture_ids(shop: String) -> Array:
 	return out
 
 
-## id -> {name, seed: int, hours: float}
+## id -> {name, seed: int, hours: float, and the rest of its row: what it yields, sells for and
+## gives back when eaten (scripts/food.gd)}
 static func crops() -> Dictionary:
 	var out := {}
 	for e in load_json("crops").get("crops", []):
-		out[str(e["id"])] = {"name": str(e["name"]), "seed": int(e["seed"]), "hours": float(e["hours"])}
+		var row: Dictionary = (e as Dictionary).duplicate()
+		row["name"] = str(e["name"])
+		row["seed"] = int(e.get("seed", 0))
+		row["hours"] = float(e["hours"])
+		out[str(e["id"])] = row
 	return out
 
 

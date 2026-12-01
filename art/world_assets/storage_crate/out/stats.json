@@ -1,0 +1,36 @@
+{
+  "name": "storage_crate",
+  "triangles": 4332,
+  "materials": [
+    "crate_post",
+    "crate_board",
+    "crate_iron",
+    "crate_inside",
+    "crate_lid",
+    "crate_rope"
+  ],
+  "size_m": [
+    1.156,
+    0.718,
+    0.667
+  ],
+  "min_m": [
+    -0.578,
+    -0.358,
+    0.0
+  ],
+  "max_m": [
+    0.578,
+    0.36,
+    0.667
+  ],
+  "images": [
+    "crate_board",
+    "crate_board_n",
+    "crate_lid",
+    "crate_lid_n",
+    "crate_post",
+    "crate_post_n"
+  ],
+  "glb_bytes": 439316
+}

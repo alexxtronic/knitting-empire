@@ -174,8 +174,9 @@ func reset() -> void:
 
 ## Every drain on her energy is scaled by this (Alex, 2026-11-17: "make the energy meter more
 ## forgiving, takes 50% more to empty it"): tools, chores, jobs, hunger and the cold all cost 1/1.5
-## of what they're written as. Rest and sleep give back as before.
-const ENERGY_DRAIN := 1.0 / 1.5
+## of what they're written as. Rest and sleep give back as before. Halved again on 2026-12-01
+## ("energy is still going down way too fast, make it 50% slower at going down"): now 1/3.
+const ENERGY_DRAIN := 1.0 / 3.0
 
 ## What her knitted hat and gloves do while she wears them (knitwear.gd sets these every frame from
 ## what she has on; 1, 1 and 0 with nothing on): every energy cost times this, hand work (the

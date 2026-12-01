@@ -721,7 +721,17 @@ class Slot extends Button:
 		"witch_potion": "click it again in your hand (or press its key again) to drink it: every need stays full for 7 days"}
 	static var _icons := {}
 	## More things she can carry, added as the game loads their data: id -> [name, colour] (the wild
+	## The foods she grows (scripts/food.gd fills it: id -> what the tooltip says): one press of the
+	## square's number, or a right-click on it, eats one (Alex, 2026-12-01).
+	static var food := {}
+	signal eat(item: String)
 	## fibres, scripts/wildlife.gd).
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and id != "" and (food.has(id) or EDIBLE.has(id)):
+			accept_event()
+			eat.emit(id)
+
 	static var extra := {}
 
 	static func holds_tool(item: String) -> bool:
@@ -762,6 +772,8 @@ class Slot extends Button:
 			tooltip_text = "%s: %s" % [item_name(id), tool_hint(id)]
 		elif EDIBLE.has(id):
 			tooltip_text = "%s × %d: %s" % [item_name(id), n, EDIBLE[id]]
+		elif food.has(id):
+			tooltip_text = "%s × %d: %s" % [item_name(id), n, food[id]]
 		else:
 			tooltip_text = "%s × %d" % [item_name(id), n]
 		queue_redraw()
@@ -794,6 +806,7 @@ func _slot(i: int) -> Slot:
 	b.pressed.connect(func(): click(); _slot_clicked(i))
 	slot_btns.append(b)
 	return b
+	b.eat.connect(func(item): eat_pressed.emit(item))
 
 
 ## The bar along the bottom: nine slots (keys 1 to 9), then the bag and Build & Buy.
@@ -885,6 +898,9 @@ func hotbar_key(n: int) -> void:
 	var slot := clampi(n - 1, 0, HOTBAR - 1)
 	if slot == hot_sel and Slot.EDIBLE.has(selected_item()):
 		eat_pressed.emit(selected_item())
+	if Slot.food.has(str(Game.slots[slot])): # a food's own number eats one, whatever is in her hand
+		eat_pressed.emit(str(Game.slots[slot]))
+		return
 		return
 	hot_sel = slot
 	click()

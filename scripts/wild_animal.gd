@@ -31,6 +31,7 @@ const METER_NEAR := 1.5 # the empty meter shows this many bark ranges from a dog
 const CALM_AFTER := 2.0 # seconds after a bark before its fright starts to fade
 const CALM_RATE := 0.07 # fright lost a second after that
 const FLEE_TIME := 2.6 # seconds it keeps running once something has scared it
+const PEN_TURN := 3.0 # a penned animal turns at a stroll's pace
 const PROBE := 1.2 # metres ahead it checks the ground is walkable
 const STEER := [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6] # radians to try when the way ahead is blocked
 
@@ -323,6 +324,7 @@ func ke_action(id: String) -> void:
 
 # --- moving ------------------------------------------------------------------------------------
 
+var _going_t := 0.0 # how long a penned one has been on its way to its spot
 var _grounded := false # stood on the ground's height once (the hills, regions.relief)
 
 func _process(delta: float) -> void:
@@ -368,12 +370,27 @@ func _process(delta: float) -> void:
 			_going = false
 			_wait = randf_range(2.0, 7.0)
 			_graze = randf() < 0.6
+		elif penned:
+			# in her pen it walks straight to its spot: the spot was picked inside the fence, and the
+			# walking grid's probes (1.2 m ahead, on half-metre cells the fence fills) can't steer in
+			# a pen a few metres across. They flipped its heading every frame (Alex, 2026-12-01:
+			# "sheep are glitching out in my pen vibrating").
+			_going_t += delta
+			if _going_t > 14.0:
+				_going = false
+				_wait = randf_range(1.0, 3.0)
+			else:
+				dir = to.normalized()
+				# it turns to face its spot before it sets off, as the flock's sheep do (sheep.gd)
+				var off := absf(angle_difference(rotation.y, atan2(dir.x, dir.z)))
+				want = minf(float(info.get("walk", 0.5)) * clampf(1.3 - off / 1.1, 0.12, 1.0), maxf(0.15, sqrt(2.0 * BRAKE * to.length())))
 		else:
 			dir = _clear_way(to.normalized(), true)
 			if dir == Vector3.ZERO:
 				_going = false
 				_wait = randf_range(1.0, 3.0)
-			want = minf(float(info.get("walk", 0.5)), maxf(0.15, sqrt(2.0 * BRAKE * to.length())))
+			else:
+				want = minf(float(info.get("walk", 0.5)), maxf(0.15, sqrt(2.0 * BRAKE * to.length())))
 	else:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -384,7 +401,7 @@ func _process(delta: float) -> void:
 		position += step
 		position.y = main.regions.relief(position.x, position.z) if main.regions else 0.0 # up over the hills and dunes
 		walked += step.length()
-		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-delta * TURN))
+		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-delta * (PEN_TURN if penned and not caught else TURN)))
 	_play_gait()
 
 
@@ -537,6 +554,9 @@ func _pick_target() -> void:
 		if d < best:
 			best = d
 			home = r
+	if penned:
+		_pick_in_pen(home)
+		return
 	for i in 10:
 		var p := position + Vector3(randf_range(-8.0, 8.0), 0.0, randf_range(-8.0, 8.0))
 		if best > 0.0: # coming home: somewhere inside it
@@ -547,6 +567,24 @@ func _pick_target() -> void:
 		_going = true
 		return
 	_wait = randf_range(1.0, 3.0)
+
+
+## A penned animal's next spot: anywhere inside its pen's inner rectangle (homestead.gd keeps that
+## 0.45 m in from the fence) that is a real step away. A pen too small to stroll in, it stands.
+func _pick_in_pen(home: Rect2) -> void:
+	_going_t = 0.0
+	var at := Vector2(position.x, position.z)
+	if home.size.x < 0.3 and home.size.y < 0.3:
+		_wait = randf_range(3.0, 8.0)
+		return
+	for i in 10:
+		var p := Vector2(randf_range(home.position.x, home.end.x), randf_range(home.position.y, home.end.y))
+		if p.distance_to(at) < 0.5:
+			continue
+		_target = Vector3(p.x, 0.0, p.y)
+		_going = true
+		return
+	_wait = randf_range(2.0, 5.0)
 
 
 func _face_nora(delta: float) -> void:
