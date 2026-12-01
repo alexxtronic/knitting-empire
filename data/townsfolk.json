@@ -8,6 +8,10 @@
 	"bench_hours": [0.6, 1.6],
 	"exits": [[80.0, 0.7], [42.1, 22.0], [30.0, 3.0]],
 	"lines": [
+		{"text": "They say the mayor wants a new street. For the tourists. What tourists?", "flag": "town_growth_talk"},
+		{"text": "One café, one bakery. A town this pretty could do with more to visit.", "who": ["adult"], "flag": "town_growth_talk"},
+		{"text": "If there was an ice cream shop I would live in it.", "who": ["kid"], "flag": "town_growth_talk"},
+		{"text": "My cousin came up on the bus, saw the square in ten minutes and went home. We need more town.", "who": ["adult"], "flag": "town_growth_talk"},
 		{"text": "I hope my wife forgives me... maybe I'll buy her flowers.", "who": ["man"]},
 		{"text": "Why are you always walking around? Don't you have a job?"},
 		{"text": "Hey, um... do I know you?"},

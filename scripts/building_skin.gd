@@ -82,6 +82,33 @@ static func dress(inst: Node3D) -> int:
 	return changed
 
 
+## A building in other colours (town_growth.gd: her companies reuse the town's models): `skin` gives
+## a colour for its "walls" (plaster, brick, boards), its "roof" (tiles, shingles) and its "trim"
+## (painted wood); a part it doesn't name keeps the model's. Overrides on this instance only, so the
+## town's own building, which shares the meshes, is untouched. Returns how many surfaces it changed.
+static func reskin(inst: Node3D, skin: Dictionary) -> int:
+	var groups := {"plaster": "walls", "brick": "walls", "boards": "walls", "tiles": "roof", "shingles": "roof", "paintwood": "trim"}
+	var changed := 0
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var old := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if old == null:
+				continue
+			var tex_name := old.albedo_texture.resource_path.get_file() if old.albedo_texture else ""
+			if tex_name.contains("light_bake_white"):
+				tex_name = ""
+			var kind := kind_for(old.resource_name, tex_name)
+			var part := str(groups.get(kind, ""))
+			if part == "" or not skin.has(part):
+				continue
+			m.set_surface_override_material(i, material(kind, skin[part], old))
+			changed += 1
+	return changed
+
+
 ## Which photo wood a furnishing's surface takes, from its material's name: "" leaves it.
 static func wood_for(mname: String) -> String:
 	var n := mname.to_lower()

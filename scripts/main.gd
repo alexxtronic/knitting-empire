@@ -73,6 +73,8 @@ const OnlineStore = preload("res://scripts/online_store.gd")
 const MarketStall = preload("res://scripts/market_stall.gd")
 const HouseBuilder = preload("res://scripts/house_builder.gd")
 const BuildPlus = preload("res://scripts/build_plus.gd")
+const TownGrowth = preload("res://scripts/town_growth.gd")
+const TownGrowthCheck = preload("res://scripts/town_check.gd")
 const BuildPlusCheck = preload("res://scripts/build_plus_check.gd")
 const Bonfire = preload("res://scripts/bonfire.gd")
 const Explore = preload("res://scripts/explore.gd")
@@ -197,6 +199,7 @@ var shepherd: Shepherd # Rowan watching the pen for a fee, and the flags his adv
 var partners: Partners # her partner out of Rowan, Lars and Gary, the sore one and his pranks (partners.gd)
 var wolves: Wolves # wolves at night, after her penned animals (wolves.gd, data/wolves.json)
 var townsfolk: Townsfolk # the town's passers-by and the red pin over anyone who wants a sweater (townsfolk.gd)
+var towngrowth: TownGrowth # the town expansion: roads that reach town, her companies and their keepers (town_growth.gd)
 var buildplus: BuildPlus # Build & Buy with god mode's reach: its Place list for coins, ground paint, the world's scenery (build_plus.gd)
 var builder: HouseBuilder # walls she builds in build mode, the rooms they close, Gary's plots (house_builder.gd)
 var hud: Hud
@@ -394,6 +397,10 @@ func _ready() -> void:
 	buildplus.main = self
 	add_child(buildplus)
 	buildplus.register()
+	towngrowth = TownGrowth.new() # her companies join the town pieces: before the HUD builds its cards
+	towngrowth.setup(self)
+	add_child(towngrowth)
+	towngrowth.register()
 	if _autotest_dir != "":
 		god.layout_path = GOD_TEST_LAYOUT # the test saves here, never over the real layout
 	player = Player.new()
@@ -560,6 +567,7 @@ func _ready() -> void:
 	kennel = Kennel.new()
 	kennel.main = self
 	add_child(kennel)
+	TownGrowth.on = _autotest_dir == "" # no talk of growing the town, objectives or newcomers in the autotest but for its own check (town_check.gd)
 	Workers.on = _autotest_dir == "" # hired grannies and kids: off in the autotest but for its own check (workers_check.gd)
 	workers = Workers.new()
 	workers.main = self
@@ -1609,9 +1617,11 @@ func _rebuild_grid() -> void:
 	var rects := []
 	rects.append_array(wall_rects)
 	rects.append_array(grid_blockers)
+	if towngrowth != null:
+		rects.append_array(towngrowth.grid_rects()) # her companies' walls, as each stands (town_growth.gd)
 	rects.append_array(regions.trunk_blocks())
 	for f in furniture:
-		if not f.is_flat():
+		if not f.is_flat() and not (towngrowth != null and towngrowth.is_company(f)):
 			rects.append(f.footprint())
 	for r in rects:
 		_mark_rect((r as Rect2).grow(0.2))
@@ -3631,6 +3641,9 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	var r: Rect2 = f.footprint_at(pos)
 	var in_cottage := cottage_owned() and cottage_interior().encloses(r)
 	var inside := interior_rect().encloses(r) or in_cottage or builder.encloses(r) # a room she built is indoors too
+	var in_company = towngrowth.room_holding(r) if towngrowth != null else null # inside a company of hers (town_growth.gd)
+	if in_company != null and in_company != f:
+		inside = true
 	var in_yard := cottage_owned() and Town.COTTAGE_LOT.encloses(r) and not cottage_house_rect().grow(0.25).intersects(r)
 	var outside := (LOT.encloses(r) and not house_rect().grow(0.25).intersects(r) and not builder.blocks(r.grow(0.25))) or in_yard
 	if not outside and not LOT.intersects(r) and buildplus != null:
@@ -3638,6 +3651,8 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	if f.info().get("town", false) == true: # a town piece: only on a large plot of hers, never her farm (build_plus.gd)
 		inside = false
 		outside = buildplus != null and buildplus.town_ok(r, f.is_flat())
+		if outside and towngrowth != null and towngrowth.is_company(f):
+			outside = towngrowth.placement_ok(f, pos) # a company: a road at its door that reaches town (town_growth.gd)
 	match str(f.info()["where"]):
 		"in":
 			if not inside:
@@ -3655,6 +3670,12 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	for o in furniture:
 		if o == f or o.is_flat() != flat:
 			continue # rugs may sit under furniture
+		if towngrowth != null and towngrowth.is_company(o): # a company: only a piece wholly inside its room is clear of it
+			if towngrowth.clash(o, r):
+				return false
+			continue
+		if towngrowth != null and towngrowth.is_company(f) and towngrowth.carries(f, o):
+			continue # its own furniture goes with it
 		if o.footprint().intersects(r):
 			return false
 	if not flat and r.grow(0.15).has_point(Vector2(player.position.x, player.position.z)):
@@ -3667,6 +3688,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 		_update_ghost(mpos)
 		if not ghost_valid:
 			var why: String = builder.can_edit_at(ghost.position)
+			if why == "" and towngrowth != null:
+				why = towngrowth.refusal(ghost) # a company with no road to town at its door
 			if why == "" and buildplus != null:
 				why = buildplus.town_why(ghost, ghost.position) # a town piece off her large plot
 			hud.show_toast(why if why != "" else "Can't place that there.")
@@ -3830,6 +3853,8 @@ func furniture_entry(f: Furniture) -> Dictionary:
 		e["c"] = f.color # a colour she bought for it
 	if f.has_meta("w"):
 		e["w"] = 1 # the world's own scenery she moved (build_plus.gd): worth nothing taken up
+	if f.has_meta("co"):
+		e["co"] = int(f.get_meta("co")) # which of her companies this is (town_growth.gd)
 	return e
 
 
@@ -3853,6 +3878,8 @@ func _spawn_entry(e: Dictionary) -> void:
 		f.set_color(str(e["c"]))
 	if e.has("w"):
 		f.set_meta("w", true)
+	if e.has("co"):
+		f.set_meta("co", int(e["co"]))
 
 
 ## Gran's wardrobe, in every new game's house (Alex, 2026-11-28: every sweater she knits hangs there
@@ -6863,6 +6890,12 @@ func _autotest() -> void:
 	if "--only=wardrobe" in OS.get_cmdline_user_args(): # just the wardrobe from her eyes: hangers, browsing, picking
 		await _wait(1.5)
 		await _wardrobe_checks()
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=town" in OS.get_cmdline_user_args(): # the town expansion: roads that reach town, companies, keepers, newcomers (town_check.gd)
+		await _wait(1.5)
+		await TownGrowthCheck.new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return

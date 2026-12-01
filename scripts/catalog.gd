@@ -365,6 +365,8 @@ static func build(id: String, r: Node3D) -> void:
 		if ITEMS.get(id, {}).get("shell", false) == true: # a town building bought in Build & Buy: its outside only
 			for n in inst.find_children("*_low", "", true, false):
 				(n as Node3D).visible = false
+		if not (ITEMS.get(id, {}).get("skin", {}) as Dictionary).is_empty(): # a company of hers: the town's model in other colours (town_growth.gd)
+			BuildingSkin.reskin(inst, ITEMS[id]["skin"])
 		if ITEMS.get(id, {}).has("hang"): # a painting: hung on the wall at this height, wherever it's placed
 			inst.position.y += float(ITEMS[id]["hang"])
 		if id == "lantern": # the lamp post model is just the iron and glass; the candle is added here

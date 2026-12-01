@@ -1,0 +1,59 @@
+# The town wants to grow (scripts/town_growth.gd, data/companies.json; Alex, 2026-12-01: "we want
+# townspeople to allude that they want to expand the town to attract more tourists").
+# The format is described at the top of scripts/story.gd. Every line here is a draft for Alex.
+#
+# From Act 2, town_growth.gd sets town_growth_talk. Wren, Giorgio and Sabrina each have a word about
+# it; Wren's sets town_growth_asked, which puts "ask Gary about a large plot" on the Objectives list
+# and gives Gary his pitch for Eastfield Acres and how the road has to run.
+
+== growth_wren
+@trigger talk wren
+@requires town_growth_talk
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 6
+Wren (neutral): Nora, a word, as mayor. The bus brings a dozen visitors on a good Saturday. They walk the square, buy one pastry, and catch the next bus home.
+Wren (wry): One café. One bakery. One of everything. There's nowhere to stay for the afternoon.
+Nora (neutral): You want a bigger town.
+Wren (warm): I want a second street. Shops, somewhere to eat, an ice cream for the children. People who stay the day buy a sweater before they go.
+Wren (neutral): The council has no money. You, I hear, have a business. Gary is selling the big meadow east of town. Whoever builds on it needs a road that joins ours, or nobody will find it.
+? Wren wants the town to grow.
+- I'll talk to Gary about the meadow. | trust wren +2
+- A whole street? Let me sell a few more sweaters first. | familiarity wren +1
+Wren (happy): That's all I ask. Maple Grove, with a second street. Imagine the bunting.
+@set town_growth_asked
+
+== growth_gary
+@trigger talk gary
+@requires town_growth_asked
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 6
+Gary (happy): The mayor's been talking to you! Eastfield Acres. Forty-six metres of meadow, flat as a table, north of Bretton Oaks.
+Gary (neutral): Here's the thing about a new street. A shop nobody can walk to is a shed. Lay a road from your plot to a road that's already there. The Bretton Oaks road runs right up to the meadow's edge.
+Gary (wry): Then put your shops with their doors on it. Café, bakery, a restaurant if you're feeling brave. They come with their own staff. I know a few people.
+Nora (wry): Of course you do.
+Gary (warm): Buy the plot from me, and the rest is in your builder's catalogue under Town.
+@toast A large plot from Gary opens the Town tab in Build & Buy.
+
+== growth_giorgio
+@trigger talk giorgio
+@requires town_growth_talk
+@once
+@face giorgio nora
+@face nora giorgio
+Giorgio (warm): Cara, on Saturday I sold out by ten. Ten! The visitors looked at my empty shelves like I had robbed them.
+Giorgio (neutral): This town needs a second oven. A restaurant, even. My cousin Matteo bakes. Not like me, but he bakes.
+Giorgio (wry): If somebody built him a little shop, on a new street... I am only saying.
+
+== growth_sabrina
+@trigger talk sabrina
+@requires town_growth_talk
+@once
+@face sabrina nora
+@face nora sabrina
+Sabrina (neutral): There was a queue out to the fountain this morning. Tourists. They all want the window seat.
+Sabrina (wry): I trained a girl last summer who could run a café of her own tomorrow. There's just nowhere to put one.
+Sabrina (neutral): More places to sit means more people staying. More people staying is good for everyone. Even for you and your sweaters.

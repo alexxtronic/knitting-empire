@@ -1,0 +1,114 @@
+{
+	"_about": "The town expansion (Alex, 2026-12-01: 'we want townspeople to allude that they want to expand the town to attract more tourists ... building new roads and placing new buildings along the road. Players can buy more coffee shops, bakeries etc. We should also add a restaurant, clothing stores, and ice cream parlor as purchaseable companies in the build tab ... Roads must be connected to the main town ... The companies come with workers built in. Example a new cafe will still have Sabrina working there but with different colored hair and clothes and a different name'). scripts/town_growth.gd reads this. EVERY name, line, colour and number is a DRAFT until Alex approves it; the prices are in data/economy.json 'companies'. 'kinds': the companies in Build & Buy's Town tab (catalogue id co_<id>). Each is one of the town's walk-in building models ('model': shop, bakery, office, homegoods or cafe, assets/props/building_<model>.glb) on a lot of 'size' [width, depth] metres, its front and door toward +z; 'replaces': true hides that model's set-dressing shell (w_building_<model>) from the Town tab. 'walls', 'roof' and 'trim' re-skin it (a colour each for its plaster, brick or boards, its tiles or shingles, and its painted wood; none keeps the model's own), and 'palette' lists the outside colours she can choose while she holds it (id, name, walls). 'sign' is the name lettered on its front, 'names' the names a new one takes in turn. 'furniture' is what it comes furnished with, as data/interiors.json lists a shop's (id, at [x, z] in the building's own space, turn); without it the model's own list in data/interiors.json is used, less the small things stood on tables. Those pieces are hers from then on: ordinary furniture in her save. 'keeper' is its worker: 'model' a character id (data/characters.json), 'names' taken in turn, 'title' the word before the name, 'spot', 'talk', 'face' as data/interiors.json 'keeper' (else the model's own), and the recolour: 'hue' turns the colour of their clothing by that many degrees; skin, hair and eyes stay as the model has them (Alex, 2026-12-01: 'do not change character skin color only clothing'), 'lines' what they say. 'visitors' is how many new people the company brings to town. 'people' are those newcomers: recoloured, renamed copies of the townsfolk ('like' a townsfolk id from data/townsfolk.json, the same 'hue'), 'tags' as the townsfolk's. 'visitor_lines' are what they say. 'road': 'reach' is how near its door a road must come (metres), 'cell' the size of the cells roads are followed in. A road 'reaches town' when road surface (anything painted but grass) runs unbroken, cell to cell, to a road inside Maple Grove; the road out to Bretton Oaks is part of that network. The door must also be somewhere a person could walk to from the town square. 'max' is how many companies she may own. 'tourists_buy': false until Alex decides what a company earns: with it true the newcomers want sweaters as the townsfolk do ('want_chance').",
+	"max": 8,
+	"road": {"reach": 3.0, "cell": 1.0, "margin": 16.0},
+	"tourists_buy": false,
+	"want_chance": 0.35,
+	"visitor_hours": [8.0, 19.0],
+	"visitor_cull": 55.0,
+	"visit_hours": [0.25, 0.6],
+	"kinds": [
+		{
+			"id": "yarn", "name": "Yarn Shop", "model": "shop", "size": [6.0, 5.0], "replaces": true,
+			"walls": "#c9d6c0", "roof": "#5a4a6a", "trim": "#f2ead8",
+			"sign": "YARN & THREAD", "names": ["The Woolly Corner", "Purl & Co.", "Skein Street Yarns"],
+			"keeper": {"model": "rosa", "title": "Shopkeeper", "names": ["Odette", "Fern", "Maud"], "hue": 150,
+				"lines": ["Rosa taught me everything. Don't tell her I said so.", "Tourists buy more yarn than they can carry. I let them.", "A town with two yarn shops. Imagine."]},
+			"visitors": 2
+		},
+		{
+			"id": "bakery", "name": "Bakery", "model": "bakery", "size": [5.5, 4.5], "replaces": true,
+			"walls": "#d8e3ea", "roof": "#3f5a78", "trim": "#f6efe0",
+			"sign": "BAKERY", "names": ["Crumb & Crust", "The Second Loaf", "Morning Bun"],
+			"keeper": {"model": "giorgio", "title": "Baker", "names": ["Matteo", "Luca", "Enzo"], "hue": 200,
+				"lines": ["Giorgio is my cousin. His bread is better. Mine is closer.", "The tourists want sourdough. Everyone wants sourdough.", "Come early. The good ones go by nine."]},
+			"visitors": 2
+		},
+		{
+			"id": "homegoods", "name": "Home Goods Shop", "model": "homegoods", "size": [5.0, 4.4], "replaces": true,
+			"walls": "#e6d2b0", "roof": "#7a3a2a", "trim": "#f4ecd8",
+			"sign": "HOME GOODS", "names": ["Hearth & Hammer", "The Tool Shed", "Nook & Nail"],
+			"keeper": {"model": "steve", "title": "Shopkeeper", "names": ["Walt", "Amos", "Reed"], "hue": 120,
+				"lines": ["Steve said there wasn't room in town for two of us. So here I am, out of town.", "Visitors buy the oddest things. Yesterday, nine doorknobs.", "If it's wood or iron, I've got it. Somewhere."]},
+			"visitors": 2
+		},
+		{
+			"id": "cafe", "name": "Café", "model": "cafe", "size": [14.0, 14.0], "replaces": true,
+			"walls": "#7a5a78", "roof": "#3a4a5a", "trim": "#f2e8d8",
+			"sign": "", "names": ["The Second Cup", "Bean There", "Steam & Stitch"],
+			"keeper": {"model": "sabrina", "title": "Barista", "names": ["Marisol", "Inez", "Pilar"], "hue": 100,
+				"spot": [1.1, 4.0], "talk": [1.1, 5.2], "face": 0,
+				"lines": ["Sabrina trained me. She says I talk to the customers too much.", "A flat white? You look like a flat white.", "The view's better out here. Don't tell the old café."]},
+			"visitors": 4
+		},
+		{
+			"id": "restaurant", "name": "Restaurant", "model": "office", "size": [5.5, 5.0], "stand_in": true,
+			"walls": "#8e3b32", "roof": "#2e2a2a", "trim": "#f0e2c4",
+			"sign": "RESTAURANT", "names": ["The Copper Pot", "Table for Two", "Larkspur Kitchen"],
+			"furniture": [
+				{"id": "kitchen_counter_stove", "at": [1.2, -2.0], "turn": 0},
+				{"id": "shop_counter", "at": [1.2, -0.6], "turn": 0},
+				{"id": "cafe_table", "at": [-1.6, -1.1], "turn": 0},
+				{"id": "cafe_table", "at": [-1.6, 0.5], "turn": 0},
+				{"id": "cafe_table", "at": [1.4, 1.4], "turn": 0},
+				{"id": "plant", "at": [-2.25, -1.9], "turn": 0}
+			],
+			"keeper": {"model": "giorgio", "title": "Chef", "names": ["Bastien", "Renzo", "Otto"], "hue": 300,
+				"spot": [1.2, -1.3], "talk": [1.2, 0.15], "face": 0,
+				"lines": ["Table for one? Sit anywhere. The soup is the soup.", "Tourists eat at five. Who eats at five?", "Tonight: turnips, three ways. Don't make that face."]},
+			"visitors": 3
+		},
+		{
+			"id": "clothing", "name": "Clothing Store", "model": "shop", "size": [6.0, 5.0], "stand_in": true,
+			"walls": "#e9c9c4", "roof": "#6a2f3a", "trim": "#fff4e6",
+			"sign": "CLOTHING", "names": ["Button & Hem", "The Fitting Room", "Sunday Best"],
+			"furniture": [
+				{"id": "shop_counter", "at": [1.3, -0.9], "turn": 0},
+				{"id": "sweater_rack", "at": [-1.3, -1.6], "turn": 0},
+				{"id": "sweater_rack", "at": [-1.3, 0.6], "turn": 0},
+				{"id": "wardrobe", "at": [-0.2, -2.0], "turn": 0},
+				{"id": "arch_mirror", "at": [2.3, 1.2], "turn": -90},
+				{"id": "rug_round", "at": [0.3, 0.6], "turn": 0}
+			],
+			"keeper": {"model": "rosa", "title": "Tailor", "names": ["Colette", "Greta", "Mabel"], "hue": 215,
+				"lines": ["Off the peg is fine. Hand-knitted is better. You'd know.", "The visitors want something to take home. I tell them: a sweater.", "Hems taken up while you wait. Long waits, mind."]},
+			"visitors": 3
+		},
+		{
+			"id": "icecream", "name": "Ice Cream Parlour", "model": "bakery", "size": [5.5, 4.5], "stand_in": true,
+			"walls": "#f3c6d6", "roof": "#58b5a8", "trim": "#fffaf0",
+			"sign": "ICE CREAM", "names": ["Two Scoops", "The Frosty Ewe", "Sundae Best"],
+			"furniture": [
+				{"id": "bakery_counter", "at": [-0.6, -0.35], "turn": 0},
+				{"id": "fridge_90s", "at": [1.9, -1.7], "turn": 0},
+				{"id": "cafe_table", "at": [1.4, 0.9], "turn": 0},
+				{"id": "pouf", "at": [-1.9, 1.3], "turn": 0},
+				{"id": "pouf", "at": [-1.2, 1.5], "turn": 0}
+			],
+			"keeper": {"model": "sabrina", "title": "", "names": ["Dolly", "Pearl", "Junie"], "hue": 260,
+				"spot": [-0.6, -1.08], "talk": [-0.6, 0.5], "face": 0,
+				"lines": ["One scoop or two? The answer is two.", "In winter I sell it warm and call it custard.", "Sheep's-milk vanilla. Don't knock it."]},
+			"visitors": 3
+		}
+	],
+	"people": [
+		{"id": "tw_1", "name": "Ansel", "like": "tf_theo", "tags": ["adult", "man"], "hue": 140},
+		{"id": "tw_2", "name": "Bea", "like": "tf_lily", "tags": ["kid", "young"], "hue": 200},
+		{"id": "tw_3", "name": "Cormac", "like": "tf_marcus", "tags": ["adult", "man"], "hue": 90},
+		{"id": "tw_4", "name": "Dara", "like": "tf_jake", "tags": ["adult", "man", "young"], "hue": 250},
+		{"id": "tw_5", "name": "Etta", "like": "tf_pip", "tags": ["kid", "young"], "hue": 300},
+		{"id": "tw_6", "name": "Finn", "like": "tf_dev", "tags": ["adult", "man"], "hue": 60},
+		{"id": "tw_7", "name": "Gus", "like": "tf_hank", "tags": ["adult", "man", "old"], "hue": 170},
+		{"id": "tw_8", "name": "Hollis", "like": "tf_theo", "tags": ["adult", "man"], "hue": 280},
+		{"id": "tw_9", "name": "Ines", "like": "tf_jake", "tags": ["adult", "man", "young"], "hue": 30},
+		{"id": "tw_10", "name": "Jory", "like": "tf_marcus", "tags": ["adult", "man"], "hue": 200}
+	],
+	"visitor_lines": [
+		"We came up on the bus for the day. Is it always this pretty?",
+		"The guidebook said 'a town that knits'. It wasn't wrong.",
+		"Which way is the old square? We keep ending up at the sheep.",
+		"I didn't know there was a whole new street out here.",
+		"My sister said: bring back a sweater or don't come back.",
+		"Is that a real shepherd? Can I take a picture?"
+	]
+}

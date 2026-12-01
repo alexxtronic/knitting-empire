@@ -615,7 +615,7 @@ func _town_checks(furn0: Array) -> void:
 	var plots0: Array = (Game.flag("plots_owned", []) as Array).duplicate()
 	Game.flags.erase("town_pieces_open")
 	var n_town: int = Catalog.TOWN.size()
-	var want_ids := ["w_building_shop", "w_building_cafe", "w_barn", "w_maplewood_bus", "w_sign_yarn_barn", "welcome_sign", "bakery_stall", "mailbox"]
+	var want_ids := ["w_building_mayor", "co_yarn", "co_cafe", "w_barn", "w_maplewood_bus", "w_sign_yarn_barn", "welcome_sign", "bakery_stall", "mailbox"]
 	var missing: Array = want_ids.filter(func(i): return not i in Catalog.TOWN)
 	print("BUILDPLUS TOWN ", ", ".join(Catalog.TOWN.map(func(i): return "%s %dc" % [i, int(Catalog.ITEMS[i].get("price", 0))])))
 	# Act 1, with a large plot or without: none of it, no Town tab, and no picking one up
@@ -662,7 +662,7 @@ func _town_checks(furn0: Array) -> void:
 		m.hud.town_tab.button_pressed = true
 	# a building on the large plot, paid for; a post box beside it that takes no post
 	Game.coins = 40000
-	var bid := "w_building_shop"
+	var bid := "w_building_office" # a shell that is still set dressing (the shop's and the café's are companies now: town_growth.gd)
 	var spot := _plot_spot(bid, large, [])
 	var placed = null
 	c0 = Game.coins

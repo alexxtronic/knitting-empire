@@ -247,6 +247,8 @@
     "max_alpha": 0.62
   },
   "_about_build_prices": "Build & Buy's prices for everything the world editor (god mode) can place that has no furniture.json entry of its own (Alex, 2026-11-24: \"build mode near-identical to god mode but everything just has a coin price ... a tulip would be one coin ... repaving the ground a set amount of coin per square meter\"). scripts/build_plus.gd reads it. \"prefixes\": the first whose start matches the model's name (a land's own kind, \"swamp-rock_cluster\", by its model, \"rock_cluster\") sets the price; \"small\" scales it for a \"(small)\" option; \"default\" for anything else. \"shop_pieces\": the price for a shop's or the café's own fittings, which have 0 in furniture.json. \"ground\": coins per square metre of ground painted with each surface, counted on the road map's own pixels (8 a metre), only where it changes. Taking a piece back up gives half its price back, as furniture does; the world's own scenery taken up gives nothing. Every price and label is a draft until Alex approves it.",
+  "_about_companies": "What each company costs in Build & Buy's Town tab (scripts/town_growth.gd, data/companies.json 'kinds'; Alex, 2026-12-01). DRAFTS: a set-dressing building shell is 3,000c and Act 2 takes about 3,000c a day, so a small shop is two or three days of sweaters and the café four. A company pays nothing by itself: what it earns is Alex's to decide.",
+  "companies": {"yarn": 6000, "bakery": 6500, "homegoods": 6000, "cafe": 12000, "restaurant": 9000, "clothing": 7000, "icecream": 6500},
   "build_prices": {
     "prefixes": [["flowers_", 1], ["tuft_", 1], ["clover", 1], ["leaf_", 1], ["crop_", 2],
       ["bush_", 8], ["red_shrub", 8], ["arborvitae", 14], ["hedge", 12],

@@ -456,6 +456,8 @@ func line_for(p) -> String:
 	var ok := []
 	for l in _cfg("lines", []):
 		var who: Array = l.get("who", [])
+		if l.has("flag") and Game.flag(str(l["flag"])) != true:
+			continue # a line for later in the game ("flag": town_growth_talk, from Act 2)
 		if who.all(func(t): return t in p.tags):
 			ok.append(str(l["text"]))
 	if ok.is_empty():

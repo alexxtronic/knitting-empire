@@ -58,12 +58,14 @@ static var editing := false # the world editor is open: every roof is off, so th
 ## its lights off while she's outside with its door shut. Ultra keeps both, as High always did.
 static var no_casters := false
 static var lights_off := false
+## People main.gd doesn't list who open doors too (town_growth.gd: her companies' keepers and the newcomers).
+static var extra_movers: Array = []
 
 
 ## Sets up building `b` (its model already loaded under it) as a walk-in shop, if its model has
 ## the parts: finds them, furnishes the room and hangs the lamp. Returns what blocks the way, as
 ## Rect2s in the building's own space (x, z) round its origin, or [] if it isn't a walk-in model.
-static func furnish(b: Node3D, id: String, size: Vector2) -> Array:
+static func furnish(b: Node3D, id: String, size: Vector2, own_info: Dictionary = {}) -> Array:
 	var parts := {}
 	for mi in b.find_children("*", "MeshInstance3D", true, false):
 		parts[str(mi.name)] = mi
@@ -75,7 +77,8 @@ static func furnish(b: Node3D, id: String, size: Vector2) -> Array:
 	s.node = b
 	s.size = size
 	s.parts = parts
-	s.info = Data.load_json("interiors").get(id, {})
+	# `own_info`: a company of hers (town_growth.gd), which isn't in the data under its own id
+	s.info = own_info if not own_info.is_empty() else Data.load_json("interiors").get(id, {})
 	s.room = Rect2(-size * 0.5, size)
 	if s.info.has("room"): # [centre x, centre z, width, depth]
 		var rr: Array = s.info["room"]
@@ -238,7 +241,7 @@ static func update(who: Vector3, cam_yaw: float, walls_up: bool, delta: float, m
 		s.inside = _is_in(s, who)
 		var at_door := false
 		var dx := float(s.info.get("door_x", s.room.get_center().x))
-		for m in [who] + movers:
+		for m in [who] + movers + extra_movers:
 			var q: Vector3 = inv * (m as Vector3)
 			if absf(q.x - dx) < 1.0 and q.z > s.room.end.y - 1.4 and q.z < s.room.end.y + 1.5:
 				at_door = true
