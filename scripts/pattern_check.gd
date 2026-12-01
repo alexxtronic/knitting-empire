@@ -4,9 +4,14 @@ extends RefCounted
 ## stitches land where they should on the colour map, a repeat centred on the front; the knitter's
 ## notes flag three colours in a row and a long float and pass a clean two-colour chart; the chair
 ## offers "Design a pattern…" once she has knitted; the page opens with the clock stopped, draws
-## (mirrored too), keeps the pattern, and "Knit in this pattern" names it on the chair's knit row; the
-## next sweater is in it, hangs in her wardrobe, isn't in the Lookbook's count, and locks the
-## pattern; she wears it (the fitted sweater with the pattern's own colour map); a villager who buys
+## (mirrored too), keeps the pattern; the colours are the pattern's own swatches: a yarn adds one,
+## five at most, "Change this colour" replaces one everywhere it is drawn and a yarn it already has
+## makes the two one; Undo and Redo (the buttons and Cmd or Ctrl+Z, with Shift) step through a
+## stroke, Fill, a colour change, the size, the placement and the ribs; "Use for my next knit" makes
+## no sweater, says "Will be applied to your next knit" and names it on the chair's knit row, and
+## "Don't use a pattern" shows only then; the next sweater is in it, hangs in her wardrobe, isn't in
+## the Lookbook's count, locks the pattern and uses the queue up (the one after is the town's); she
+## wears it (the fitted sweater with the pattern's own colour map); a villager who buys
 ## it wears it; the book and the choice come back from a save. Saves 86_pattern_designer.png,
 ## 86_pattern_worn.png and 86_pattern_villager.png. Leaves the game as it found it.
 
@@ -42,6 +47,7 @@ func run(m: Node) -> void:
 	m._check("pattern: the layout in data/pattern_designer.json matches the sweater's rib mask (%s)" % ", ".join(seen), ok_mask)
 	# --- a chart on the colour map: one contrast column down the middle of the repeat, one row across
 	var p := Patterns.blank(8, 8)
+	p["colours"] = ["#f1e3c2", "#1f2f52", "#c0261d", "#d9a520", "#24492f"]
 	for y in 8:
 		p = Patterns.with_cell(p, 4, y, 1)
 	for x in 8:
@@ -106,15 +112,83 @@ func run(m: Node) -> void:
 	for cell in [[3, 0], [2, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 6]]:
 		page.draw_at(cell[0], cell[1], 1)
 	page.set_mirror(false)
-	page.set_slot(2)
-	page.draw_at(3, 3, 2)
-	page.draw_at(4, 3, 2)
+	# colours: the pattern's own swatches, a yarn from the shelf adds one
+	var two: int = page._slots.size()
+	var red: int = page.add_colour("#c0261d")
+	page.draw_at(3, 3, red)
+	page.draw_at(4, 3, red)
+	var again: int = page.add_colour("#1F2F52") # a yarn it already has: that colour, not a new one
+	var n_after: int = Patterns.colour_count(page.pat)
+	for hex in ["#d9a520", "#24492f"]:
+		page.add_colour(hex)
+	var full: int = page.add_colour("#f7f4ec") # a sixth is refused
+	m._check("pattern: a new chart has two colour swatches (%d) and no Main/A/B/C/D buttons; a yarn from the shelf adds a third and draws with it (colour %d), a yarn it already has picks that one (%d, still %d colours), and a sixth is refused (%d, %d swatches)" % [two, red, again, n_after, full, page._slots.size()],
+		two == 2 and red == 2 and again == 1 and n_after == 3 and full == -1 and page._slots.size() == 5 and Patterns.colour_count(page.pat) == 5
+		and page._slots.all(func(b): return (b as Button).text == ""))
+	# "Change this colour": a right click's menu, then a yarn, and every stitch in it changes
+	var cells0 := str(page.pat["cells"])
+	page.set_slot(1)
+	page.open_swatch_menu(2)
+	await m._wait(0.2)
+	var menu_up: bool = page._swatch_menu.visible and page._swatch_menu.get_item_text(0) == "Change this colour"
+	page._swatch_menu.hide()
+	page.begin_change(2)
+	var waiting: bool = page.changing == 2
+	page.pick_yarn("#7a3fa0")
+	var changed: bool = Patterns.colour_hex(page.pat, 2) == "#7a3fa0" and str(page.pat["cells"]) == cells0 and Patterns.cell(page.pat, 3, 3) == 2 and page.changing == -1 and page.slot == 1
+	# changed to a yarn the pattern already has: the two become one colour
+	page.change_colour(2, "#1f2f52")
+	var merged: bool = Patterns.colour_count(page.pat) == 4 and Patterns.cell(page.pat, 3, 3) == 1 and Patterns.cell(page.pat, 3, 0) == 1 and Patterns.colour_hex(page.pat, 2) == "#d9a520"
+	page.undo()
+	var unmerged: bool = Patterns.colour_count(page.pat) == 5 and Patterns.cell(page.pat, 3, 3) == 2 and Patterns.colour_hex(page.pat, 2) == "#7a3fa0"
+	page.change_colour(2, "#c0261d")
+	m._check("pattern: a right click on a swatch offers \"Change this colour\" (%s, waiting for a yarn %s); the yarn replaces it everywhere it was drawn with the chart untouched (%s); changed to a yarn the pattern has, the two become one colour (%s) and Undo parts them again (%s)" % [menu_up, waiting, changed, merged, unmerged],
+		menu_up and waiting and changed and merged and unmerged)
+	# undo and redo
+	var base := str(page.pat["cells"])
+	var steps0: int = page._undo.size()
+	page.set_slot(3)
+	page.begin_stroke() # one press and drag over three stitches
+	page.draw_at(0, 7, 3)
+	page.draw_at(1, 7, 3)
+	page.draw_at(2, 7, 3)
+	page.end_stroke()
+	var one_step: bool = page._undo.size() == steps0 + 1
+	var drawn := str(page.pat["cells"])
+	await _undo_key(m, false)
+	var key_undo: bool = str(page.pat["cells"]) == base
+	await _undo_key(m, true)
+	var key_redo: bool = str(page.pat["cells"]) == drawn
+	page.resize_chart(12, 8)
+	page.set_place("yoke")
+	page.set_ribs(1)
+	page.fill()
+	var filled: bool = int(page.pat["w"]) == 12 and str(page.pat["place"]) == "yoke" and int(page.pat["ribs"]) == 1 and str(page.pat["cells"]) == "3".repeat(96)
+	page._undo_btn.pressed.emit() # the fill
+	var u1: bool = str(page.pat["cells"]) != "3".repeat(96) and int(page.pat["ribs"]) == 1
+	page._undo_btn.pressed.emit() # the ribs
+	var u2: bool = int(page.pat["ribs"]) == 0 and str(page.pat["place"]) == "yoke"
+	page._undo_btn.pressed.emit() # where it goes
+	var u3: bool = str(page.pat["place"]) == "allover" and int(page.pat["w"]) == 12
+	page._undo_btn.pressed.emit() # the size
+	var u4: bool = int(page.pat["w"]) == 8 and str(page.pat["cells"]) == drawn and page._w.get_selected_id() == 8
+	page._redo_btn.pressed.emit()
+	var r1: bool = int(page.pat["w"]) == 12 and not page._redo_btn.disabled
+	page._undo_btn.pressed.emit()
+	page.draw_at(7, 7, 1) # a new change ends what Redo had
+	var redo_gone: bool = page._redo_btn.disabled and not page._undo_btn.disabled
+	page.undo()
+	page.undo() # the stroke
+	m._check("pattern: a press-and-drag is one step (%s); Cmd or Ctrl+Z undoes it (%s) and with Shift redoes it (%s); the Undo button steps back through a fill, the ribs, the placement and the size (%s: %s %s %s %s), Redo forward again (%s), and a new change empties Redo (%s)" % [one_step, key_undo, key_redo, filled, u1, u2, u3, u4, r1, redo_gone],
+		one_step and key_undo and key_redo and filled and u1 and u2 and u3 and u4 and r1 and redo_gone and str(page.pat["cells"]) == base)
 	page._name.text = "Check diamond"
 	page.pat["name"] = "Check diamond"
 	var mirrored: bool = Patterns.cell(page.pat, 4, 0) == 1 and Patterns.cell(page.pat, 7, 3) == 1 and Patterns.cell(page.pat, 5, 5) == 1
 	await m._wait(0.3)
 	await m._shot("86_pattern_designer.png")
 	var pid: String = page.save()
+	var sweaters0 := Game.sweaters.size()
+	var hidden0: bool = not page._unqueue.visible and not page._queued.visible
 	page.knit_this()
 	await m._wait(0.2)
 	var row := ""
@@ -122,8 +196,20 @@ func run(m: Node) -> void:
 		for a in m._actions_for(chair):
 			if a["id"] == "knit":
 				row = str(a["label"])
-	m._check("pattern: drawing with Mirror on draws both halves (%s); kept as %s, and \"Knit this next\" names it on the chair's row (\"%s\")" % [mirrored, pid, row],
-		mirrored and Patterns.is_custom(pid) and Patterns.chosen() == pid and "Check diamond" in row and Patterns.editable(pid))
+	await m._shot("86_pattern_queued.png")
+	m._check("pattern: drawing with Mirror on draws both halves (%s); kept as %s; \"%s\" makes no sweater (%d to %d), the page says \"%s\" and the chair's row names it (\"%s\"); \"%s\" shows only now (hidden before %s)" % [mirrored, pid, "Use for my next knit", sweaters0, Game.sweaters.size(), page._queued.text, row, page._unqueue.text, hidden0],
+		mirrored and Patterns.is_custom(pid) and Patterns.chosen() == pid and "Check diamond" in row and Patterns.editable(pid) and Game.sweaters.size() == sweaters0
+		and page._queued.visible and page._queued.text == "Will be applied to your next knit." and page._unqueue.visible and page._unqueue.text == "Don't use a pattern" and hidden0
+		and page._knit.disabled and page._knit.text == "Queued for your next knit")
+	page._unqueue.pressed.emit()
+	var off: bool = Patterns.chosen() == "" and not page._unqueue.visible and not page._queued.visible and page._knit.text == "Use for my next knit" and not page._knit.disabled
+	var row_off := ""
+	if chair:
+		for a in m._actions_for(chair):
+			if a["id"] == "knit":
+				row_off = str(a["label"])
+	page.knit_this()
+	m._check("pattern: \"Don't use a pattern\" takes it off (%s, the chair's row \"%s\"), and it can be queued again (%s)" % [off, row_off, Patterns.chosen()], off and not ("Check diamond" in row_off) and Patterns.chosen() == pid)
 	await m._key_tap(KEY_ESCAPE)
 	await m._wait(0.3)
 	m._check("pattern: Esc shuts the book and the clock runs again", not page.visible and Game.time_running)
@@ -132,15 +218,14 @@ func run(m: Node) -> void:
 	await m._wait(0.3)
 	var by_menu: bool = page.visible and not Game.time_running
 	page.new_pattern()
-	page.set_slot(3)
-	page.draw_at(1, 1, 3)
+	page.draw_at(1, 1, page.add_colour("#d9a520"))
 	var n_before := Patterns.ids().size()
 	await m._key_tap(KEY_ESCAPE)
 	await m._wait(0.3)
 	var kept_ids := Patterns.ids()
 	var auto: Dictionary = Patterns.pattern(str(kept_ids[-1])) if not kept_ids.is_empty() else {}
 	m._check("pattern: Menu > Pattern book opens it too (%s); a page she drew on and left is kept (%d to %d patterns, stitch %d), the clock runs again and the chosen pattern is still %s" % [by_menu, n_before, kept_ids.size(), Patterns.cell(auto, 1, 1), Patterns.chosen()],
-		by_menu and kept_ids.size() == n_before + 1 and Patterns.cell(auto, 1, 1) == 3 and Game.time_running and not page.visible and Patterns.chosen() == pid)
+		by_menu and kept_ids.size() == n_before + 1 and Patterns.cell(auto, 1, 1) == 2 and Game.time_running and not page.visible and Patterns.chosen() == pid)
 	m.hud.patterns_pressed.emit()
 	await m._wait(0.2)
 	page.new_pattern()
@@ -157,6 +242,18 @@ func run(m: Node) -> void:
 	m._check("pattern: the next sweater is knitted in it (%s, \"%s\", %d stars for a %s knit), hangs in her wardrobe, stays out of the Lookbook's count (%d to %d) and sets the pattern (editable %s)" % [made, str(d.get("name", "")), int(d.get("stars", 0)), Game.stars(q), looks0, Game.wardrobe.size(), Patterns.editable(pid)],
 		made == pid and str(d.get("name", "")) == "Check diamond" and int(d.get("stars", 0)) == Sweaters.stars_for(q) and Game.stored().has(pid)
 		and WardrobePanel.entries().any(func(e): return str(e["id"]) == pid) and Game.wardrobe.size() == looks0 and not Patterns.editable(pid))
+	# used up by that one knit: the chair's row is plain again and the knit after is one of the town's
+	var used: bool = Patterns.chosen() == ""
+	var row_after := ""
+	if chair:
+		for a in m._actions_for(chair):
+			if a["id"] == "knit":
+				row_after = str(a["label"])
+	Game.knit_sweater(3)
+	var second: String = str(Game.sweater_designs[-1])
+	Patterns.choose(pid) # queued again (a knitted pattern can be used as often as she likes), for the save below
+	m._check("pattern: it was for that one knit: nothing is queued after it (%s, the chair's row \"%s\"), the sweater after is one of the town's (%s), and a knitted pattern can be queued again (%s)" % [used, row_after, second, Patterns.chosen()],
+		used and not ("Check diamond" in row_after) and not Patterns.is_custom(second) and Patterns.chosen() == pid)
 	var worn := Game.wear(pid)
 	await m._wait(0.3)
 	var sw := m.player.body.skeleton.get_node_or_null(Sweaters.NODE) as MeshInstance3D
@@ -177,7 +274,7 @@ func run(m: Node) -> void:
 	await m._wait(0.4)
 	var sw2 := m.player.body.skeleton.get_node_or_null(Sweaters.NODE) as MeshInstance3D
 	var tex2: Variant = (sw2.material_override as ShaderMaterial).get_shader_parameter("design") if sw2 and sw2.material_override is ShaderMaterial else null
-	m._check("pattern: after a save and a load she still wears it (%s, off in between %s), in a colour map painted again from the saved chart, and it's still the pattern she knits in (%s) and still set" % [Sweaters.worn(m.player.body), off_between, Patterns.chosen()],
+	m._check("pattern: after a save and a load she still wears it (%s, off in between %s), in a colour map painted again from the saved chart, and it's still queued for her next knit (%s) and still set" % [Sweaters.worn(m.player.body), off_between, Patterns.chosen()],
 		off_between and Game.worn_design == pid and Sweaters.worn(m.player.body) == pid and tex2 is ImageTexture and tex2 == Patterns.texture(pid) and Patterns.chosen() == pid and not Patterns.editable(pid)
 		and str(Patterns.pattern(pid).get("name", "")) == "Check diamond")
 	m.player.position = Vector3(8.0, 0, 12.0) # out in the yard, in the light
@@ -205,7 +302,7 @@ func run(m: Node) -> void:
 	var saved: Dictionary = Game.to_dict()
 	var flags_saved: Variant = saved.get("flags", {})
 	var in_save: bool = flags_saved is Dictionary and (flags_saved as Dictionary).get("patterns", {}) is Dictionary and ((flags_saved as Dictionary)["patterns"] as Dictionary).has(pid) and str((flags_saved as Dictionary).get("knit_design", "")) == pid
-	m._check("pattern: her book and the pattern she's knitting are in the save", in_save)
+	m._check("pattern: her book and the pattern queued for her next knit are in the save", in_save)
 	# as it was
 	Game.flags = keep["flags"]
 	Game.inv = keep["inv"]
@@ -223,6 +320,28 @@ func run(m: Node) -> void:
 	m.cam_dist = keep["cd"]
 	m.player.position = keep["pos"]
 	m.cam_target = m.player.position
+
+
+## Cmd+Z (Ctrl+Z off a Mac) as the keyboard sends it, with Shift for redo.
+func _undo_key(m: Node, shift: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_Z
+	ev.physical_keycode = KEY_Z
+	ev.pressed = true
+	ev.shift_pressed = shift
+	if OS.get_name() == "macOS":
+		ev.meta_pressed = true
+	else:
+		ev.ctrl_pressed = true
+	ev.set_meta("ke_test", true)
+	Input.parse_input_event(ev)
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	up.set_meta("ke_test", true)
+	Input.parse_input_event(up)
+	await m.get_tree().process_frame
 
 
 ## A camera in front of someone, for a picture of what they wear (free it and give main's back).

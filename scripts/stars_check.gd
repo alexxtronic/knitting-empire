@@ -156,11 +156,12 @@ func run(main: Node) -> void:
 	var floor_n: int = m.empire.needle_floor()
 	var sw0 := Game.sweaters.size()
 	m._knit_fibre = "angora"
+	var settle1: int = m.knit_settle() # what "Skip the game and settle for ..." offers: the same, stars and all
 	m._finish_knit(1) # the knitting game failed outright
 	var q1: int = Game.sweaters[-1] if Game.sweaters.size() == sw0 + 1 else 0
 	m._check("the chair's row says so ('%s'), and knitted with a failed knitting game the sweater is still four stars' worth (%s; needles' floor %d, angora's %d), tagged angora, the yarn used (%d wool, %d angora, ledger '%s')" % [str(rows[0]["label"]) if not rows.is_empty() else "no row", KnitGame.rarity_name(q1), floor_n, wl.knit_floor("angora"), Game.count("wool"), Game.count("angora"), Game.star_summary("angora")],
 		not rows.is_empty() and str(rows[0]["label"]).contains(Stars.text(4)) and str(rows[0]["label"]).contains(KnitGame.rarity_name(maxi(4, wl.knit_floor("angora"))))
-		and q1 == maxi(4, maxi(floor_n, wl.knit_floor("angora"))) and str(Game.sweater_fibres[-1]) == "angora" and Game.count("wool") == 0 and Game.count("angora") == 0 and Game.star_summary("angora") == "")
+		and q1 == maxi(4, maxi(floor_n, wl.knit_floor("angora"))) and settle1 == q1 and str(Game.sweater_fibres[-1]) == "angora" and Game.count("wool") == 0 and Game.count("angora") == 0 and Game.star_summary("angora") == "")
 
 	# --- a sheep's wool
 	var ewe = m.sheep_list[0]

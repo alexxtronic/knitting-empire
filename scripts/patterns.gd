@@ -2,7 +2,7 @@ extends RefCounted
 ## Her own sweater patterns (Alex, 2026-11-30: "draw their own pattern in the game, and then knit it
 ## themselves and then wear it"), kept the way knitters keep them: a colour chart, one square a
 ## stitch, a repeat `w` stitches wide and `h` rows tall, in a main colour (0) and up to four contrast
-## colours (1..4), repeated round the sweater with one repeat centred on the front, so the break
+## colours (1..4; "colours" lists only the ones she has put in, the main colour first), repeated round the sweater with one repeat centred on the front, so the break
 ## falls at the back seam. Where the chart goes is its `place`: all over, a band round the yoke, a
 ## band across the chest, a border above the hem and cuffs, or yoke and border. The ribs (hem, collar,
 ## cuffs) take one of the five colours.
@@ -11,7 +11,8 @@ extends RefCounted
 ## top row first), "colours" (five hex), "place", "ribs", "knit" (how many she has knitted)}), so they
 ## save with the game. Ids start "my_": Sweaters.design() and Sweaters.material() ask here for those,
 ## so a sweater in one of her patterns is worn, hung, sold and put on a villager like any other. The
-## one she'll knit next is Game.flags["knit_design"] ("" or missing: one of the fifty, as before).
+## one her NEXT sweater is knitted in is Game.flags["knit_design"] ("" or missing: one of the fifty,
+## as before); Game.knit_sweater() clears it, so it is used once (Alex, 2026-12-01).
 ## A pattern she has knitted can't be changed (the sweaters already made would change with it):
 ## she copies it and changes the copy.
 ##
@@ -64,10 +65,60 @@ static func yarns() -> Array:
 	return cfg().get("yarns", [])
 
 
-## A new, empty chart in cream with a navy, a cranberry, a mustard and a forest to draw in.
+## A new, empty chart in cream with a navy to draw in; she adds more from the yarn shelf, up to SLOTS.
 static func blank(w := 8, h := 8) -> Dictionary:
-	return {"name": "", "w": w, "h": h, "cells": "0".repeat(w * h), "colours": ["#f1e3c2", "#1f2f52", "#c0261d", "#d9a520", "#24492f"],
+	return {"name": "", "w": w, "h": h, "cells": "0".repeat(w * h), "colours": ["#f1e3c2", "#1f2f52"],
 		"place": "allover", "ribs": 0, "knit": 0}
+
+
+## How many colours a pattern has (1..SLOTS).
+static func colour_count(p: Dictionary) -> int:
+	var cols: Variant = p.get("colours", [])
+	return clampi((cols as Array).size(), 1, SLOTS) if cols is Array else 1
+
+
+## A pattern's i-th colour as hex (cream for one it hasn't got).
+static func colour_hex(p: Dictionary, i: int) -> String:
+	var cols: Variant = p.get("colours", [])
+	return str((cols as Array)[i]) if cols is Array and i >= 0 and i < (cols as Array).size() else "#f1e3c2"
+
+
+## The index of a yarn among a pattern's colours, or -1.
+static func colour_index(p: Dictionary, hex: String) -> int:
+	for i in colour_count(p):
+		if colour_hex(p, i).to_lower() == hex.to_lower():
+			return i
+	return -1
+
+
+## The pattern with colour i changed to another yarn: every stitch drawn in it changes with it,
+## since stitches are kept by colour number. If the pattern already has that yarn the two become
+## one colour (the lower number), so no two of its colours are ever the same yarn and the knitter's
+## notes count strands rightly. Returns [pattern, the colour's number now].
+static func recoloured(p: Dictionary, i: int, hex: String) -> Array:
+	var out := p.duplicate(true)
+	var cols: Array = (out.get("colours", []) as Array).duplicate()
+	if i < 0 or i >= cols.size():
+		return [out, clampi(i, 0, maxi(cols.size() - 1, 0))]
+	var twin := colour_index(p, hex)
+	cols[i] = hex
+	out["colours"] = cols
+	if twin < 0 or twin == i:
+		return [out, i]
+	var into := mini(i, twin)
+	var from := maxi(i, twin)
+	var s := str(out.get("cells", ""))
+	var t := ""
+	for k in s.length():
+		var c := s.unicode_at(k) - 48
+		t += str(into if c == from else (c - 1 if c > from else c))
+	out["cells"] = t
+	cols[into] = hex
+	cols.remove_at(from)
+	out["colours"] = cols
+	var ribs := int(out.get("ribs", 0))
+	out["ribs"] = into if ribs == from else (ribs - 1 if ribs > from else ribs)
+	return [out, into]
 
 
 ## The colour index (0..4) of the chart's stitch at column x, row y (row 0 the top).

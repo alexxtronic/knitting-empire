@@ -243,7 +243,9 @@ var door_btn: Button
 var floor_pick: OptionButton # the Floor tool's list (house_builder.gd FLOORS)
 var paint_pick: OptionButton # the Paint tool's list (house_builder.gd PAINTS)
 var ground_pick: OptionButton # the Ground tool's list (god_mode.gd ROADS, build_plus.gd prices)
-var build_undo_btn: Button # the Paint row's Undo (build_plus.gd undo())
+var build_undo_btn: Button # Build & Buy's Undo, in its heading (build_plus.gd undo())
+var wall_pick: OptionButton # the Walls tool's list (house_builder.gd KINDS, with their prices)
+var card_lock := Callable() # main.gd: why a Buildings card can't be used yet ("" if it can; buildings.gd locked_why())
 var cat_tabs := {} # the catalogue's room -> its tab button
 var wall_btns := {} # kind -> its toggle button in the Walls row (house_builder.gd KINDS)
 var wall_note: Label
@@ -719,19 +721,19 @@ class Slot extends Button:
 	## What she can eat straight from her hand, and how she's told so.
 	const EDIBLE := {"pastry": "click it again in your hand (or press its key again) to eat it",
 		"witch_potion": "click it again in your hand (or press its key again) to drink it: every need stays full for 7 days"}
-	static var _icons := {}
-	## More things she can carry, added as the game loads their data: id -> [name, colour] (the wild
 	## The foods she grows (scripts/food.gd fills it: id -> what the tooltip says): one press of the
 	## square's number, or a right-click on it, eats one (Alex, 2026-12-01).
 	static var food := {}
 	signal eat(item: String)
-	## fibres, scripts/wildlife.gd).
+	static var _icons := {}
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and id != "" and (food.has(id) or EDIBLE.has(id)):
 			accept_event()
 			eat.emit(id)
 
+	## More things she can carry, added as the game loads their data: id -> [name, colour] (the wild
+	## fibres, scripts/wildlife.gd).
 	static var extra := {}
 
 	static func holds_tool(item: String) -> bool:
@@ -770,10 +772,10 @@ class Slot extends Button:
 			tooltip_text = ""
 		elif holds_tool(id):
 			tooltip_text = "%s: %s" % [item_name(id), tool_hint(id)]
-		elif EDIBLE.has(id):
-			tooltip_text = "%s × %d: %s" % [item_name(id), n, EDIBLE[id]]
 		elif food.has(id):
 			tooltip_text = "%s × %d: %s" % [item_name(id), n, food[id]]
+		elif EDIBLE.has(id):
+			tooltip_text = "%s × %d: %s" % [item_name(id), n, EDIBLE[id]]
 		else:
 			tooltip_text = "%s × %d" % [item_name(id), n]
 		queue_redraw()
@@ -1167,78 +1169,83 @@ func _build_catalog() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
 	var title := _label("Build & Buy", 20, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	# Undo sits in the heading: it takes back whatever she did last, with any tool or from the catalogue
+	build_undo_btn = _button("Undo", func(): build_undo_pressed.emit())
+	build_undo_btn.tooltip_text = "Take back the last thing you did here (Ctrl/Cmd+Z): a wall, floor or paint, a ground stroke, a piece or building placed, moved or taken up, a fence panel. Coins and wood come back with it."
+	head.add_child(build_undo_btn)
 	expand_btn = _button("Expand House", func(): expand_pressed.emit())
 	head.add_child(expand_btn)
 	vb.add_child(head)
-	# walls: build onto the house a wall at a time, or a new house on a plot from Gary
+	# The tools, one category a line (Alex, 2026-12-01: "organize the screen a bit so theres more drop
+	# downs", "Ground should be it's own category"): a button that picks the tool up or puts it down,
+	# and a list of what it lays with its prices.
 	var HB := preload("res://scripts/house_builder.gd")
-	# and doors, sliding doors, windows and doorways in any wall, her house's own too (Alex, 2026-11-17)
-	var wrow := HFlowContainer.new()
-	wrow.add_theme_constant_override("h_separation", 6)
-	wrow.add_theme_constant_override("v_separation", 4)
-	wrow.custom_minimum_size = Vector2(408, 0)
-	wrow.add_child(_label("Walls", 15, GOLD))
-	for kind in HB.KINDS:
-		var k: String = kind
-		var b: Button
-		b = _button(HB.label(k), func(): wall_tool_chosen.emit(k if wall_btns[k].button_pressed else ""))
+	var BP := preload("res://scripts/build_plus.gd")
+	var GM := preload("res://scripts/god_mode.gd")
+	var tools := GridContainer.new()
+	tools.columns = 2
+	tools.add_theme_constant_override("h_separation", 8)
+	tools.add_theme_constant_override("v_separation", 4)
+	var tool_row := func(name: String) -> HBoxContainer:
+		tools.add_child(_label(name, 15, GOLD))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.custom_minimum_size = Vector2(396, 0)
+		tools.add_child(row)
+		return row
+	var toggle := func(row: HBoxContainer, id: String, text: String, tip: String, on: Callable) -> Button:
+		var b := _button(text, on)
 		b.toggle_mode = true
-		b.tooltip_text = "Build walls one at a time on a 2 m grid, against your house or a wall you've built. Close a room and it gets a floor and roof. Click a wall again to take it down." if k == "wall" \
-			else "Click any wall, your house's too, to put a %s in it, or an empty edge for a new wall with one. Click it again to take it out, half back. Paid in wood if you have enough, else coins." % HB.label(k).to_lower()
-		wall_btns[k] = b
-		wrow.add_child(b)
-	var db := _button("Take down", func(): wall_tool_chosen.emit("deconstruct" if wall_btns["deconstruct"].button_pressed else ""))
-	db.toggle_mode = true
-	db.tooltip_text = "Click a wall or opening you built, or a laid floor, to take it down. Half of what it cost comes back, in what you paid with (wood as wood). Ctrl/Cmd+Z undoes it."
-	wall_btns["deconstruct"] = db
-	wrow.add_child(db)
-	wall_btn = wall_btns["wall"]
-	door_btn = wall_btns["door"]
-	vb.add_child(wrow)
-	# fences: the pen builder lives here and nowhere else (Alex, 2026-12-01)
-	var pen_row := HBoxContainer.new()
-	pen_row.add_theme_constant_override("separation", 6)
-	pen_row.add_child(_label("Pens", 15, GOLD))
-	fence_btn = _button("Fences (F)", func(): fences_pressed.emit())
-	fence_btn.tooltip_text = "Lay fence panels round a patch of your farm, 1 wood each, and set a gate in it: a closed fence with a gate is a pen. F does the same while Build & Buy is open."
-	pen_row.add_child(fence_btn)
-	vb.add_child(pen_row)
+		b.tooltip_text = tip
+		wall_btns[id] = b
+		row.add_child(b)
+		return b
+	var pick := func(row: HBoxContainer) -> OptionButton:
+		var o := OptionButton.new()
+		o.focus_mode = Control.FOCUS_NONE # B, F and Ctrl/Cmd+Z stay the game's
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		o.clip_text = true
+		o.fit_to_longest_item = false
+		o.add_theme_font_size_override("font_size", 13)
+		row.add_child(o)
+		return o
+	# walls and what goes in them, her house's own walls too (Alex, 2026-11-15 and 2026-11-17)
+	var wrow: HBoxContainer = tool_row.call("Walls")
+	toggle.call(wrow, "walls", "Build", "Pick a wall or an opening in the list, then click the 2 m grid: against your house, a wall you've built or a house of yours. Close a room and it gets a floor and roof. Wood pays when you have enough, else coins; the hint says which.",
+		func(): wall_tool_chosen.emit(HB.KINDS[wall_pick.selected] if wall_btns["walls"].button_pressed else ""))
+	wall_pick = pick.call(wrow)
+	for kind in HB.KINDS:
+		var oc: Array = HB.opening_cost(kind)
+		var wc: Array = HB.wall_cost()
+		wall_pick.add_item("%s · %s" % [HB.label(kind), ("%dc / %d wood" % [wc[0], wc[1]]) if kind == "wall" else ("+%dc / %d wood" % [oc[0], oc[1]])])
+	wall_pick.tooltip_text = "A wall's price, and what an opening adds to it (or costs by itself in a wall that already stands). Click it again to take it out, half back."
+	wall_pick.item_selected.connect(func(i: int): wall_tool_chosen.emit(HB.KINDS[i]))
+	toggle.call(wrow, "deconstruct", "Take down", "Click a wall or opening you built, or a laid floor, to take it down. Half of what it cost comes back, in what you paid with (wood as wood).",
+		func(): wall_tool_chosen.emit("deconstruct" if wall_btns["deconstruct"].button_pressed else ""))
+	wall_btn = wall_btns["walls"]
+	door_btn = wall_btns["walls"]
 	# floors: carpet, tile or oak boards over a whole room at a click (Alex, 2026-11-17)
-	var frow := HBoxContainer.new()
-	frow.add_theme_constant_override("separation", 6)
-	frow.add_child(_label("Floor", 15, GOLD))
-	var fb: Button
-	fb = _button("Floor", func(): wall_tool_chosen.emit("floor" if wall_btns["floor"].button_pressed else ""))
-	fb.toggle_mode = true
-	fb.tooltip_text = "Pick a floor in the list, then click a room (your house, or one you've built) to lay it over the whole room. Paid per 2 m square, in wood if you have enough, else coins. Plank boards take it up again, half back."
-	wall_btns["floor"] = fb
-	frow.add_child(fb)
-	floor_pick = OptionButton.new()
+	var frow: HBoxContainer = tool_row.call("Floor")
+	toggle.call(frow, "floor", "Lay", "Pick a floor in the list, then click a room (your house, one you've built, a company of yours) to lay it over the whole room. Paid per 2 m square, in wood if it has a wood price and you have enough, else coins. Plank boards take it up again, half back.",
+		func(): wall_tool_chosen.emit("floor" if wall_btns["floor"].button_pressed else ""))
+	floor_pick = pick.call(frow)
 	for fk in HB.FLOORS:
-		floor_pick.add_item(HB.floor_label(fk))
+		var fc: Array = HB.floor_cost(fk)
+		floor_pick.add_item(HB.floor_label(fk) if fk == "planks" else "%s · %s" % [HB.floor_label(fk), ("%dc / %d wood" % [fc[0], fc[1]]) if int(fc[1]) > 0 else "%dc" % int(fc[0])])
 	floor_pick.select(HB.FLOORS.find("carpet_grey"))
 	floor_pick.item_selected.connect(func(i: int):
 		floor_kind_chosen.emit(HB.FLOORS[i])
 		if not wall_btns["floor"].button_pressed:
 			wall_tool_chosen.emit("floor"))
-	frow.add_child(floor_pick)
-	vb.add_child(frow)
 	# paint: one side of a wall, inside or out, for a few coins (Alex, 2026-11-20)
-	var prow := HFlowContainer.new() # paint, and the ground beside it (on a line of its own if it won't fit)
-	prow.add_theme_constant_override("h_separation", 6)
-	prow.add_theme_constant_override("v_separation", 4)
-	prow.custom_minimum_size = Vector2(408, 0)
-	prow.add_child(_label("Paint", 15, GOLD))
-	var pb: Button
-	pb = _button("Paint", func(): wall_tool_chosen.emit("paint" if wall_btns["paint"].button_pressed else ""))
-	pb.toggle_mode = true
-	pb.tooltip_text = "Pick a colour in the list, then click a wall of your house or one you've built. The side you see is the side you paint, inside or out, the whole length of that wall. A few coins per 2 m; No paint washes it off for nothing."
-	wall_btns["paint"] = pb
-	prow.add_child(pb)
-	paint_pick = OptionButton.new()
+	var prow: HBoxContainer = tool_row.call("Paint")
+	toggle.call(prow, "paint", "Paint", "Pick a colour in the list, then click a wall of your house or one you've built. The side you see is the side you paint, inside or out, the whole length of that wall. %dc per 2 m, coins only; No paint washes it off for nothing." % HB.paint_cost(),
+		func(): wall_tool_chosen.emit("paint" if wall_btns["paint"].button_pressed else ""))
+	paint_pick = pick.call(prow)
 	for pk in HB.PAINTS:
 		paint_pick.add_item(HB.paint_label(pk))
 	paint_pick.select(HB.PAINTS.find("sage"))
@@ -1246,17 +1253,12 @@ func _build_catalog() -> void:
 		paint_kind_chosen.emit(HB.PAINTS[i])
 		if not wall_btns["paint"].button_pressed:
 			wall_tool_chosen.emit("paint"))
-	prow.add_child(paint_pick)
-	# the ground: god mode's road surfaces, paid by the square metre (build_plus.gd, Alex 2026-11-24)
-	var BP := preload("res://scripts/build_plus.gd")
-	var GM := preload("res://scripts/god_mode.gd")
-	var gb: Button
-	gb = _button("Ground", func(): wall_tool_chosen.emit("ground" if wall_btns["ground"].button_pressed else ""))
-	gb.toggle_mode = true
-	gb.tooltip_text = "Pick a surface in the list, then drag over the ground to pave it, or Grass to put lawn back. Paid by the square metre that changes. Not in Maple Grove or Bretton Oaks."
-	wall_btns["ground"] = gb
-	prow.add_child(gb)
-	ground_pick = OptionButton.new()
+	# the ground: god mode's road surfaces, paid by the square metre (build_plus.gd, Alex 2026-11-24);
+	# a category of its own since 2026-12-01
+	var grow: HBoxContainer = tool_row.call("Ground")
+	toggle.call(grow, "ground", "Pave", "Pick a surface in the list, then drag over the ground to pave it, or Grass to put lawn back. Paid in coins by the square metre that changes. Not in Maple Grove or Bretton Oaks.",
+		func(): wall_tool_chosen.emit("ground" if wall_btns["ground"].button_pressed else ""))
+	ground_pick = pick.call(grow)
 	for r in GM.ROADS:
 		ground_pick.add_item(BP.ground_label(str(r[0])))
 		ground_pick.set_item_metadata(ground_pick.item_count - 1, str(r[0]))
@@ -1265,12 +1267,14 @@ func _build_catalog() -> void:
 		ground_kind_chosen.emit(str(ground_pick.get_item_metadata(i)))
 		if not wall_btns["ground"].button_pressed:
 			wall_tool_chosen.emit("ground"))
-	prow.add_child(ground_pick)
-	build_undo_btn = _button("Undo", func(): build_undo_pressed.emit())
-	build_undo_btn.tooltip_text = "Take back your last ground stroke, piece placed, moved or taken up here (Ctrl/Cmd+Z), with its coins. The last 10, until you leave the game or open the world editor."
-	prow.add_child(build_undo_btn)
-	vb.add_child(prow)
-	wall_note = _label("Close a room against your house and it joins it. On a plot from Gary, the first wall lays a new house's foundations (+%dc)." % HB.new_house_fee(), 11, Color(0.85, 0.8, 0.7))
+	# fences: the pen builder lives here and nowhere else (Alex, 2026-12-01)
+	var pen_row: HBoxContainer = tool_row.call("Pens")
+	fence_btn = _button("Fences (F)", func(): fences_pressed.emit())
+	fence_btn.tooltip_text = "Lay fence panels round a patch of your farm or a plot of yours, 1 wood each, and set a gate in it: a closed fence with a gate is a pen. F does the same while Build & Buy is open."
+	pen_row.add_child(fence_btn)
+	pen_row.add_child(_label("1 wood a panel, a gate 2", 11, Color(0.85, 0.8, 0.7)))
+	vb.add_child(tools)
+	wall_note = _label(WALL_NOTE % HB.new_house_fee(), 11, Color(0.85, 0.8, 0.7))
 	wall_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wall_note.custom_minimum_size = Vector2(408, 0)
 	vb.add_child(wall_note)
@@ -1286,6 +1290,8 @@ func _build_catalog() -> void:
 		var ids: Array = Catalog.in_cat(c)
 		if not ids.is_empty():
 			sections.append([c, ids])
+	if not Catalog.BUILDINGS.is_empty(): # whole buildings: the starter house, the farm, the town's (buildings.gd)
+		sections.append([Catalog.BUILD_CAT, Catalog.BUILDINGS.duplicate()])
 	var scroll := ScrollContainer.new()
 	catalog_scroll = scroll
 	scroll.custom_minimum_size = Vector2(408, 300)
@@ -1300,6 +1306,8 @@ func _build_catalog() -> void:
 		grid.add_theme_constant_override("v_separation", 6)
 		for id in sections[si][1]:
 			var b := _catalog_card(str(id))
+			if sections[si][0] == Catalog.BUILD_CAT:
+				b.custom_minimum_size.y = 178 # room for a kit's two prices and a greyed card's reason under its picture
 			grid.add_child(b)
 			item_buttons[id] = b
 		grid.visible = si == 0
@@ -1321,6 +1329,8 @@ func _build_catalog() -> void:
 		tgrid.add_theme_constant_override("h_separation", 6)
 		tgrid.add_theme_constant_override("v_separation", 6)
 		for id in Catalog.TOWN:
+			if Catalog.BUILDINGS.has(id):
+				continue # a building: its card is in the Buildings tab, greyed until it can be used
 			var b := _catalog_card(str(id))
 			tgrid.add_child(b)
 			town_buttons[id] = b
@@ -1383,7 +1393,7 @@ func show_town_tab(on: bool) -> void:
 			item_buttons.erase(id)
 	if on and not _town_thumbs and thumbs != null:
 		_town_thumbs = true
-		thumbs.render(Catalog.TOWN)
+		thumbs.render(Catalog.TOWN.filter(func(id): return not Catalog.BUILDINGS.has(id)))
 	if not on and town_page.visible:
 		town_page.visible = false
 		if not _cat_pages.is_empty():
@@ -1394,7 +1404,11 @@ func show_town_tab(on: bool) -> void:
 
 ## Starts rendering the catalog pictures (main.gd calls this once the world is up).
 func render_thumbnails() -> void:
-	thumbs.render(Catalog.INDOOR + Catalog.OUTDOOR)
+	var ids: Array = Catalog.BUILDINGS.duplicate() # the Buildings tab shows every card from the start: its few pictures first
+	for id in Catalog.INDOOR + Catalog.OUTDOOR:
+		if not ids.has(id):
+			ids.append(id)
+	thumbs.render(ids)
 
 
 func _build_holding() -> void:
@@ -1595,10 +1609,16 @@ func set_holding(on: bool, sell_value := 0, removable := false) -> void:
 
 ## Which wall tool is in hand ("" for none): lights its button.
 func set_wall_tool(t: String) -> void:
+	var kinds: Array = preload("res://scripts/house_builder.gd").KINDS
 	for k in wall_btns:
-		(wall_btns[k] as Button).set_pressed_no_signal(t == k)
+		(wall_btns[k] as Button).set_pressed_no_signal(t == k or (k == "walls" and kinds.has(t)))
+	if kinds.has(t) and wall_pick != null and wall_pick.selected != kinds.find(t):
+		wall_pick.select(kinds.find(t))
 	if t == "":
-		wall_note.text = "Close a room against your house and it joins it. On a plot from Gary, the first wall lays a new house's foundations (+%dc)." % preload("res://scripts/house_builder.gd").new_house_fee()
+		wall_note.text = WALL_NOTE % preload("res://scripts/house_builder.gd").new_house_fee()
+
+
+const WALL_NOTE := "Wood pays for walls, openings and oak floors when you have enough, else coins. On a plot from Gary the first wall lays a new house's foundations (+%dc), or buy a whole one under Buildings."
 
 
 ## What a wall would cost (or why it can't go) on the edge under the pointer.
@@ -1737,8 +1757,12 @@ func _process(_delta: float) -> void:
 	clock_label.text = "%s, Day %d   ·   Act %d, %d   ·   %s" % [Game.season_name(), Game.day_of_season(), Game.act, Game.age(), Game.clock_text()]
 	if catalog_panel.visible:
 		for id in item_buttons:
-			item_buttons[id].disabled = not Catalog.affordable(id, Game.coins, Game.count("wood"))
+			var lock: String = str(card_lock.call(id)) if card_lock.is_valid() and Catalog.BUILDINGS.has(id) else "" # a building she can't use yet: greyed, and its card says why
+			item_buttons[id].disabled = lock != "" or not Catalog.affordable(id, Game.coins, Game.count("wood"))
 			var txt := "%s\n%s" % [Catalog.ITEMS[id]["name"], Catalog.price_text(id)] # a job's drop shows as given
+			if lock != "":
+				txt += "\n" + lock
+				item_buttons[id].tooltip_text = "%s · %s · %s" % [Catalog.ITEMS[id]["name"], Catalog.price_text(id), lock]
 			if item_buttons[id].text != txt:
 				item_buttons[id].text = txt
 

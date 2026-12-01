@@ -1,0 +1,4 @@
+{
+	"_about": "Skipping the knitting game (Alex, 2026-12-01): she knits by herself behind a bar that takes skip_seconds[rarity - 1] real seconds, Common first, never more than 20 (knit_game.gd SKIP_MAX clamps it whatever is written here). All drafts.",
+	"skip_seconds": [6, 9, 12, 16, 20]
+}

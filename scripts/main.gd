@@ -202,6 +202,7 @@ var partners: Partners # her partner out of Rowan, Lars and Gary, the sore one a
 var wolves: Wolves # wolves at night, after her penned animals (wolves.gd, data/wolves.json)
 var townsfolk: Townsfolk # the town's passers-by and the red pin over anyone who wants a sweater (townsfolk.gd)
 var towngrowth: TownGrowth # the town expansion: roads that reach town, her companies and their keepers (town_growth.gd)
+var buildings: Node # Build & Buy's Buildings tab: the starter house and farm kits, every town building (buildings.gd)
 var buildplus: BuildPlus # Build & Buy with god mode's reach: its Place list for coins, ground paint, the world's scenery (build_plus.gd)
 var builder: HouseBuilder # walls she builds in build mode, the rooms they close, Gary's plots (house_builder.gd)
 var hud: Hud
@@ -215,6 +216,9 @@ var _knit_fibre := "" # the wild fibre going into the sweater on the needles (""
 var _knit_scarf := false # what's on the needles is a scarf for the dog (scarves.gd), not a sweater
 var _knit_wear := "" # ...or a hat or gloves for her ("hat", "gloves": knitwear.gd)
 var _knit_clock_was := true
+var _knit_energy := 0.0 # what sitting down to this knit cost her: given back if she puts it down
+var _knit_view := {} # the camera as it was before it turned to her in the chair (_knit_frame)
+var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
 var audio: GameAudio
 var story: StoryPlayer
 var villagers: Array = []
@@ -408,6 +412,10 @@ func _ready() -> void:
 	towngrowth.setup(self)
 	add_child(towngrowth)
 	towngrowth.register()
+	buildings = preload("res://scripts/buildings.gd").new() # the Buildings tab: after the town pieces and the companies are in the catalogue
+	buildings.main = self
+	add_child(buildings)
+	buildings.register()
 	if _autotest_dir != "":
 		god.layout_path = GOD_TEST_LAYOUT # the test saves here, never over the real layout
 	player = Player.new()
@@ -479,6 +487,7 @@ func _ready() -> void:
 	hud.root.add_child(knit)
 	knit.stitched.connect(func(_g): audio.needle())
 	knit.finished.connect(_on_knit_finished)
+	knit.skip_started.connect(func(): player.quiet_needles = false) # she knits by herself: her needles click
 	story = StoryPlayer.new()
 	story.main = self
 	add_child(story)
@@ -713,7 +722,8 @@ func _connect_hud() -> void:
 	hud.floor_kind_chosen.connect(func(k: String): builder.set_floor_kind(k))
 	hud.paint_kind_chosen.connect(func(k: String): builder.set_paint_kind(k))
 	hud.ground_kind_chosen.connect(func(k: String): buildplus.ground_kind = k)
-	hud.build_undo_pressed.connect(func(): buildplus.undo())
+	hud.build_undo_pressed.connect(build_undo)
+	hud.card_lock = func(id): return buildings.locked_why(str(id)) if buildings != null else ""
 	hud.rotate_pressed.connect(_rotate_ghost)
 	hud.sell_pressed.connect(_sell_ghost)
 	hud.cancel_pressed.connect(_cancel_ghost)
@@ -2139,9 +2149,9 @@ func _input(e: InputEvent) -> void:
 		return
 	if designer != null and designer.visible and (_autotest_dir == "" or e.has_meta("ke_test")):
 		# the pattern book is open: Esc closes it, and every other key is the page's (its name field types)
+		# (Cmd or Ctrl+Z undoes, with Shift redoes: pattern_designer.handle_event)
 		var dk := e as InputEventKey
-		if dk.pressed and not dk.echo and (dk.keycode == KEY_ESCAPE or dk.physical_keycode == KEY_ESCAPE):
-			designer.handle_key(KEY_ESCAPE)
+		if dk.pressed and not dk.echo and designer.handle_event(dk):
 			get_viewport().set_input_as_handled()
 		return
 	if _autotest_dir != "" and not e.has_meta("ke_test"):
@@ -3213,7 +3223,7 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = ""
 			_knit_scarf = false
 			_knit_wear = kind
-			_begin_knit(t)
+			_begin_knit(t, 6.0)
 	if t is Plot and id.begins_with("plant_") and not id in ["plant_turnip", "plant_pumpkin"] and Plot.CROPS.has(id.substr(6)): # the other eight crops (food.gd)
 		var seed_crop := id.substr(6)
 		if t.crop == "" and Game.has_item(seed_crop + "_seeds") and Game.use_energy(2.0) and Game.take_item(seed_crop + "_seeds", 1):
@@ -3229,7 +3239,7 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = sf
 			_knit_scarf = true
 			_knit_wear = ""
-			_begin_knit(t)
+			_begin_knit(t, 6.0)
 		return
 	if id.begins_with("knit_fibre:"): # two wool and one wild fibre: the sweater is at least that fibre's floor
 		var fibre := id.trim_prefix("knit_fibre:")
@@ -3240,7 +3250,7 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = fibre
 			_knit_scarf = false
 			_knit_wear = ""
-			_begin_knit(t)
+			_begin_knit(t, 10.0)
 		return
 	match id:
 		"knit":
@@ -3251,7 +3261,7 @@ func _perform(t, id: String) -> void:
 				_knit_fibre = ""
 				_knit_scarf = false
 				_knit_wear = ""
-				_begin_knit(t)
+				_begin_knit(t, 10.0)
 		"rest":
 			var seat = _seat_point(t) if t is Furniture else null
 			player.start_activity("Resting", 4.0, _finish_rest, seat, t.rotation.y)
@@ -3405,30 +3415,93 @@ func _on_book_closed() -> void:
 	hud.show_toast(line)
 
 
-## Sits her in the chair and opens the knitting game. The day waits while she plays.
-func _begin_knit(chair) -> void:
+## Sits her in the chair and asks: play the knitting game for a chance at better, or skip it and
+## settle for what the knit would be anyway (Alex, 2026-12-01; knit_settle()). The day waits either
+## way, and the camera turns to her in the chair (_knit_frame). `energy` is what sitting down cost.
+func _begin_knit(chair, energy := 10.0) -> void:
 	_knit_chair = chair
+	_knit_energy = energy * Game.ENERGY_DRAIN * Game.energy_cost_mult # what Game.use_energy() really took
 	_knit_clock_was = Game.time_running
 	Game.time_running = false
 	player.quiet_needles = true # the game makes the clicks now
 	player.start_activity("Knitting", 100000.0, Callable(), _seat_point(chair), chair.rotation.y)
-	var testing := _autotest_dir != ""
-	var opts := {"best": Game.flag("knit_best", {}), "auto": testing, "fast": 11.0 if testing else 1.0, "silent": testing}
+	var testing := _autotest_dir != "" and not knit_ask_in_tests
+	var q := knit_settle()
+	var what := "scarf" if _knit_scarf else ("sweater" if _knit_wear == "" else ("hat" if _knit_wear == "hat" else "pair of gloves"))
+	var opts := {"best": Game.flag("knit_best", {}), "auto": testing, "fast": 11.0 if _autotest_dir != "" else 1.0, "silent": _autotest_dir != "",
+		"ask": true, "settle": q, "what": what, "skip_seconds": knit_skip_seconds(q)}
 	if testing:
-		opts["song"] = "cast_on"
+		opts["song"] = "cast_on" # the autotest plays a song straight off, without the question
+	_knit_frame(true)
 	knit.open(opts)
+
+
+## The least what's on the needles will be, the knitting game skipped or failed: what _finish_knit()
+## makes of a knit without the game's score, in its own order. Her needles' floor, a wild fibre's
+## own, less a sore man's hidden needles, and never under the best star of the yarn going in. A
+## scarf (and a hat or gloves) knows only the needles and the fibre. The game can only raise it.
+func knit_settle() -> int:
+	var q: int = empire.needle_floor()
+	if _knit_wear != "":
+		return q
+	if _knit_fibre != "":
+		q = maxi(q, wildlife.knit_floor(_knit_fibre))
+	if _knit_scarf:
+		return clampi(q, 1, 5)
+	q = maxi(1, q - partners.knit_penalty())
+	return clampi(maxi(q, Game.best_stars(_knit_fibre if _knit_fibre != "" else "wool")), 1, 5)
+
+
+## How long she knits behind the bar when the game is skipped: longer for a rarer knit
+## (data/knit.json "skip_seconds", drafts), never over KnitGame.SKIP_MAX real seconds.
+func knit_skip_seconds(rarity: int) -> float:
+	var secs: Array = Data.load_json("knit").get("skip_seconds", [6, 9, 12, 16, 20])
+	var v := float(secs[clampi(rarity, 1, secs.size()) - 1]) if not secs.is_empty() else 6.0
+	return clampf(v, 1.0, KnitGame.SKIP_MAX)
+
+
+## While the knitting game is up the camera comes down in front of her chair, close, with her in
+## the clear part of the screen between the lanes and the readout (KnitGame.NORA_X); afterwards it
+## goes back to where it was.
+func _knit_frame(on: bool) -> void:
+	if not on:
+		if _knit_view.is_empty():
+			return
+		cam_glide = _knit_view["glide"]
+		cam_dist = _knit_view["dist"]
+		cam_yaw_goal = _knit_view["yaw"]
+		if not cam_follow:
+			cam_target = _knit_view["target"]
+		_knit_view = {}
+		return
+	if not _knit_view.is_empty():
+		return
+	_knit_view = {"glide": cam_glide, "dist": cam_dist, "yaw": cam_yaw_goal, "target": cam_target}
+	var yaw: float = player.rotation.y + 0.5 # in front of her, a little to one side
+	var dist := 4.6
+	var view := get_viewport().get_visible_rect().size
+	var sc := minf(view.x / 1280.0, view.y / 720.0)
+	var ndc := (KnitGame.NORA_X - 640.0) * sc / (view.x * 0.5) # how far right of the middle she should sit
+	var half_w := dist * tan(deg_to_rad(cam.fov) * 0.5) * view.x / view.y
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	cam_yaw_goal = yaw
+	cam_glide = {"pos": player.position - right * ndc * half_w, "dist": dist, "pitch": 18.0}
 
 
 func _on_knit_finished(res: Dictionary) -> void:
 	Game.time_running = _knit_clock_was
 	player.quiet_needles = false
 	player.cancel_activity()
+	_knit_frame(false)
 	if bool(res.get("cancelled", false)):
 		_knit_scarf = false
 		_knit_wear = ""
 		_knit_fibre = ""
-		Game.energy = minf(100.0, Game.energy + 10.0) # she didn't knit after all
+		Game.energy = minf(100.0, Game.energy + _knit_energy) # she didn't knit after all: nothing is spent
 		hud.show_toast("You put the needles down.")
+		return
+	if bool(res.get("skipped", false)): # the game skipped: the least it would have been anyway
+		_finish_knit(int(res["rarity"]))
 		return
 	var best: Dictionary = (Game.flag("knit_best", {}) as Dictionary).duplicate()
 	if int(res["rarity"]) > int(best.get(str(res["song"]), 0)):
@@ -3656,7 +3729,7 @@ func set_mode(m: Mode) -> void:
 		builder.set_tool("")
 	if m != Mode.LIVE:
 		player.cancel_activity()
-		hud.show_toast("Build mode: pick something from the catalog, or Walls to build onto your house.")
+		hud.show_toast("Build mode: pick a piece or a whole building from the catalog, or Walls to build onto your house.")
 
 
 func _setup_ghost_marker() -> void:
@@ -3683,6 +3756,9 @@ func _begin_place(id: String) -> void:
 		builder.set_tool("") # a piece from the catalogue puts the wall tool down
 	if ghost:
 		_cancel_ghost()
+	if buildings != null and buildings.locked_why(id) != "": # a Buildings card that's greyed (buildings.gd)
+		hud.show_toast(buildings.locked_why(id) + ".")
+		return
 	if Catalog.ITEMS.get(id, {}).get("town", false) == true and buildplus != null and not buildplus.town_listed:
 		hud.show_toast("Town pieces come with a large plot of land, from Act 2.") # (build_plus.gd town_open())
 		return
@@ -3700,6 +3776,17 @@ func _begin_place(id: String) -> void:
 	ghost.set_color(str(_last_color.get(id, "")))
 	hud.set_colors(ghost.colors(), ghost.color, recolor_price())
 	_update_ghost(_last_mouse)
+
+
+## Build & Buy's Undo button: whatever Ctrl/Cmd+Z would undo with the tool she has up (the pen
+## builder's last panel, a house tool's last edit in her Bretton Oaks house, else Build & Buy's own).
+func build_undo() -> void:
+	if homestead != null and homestead.building:
+		homestead.undo()
+	elif house_sale != null and house_sale.tool != "":
+		house_sale.undo()
+	else:
+		buildplus.undo()
 
 
 ## Pays for a new piece: a wooden one from her wood when she has enough (felled or bought from
@@ -3734,6 +3821,8 @@ func _update_ghost(mpos: Vector2) -> void:
 		return
 	var s: Vector2 = ghost.size_rotated()
 	ghost.position = Vector3(_snap(g.x, s.x), 0, _snap(g.z, s.y))
+	if buildings != null and buildings.is_kit(ghost): # a starter house or a farm: on the walls' or the fences' grid
+		ghost.position = buildings.snap(ghost, g)
 	ghost_valid = _placement_valid(ghost, ghost.position)
 	ghost_marker.position = ghost.position + Vector3(0, 0.05, 0)
 	ghost_marker.scale = Vector3(s.x, 1, s.y)
@@ -3741,6 +3830,8 @@ func _update_ghost(mpos: Vector2) -> void:
 
 
 func _placement_valid(f, pos: Vector3) -> bool:
+	if buildings != null and buildings.is_kit(f): # a starter house or a farm: its own ground rule (buildings.gd)
+		return buildings.kit_ok(f, pos)
 	var r: Rect2 = f.footprint_at(pos)
 	var in_cottage := cottage_owned() and cottage_interior().encloses(r)
 	var inside := interior_rect().encloses(r) or in_cottage or builder.encloses(r) # a room she built is indoors too
@@ -3789,6 +3880,10 @@ func _placement_valid(f, pos: Vector3) -> bool:
 func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 	if ghost:
 		_update_ghost(mpos)
+		if buildings != null and buildings.is_kit(ghost): # a kit goes down as walls or fence and its pieces, not as one piece
+			if buildings.place(ghost):
+				_cancel_ghost()
+			return
 		if not ghost_valid:
 			var why: String = builder.can_edit_at(ghost.position)
 			if why == "" and towngrowth != null:
@@ -3806,6 +3901,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 			ghost.set_meta("w", true) # the world's own, moved: hers now, but worth nothing
 		if bought and not _pay_for(id):
 			return
+		if bought and wood0 > Game.count("wood"):
+			ghost.set_meta("pw", wood0 - Game.count("wood")) # built from her wood: taken up, it gives wood back, never coins (build_plus.gd sell_wood())
 		if bought and ghost.color != "" and not Game.spend(recolor_price()): # a new piece pays for its colour as it goes down
 			ghost.set_color("")
 		if buildplus != null: # for Ctrl/Cmd+Z (build_plus.gd undo())
@@ -3833,6 +3930,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 		ghost.set_ghost(true)
 		ghost_marker.visible = true
 		hud.set_holding(true, buildplus.sell_value(t), true)
+		if buildplus.sell_wood(t) > 0:
+			hud.sell_btn.text = "Take apart: +%d wood  (Del)" % buildplus.sell_wood(t)
 		hud.set_colors(t.colors(), t.color, recolor_price())
 		_rebuild_grid() # where it stood is free again
 		_update_ghost(mpos)
@@ -3921,9 +4020,12 @@ func _sell_ghost() -> void:
 		entry["z"] = snappedf((ghost_from["pos"] as Vector3).z, 0.001)
 		entry["rot"] = int(ghost_from["rot"])
 		entry.erase("yaw")
-		buildplus.push_undo("sell", {"entry": entry, "value": value, "node_id": ghost.get_instance_id()})
+		buildplus.push_undo("sell", {"entry": entry, "value": value, "wood": buildplus.sell_wood(ghost), "node_id": ghost.get_instance_id()})
 	Game.coins += value
-	hud.show_toast("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower())
+	var wood_back: int = 0 if (ghost_from as Dictionary).has("world") else buildplus.sell_wood(ghost)
+	if wood_back > 0: # built from wood: wood back, so felled trees never turn into coins
+		Game.add_item("wood", wood_back)
+	hud.show_toast("Took the %s apart: +%d wood back." % [ghost.display_name().to_lower(), wood_back] if wood_back > 0 else ("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower()))
 	ghost.queue_free()
 	ghost = null
 	ghost_from = null
@@ -3958,6 +4060,8 @@ func furniture_entry(f: Furniture) -> Dictionary:
 		e["w"] = 1 # the world's own scenery she moved (build_plus.gd): worth nothing taken up
 	if f.has_meta("co"):
 		e["co"] = int(f.get_meta("co")) # which of her companies this is (town_growth.gd)
+	if f.has_meta("pw"):
+		e["pw"] = int(f.get_meta("pw")) # the wood it was built from: what taking it up gives half of, instead of coins
 	return e
 
 
@@ -3983,6 +4087,8 @@ func _spawn_entry(e: Dictionary) -> void:
 		f.set_meta("w", true)
 	if e.has("co"):
 		f.set_meta("co", int(e["co"]))
+	if e.has("pw"):
+		f.set_meta("pw", int(e["pw"]))
 
 
 ## Gran's wardrobe, in every new game's house (Alex, 2026-11-28: every sweater she knits hangs there
@@ -6607,6 +6713,7 @@ func _autotest() -> void:
 	if "--only=knit" in OS.get_cmdline_user_args(): # just the knitting game's checks and its pictures
 		await _wait(1.5)
 		await _knit_checks()
+		await preload("res://scripts/knit_flow_check.gd").new().run(self) # play or skip, the bar, Nora behind the game
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -11310,7 +11417,7 @@ func _early_checks() -> void:
 	var tabs: Array = []
 	var bad: Array = []
 	for id in Catalog.INDOOR + Catalog.OUTDOOR:
-		if not str(Catalog.ITEMS[id].get("cat", "")) in Catalog.CATS:
+		if not str(Catalog.ITEMS[id].get("cat", "")) in Catalog.CATS and not Catalog.BUILDINGS.has(id): # the Buildings tab is its own (buildings.gd)
 			bad.append(id)
 		var m := str(Catalog.ITEMS[id].get("model", ""))
 		if m != "" and not ResourceLoader.exists(m):

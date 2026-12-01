@@ -36,13 +36,19 @@ const CATS := ["Living", "Kitchen", "Bed & Study", "Crafts", "Garden", "Farm", "
 ## box here (TOWN), and lists them in INDOOR/OUTDOOR only once she has a large plot in Act 2 or later.
 const TOWN_CAT := "Town"
 static var TOWN: Array = []
+## The Buildings tab (Alex, 2026-12-01: "Add 'buildings' option to the build screen where she can
+## purchase a whole new starter house ... or one of the town buildings including a new farm"):
+## buildings.gd fills it at launch with the starter house and farm kits, the barn, and every town
+## building and company. Always shown; a card she can't use yet is greyed with the reason.
+const BUILD_CAT := "Buildings"
+static var BUILDINGS: Array = []
 
 
 ## The tab a piece is in: its "cat", or Living for an indoor piece and Garden for the yard.
 static func cat_of(id: String) -> String:
 	var info: Dictionary = ITEMS.get(id, {})
 	var c := str(info.get("cat", ""))
-	if c in CATS or c == TOWN_CAT:
+	if c in CATS or c == TOWN_CAT or c == BUILD_CAT:
 		return c
 	return "Living" if str(info.get("shop", "")) == "indoors" else "Garden"
 
@@ -68,6 +74,9 @@ static func price_text(id: String) -> String:
 		return "Yours: %d given" % given(id)
 	var w := wood_cost(id)
 	var c := int(ITEMS.get(id, {}).get("price", 0))
+	var wc := int(ITEMS.get(id, {}).get("wood_coins", 0)) # a kit: coins still due when the wood pays for its walls or fence
+	if w > 0 and wc > 0:
+		return "%dc, or %dc + %d wood" % [c, wc, w]
 	return "%dc or %d wood" % [c, w] if w > 0 else "%dc" % c
 
 
@@ -76,7 +85,7 @@ static func affordable(id: String, coins: int, wood: int) -> bool:
 	if given(id) > 0:
 		return true
 	var w := wood_cost(id)
-	return coins >= int(ITEMS.get(id, {}).get("price", 0)) or (w > 0 and wood >= w)
+	return coins >= int(ITEMS.get(id, {}).get("price", 0)) or (w > 0 and wood >= w and coins >= int(ITEMS.get(id, {}).get("wood_coins", 0)))
 ## Ids that have a builder in build(). A furniture.json entry without one shows a magenta box.
 const BUILDERS := ["rocking_chair", "armchair", "sofa", "bed", "kitchen", "coffee_table", "dining_table",
 	"bookshelf", "wardrobe", "fireplace", "spinning_wheel", "lamp", "yarn_basket", "rug_red", "rug_round",
@@ -354,10 +363,13 @@ static func world_bench(x: float, z: float) -> String:
 
 
 static func has_builder(id: String) -> bool:
-	return id in BUILDERS or ResourceLoader.exists(str(ITEMS.get(id, {}).get("model", "")))
+	return id in BUILDERS or ITEMS.get(id, {}).has("kit") or ResourceLoader.exists(str(ITEMS.get(id, {}).get("model", "")))
 
 
 static func build(id: String, r: Node3D) -> void:
+	if ITEMS.get(id, {}).has("kit"): # a starter house or a farm, shown as it will stand (buildings.gd)
+		_kit(r, ITEMS[id])
+		return
 	var path := str(ITEMS.get(id, {}).get("model", ""))
 	var inst := model(path, r) if path != "" else null
 	if inst != null:
@@ -427,6 +439,47 @@ static func build(id: String, r: Node3D) -> void:
 		"partition_wall": _partition(r, false)
 		"partition_door": _partition(r, true)
 		_: box(r, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), Color.MAGENTA)
+
+
+## What a kit looks like in her hands and on its card (buildings.gd): the starter house as plain walls
+## with its door gap and a roof, the farm as the barn with its pen in front. Only a preview: placed,
+## the house is real walls (house_builder.gd) and the pen real fence (homestead.gd).
+static func _kit(r: Node3D, info: Dictionary) -> void:
+	var sz: Vector2 = info["size"]
+	var wood := Color(0.62, 0.45, 0.3)
+	if str(info["kit"]) == "house":
+		var plaster := Color(0.93, 0.89, 0.8)
+		var h := 2.6
+		box(r, Vector3(sz.x, h, 0.2), Vector3(0, h * 0.5, -sz.y * 0.5), plaster)
+		box(r, Vector3(0.2, h, sz.y), Vector3(-sz.x * 0.5, h * 0.5, 0), plaster)
+		box(r, Vector3(0.2, h, sz.y), Vector3(sz.x * 0.5, h * 0.5, 0), plaster)
+		var side := (sz.x - 1.2) * 0.5 # the door is in the middle of the front
+		box(r, Vector3(side, h, 0.2), Vector3(-sz.x * 0.5 + side * 0.5, h * 0.5, sz.y * 0.5), plaster)
+		box(r, Vector3(side, h, 0.2), Vector3(sz.x * 0.5 - side * 0.5, h * 0.5, sz.y * 0.5), plaster)
+		box(r, Vector3(1.2, 0.5, 0.2), Vector3(0, h - 0.25, sz.y * 0.5), plaster)
+		box(r, Vector3(sz.x + 0.3, 0.1, sz.y + 0.3), Vector3(0, -0.04, 0), STONE)
+		for s in [-1.0, 1.0]: # a gable roof, ridge along the long side
+			box(r, Vector3(sz.x + 0.5, 0.14, sz.y * 0.62), Vector3(0, h + 0.55, s * sz.y * 0.26), Color(0.62, 0.3, 0.22), Vector3(s * 0.52, 0, 0))
+		return
+	var barn := str(info.get("barn_model", ""))
+	var at: Vector2 = info.get("barn_at", Vector2.ZERO)
+	var inst := model(barn, r) if barn != "" else null
+	if inst != null:
+		inst.position = Vector3(at.x, 0, at.y)
+		for n in inst.find_children("*_low", "", true, false):
+			(n as Node3D).visible = false
+	var pen: Rect2 = info.get("pen", Rect2())
+	for i in int(pen.size.x):
+		for z in [pen.position.y, pen.end.y]:
+			box(r, Vector3(0.9, 0.08, 0.06), Vector3(pen.position.x + i + 0.5, 0.7, z), wood)
+			box(r, Vector3(0.9, 0.08, 0.06), Vector3(pen.position.x + i + 0.5, 0.35, z), wood)
+	for i in int(pen.size.y):
+		for x in [pen.position.x, pen.end.x]:
+			box(r, Vector3(0.06, 0.08, 0.9), Vector3(x, 0.7, pen.position.y + i + 0.5), wood)
+			box(r, Vector3(0.06, 0.08, 0.9), Vector3(x, 0.35, pen.position.y + i + 0.5), wood)
+	for x in [pen.position.x, pen.end.x]:
+		for z in [pen.position.y, pen.end.y]:
+			box(r, Vector3(0.12, 1.0, 0.12), Vector3(x, 0.5, z), wood)
 
 
 ## A piece build_plus.gd registered from the world editor's Place list has no size in the data: the

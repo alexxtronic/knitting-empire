@@ -126,9 +126,14 @@ func run(main_node: Node) -> void:
 	for id in listed:
 		if bp.exclude_pattern(str(id)) != "":
 			odd.append(str(id))
-	for id in ["w_building_cafe", "w_building_shop", "w_building_suburb_house", "w_barn", "w_maplewood_bus", "w_dog", "w_crop_turnip_0", "w_crop_pumpkin_3",
+	# (a town building has a card in the Buildings tab from the start, greyed with the reason until Act 2
+	# and a large plot: buildings.gd; the barn is a farm building, for sale in any act)
+	for id in Catalog.BUILDINGS:
+		if Catalog.ITEMS[id].get("town", false) == true and m.buildings.locked_why(str(id)) == "":
+			odd.append(str(id))
+	for id in ["w_building_cafe", "w_building_shop", "w_building_suburb_house", "w_maplewood_bus", "w_dog", "w_crop_turnip_0", "w_crop_pumpkin_3",
 			"w_axe", "w_hoe", "w_shears", "w_shovel", "w_scythe", "w_watering_can", "w_lantern", "w_sign_yarn_barn", "welcome_sign", "bakery_stall", "mailbox", "w_door_interior", "w_sliding_door"]:
-		if id in listed or m.hud.item_buttons.has(id):
+		if id in listed or (m.hud.item_buttons.has(id) and not Catalog.BUILDINGS.has(id)):
 			odd.append(id)
 	var god_ids: Array = god.place_options().map(func(o): return str(o[0]))
 	var god_keeps: bool = god_ids.has("scenery:building_cafe") and god_ids.has("scenery:maplewood_bus") and god_ids.has("scenery:axe") and god_ids.has("decor:welcome_sign")
@@ -556,7 +561,7 @@ func _town_state() -> Dictionary:
 	var lst: Array = Catalog.INDOOR + Catalog.OUTDOOR
 	var town_n := 0
 	for id in Catalog.TOWN:
-		if id in lst or m.hud.item_buttons.has(id):
+		if id in lst or (m.hud.item_buttons.has(id) and not Catalog.BUILDINGS.has(id)): # a building's card is always in the Buildings tab, greyed
 			town_n += 1
 	var never: Array = []
 	for id in lst:
@@ -615,7 +620,7 @@ func _town_checks(furn0: Array) -> void:
 	var plots0: Array = (Game.flag("plots_owned", []) as Array).duplicate()
 	Game.flags.erase("town_pieces_open")
 	var n_town: int = Catalog.TOWN.size()
-	var want_ids := ["co_townhall", "co_yarn", "co_cafe", "w_barn", "w_maplewood_bus", "w_sign_yarn_barn", "welcome_sign", "bakery_stall", "mailbox"]
+	var want_ids := ["co_townhall", "co_yarn", "co_cafe", "w_maplewood_bus", "w_sign_yarn_barn", "welcome_sign", "bakery_stall", "mailbox"]
 	var missing: Array = want_ids.filter(func(i): return not i in Catalog.TOWN)
 	print("BUILDPLUS TOWN ", ", ".join(Catalog.TOWN.map(func(i): return "%s %dc" % [i, int(Catalog.ITEMS[i].get("price", 0))])))
 	# Act 1, with a large plot or without: none of it, no Town tab, and no picking one up

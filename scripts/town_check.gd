@@ -167,11 +167,11 @@ func run(main_node: Node) -> void:
 
 	# --- the cards
 	var want := ["co_yarn", "co_bakery", "co_homegoods", "co_cafe", "co_restaurant", "co_clothing", "co_icecream"]
-	var missing: Array = want.filter(func(i): return not Catalog.TOWN.has(i) or not m.hud.town_buttons.has(i))
+	var missing: Array = want.filter(func(i): return not Catalog.TOWN.has(i) or not (m.hud.town_buttons.has(i) or m.hud.item_buttons.has(i))) # their cards are in the Buildings tab since 2026-12-01 (buildings.gd)
 	var shells: Array = ["w_building_shop", "w_building_bakery", "w_building_homegoods", "w_building_cafe"].filter(func(i): return Catalog.TOWN.has(i))
 	print("TOWN companies: ", ", ".join(want.map(func(i): return "%s %dc" % [str(Catalog.ITEMS[i]["name"]), int(Catalog.ITEMS[i]["price"])])))
 	m.buildplus.sync_town()
-	var hidden_now: bool = not (Catalog.OUTDOOR.has("co_cafe") or m.hud.item_buttons.has("co_cafe"))
+	var hidden_now: bool = not Catalog.OUTDOOR.has("co_cafe") and m.buildings.locked_why("co_cafe") != "" # its card is there, greyed with the reason
 	_check("seven companies are town pieces with a card each (missing %s), the shells they replace left out (%s still listed), the office shell kept (%s); none for sale without a large plot (%s)" % [str(missing), str(shells), Catalog.TOWN.has("w_building_office"), hidden_now],
 		missing.is_empty() and shells.is_empty() and Catalog.TOWN.has("w_building_office") and hidden_now)
 

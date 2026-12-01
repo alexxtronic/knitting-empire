@@ -323,9 +323,18 @@ func item_for(kind: String) -> String:
 
 ## What taking a piece of hers back up gives: half its price, or nothing for a copy of the world's own.
 func sell_value(f) -> int:
-	if f.has_meta("w"):
+	if f.has_meta("w") or f.has_meta("pw"):
 		return 0
 	return int(Catalog.ITEMS[f.item_id]["price"]) / 2
+
+
+## A piece built from her wood ("pw": the wood it took) gives half of that wood back when it's taken
+## up, and no coins (2026-12-01: with every tree hers to fell, wood sold on as furniture would be
+## coins that never came from a sweater).
+func sell_wood(f) -> int:
+	if f.has_meta("w") or not f.has_meta("pw"):
+		return 0
+	return int(f.get_meta("pw")) / 2
 
 
 ## A piece outside her farm's lot: in her area, clear of the town's buildings, trees and pools.
@@ -699,11 +708,14 @@ func undo() -> void:
 			main.hud.show_toast("Moved the %s back." % f.display_name().to_lower())
 		"sell":
 			var value := int(u.get("value", 0))
-			if Game.coins < value:
+			var wood := int(u.get("wood", 0))
+			if Game.coins < value or Game.count("wood") < wood:
 				undo_stack.append(u)
-				main.hud.show_toast("You'd need the %dc back to undo that sale." % value)
+				main.hud.show_toast("You'd need the %s back to undo that." % ("%d wood" % wood if wood > 0 else "%dc" % value))
 				return
 			Game.coins -= value
+			if wood > 0:
+				Game.take_item("wood", wood)
 			main._spawn_entry(u["entry"])
 			var f = main.furniture.back()
 			for e in undo_stack: # earlier records of that piece now mean the new one
@@ -715,6 +727,11 @@ func undo() -> void:
 		"remove_world":
 			unclear(str(u["world"]))
 			main.hud.show_toast("Put it back.")
+		"kit": # a starter house or a farm from the Buildings tab (buildings.gd): walls or fence, pieces and price
+			if main.buildings != null and main.buildings.undo(u):
+				main.hud.show_toast("Undid the %s." % str(u["what"]))
+			else:
+				undo_stack.append(u)
 		"house": # a wall, opening, floor or paint stroke from house_builder.gd: its flags, coins and wood back
 			if main.builder.undo_record(u):
 				main.hud.show_toast("Undid the %s." % {"place": "wall", "remove": "wall coming down", "set_opening": "opening", "lay_floor": "floor", "paint": "paint"}.get(str(u["what"]), "build"))

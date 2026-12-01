@@ -676,15 +676,19 @@ func tool_click(tool: String, g: Variant, kind: String) -> bool:
 		if tool == "floor" and room_world(f).has_point(q):
 			var room := room_world(f)
 			var cells := maxi(1, ceili(room.get_area() / 4.0))
-			var cost: int = 0 if kind == "planks" else int(HouseBuilder.floor_cost(kind)[0]) * cells
+			# wood when she has enough for the room, else coins, as in her own house (house_builder.gd _pay())
+			var fc: Array = [0, 0] if kind == "planks" else HouseBuilder.floor_cost(kind)
+			var parts := {"floor": [int(fc[0]) * cells, int(fc[1]) * cells]}
 			if str(rec.get("floor", "planks")) == kind:
 				main.hud.show_toast("That floor's already down here.")
-			elif not Game.spend(cost):
-				main.hud.show_toast("Not enough coins: that floor is %dc for this room." % cost)
 			else:
-				rec["floor"] = kind
-				_dress(f)
-				main.hud.show_toast("Laid %s through %s (%dc)." % [HouseBuilder.floor_label(kind).to_lower(), str(rec.get("name", "the shop")), cost] if kind != "planks" else "Took the floor back to its boards.")
+				var paid: Dictionary = main.builder._pay(parts, 0)
+				if paid.is_empty():
+					main.hud.show_toast("That floor is %s for this room. You have %dc and %d wood." % [main.builder._cost_text(parts, 0), Game.coins, Game.count("wood")])
+				else:
+					rec["floor"] = kind
+					_dress(f)
+					main.hud.show_toast("Laid %s through %s (%s)." % [HouseBuilder.floor_label(kind).to_lower(), str(rec.get("name", "the shop")), main.builder._paid_text(paid, 0)] if kind != "planks" else "Took the floor back to its boards.")
 			return true
 		if tool == "paint" and (f.footprint() as Rect2).grow(0.6).has_point(q):
 			var around: float = 2.0 * (f.info()["size"].x + f.info()["size"].y)

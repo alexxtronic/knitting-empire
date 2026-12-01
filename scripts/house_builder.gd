@@ -963,6 +963,29 @@ func _cost_text(parts: Dictionary, fee: int) -> String:
 	return "%dc or %d wood%s" % [coins, wood, " and %dc" % fee if fee > 0 else ""]
 
 
+## Which of the two prices a click would take now, for the hint under the tools (Alex, 2026-12-01:
+## wood in place of coins, and she should see which): "" for a coins-only price.
+func pays_text(parts: Dictionary, fee: int) -> String:
+	var coins := fee
+	var wood := 0
+	for p in parts:
+		coins += int(parts[p][0])
+		wood += int(parts[p][1])
+	if wood <= 0:
+		return ""
+	var have := Game.count("wood")
+	if have >= wood and Game.coins >= fee:
+		return "  ·  your wood pays (you have %d)" % have
+	if Game.coins >= coins:
+		return "  ·  coins pay (%d wood short)" % (wood - have)
+	return "  ·  you have %dc and %d wood" % [Game.coins, have]
+
+
+## A price with which of its two she'd pay now: "80c or 10 wood  ·  your wood pays (you have 14)".
+func cost_line(parts: Dictionary, fee: int) -> String:
+	return _cost_text(parts, fee) + pays_text(parts, fee)
+
+
 func _paid_text(paid: Dictionary, fee: int) -> String:
 	var coins := fee
 	var wood := 0
@@ -1298,7 +1321,7 @@ func _hover_floor(g: Variant) -> void:
 		hover_note = "Click to take this room's floor up (%s back)." % _back_text(chk["back"])
 		mat = "down"
 	else:
-		hover_note = "%s here: %d m², %s%s" % [floor_label(floor_kind), int(chk["n"]) * STEP * STEP, _cost_text(chk["parts"], 0),
+		hover_note = "%s here: %d m², %s%s" % [floor_label(floor_kind), int(chk["n"]) * STEP * STEP, cost_line(chk["parts"], 0),
 			" (the old floor comes up, %s)" % _back_text(chk["back"]) if chk["back"] != [0, 0] else ""]
 		mat = "ok"
 	if cells != hover_cells or _floor_ghost == null or not _floor_ghost.visible:
@@ -1542,13 +1565,13 @@ func hover_at(g: Variant) -> void:
 			hover_note = "Click to take the %s out (%s back)." % [label(tool).to_lower(), _back_text([int(round(int(p[0]) * share)), int(floor(int(p[1]) * share))])]
 			mat = "down"
 		else:
-			hover_note = "%s here: %s%s" % [label(tool), _cost_text({"open": opening_cost(tool)}, 0), " (the %s comes out, half back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
+			hover_note = "%s here: %s%s" % [label(tool), cost_line({"open": opening_cost(tool)}, 0), " (the %s comes out, half back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
 			mat = "ok"
 	else:
 		var c := check(hover, tool)
 		hover_ok = c["ok"]
 		var what := "Wall" if tool == "wall" else "Wall with a %s" % label(tool).to_lower()
-		hover_note = ("%s here: %s%s" % [what, _cost_text(_parts(tool), int(c["fee"])), " (with %dc for the foundations)" % int(c["fee"]) if int(c["fee"]) > 0 else ""]) if hover_ok else str(c["why"])
+		hover_note = ("%s here: %s%s" % [what, cost_line(_parts(tool), int(c["fee"])), " (with %dc for the foundations)" % int(c["fee"]) if int(c["fee"]) > 0 else ""]) if hover_ok else str(c["why"])
 		mat = "ok" if hover_ok else "bad"
 	_ghost.material_override = _mats[mat]
 	main.hud.set_wall_note(hover_note)
@@ -1556,29 +1579,6 @@ func hover_at(g: Variant) -> void:
 
 ## What the Take down tool would do at the pointer: a wall she built or an opening in her house's
 ## own (the edge nearest), else the laid floor of the room under it. Sets `hover`, the ghost and the note.
-func _hover_deconstruct(g: Variant) -> void:
-	hover = ""
-	hover_cells = []
-	_ghost.visible = false
-	if g == null:
-		return
-	var q := Vector2((g as Vector3).x, (g as Vector3).z)
-	var k := edge_at(g)
-	var back := [0, 0]
-	var what := ""
-	if edges().has(k):
-		var kind := str(edges()[k])
-		for part in ["wall", "open"]:
-			if part == "open" and kind == "wall":
-				continue
-			var b := _refund_preview(_paid_part(k, part, kind))
-			back = [back[0] + b[0], back[1] + b[1]]
-		what = "the wall" if kind == "wall" else "the wall and its %s" % label(kind).to_lower()
-	elif house_openings().has(k):
-		what = "the %s" % label(str(house_openings()[k])).to_lower()
-		back = _refund_preview(_paid_part(k, "open", str(house_openings()[k])))
-	if what != "":
-		hover = k
 ## Take down aims at the wall she points at, not at the ground behind it (Alex, 2026-12-01: "the
 ## take down option didn't work for some walls"). The mouse's ground point is under a standing
 ## wall only at its foot: anywhere higher up the face, the ray meets the ground up to a wall's
@@ -1621,6 +1621,29 @@ func _ray_wall(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	return best
 
 
+func _hover_deconstruct(g: Variant) -> void:
+	hover = ""
+	hover_cells = []
+	_ghost.visible = false
+	if g == null:
+		return
+	var q := Vector2((g as Vector3).x, (g as Vector3).z)
+	var k := edge_at(g)
+	var back := [0, 0]
+	var what := ""
+	if edges().has(k):
+		var kind := str(edges()[k])
+		for part in ["wall", "open"]:
+			if part == "open" and kind == "wall":
+				continue
+			var b := _refund_preview(_paid_part(k, part, kind))
+			back = [back[0] + b[0], back[1] + b[1]]
+		what = "the wall" if kind == "wall" else "the wall and its %s" % label(kind).to_lower()
+	elif house_openings().has(k):
+		what = "the %s" % label(str(house_openings()[k])).to_lower()
+		back = _refund_preview(_paid_part(k, "open", str(house_openings()[k])))
+	if what != "":
+		hover = k
 		var e := ends(k)
 		var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
 		var h: bool = e[2]

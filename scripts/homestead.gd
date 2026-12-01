@@ -223,8 +223,8 @@ static func nearest_edge(g: Vector3) -> String:
 func edge_problem(key: String) -> String:
 	var ends := edge_ends(key)
 	var mid: Vector2 = (ends[0] + ends[1]) * 0.5
-	if not main.LOT.grow(-1.0).has_point(mid):
-		return "That's off the farm."
+	if not main.LOT.grow(-1.0).has_point(mid) and not _on_plot(mid): # her farm, or a plot of hers (2026-12-01)
+		return "That's off your land."
 	if main.house_rect().grow(0.6).has_point(mid):
 		return "Too close to the house."
 	for r in main.grid_blockers:
@@ -239,6 +239,22 @@ func edge_problem(key: String) -> String:
 		if Rect2(p.position.x - 0.6, p.position.z - 0.6, 1.2, 1.2).has_point(mid):
 			return "That's a vegetable bed."
 	return ""
+
+
+## Whether a point is on a plot she bought from Gary (house_builder.gd): fences go there too.
+func _on_plot(q: Vector2) -> bool:
+	return main.builder != null and main.builder.plot_at(q) != ""
+
+
+## The ground pens are looked for on: her farm, and out to every plot she owns.
+func _pen_ground() -> Rect2:
+	var lot: Rect2 = main.LOT
+	if main.builder != null:
+		for id in main.builder.owned():
+			var p: Dictionary = main.builder.plot_def(str(id))
+			if not p.is_empty():
+				lot = lot.merge(main.builder.plot_rect(p).grow(1.0))
+	return lot
 
 
 ## Puts a fence panel (1 wood) or a gate (a crafted gate) on an edge. Returns what went wrong, or "".
@@ -388,7 +404,7 @@ func _find_pen() -> void:
 	if fences.is_empty():
 		_after_pen_change()
 		return
-	var lot: Rect2 = main.LOT
+	var lot: Rect2 = _pen_ground()
 	var x0 := floori(lot.position.x)
 	var z0 := floori(lot.position.y)
 	var w := ceili(lot.size.x)
@@ -408,6 +424,11 @@ func _find_pen() -> void:
 				todo.append(n)
 	var seen := {}
 	var best := {}
+	var home := {} # the pen her flock already lives in (Game.flags["home_pen"]: a cell of it), if it still stands
+	var home_cell: Variant = null
+	var hp := str(Game.flag("home_pen", ""))
+	if hp != "":
+		home_cell = Vector2i(int(hp.get_slice(",", 0)), int(hp.get_slice(",", 1)))
 	var found: Array = [] # every pen's cells
 	for i in w:
 		for j in h:
@@ -430,13 +451,28 @@ func _find_pen() -> void:
 						gated = true
 			if gated and comp.size() >= 4:
 				found.append(comp)
-				if comp.size() > best.size():
+				if home_cell != null and comp.has(home_cell):
+					home = comp
+				# the biggest, a pen on the farm before one out on a plot
+				var on_farm: bool = main.LOT.has_point(Vector2(comp.keys()[0]) + Vector2(0.5, 0.5))
+				var best_farm: bool = not best.is_empty() and main.LOT.has_point(Vector2(best.keys()[0]) + Vector2(0.5, 0.5))
+				if best.is_empty() or (on_farm and not best_farm) or (on_farm == best_farm and comp.size() > best.size()):
 					best = comp
+	# her flock's pen stays her flock's pen: a second, bigger one (a farm bought in Build & Buy,
+	# buildings.gd) is one more pen, not a new home for every sheep (2026-12-01)
+	if not home.is_empty():
+		best = home
+	elif not best.is_empty():
+		var c0: Vector2i = best.keys()[0]
+		Game.set_flag("home_pen", "%d,%d" % [c0.x, c0.y])
 	pen_cells = best
 	pen_inner = _largest_rect(best)
 	found.sort_custom(func(a, b): return (a as Dictionary).size() > (b as Dictionary).size())
+	if not best.is_empty():
+		pens.append(pen_inner)
 	for comp in found:
-		pens.append(pen_inner if comp == best else _largest_rect(comp))
+		if comp != best:
+			pens.append(_largest_rect(comp))
 	_after_pen_change()
 
 

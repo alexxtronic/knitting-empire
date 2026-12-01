@@ -390,15 +390,15 @@ func price_text(t: String) -> String:
 	match t:
 		"h_wall":
 			var wr := wall_rate()
-			return "A wall costs %s a metre." % b._cost_text({"x": [ceili(float(wr[0])), ceili(float(wr[1]))]}, 0)
+			return "A wall costs %s a metre." % b.cost_line({"x": [ceili(float(wr[0])), ceili(float(wr[1]))]}, 0)
 		"h_door", "h_slide", "h_window", "h_open":
 			var k: String = {"h_door": "door", "h_slide": "slide", "h_window": "window", "h_open": "open"}[t]
-			return "%s." % b._cost_text({"x": HouseBuilder.opening_cost(str(OPENING_KIND[k]))}, 0)
+			return "%s." % b.cost_line({"x": HouseBuilder.opening_cost(str(OPENING_KIND[k]))}, 0)
 		"h_floor":
 			var fr := floor_rate(tools.floor_kind)
-			return "This floor costs %s a square metre." % b._cost_text({"x": [ceili(float(fr[0])), ceili(float(fr[1]))]}, 0)
+			return "This floor costs %s a square metre." % b.cost_line({"x": [ceili(float(fr[0])), ceili(float(fr[1]))]}, 0)
 		"h_step_add":
-			return "A step past Marcus's own costs %s." % b._cost_text({"x": step_cost()}, 0)
+			return "A step past Marcus's own costs %s." % b.cost_line({"x": step_cost()}, 0)
 		"h_step_del":
 			return "Taking out a step you added gives half back."
 	return ""

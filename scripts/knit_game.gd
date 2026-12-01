@@ -8,11 +8,22 @@ extends Control
 ## give up to its own highest rarity: the easy song tops out at Rare, the harder ones go higher (CAPS).
 ## Songs are charts in data/songs/*.json made by tools/make_chart.py from the audio.
 ##
+## The game is optional (Alex, 2026-12-01): opened with opts "ask", it first asks whether to play
+## for a chance at better or "Skip the game and settle for <settle> quality?", the least the knit
+## would be anyway (main.knit_settle()). Skipped, she just knits: a bar fills over opts
+## "skip_seconds" real seconds (longer for a rarer knit, never over SKIP_MAX) and `finished` carries
+## {"skipped": true, "rarity": settle}. Esc on either screen is a cancel.
+##
+## Nora is in her chair behind it the whole time (Alex, 2026-12-01): everything is drawn on a dark
+## panel down the left (PANEL_W) and a narrow readout on the right, the middle is left clear, and
+## main.gd frames her there (main._knit_camera()).
+##
 ## main.gd opens it (open), and gets `finished` with the result. The tests play it by itself
 ## (opts "auto") and fast (opts "fast": the clock runs that many times quicker and there's no sound).
 
 signal finished(result: Dictionary) # {"song", "difficulty", "accuracy", "rarity", "score", "max_combo", "counts", "cancelled"}
 signal stitched(grade: int) # a stitch was made: 0 perfect, 1 great, 2 good
+signal skip_started # she skipped the game and knits by herself: her own needles click again
 
 const Keys = preload("res://scripts/keybinds.gd")
 const LANES := 4
@@ -44,13 +55,20 @@ const THRESHOLDS := {
 	4: [0.0, 0.55, 0.72, 0.85, 0.93],
 }
 const LEAD_IN := 2.5
-const FIELD_X := 150.0 # the playfield, in a 1280 x 720 design space
+const FIELD_X := 70.0 # the playfield, in a 1280 x 720 design space
 const LANE_W := 104.0
 const HIT_Y := 590.0
 const TOP_Y := 110.0
-const SWATCH := Rect2(790, 170, 400, 360)
+const PANEL_W := 560.0 # the dark panel down the left that everything is drawn on; right of it is Nora
+const SIDE_X := 1030.0 # the readout's column on the right: score, progress, the swatch
+const SIDE_R := 1250.0
+const SWATCH := Rect2(1030, 176, 220, 200)
+const NORA_X := 795.0 # where main.gd frames her: the middle of the clear part
+const SKIP_MAX := 20.0 # the skip bar never takes longer than this, whatever the data says (Alex, 2026-12-01)
+const ASK_CARDS := [Rect2(40, 220, 480, 104), Rect2(40, 344, 480, 104)]
+const SKIP_BAR := Rect2(60, 360, 440, 18)
 
-enum State { SELECT, PLAYING, PAUSED, RESULT }
+enum State { SELECT, PLAYING, PAUSED, RESULT, ASK, SKIP }
 
 var active := false
 var state := State.SELECT
@@ -61,6 +79,12 @@ var auto := false # plays itself perfectly (the tests)
 var fast := 1.0 # clock speed: the tests run it many times faster
 var silent := false # no song plays (the tests)
 var offset_ms := 0 # your timing offset, kept in settings.cfg
+var asked := false # opened with the "play or skip?" question first
+var ask_sel := 0 # 0 play the game, 1 skip it
+var settle := 0 # the least this knit will be whatever she plays (0: not told); the screens never show less
+var what := "sweater" # what's on the needles, for the words on screen
+var skip_len := 6.0 # how long the skip bar takes, real seconds
+var skip_t := 0.0
 
 var song: Dictionary = {}
 var notes: Array = []
@@ -140,17 +164,29 @@ static func load_songs() -> Array:
 
 # --- opening and closing ----------------------------------------------------------
 
-## Shows the song list (or starts opts.song at once). opts: best {song id: rarity}, auto, fast, song.
+## Shows the song list (or starts opts.song at once). opts: best {song id: rarity}, auto, fast, song;
+## ask (the "play or skip?" question first, unless a song is named), settle (the least the knit will
+## be, 1..5), what ("sweater", "scarf"), skip_seconds.
 func open(opts: Dictionary = {}) -> void:
 	songs = load_songs()
 	best = opts.get("best", {})
 	auto = bool(opts.get("auto", false))
 	fast = float(opts.get("fast", 1.0))
 	silent = bool(opts.get("silent", auto))
+	settle = clampi(int(opts.get("settle", 0)), 0, 5)
+	what = str(opts.get("what", "sweater"))
+	skip_len = clampf(float(opts.get("skip_seconds", 6.0)), 0.5, SKIP_MAX)
+	skip_t = 0.0
+	asked = bool(opts.get("ask", false)) and not opts.has("song")
+	ask_sel = 1 if settle >= 5 else 0 # nothing left to play for: Skip is the one under her finger
 	active = true
 	visible = true
 	state = State.SELECT
 	sel = 0
+	if asked:
+		state = State.ASK
+		queue_redraw()
+		return
 	if opts.has("song"):
 		for i in songs.size():
 			if songs[i]["id"] == opts["song"]:
@@ -170,6 +206,23 @@ func _finish(cancelled: bool) -> void:
 	if cancelled:
 		result = {"cancelled": true}
 	finished.emit(result)
+
+
+## Her answer to "play or skip?": 0 goes on to the song list, 1 skips the game.
+func answer(choice: int) -> void:
+	if state != State.ASK:
+		return
+	if choice == 1:
+		state = State.SKIP
+		skip_t = 0.0
+		result = {"skipped": true, "rarity": maxi(settle, 1), "cancelled": false}
+		skip_started.emit()
+	elif songs.is_empty():
+		_finish(true)
+		return
+	else:
+		state = State.SELECT
+	queue_redraw()
 
 
 func _start(s: Dictionary) -> void:
@@ -210,6 +263,21 @@ func _input(e: InputEvent) -> void:
 	var kc := k.keycode if k.keycode != KEY_NONE else k.physical_keycode
 	var lane := _lane_of(Keys.map(kc, ["knit"])) # the lanes' keys as the player bound them
 	match state:
+		State.ASK:
+			if k.pressed and not k.echo:
+				match kc:
+					KEY_UP, KEY_W, KEY_DOWN, KEY_S:
+						ask_sel = 1 - ask_sel
+					KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+						answer(ask_sel)
+					KEY_ESCAPE:
+						_finish(true)
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+		State.SKIP:
+			if k.pressed and not k.echo and kc == KEY_ESCAPE:
+				_finish(true) # she puts it down: nothing is knitted and no yarn is used
+			get_viewport().set_input_as_handled()
 		State.SELECT:
 			if not k.pressed:
 				return
@@ -221,7 +289,10 @@ func _input(e: InputEvent) -> void:
 				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 					_start(songs[sel])
 				KEY_ESCAPE:
-					_finish(true)
+					if asked:
+						state = State.ASK # back to the question
+					else:
+						_finish(true)
 				KEY_BRACKETLEFT, KEY_MINUS:
 					_set_offset(offset_ms - 10)
 				KEY_BRACKETRIGHT, KEY_EQUAL:
@@ -257,10 +328,17 @@ func _gui_input(e: InputEvent) -> void:
 	if not active or auto or mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	accept_event()
-	if state == State.SELECT:
+	if state == State.ASK:
+		var pa := _to_design(mb.position)
+		for i in ASK_CARDS.size():
+			if (ASK_CARDS[i] as Rect2).has_point(pa):
+				ask_sel = i
+				answer(i)
+		queue_redraw()
+	elif state == State.SELECT:
 		var p := _to_design(mb.position)
 		for i in songs.size():
-			if Rect2(240, 150 + i * 120, 800, 100).has_point(p):
+			if _song_card(i).has_point(p):
 				if sel == i:
 					_start(songs[i])
 				sel = i
@@ -380,6 +458,10 @@ func _process(delta: float) -> void:
 		_result_t += delta
 		if auto and _result_t > 0.2:
 			_finish(false)
+	elif state == State.SKIP:
+		skip_t += delta * fast
+		if skip_t >= skip_len:
+			_finish(false)
 	queue_redraw()
 
 
@@ -452,6 +534,11 @@ func _end_song() -> void:
 	_result_t = 0.0
 
 
+## What the screens show for a rarity the game gave: never less than the knit will be anyway.
+func shown(r: int) -> int:
+	return maxi(r, settle)
+
+
 ## The rarity you're on course for right now (from your accuracy so far).
 func rarity_now() -> int:
 	var played := 0
@@ -474,24 +561,49 @@ func _to_design(p: Vector2) -> Vector2:
 	return (p - (size - Vector2(1280, 720) * s) * 0.5) / s
 
 
+## Where the 1280 x 720 design space sits on the screen.
+func _origin() -> Vector2:
+	return (size - Vector2(1280, 720) * _scale()) * 0.5
+
+
+## The dark panel down the left, in the screen's own pixels so it reaches every edge, with a soft
+## edge towards Nora. `a` is how dark; drawn again over the playfield it dims it (paused, the result).
+func _panel(a: float) -> void:
+	var s := _scale()
+	var edge := _origin().x + PANEL_W * s
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var strips := 24
+	var w := maxf(1.0, roundf(2.0 * s))
+	edge = roundf(edge)
+	draw_rect(Rect2(0, 0, edge, size.y), Color(0.1, 0.08, 0.075, a))
+	for i in strips: # the soft edge: whole pixels, side by side, so no seam shows
+		draw_rect(Rect2(edge + i * w, 0, w, size.y), Color(0.1, 0.08, 0.075, a * (1.0 - (i + 1.0) / (strips + 1.0))))
+	draw_set_transform(_origin(), 0.0, Vector2(s, s))
+
+
 func _draw() -> void:
 	if not active:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.08, 0.075, 0.97))
 	var s := _scale()
-	draw_set_transform((size - Vector2(1280, 720) * s) * 0.5, 0.0, Vector2(s, s))
+	_panel(0.94)
+	draw_set_transform(_origin(), 0.0, Vector2(s, s))
 	match state:
+		State.ASK:
+			_draw_ask()
+		State.SKIP:
+			_draw_skip()
 		State.SELECT:
 			_draw_select()
 		State.RESULT:
 			_draw_play()
+			_panel(0.6)
 			_draw_result()
 		_:
 			_draw_play()
 			if state == State.PAUSED:
-				draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.55))
-				_text("Paused", Vector2(640, 330), 52, CREAM, 1)
-				_text("Enter to carry on · Esc to put it down", Vector2(640, 390), 22, Color(0.85, 0.8, 0.7), 1)
+				_panel(0.55)
+				_text("Paused", Vector2(PANEL_W * 0.5, 330), 52, CREAM, 1)
+				_text("Enter to carry on · Esc to put it down", Vector2(PANEL_W * 0.5, 390), 20, Color(0.85, 0.8, 0.7), 1)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -590,21 +702,23 @@ func _draw_play() -> void:
 		popups.pop_front()
 	if state == State.PLAYING and now < 0.0:
 		_text(str(ceili(-now)), Vector2(FIELD_X + LANE_W * 2, 340), 96, Color(CREAM.r, CREAM.g, CREAM.b, 0.9), 1)
-	# the readout and the swatch
+	# the readout and the swatch, in a narrow column on the right: Nora is between it and the lanes
+	# (solid, and up past the top of the design space: the minimap and the coins are under it)
+	draw_rect(Rect2(SIDE_X - 18, -400, 400, 400 + 436), Color(0.1, 0.08, 0.075, 0.94))
 	var acc := credit / float(maxi(1, _played_events()))
-	_text("%d" % score, Vector2(1190, 62), 40, CREAM, 2)
-	_text("%.1f%% accuracy" % (acc * 100.0 if _played_events() > 0 else 100.0), Vector2(1190, 92), 18, Color(0.85, 0.8, 0.7), 2)
+	_text("%d" % score, Vector2(SIDE_R, 62), 40, CREAM, 2)
+	_text("%.1f%% accuracy" % (acc * 100.0 if _played_events() > 0 else 100.0), Vector2(SIDE_R, 92), 18, Color(0.85, 0.8, 0.7), 2)
 	if combo >= 3:
 		_text("%d in a row" % combo, Vector2(FIELD_X + LANE_W * 2, 200), 30, Color(CREAM.r, CREAM.g, CREAM.b, 0.85), 1)
 	var prog := clampf(now / maxf(float(song.get("length", 1.0)), 1.0), 0.0, 1.0)
-	draw_rect(Rect2(790, 112, 400, 14), Color(0.22, 0.18, 0.15))
-	draw_rect(Rect2(790, 112, 400 * prog, 14), BRASS)
-	var rn := rarity_now()
+	draw_rect(Rect2(SIDE_X, 108, SIDE_R - SIDE_X, 12), Color(0.22, 0.18, 0.15))
+	draw_rect(Rect2(SIDE_X, 108, (SIDE_R - SIDE_X) * prog, 12), BRASS)
+	var rn := shown(rarity_now())
 	# one line between the progress bar and the swatch, so nothing sits on the knitting
-	_text("Heading for", Vector2(790, 150), 16, Color(0.85, 0.8, 0.7))
-	_text(rarity_name(rn), Vector2(790 + _font.get_string_size("Heading for", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10.0, 150), 22, rarity_color(rn))
-	_text("this pattern: up to %s" % rarity_name(max_rarity(diff)), Vector2(1190, 150), 14, Color(0.7, 0.66, 0.58), 2)
+	_text("Heading for", Vector2(SIDE_X, 148), 15, Color(0.85, 0.8, 0.7))
+	_text(rarity_name(rn), Vector2(SIDE_X + _font.get_string_size("Heading for", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0, 148), 20, rarity_color(rn))
 	_draw_swatch()
+	_text("this pattern: up to %s" % rarity_name(max_rarity(diff)), Vector2(SIDE_R, SWATCH.end.y + 34), 13, Color(0.7, 0.66, 0.58), 2)
 
 
 func fast_div() -> float:
@@ -637,45 +751,87 @@ func _draw_swatch() -> void:
 		draw_line(c + Vector2(-w * 0.9, -cell * 0.3), c + Vector2(0, cell * 0.32), Color(1, 1, 1, 0.18), cell * 0.07)
 
 
+## The i-th song's card on the list (in the left panel).
+func _song_card(i: int) -> Rect2:
+	return Rect2(40, 150 + i * 116, 480, 102)
+
+
 func _draw_select() -> void:
-	_text("Choose a pattern", Vector2(640, 90), 46, CREAM, 1)
-	_text("Harder patterns can knit rarer sweaters", Vector2(640, 124), 18, Color(0.85, 0.8, 0.7), 1)
+	var mid := PANEL_W * 0.5
+	_text("Choose a pattern", Vector2(mid, 90), 40, CREAM, 1)
+	_text("Harder patterns can knit rarer %ss" % what, Vector2(mid, 122), 16, Color(0.85, 0.8, 0.7), 1)
 	for i in songs.size():
 		var s: Dictionary = songs[i]
-		var r := Rect2(240, 150 + i * 120, 800, 100)
+		var r := _song_card(i)
 		var diff := int(s["difficulty"])
 		_felt(r, Color(0.24, 0.19, 0.16) if i != sel else Color(0.33, 0.24, 0.18), BRASS if i == sel else Color("5c1717"))
-		_text(str(s["name"]), Vector2(r.position.x + 30, r.position.y + 46), 32, CREAM)
-		_text("%d BPM · %d stitches" % [int(s["bpm"]), s["notes"].size()], Vector2(r.position.x + 30, r.position.y + 78), 16, Color(0.8, 0.75, 0.66))
+		_text(str(s["name"]), Vector2(r.position.x + 22, r.position.y + 42), 26, CREAM)
+		_text("%d BPM · %d stitches" % [int(s["bpm"]), s["notes"].size()], Vector2(r.position.x + 22, r.position.y + 64), 13, Color(0.8, 0.75, 0.66))
 		for k in 4:
-			_yarn_ball(Vector2(r.position.x + 360 + k * 34, r.position.y + 36), 12.0, LANE_COLORS[k] if k < diff else Color(0.35, 0.3, 0.27), 1.0 if k < diff else 0.5)
+			_yarn_ball(Vector2(r.position.x + 32 + k * 26, r.position.y + 82), 9.0, LANE_COLORS[k] if k < diff else Color(0.35, 0.3, 0.27), 1.0 if k < diff else 0.5)
 		var cap := max_rarity(diff)
-		_text("Up to %s" % rarity_name(cap), Vector2(r.end.x - 30, r.position.y + 42), 26, rarity_color(cap), 2)
+		_text("Up to %s" % rarity_name(cap), Vector2(r.end.x - 22, r.position.y + 42), 20, rarity_color(cap), 2)
 		var b := int(best.get(str(s["id"]), 0))
-		_text("Your best: %s" % (rarity_name(b) if b > 0 else "not yet"), Vector2(r.end.x - 30, r.position.y + 78), 16, rarity_color(b) if b > 0 else Color(0.7, 0.66, 0.58), 2)
-	_text("↑ ↓ choose · Enter to knit · Esc to go back", Vector2(640, 650), 18, Color(0.85, 0.8, 0.7), 1)
-	_text("Keys D F G H, or the arrow keys · timing %+d ms ( [ ] to change )" % offset_ms, Vector2(640, 678), 15, Color(0.7, 0.66, 0.58), 1)
+		_text("Your best: %s" % (rarity_name(b) if b > 0 else "not yet"), Vector2(r.end.x - 22, r.position.y + 64), 13, rarity_color(b) if b > 0 else Color(0.7, 0.66, 0.58), 2)
+	_text("↑ ↓ choose · Enter to knit · Esc to go back", Vector2(mid, 650), 16, Color(0.85, 0.8, 0.7), 1)
+	_text("Keys D F G H, or the arrows · timing %+d ms ( [ ] to change )" % offset_ms, Vector2(mid, 678), 13, Color(0.7, 0.66, 0.58), 1)
+
+
+## "Play, or skip?" (Alex, 2026-12-01). Every line is a DRAFT until he approves it.
+func ask_lines() -> Array:
+	var q := rarity_name(maxi(settle, 1))
+	var play := "For a chance at better than %s." % q if settle < 5 else "It's %s already: just for the fun of it." % q
+	return [["Play the knitting game", play], ["Skip the game and settle for %s quality?" % q, "She knits it by herself: about %d seconds." % roundi(skip_len)]]
+
+
+func _draw_ask() -> void:
+	var mid := PANEL_W * 0.5
+	_text("Knit a %s" % what, Vector2(mid, 130), 40, CREAM, 1)
+	_text("With this yarn and her needles it will be", Vector2(mid, 166), 16, Color(0.85, 0.8, 0.7), 1)
+	_text("%s at the least" % rarity_name(maxi(settle, 1)), Vector2(mid, 194), 22, rarity_color(maxi(settle, 1)), 1)
+	var lines := ask_lines()
+	for i in ASK_CARDS.size():
+		var r: Rect2 = ASK_CARDS[i]
+		_felt(r, Color(0.24, 0.19, 0.16) if i != ask_sel else Color(0.33, 0.24, 0.18), BRASS if i == ask_sel else Color("5c1717"))
+		_text(str(lines[i][0]), Vector2(r.position.x + 22, r.position.y + 46), 26 if i == 0 else 20, CREAM)
+		_text(str(lines[i][1]), Vector2(r.position.x + 22, r.position.y + 76), 15, Color(0.8, 0.75, 0.66))
+	_text("↑ ↓ choose · Enter · Esc to go back", Vector2(mid, 490), 16, Color(0.85, 0.8, 0.7), 1)
+
+
+## She knits it by herself: the bar, on the same panel as the game, with her beside it.
+func _draw_skip() -> void:
+	var q := maxi(settle, 1)
+	var mid := PANEL_W * 0.5
+	_text("Knitting…", Vector2(mid, 290), 40, CREAM, 1)
+	_text("%s %s" % [rarity_name(q), what], Vector2(mid, 330), 24, rarity_color(q), 1)
+	draw_rect(SKIP_BAR, Color(0.22, 0.18, 0.15))
+	draw_rect(Rect2(SKIP_BAR.position, Vector2(SKIP_BAR.size.x * clampf(skip_t / maxf(skip_len, 0.01), 0.0, 1.0), SKIP_BAR.size.y)), BRASS)
+	draw_rect(SKIP_BAR, Color("5c1717"), false, 2.0)
+	_text("Esc to put it down", Vector2(mid, 420), 15, Color(0.7, 0.66, 0.58), 1)
 
 
 func _draw_result() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.6))
-	var r := Rect2(310, 130, 660, 470)
+	var mid := PANEL_W * 0.5
+	var r := Rect2(30, 130, PANEL_W - 60, 470)
 	_felt(r, Color(0.24, 0.19, 0.16), BRASS)
-	var rar := int(result.get("rarity", 1))
+	var got := int(result.get("rarity", 1))
+	var rar := shown(got) # what she really gets: never less than her yarn and needles make it
 	var col := rarity_color(rar)
-	_text("%s sweater" % rarity_name(rar), Vector2(640, 215), 58, col, 1)
+	_text("%s %s" % [rarity_name(rar), what], Vector2(mid, 215), 44, col, 1)
 	if rar == 5:
 		for k in 9: # a little shine for a Legendary
 			var a := TAU * k / 9.0 + _result_t
-			draw_circle(Vector2(640, 190) + Vector2(cos(a), sin(a)) * (250.0 + 12.0 * sin(_result_t * 3 + k)), 5.0, Color(col.r, col.g, col.b, 0.7))
-	_text("%s · difficulty %d" % [result.get("name", ""), int(result.get("difficulty", 1))], Vector2(640, 252), 20, Color(0.85, 0.8, 0.7), 1)
-	_text("%.1f%% accuracy" % (float(result.get("accuracy", 0.0)) * 100.0), Vector2(640, 320), 40, CREAM, 1)
+			draw_circle(Vector2(mid, 190) + Vector2(cos(a), sin(a)) * (212.0 + 10.0 * sin(_result_t * 3 + k)), 5.0, Color(col.r, col.g, col.b, 0.7))
+	_text("%s · difficulty %d" % [result.get("name", ""), int(result.get("difficulty", 1))], Vector2(mid, 252), 18, Color(0.85, 0.8, 0.7), 1)
+	_text("%.1f%% accuracy" % (float(result.get("accuracy", 0.0)) * 100.0), Vector2(mid, 320), 36, CREAM, 1)
 	var c: Array = result.get("counts", [0, 0, 0, 0])
-	_text("Perfect %d   Great %d   Good %d   Dropped %d" % [c[0], c[1], c[2], c[3]], Vector2(640, 368), 22, Color(0.9, 0.85, 0.76), 1)
-	_text("Score %d   ·   Longest run %d" % [int(result.get("score", 0)), int(result.get("max_combo", 0))], Vector2(640, 408), 22, Color(0.9, 0.85, 0.76), 1)
+	_text("Perfect %d   Great %d   Good %d   Dropped %d" % [c[0], c[1], c[2], c[3]], Vector2(mid, 368), 18, Color(0.9, 0.85, 0.76), 1)
+	_text("Score %d   ·   Longest run %d" % [int(result.get("score", 0)), int(result.get("max_combo", 0))], Vector2(mid, 404), 18, Color(0.9, 0.85, 0.76), 1)
 	var cap := max_rarity(int(result.get("difficulty", 1)))
-	if rar >= cap and cap < 5:
-		_text("That's the most this pattern can give. Try a harder one!", Vector2(640, 462), 18, col, 1)
+	if rar > got:
+		_text("Her yarn and needles make it %s whatever the game says." % rarity_name(rar), Vector2(mid, 462), 15, col, 1)
+	elif rar >= cap and cap < 5:
+		_text("That's the most this pattern can give. Try a harder one!", Vector2(mid, 462), 15, col, 1)
 	elif bool(result.get("new_best", false)):
-		_text("A new best on this pattern", Vector2(640, 462), 18, col, 1)
-	_text("Press Enter", Vector2(640, 560), 24, BRASS, 1)
+		_text("A new best on this pattern", Vector2(mid, 462), 16, col, 1)
+	_text("Press Enter", Vector2(mid, 560), 24, BRASS, 1)

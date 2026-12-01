@@ -229,6 +229,7 @@ func knit_sweater(rarity := 0) -> int:
 	if mine != "":
 		design = mine
 		Patterns.note_knitted(mine)
+		Patterns.choose("") # used up: it was for this knit alone (Alex, 2026-12-01); the next is the town's again
 	add_sweater(q, design)
 	if not Patterns.is_custom(design): # the Lookbook counts the town's fifty designs
 		wardrobe[design] = maxi(q, int(wardrobe.get(design, 0)))
