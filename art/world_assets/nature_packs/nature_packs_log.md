@@ -85,8 +85,14 @@ tree in the game drawn with these) in `--only=perf` at Medium, 1280 x 800, M4 Ma
 
 So: placed by hand as landmark trees, yes; as a replacement for every tree, no, not at this detail. A
 wholesale replacement wants versions of about 8,000 triangles (Godot's own LODs carry those: the
-triangle count hardly rose), which cost the woods about a quarter of its frame rate in this run.
-Not measured: how many of the detailed ones one view can hold before it shows.
+triangle count hardly rose). The sapling column is one run on a busy machine, and the unswapped rows sit
+at 60 fps as if capped, so read "about a quarter off in the woods" as indicative, not measured. Godot's
+LODs gave the detailed three no relief (the triangle counts), and how many of them one view can hold
+before it shows is not measured. In the game they draw as in Blender (the swap run's
+`63_perf_woods_day.png`: the maple's leaves and the oak's bark as in the review renders).
+
+`review/closed.png` and `review/open.png` still show the first maple, oak and fir; `maple_hq.png`,
+`oak_hq.png` and `fir_hq.png` show the ones that ship. The shut chest is in `75_explore_chest_closed.png`.
 
 ## Realism pass (AGENTS.md, 2026-11-29)
 
