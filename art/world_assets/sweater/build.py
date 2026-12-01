@@ -49,7 +49,7 @@ CHARS = {
     "rowan": dict(blend="tools/character_build/rowan_tripo_eyes/rowan_tripo_eyes.blend", rig="Rowan", body="rowan_tripoMesh", neck=0.075, collar_up=0.04),
     "wren": dict(blend="tools/character_build/wren_tripo_eyes/wren_tripo_eyes.blend", rig="Nora", body="wren_tripoMesh"),
     "gary": dict(blend="tools/character_build/gary_tripo_eyes/gary_tripo_eyes.blend", rig="Rowan", body="gary_tripoMesh", neck=0.075),
-    "giorgio": dict(blend="tools/character_build/giorgio_tripo_eyes/giorgio_tripo_eyes.blend", rig="Rowan", body="giorgio_tripoMesh", neck=0.12, neck_dy=0.07, collar_up=0.04, collar_h=0.055, collar_head=True, hair_r=0.25, dip=0.015, collar_back=0.04),
+    "giorgio": dict(blend="tools/character_build/giorgio_hyper_eyes/giorgio_hyper_eyes.blend", rig="Giorgio", body="giorgio_hyperMesh", neck=0.12, neck_dy=0.07, collar_up=0.04, collar_h=0.055, collar_head=True, hair_r=0.25, dip=0.015, collar_back=0.04),
     "sabrina": dict(blend="tools/character_build/sabrina_tripo_eyes/sabrina_tripo_eyes.blend", rig="Nora", body="sabrina_tripoMesh", collar_up=0.03),
     "rosa": dict(blend="tools/character_build/rosa_tripo_eyes/rosa_tripo_eyes.blend", rig="Rosa", body="rosa_tripoMesh", collar_up=0.04, collar_h=0.035, collar_head=True),
     "lars": dict(blend="tools/character_build/lars_hyper_eyes/lars_hyper_eyes.blend", rig="Lars", body="lars_hyperMesh", neck=0.075, collar_up=0.04),

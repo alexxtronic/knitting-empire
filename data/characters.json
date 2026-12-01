@@ -66,11 +66,12 @@
     {
       "id": "giorgio",
       "name": "Giorgio",
-      "model": "res://assets/giorgio_tripo_eyes.glb",
-      "model_painted_eyes": "res://assets/giorgio_tripo.glb",
+      "model": "res://assets/giorgio_hyper_eyes.glb",
+      "model_painted_eyes": "res://assets/giorgio_hyper.glb",
+      "model_tripo": "res://assets/giorgio_tripo_eyes.glb",
       "walk_anim_speed": 1.07,
-      "brisk_anim_speed": 1.18,
-      "run_anim_speed": 1.69,
+      "brisk_anim_speed": 1.15,
+      "run_anim_speed": 2.31,
       "label_height": 2.15
     },
     {

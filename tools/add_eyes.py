@@ -61,6 +61,7 @@ LID_PAST = 0.006                    # the lids reach this far above and below th
 EYES = {
     "gary_tripo": dict(mid=-0.1, dx=40.6, z=1617.75, a=21.0, up=7.6, lo=6.6, tilt=-3.5, k_up=-0.1, k_lo=0.1, p=0.85, lash=1.6),
     "giorgio_tripo": dict(mid=0.4, dx=52.1, z=1687.0, a=25.0, up=19.0, lo=10.5, k_up=-0.1, p=0.6, lash=1.8, rim=2.5),
+    "giorgio_hyper": dict(mid=4.0, dx=52.0, z=1708.0, a=25.0, up=17.0, lo=13.0, k_up=-0.1, p=0.6, lash=1.8, rim=2.5),
     "steve_tripo": dict(mid=0.4, dx=49.85, z=1739.0, a=19.5, up=13.0, lo=7.0, k_up=-0.05, k_lo=-0.05, p=0.7, lash=1.5),
     "barbara_tripo": dict(mid=-0.5, dx=54.2, z=1568.5, a=25.5, up=20.5, lo=9.0, tilt=3.0, k_up=-0.03, p=0.7, lash=2.2, rim=2.5),
     "sabrina_tripo": dict(mid=-0.7, dx=38.6, z=1502.0, a=19.2, up=9.5, lo=9.5, tilt=4.5, k_up=0.1, k_lo=0.07, p=0.85, lash=2.0),
