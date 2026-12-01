@@ -19,6 +19,7 @@ extends Node3D
 ## to a pen. `penned`, it wanders its pen, never bolts, and is combed there.
 
 const Catalog = preload("res://scripts/catalog.gd")
+const Stars = preload("res://scripts/stars.gd")
 const BLEND := 0.3
 const MIN_RATE := 0.55 # a loop never plays slower than this: a first step is quick, not slow motion
 const ACCEL := 5.0
@@ -45,6 +46,13 @@ var walked := 0.0 # metres covered (for the autotest)
 var fright := 0.0 # 0..1: how frightened the dog's barking has made it (1 = it gives in)
 var caught := false # frightened into following the dog home
 var penned := false # lives in one of her pens
+## Its own quality, 1..5 (stars.gd; wildlife.gd rolls it): what it's combed for carries these stars,
+## and a sweater knitted with that is at least as good. Five stars glow.
+var stars := 1:
+	set(v):
+		stars = clampi(v, 1, Stars.MAX)
+		if is_inside_tree():
+			_badge()
 var _calm_t := 0.0 # seconds since the last bark that reached it
 var _meter: Node3D # the fright meter over its head: a back bar, its fill and the word over them
 var _full_t := 0.0 # seconds the full meter still shows after it gave in
@@ -109,6 +117,7 @@ func _ready() -> void:
 	_wait = randf_range(0.5, 4.0)
 	_show_coat()
 	visibility_changed.connect(_show_coat) # coming back into view after the cull: the coat as it is now
+	_badge()
 
 
 ## A model's AnimationPlayer with its loops set to loop and the idle playing, or null.
@@ -129,7 +138,13 @@ func _loops_of(m: Node3D) -> AnimationPlayer:
 
 
 func display_name() -> String:
-	return "%s  · %s" % [str(info.get("name", species.capitalize())), wl.tier_name(tier())]
+	return "%s  · %s%s" % [str(info.get("name", species.capitalize())), wl.tier_name(tier()), ("  " + Stars.text(stars)) if Stars.on else ""]
+
+
+## Its stars over its head, under where the fright meter shows, and the glow of a five-star one.
+func _badge() -> void:
+	var s := float(info.get("click", 0.5))
+	Stars.badge(self, stars, s + 0.28, maxf(1.1, s * 2.6))
 
 
 func tier() -> String:
@@ -274,6 +289,8 @@ func ke_actions() -> Array:
 		return [main._act("noop", "It's following the dog home to the pen", false)]
 	hold(12.0)
 	var fname: String = wl.item_name(fibre())
+	if Stars.on and stars >= 2:
+		fname = "%s %s" % [Stars.text(stars), fname]
 	var verb := "Shear  (+1 %s)" % fname if species == "sheep" else "Comb its coat  (+1 %s)" % fname
 	var a: Dictionary = main._act("comb", verb, has_fur())
 	if not has_fur():

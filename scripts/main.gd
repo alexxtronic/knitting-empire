@@ -82,6 +82,7 @@ const GiantNpc = preload("res://scripts/giant.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
 const Workers = preload("res://scripts/workers.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
+const Stars = preload("res://scripts/stars.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Knitwear = preload("res://scripts/knitwear.gd")
@@ -282,6 +283,7 @@ func _ready() -> void:
 			Game.reset()
 	if _autotest_dir != "":
 		# the test window opens over whatever you're doing: let your mouse pass through it, so a
+	Stars.on = _autotest_dir == "" or "--only=stars" in OS.get_cmdline_user_args() # each animal's own stars: off in the autotest but for its own check (stars_check.gd)
 		# stray click or hover can't send Nora somewhere else or move a piece being placed
 		get_window().mouse_passthrough = true
 	_setup_environment()
@@ -2883,6 +2885,8 @@ func _actions_for(t) -> Array:
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
 			"bench", "bench_short":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)")]
+				if Game.best_stars("wool") >= 2: # her best-starred wool goes in, and sets the least it can be (stars.gd)
+					knit_label = knit_label.replace("(3 wool)", "(3 wool, one %s · %s or better)" % [Stars.text(Game.best_stars("wool")), KnitGame.rarity_name(maxi(Game.best_stars("wool"), empire.needle_floor()))])
 			"bed":
 				return [_act("sleep", "Sleep until morning"), _act("nap", "Take a nap  (1 hour)")] + act_frame.bed_rows()
 			"kitchen":
@@ -3264,12 +3268,14 @@ func _finish_knit(rarity := 0) -> void:
 	else:
 		paid = Game.take_item("wool", 3)
 	rarity = maxi(1, rarity - partners.knit_penalty()) # a sore man hid her needles today (partners.gd)
+	var star_floor := Game.spend_star_yarn(fibre, 1) if fibre != "" else Game.spend_star_yarn("wool", 3) # the animal's own stars, on its yarn (stars.gd)
 	if paid:
 		var worn0 := Game.worn_quality
 		var q := Game.knit_sweater(rarity)
 		if fibre != "": # what it was knitted with: the online store's orders ask for a fibre
 			Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
 			EmpireGoals.note("fibre_knits")
+	rarity = maxi(rarity, star_floor) # never less than the stars of the animal it came from, whatever else (Alex, 2026-12-01)
 		Game.add_need("happiness", 14.0)
 		if fibre != "" and empire.knitted(fibre, q): # the one a local asked for: put by for them
 			var who = _villager(str(empire.request().get("who", "")))
@@ -3342,9 +3348,9 @@ func _finish_shear(s) -> void:
 		return
 	s.shear()
 	s.hold(0.0)
-	Game.add_item("wool", 2)
+	Game.add_starred("wool", 2, s.stars) # her stars go with her wool (stars.gd)
 	Game.add_need("fitness", 3.0)
-	hud.show_toast("Snip snip! +2 wool.")
+	hud.show_toast("Snip snip! +2 wool%s." % ((" " + Stars.text(s.stars)) if Stars.on else ""))
 	_story_event_soon("sheared") # Act 1: Rowan's third task
 
 
@@ -3827,6 +3833,7 @@ func _save_game() -> void:
 		fa.store_string(JSON.stringify(d))
 
 
+	d["sheep_stars"] = sheep_list.map(func(s): return s.stars)
 func _load_game() -> bool:
 	if not FileAccess.file_exists(Game.save_path):
 		return false
@@ -3858,6 +3865,9 @@ func _load_game() -> bool:
 
 
 # --- tips ------------------------------------------------------------------------------------------
+	var ss: Array = d.get("sheep_stars", []) # a save from before sheep had stars keeps what _add_sheep rolled
+	for i in mini(ss.size(), sheep_list.size()):
+		sheep_list[i].stars = int(ss[i])
 
 ## One-time tips, the first time each becomes useful: [id, when, text]. Each shows once per save
 ## (flag tip_<id>), only in open play (no scene, title or sleep), and at most one every 20 seconds.
@@ -6639,6 +6649,12 @@ func _autotest() -> void:
 	if "--only=hamlets" in OS.get_cmdline_user_args(): # the hidden hamlets: discovery, the keepers' sales (hamlets_check.gd)
 		await _wait(1.5)
 		await HamletsCheck.new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=stars" in OS.get_cmdline_user_args(): # each animal's own star quality, through the pen, the yarn and the knit (stars_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/stars_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -11964,6 +11980,7 @@ func _add_sheep() -> void:
 # (goal, weather, where a villager stands) lives in Game.flags.
 
 func _setup_story_staging() -> void:
+	s.stars = Game.roll_flock_stars()
 	var d := Data.load_json("areas")
 	for k in d.get("areas", {}):
 		var a: Array = d["areas"][k]
@@ -13021,7 +13038,7 @@ func _villager_action(v, id: String) -> void:
 				Game.sheep_count += 1
 				_add_sheep()
 				_say(v, "Her name is %s. I'll have her walked over to your pen by teatime. Be nice to her!" % sheep_name)
-				hud.show_toast("%s the sheep joined your flock! (%d sheep)" % [sheep_name, Game.sheep_count])
+				hud.show_toast("%s the sheep joined your flock! (%d sheep%s)" % [sheep_name, Game.sheep_count, (" · " + Stars.text(sheep_list[-1].stars)) if Stars.on else ""])
 		"buy_pastry":
 			if Game.count("pastry") < int(pastry().get("max", 6)) and Game.spend(_pastry_price()):
 				Game.add_item("pastry")

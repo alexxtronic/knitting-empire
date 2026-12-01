@@ -40,6 +40,7 @@ extends Node
 ## load, a new game or a check needs nothing more. `on` is off in the autotest but for --only=workers.
 
 const Data = preload("res://scripts/data.gd")
+const Stars = preload("res://scripts/stars.gd")
 const Town = preload("res://scripts/town.gd")
 const Interiors = preload("res://scripts/interiors.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
@@ -53,6 +54,7 @@ const SEAT_IDS := ["rocking_chair"] # what a granny will knit in: a knitting cha
 const METER_W := 0.5 # the hunger meter's width, m
 
 static var on := true
+var _carry_stars := {} # kid id -> the stars of what it carries (a stars.gd ledger; like `carry`, not saved)
 
 var main: Node
 var data: Dictionary = {}
@@ -527,7 +529,7 @@ func _granny_rows(w) -> Array:
 		rows.append(_row("give_all", "Give her %d wool" % n))
 	for f in main.wildlife.fibres():
 		if Game.count(f) > 0 and f != "wool":
-			rows.append(_row("give_fibre:" + str(f), "Give her %s  (knits a %s or better)" % [main.wildlife.item_name(f), KnitGame.rarity_name(main.wildlife.knit_floor(f))]))
+			rows.append(_row("give_fibre:" + str(f), "Give her %s  (knits a %s or better)" % [main.wildlife.item_name(f), KnitGame.rarity_name(maxi(main.wildlife.knit_floor(f), Game.best_stars(str(f))))]))
 	rows.append(_row("talk", "Talk"))
 	rows.append(_row("dismiss", "Let her go"))
 	return rows
@@ -630,17 +632,25 @@ func dismiss(id: String) -> void:
 		Game.add_item("wool", int(g.get("wool", 0)))
 		for f in (g.get("fibres", {}) as Dictionary):
 			Game.add_item(str(f), int(g["fibres"][f]))
+		for item in _stars_of(g).keys(): # and its stars with it
+			Stars.clamp_to(_stars_of(g), str(item), _yarn_count(g, str(item)))
+		Stars.merge(_stars_of(g), Game.yarn_stars())
 		var k: Dictionary = g.get("knit", {})
 		if not k.is_empty(): # the yarn on her needles comes back too
-			Game.add_item("wool", 2 if str(k["fibre"]) != "" else 3)
+			var ks := int(k.get("star", 1))
 			if str(k["fibre"]) != "":
-				Game.add_item(str(k["fibre"]))
+				Game.add_item("wool", 2)
+				Game.add_starred(str(k["fibre"]), 1, ks)
+			else:
+				Game.add_item("wool", 2)
+				Game.add_starred("wool", 1, ks)
 		for d in (g.get("done", []) as Array):
 			_deposit(g, d, true)
 		grannies().erase(g)
 	else:
 		for f in (people[id].carry if people.has(id) else {}):
 			Game.add_item(str(f), int(people[id].carry[f]))
+		_unload_stars(id, Game.yarn_stars())
 		kids().erase(g)
 	sync()
 
@@ -649,8 +659,10 @@ func dismiss(id: String) -> void:
 
 func give(id: String, item: String, n: int) -> bool:
 	var g := record(id)
-	if g.is_empty() or n <= 0 or not Game.take_item(item, n):
+	if g.is_empty() or n <= 0 or not Game.has_item(item, n):
 		return false
+	Stars.move_best(Game.yarn_stars(), _stars_of(g), item, Game.count(item), n) # she gets Nora's best first, stars and all (stars.gd)
+	Game.take_item(item, n)
 	_add_yarn(g, item, n)
 	main.audio.play("ui_click")
 	main.hud.show_toast("Granny %s: %s" % [str(g["name"]), _yarn_text(g)])
@@ -667,11 +679,26 @@ func _add_yarn(g: Dictionary, item: String, n: int) -> void:
 		g["fibres"] = fb
 
 
+## The stars her yarn carries: a ledger like the bag's (stars.gd), kept in her record.
+func _stars_of(g: Dictionary) -> Dictionary:
+	if not (g.get("stars", null) is Dictionary):
+		g["stars"] = {}
+	return g["stars"]
+
+
+func _yarn_count(g: Dictionary, item: String) -> int:
+	return int(g.get("wool", 0)) if item == "wool" else int((g.get("fibres", {}) as Dictionary).get(item, 0))
+
+
 func _yarn_text(g: Dictionary) -> String:
 	var parts := ["%d wool" % int(g.get("wool", 0))]
+	var ws := Stars.summary(_stars_of(g), "wool", int(g.get("wool", 0)))
+	if ws != "":
+		parts[0] += " (%s)" % ws
 	for f in (g.get("fibres", {}) as Dictionary):
 		if int(g["fibres"][f]) > 0:
-			parts.append("%d %s" % [int(g["fibres"][f]), main.wildlife.item_name(f).to_lower()])
+			var fs := Stars.summary(_stars_of(g), str(f), int(g["fibres"][f]))
+			parts.append("%d %s%s" % [int(g["fibres"][f]), main.wildlife.item_name(f).to_lower(), (" (%s)" % fs) if fs != "" else ""])
 	return "she has " + ", ".join(parts)
 
 
@@ -706,20 +733,25 @@ func _start(g: Dictionary) -> void:
 	for f in fb:
 		if int(fb[f]) > 0 and (best == "" or main.wildlife.knit_floor(f) > main.wildlife.knit_floor(best)):
 			best = str(f)
+	var led := _stars_of(g)
+	var star := 1 # the best-starred unit that goes in: the least the sweater can be (stars.gd)
 	if best != "" and wool >= 2:
+		star = Stars.take_best(led, best, int(fb[best]))
 		fb[best] = int(fb[best]) - 1
 		if int(fb[best]) <= 0:
 			fb.erase(best)
 		g["wool"] = wool - 2
 	elif wool >= 3:
 		best = ""
+		star = Stars.take_best(led, "wool", wool)
 		g["wool"] = wool - 3
 	else:
 		return
-	var q := int(g.get("skill", 1))
+	Stars.clamp_to(led, "wool", int(g["wool"])) # the rest of it is her plainest wool
+	var q := maxi(int(g.get("skill", 1)), star)
 	if best != "":
 		q = maxi(q, main.wildlife.knit_floor(best))
-	g["knit"] = {"fibre": best, "q": clampi(q, 1, 5), "from": now_h(), "until": now_h() + knit_hours(best)}
+	g["knit"] = {"fibre": best, "q": clampi(q, 1, 5), "star": star, "from": now_h(), "until": now_h() + knit_hours(best)}
 
 
 ## Hangs a finished sweater in her wardrobe (over the cap only when a granny is let go) and remembers whose it is.
@@ -1093,10 +1125,12 @@ func _kid_step(w) -> void:
 				if not g.is_empty():
 					for f in w.carry:
 						_add_yarn(g, str(f), int(w.carry[f]))
+					_unload_stars(w.vid, _stars_of(g))
 					_knit_all()
 				else:
 					for f in w.carry:
 						Game.add_item(str(f), int(w.carry[f]))
+					_unload_stars(w.vid, Game.yarn_stars())
 				w.carry = {}
 				w.for_granny = ""
 				w.state = "returning"
@@ -1112,14 +1146,25 @@ func _coat_ready(a: Node3D) -> bool:
 
 
 func _shear(w, a: Node3D) -> void:
+	if not _carry_stars.has(w.vid):
+		_carry_stars[w.vid] = {}
 	if a.has_method("is_woolly"): # a farm sheep
 		a.shear()
 		w.carry["wool"] = int(w.carry.get("wool", 0)) + 2
+		Stars.add(_carry_stars[w.vid], "wool", 2, int(a.stars)) # the animal's stars go with what the kid carries (stars.gd)
 	else:
 		a.comb()
 		var f: String = a.fibre()
 		w.carry[f] = int(w.carry.get(f, 0)) + 1
+		Stars.add(_carry_stars[w.vid], f, 1, int(a.stars))
 		EmpireGoals.mark(a.species, "combed")
+
+
+## What a kid's armful carries in stars goes into a basket's ledger (a granny's, or Nora's bag's).
+func _unload_stars(vid: String, to: Dictionary) -> void:
+	if _carry_stars.has(vid):
+		Stars.merge(_carry_stars[vid], to)
+		_carry_stars.erase(vid)
 
 
 ## Takes what it's carrying to the granny with the least wool who has room, or into Nora's basket.
@@ -1139,6 +1184,7 @@ func _carry_on(w) -> void:
 			return
 	for f in w.carry:
 		Game.add_item(str(f), int(w.carry[f]))
+	_unload_stars(w.vid, Game.yarn_stars())
 	main.hud.show_toast("%s put %s in your basket." % [w.title, ", ".join(w.carry.keys().map(func(f): return "%d %s" % [int(w.carry[f]), "wool" if f == "wool" else main.wildlife.item_name(f).to_lower()]))])
 	w.carry = {}
 	w.state = "returning"

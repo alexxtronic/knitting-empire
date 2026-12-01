@@ -13,6 +13,7 @@ extends Node3D
 ## and stands in her stall facing the aisle until she is given the route back to the pen.
 
 const Catalog = preload("res://scripts/catalog.gd")
+const Stars = preload("res://scripts/stars.gd")
 const REGROW_HOURS := 20.0 # a fleece a day: shorn in the morning, it is back by the next (Alex, 2026-11-15: wool is worth something)
 const WOOLLY_MODEL := "res://assets/props/sheep_woolly.glb"
 const SHEARED_MODEL := "res://assets/props/sheep_sheared.glb"
@@ -31,6 +32,13 @@ var wool := 1.0:
 	set(v):
 		wool = clampf(v, 0.0, 1.0)
 		_update_look()
+## Her own quality, 1..5 (stars.gd): her wool carries these stars, and a sweater knitted with it is
+## at least as good. Rolled when she joins the flock (Game.roll_flock_stars), kept in the save.
+var stars := 1:
+	set(v):
+		stars = clampi(v, 1, Stars.MAX)
+		if is_inside_tree():
+			Stars.badge(self, stars, 1.22, 2.3)
 var hold_time := 0.0
 var route: Array = [] # Vector3 points still to pass, in order
 var housed := false # in her stall for the night
@@ -83,10 +91,11 @@ func _ready() -> void:
 	_grazing = randf() < GRAZE_CHANCE
 	_pick_target()
 	_update_look()
+	Stars.badge(self, stars, 1.22, 2.3)
 
 
 func display_name() -> String:
-	return "Sheep"
+	return "Sheep  " + Stars.text(stars) if Stars.on else "Sheep"
 
 
 func is_woolly() -> bool:

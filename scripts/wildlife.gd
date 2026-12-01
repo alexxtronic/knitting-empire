@@ -39,6 +39,7 @@ const Crabs = preload("res://scripts/crabs.gd")
 const Hud = preload("res://scripts/hud.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
+const Stars = preload("res://scripts/stars.gd")
 const CULL := 60.0
 const SEED := 20261114
 const BARK_RANGE := 8.0 # a bark frightens the wild animals this close
@@ -164,6 +165,7 @@ func _spawn(id: String, n: int, p: Vector3) -> Node3D:
 	var rects: Array = rects_for(info)
 	var a := WildAnimal.new()
 	a.setup(main, self, id, n, info, rects)
+	a.stars = stars_for(a.key)
 	a.position = p
 	add_child(a)
 	animals.append(a)
@@ -179,6 +181,15 @@ func clear() -> void:
 	crabs = []
 	_spots = {}
 	built = false
+
+
+## The stars of the wild animal at this place (stars.gd): rolled from the world's seed, its key and
+## the day the last one there was caught, so the world's animals are the same every game, a reload
+## changes nothing, and the one that turns up after a catch is another animal with its own roll.
+## Never drawn from build()'s own rng: that would move every animal.
+func stars_for(key: String) -> int:
+	var gone: Dictionary = Game.flag("wild_gone", {})
+	return Stars.roll("%d:%s:%d" % [SEED, key, int(gone.get(key, 0))])
 
 
 ## A walkable spot in the rect (or `fallback` if none turns up).
@@ -466,7 +477,7 @@ func pen_it(a: Node3D) -> void:
 	Game.set_flag("wild_gone", gone)
 	var n := int(Game.flag("pen_n", 0)) + 1
 	Game.set_flag("pen_n", n)
-	var entry := {"species": a.species, "key": "pen_%s_%d" % [a.species, n]}
+	var entry := {"species": a.species, "key": "pen_%s_%d" % [a.species, n], "stars": int(a.stars)}
 	var list := penned_list().duplicate()
 	list.append(entry)
 	Game.set_flag("penned", list)
@@ -475,8 +486,8 @@ func pen_it(a: Node3D) -> void:
 	_assign_pens() # puts it in the first pen with a free place
 	Game.add_need("happiness", 12.0)
 	var fname := item_name(a.fibre())
-	main.hud.show_toast("%s is in your pen! Comb it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
-		str(a.info.get("name", a.species)), fname, pen_capacity() - pen_room(), pen_capacity()])
+	main.hud.show_toast("%s%s is in your pen! Comb it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
+		str(a.info.get("name", a.species)), ("  " + Stars.text(a.stars)) if Stars.on else "", fname, pen_capacity() - pen_room(), pen_capacity()])
 	main.story.trigger("event", "animal_penned")
 
 
@@ -494,6 +505,9 @@ func _spawn_penned(entry: Dictionary) -> Node3D:
 		return null
 	var a := _spawn(id, 0, _pen_spot(pen()))
 	a.make_penned(str(entry.get("key", "pen_" + id)), Rect2())
+	if Stars.on and int(entry.get("stars", 0)) < 1: # penned before animals had stars: rolled once from its pen key, then kept
+		entry["stars"] = Stars.roll("%d:%s" % [SEED, str(entry.get("key", id))])
+	a.stars = clampi(int(entry.get("stars", 1)), 1, Stars.MAX)
 	a.habitats = []
 	return a
 
@@ -576,12 +590,12 @@ func combed(a: Node3D) -> void:
 	a.comb()
 	a.hold(1.5)
 	var f: String = a.fibre()
-	Game.add_item(f, 1)
+	Game.add_starred(f, 1, a.stars) # its stars go with the fibre (stars.gd)
 	EmpireGoals.mark(a.species, "combed") # the Field Guide and the goal list
 	Game.add_need("happiness", 4.0)
 	Game.add_need("fitness", 1.0)
 	var t := tier_name(a.tier())
-	main.hud.show_toast("+1 %s  (%s)" % [item_name(f), t])
+	main.hud.show_toast("+1 %s  (%s%s)" % [item_name(f), t, (" · " + Stars.text(a.stars)) if Stars.on else ""])
 	if f == "wool":
 		main._story_event_soon("sheared") # Act 1: a wild sheep shorn counts for Rowan's third task
 
@@ -608,8 +622,9 @@ func knit_rows() -> Array:
 	for id in fibres():
 		if Game.count(id) <= 0:
 			continue
-		var fl := knit_floor(id)
-		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 wool + 1 · %s or better)" % [item_name(id), KnitGame.rarity_name(fl)], Game.has_item("wool", 2)))
+		var st := Game.best_stars(id) # her best-starred unit goes in, and sets the least it can be (stars.gd)
+		var fl := maxi(knit_floor(id), st)
+		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 wool + 1%s · %s or better)" % [item_name(id), (" " + Stars.text(st)) if st >= 2 else "", KnitGame.rarity_name(fl)], Game.has_item("wool", 2)))
 	return rows
 
 

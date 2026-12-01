@@ -5,6 +5,7 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const Patterns = preload("res://scripts/patterns.gd")
+const Stars = preload("res://scripts/stars.gd")
 
 signal toast(text: String)
 signal day_started(day: int)
@@ -71,6 +72,10 @@ var love: float = 50.0 # time with people: talking, gifts, story moments
 var warmth: float = 70.0 # drifts toward warmth_target (main.gd: weather, night, indoors, her sweater)
 var fitness: float = 45.0 # walking and farm work
 var warmth_target: float = 70.0
+## Set each frame by hazards.gd from where she stands: in a cold land (Frostfell Vale, Rimefall) her
+## warmth moves this many times as fast, and being cold costs this many times the energy.
+var warmth_rate := 1.0
+var cold_bite := 1.0
 ## Knitting skill: sweaters knit so far. Quality (1..5 stars) grows with it.
 var knit_xp: int = 0
 ## The rarity (1 Common .. 5 Legendary) of each sweater she carries; its length is inv["sweater"].
@@ -189,9 +194,9 @@ func _process(delta: float) -> void:
 	fullness = maxf(0.0, fullness - delta * HUNGER) # about one full bar over three days
 	if fullness <= 0.0:
 		energy = maxf(0.0, energy - delta * 0.4 * ENERGY_DRAIN * energy_cost_mult)
-	warmth = move_toward(warmth, warmth_target, delta * 1.2)
+	warmth = move_toward(warmth, warmth_target, delta * 1.2 * warmth_rate)
 	if warmth < 25.0:
-		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN * energy_cost_mult) # shivering is tiring
+		energy = maxf(0.0, energy - delta * 0.08 * ENERGY_DRAIN * energy_cost_mult * cold_bite) # shivering is tiring
 	# happiness slips slowly, faster when she's hungry, cold, exhausted or lonely
 	var low := 0.0
 	for v in [fullness, warmth, energy, love]:
@@ -353,6 +358,8 @@ func spend(amount: int) -> bool:
 
 
 func add_item(id: String, n: int = 1) -> void:
+	if flags.has("yarn_stars"): # these come in plain: the starred ones are only those still in the stack (stars.gd)
+		Stars.clamp_to(flags["yarn_stars"], id, count(id))
 	inv[id] = int(inv.get(id, 0)) + n
 	if id == "sweater":
 		sync_sweaters()
@@ -467,10 +474,61 @@ func take_item(id: String, n: int = 1) -> bool:
 	if not has_item(id, n):
 		return false
 	inv[id] = count(id) - n
+	if flags.has("yarn_stars"): # the plainest yarn goes first (stars.gd)
+		Stars.clamp_to(flags["yarn_stars"], id, count(id))
 	if id == "sweater":
 		sync_sweaters() # the lowest rarities go first
 		_check_worn()
 	return true
+
+
+# --- the stars her yarn carries (scripts/stars.gd) -------------------------------------------
+# Wool and fibre from a starred animal keep its stars in her bag: flags["yarn_stars"] says how many
+# units of each stack have two stars or more; the rest are one star (Gran's, Rosa's, the post's).
+
+func yarn_stars() -> Dictionary:
+	if not flags.has("yarn_stars") or not (flags["yarn_stars"] is Dictionary):
+		flags["yarn_stars"] = {}
+	return flags["yarn_stars"]
+
+
+## Wool or fibre from an animal of this many stars.
+func add_starred(id: String, n: int, stars: int) -> void:
+	add_item(id, n)
+	Stars.add(yarn_stars(), id, n, stars)
+
+
+## The stars of the best unit of this yarn in her bag (1 when it's all plain, or she has none).
+func best_stars(id: String) -> int:
+	return Stars.best(yarn_stars(), id, count(id))
+
+
+## A sweater (or anything knitted) is about to take `need` of this yarn: the best unit is one of
+## them, and its stars are the least the knit can be. Marks that unit used and returns its stars;
+## the caller takes the yarn itself right after, and the rest comes from the plainest. Without
+## enough yarn nothing is used and it returns 1.
+func spend_star_yarn(id: String, need: int) -> int:
+	if not has_item(id, need):
+		return 1
+	return Stars.take_best(yarn_stars(), id, count(id))
+
+
+## "★★★★★ ×2 · ★★★ ×1" for the starred units of a stack ("" when it's all plain).
+func star_summary(id: String) -> String:
+	return Stars.summary(yarn_stars(), id, count(id))
+
+
+## The stars of a sheep that joins her flock (a stray, one from Rosa, one in a save from before
+## animals had stars): rolled from a number kept in the save, so a reload can't roll it again, and
+## from a salt of this game's own, so no two games get the same flock.
+func roll_flock_stars() -> int:
+	if not Stars.on:
+		return 1
+	if not flags.has("star_salt"):
+		flags["star_salt"] = randi() % 1000000
+	var n := int(flags.get("star_n", 0)) + 1
+	flags["star_n"] = n
+	return Stars.roll("flock:%d:%d" % [int(flags["star_salt"]), n])
 
 
 func use_energy(amount: float) -> bool:
