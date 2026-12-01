@@ -69,6 +69,7 @@ LIP = 0.03       # how far the hem, cuffs and collar turn under inside
 THICK = 0.007    # the knit's thickness at the turned edges
 EASE = 1.0       # room over the body; Nora's own (sculpted) sweater is already roomy
 ARM_REACH = 0.085  # arm skin further than this from the bone is not the arm
+SHOULDER_REACH = 0.05  # upper-arm skin further than this along the bone from the shoulder joint isn't the body's dome
 MARGIN = 0.012   # how far inside the knit the under_sweater key keeps the skin
 TUCK = 0.02      # how far the under_sweater key pulls the covered skin in
 ARM_TUCK = 0.035 # and the arms, further: a relaxed arm rests against the body's knit, and its skin
@@ -173,7 +174,15 @@ def torso_rows(co, dom, B, neck_r=0.06, collar_h=COLLAR_H, neck_dy=0.0, dip=0.04
     zc = B["UpperChest"][0].z + 0.035          # where the rings turn into the shoulders' dome
     sel = np.isin(dom, list(TORSO_G))
     # the tops of the shoulders, so the dome reaches out over them (the dropped shoulder)
-    sel |= np.isin(dom, [s + "UpperArm" for s in SIDES]) & (co[:, 2] > zc - 0.005)
+    # Only the arm's first few cm from the shoulder joint, measured along the bone: a model resting in
+    # a T-pose (the Hyper3D ones, 2026-12-01) has its whole upper arm above zc, which pulled the dome out
+    # to the elbows, flared every row below it through the column hulls and, the rows' lengths then
+    # changing so much from row to row, fanned the back's columns (columns are laid by arc length from
+    # the front's centre). The sleeve starts 1 cm from the joint, so this is all the dome needs.
+    for s in SIDES:
+        h0, t0 = np.array(B[s + "UpperArm"][0][:]), np.array(B[s + "UpperArm"][1][:])
+        ax = (t0 - h0) / max(1e-6, np.linalg.norm(t0 - h0))
+        sel |= (dom == s + "UpperArm") & (co[:, 2] > zc - 0.005) & ((co - h0) @ ax < SHOULDER_REACH)
     sel |= np.isin(dom, [s + "UpperLeg" for s in SIDES]) & (co[:, 2] > hem0 - 0.03) & (co[:, 2] < hips) & (np.abs(co[:, 0]) < 0.16)
     T = co[sel]
     chest_lo, chest_hi = B["Chest"][0].z, B["UpperChest"][0].z
