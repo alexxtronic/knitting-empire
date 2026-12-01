@@ -204,6 +204,9 @@ func run(main: Node) -> void:
 	# --- the patches
 	var on_open: bool = ex.patches.all(func(p): return m._walkable(m._cell(p.position)))
 	m._check("%d treasure patches, each on open ground" % ex.patches.size(), ex.patches.size() == (ex.data.get("patches", []) as Array).size() and on_open)
+	var sparkly: bool = ex.patches.all(func(p): return p.sparks.size() == 4 and p.sparks.all(func(e): return (e[0] as MeshInstance3D).visible == ex.can_dig(p)))
+	m._check("every patch she can dig has a sparkle over it (%s), and one material draws them all" % str(sparkly),
+		sparkly and ex.patches.all(func(p): return (p.sparks[0][0] as MeshInstance3D).material_override == ex.sparkle_material()))
 	var mire_p = ex.patches.filter(func(p): return p.id == "deep_mire")
 	var mire_hut = ex.huts.filter(func(h): return str(h[1].get("id", "")) == "mire_hut")
 	var farm := Vector3(10, 0, -3)
@@ -241,6 +244,12 @@ func run(main: Node) -> void:
 	var gran = ex.patches.filter(func(p): return p.id == "gran_first")[0]
 	await _look(gran.position + Vector3(0, 0, 2.5), 6.0, 40.0)
 	await m._shot("75_explore_patch.png")
+	await _look(gran.position + Vector3(5.0, 0, 7.0), 17.0, 34.0, 1.5) # from as far as the game's camera usually stands
+	await m._shot("75_explore_patch_far.png")
+	Game.hour = 21.5
+	await m._wait(1.5)
+	await m._shot("75_explore_patch_night.png")
+	Game.hour = 11.0
 	var acts: Array = m._actions_for(gran)
 	var c0 := Game.coins
 	var used: bool = m._tool_click("shovel", gran, Vector2.ZERO)
@@ -262,6 +271,8 @@ func run(main: Node) -> void:
 	var day0 := Game.day
 	Game.day = day0 + refill.refill
 	ex.refresh()
+	m._check("a dug patch loses its sparkle (%s), and a refilled one has it back (%s)" % [str(not (once.sparks[0][0] as MeshInstance3D).visible), str((refill.sparks[0][0] as MeshInstance3D).visible)],
+		not (once.sparks[0][0] as MeshInstance3D).visible and (refill.sparks[0][0] as MeshInstance3D).visible)
 	m._check("digging gives something (%s); after %d days %s greens over again, %s stays dug" % [str(got), refill.refill, refill.id, once.id],
 		got and ex.can_dig(refill) and not ex.can_dig(once) and refill.green.visible and not once.green.visible)
 	Game.day = day0

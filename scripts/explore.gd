@@ -735,6 +735,36 @@ func _mire_hint() -> void:
 
 # --- the nodes --------------------------------------------------------------------------------------
 
+static var _sparkle_mat: StandardMaterial3D
+
+
+## The little four-pointed star that twinkles over an undug treasure patch (Alex, 2026-12-01: "i
+## haven't seen them yet so add a faint sparkle above them"): one soft texture and one
+## unshaded, billboarded material shared by every sparkle. No light.
+static func sparkle_material() -> StandardMaterial3D:
+	if _sparkle_mat != null:
+		return _sparkle_mat
+	var n := 48
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var u := absf((x + 0.5) / n * 2.0 - 1.0)
+			var v := absf((y + 0.5) / n * 2.0 - 1.0)
+			var core := clampf(1.0 - Vector2(u, v).length() * 2.6, 0.0, 1.0)
+			var rays := maxf(clampf(1.0 - u, 0.0, 1.0) * exp(-v * 16.0), clampf(1.0 - v, 0.0, 1.0) * exp(-u * 16.0))
+			var a := clampf(core * core + rays * rays, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.95, 0.72, a))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.albedo_color = Color(1.0, 0.96, 0.75, 1.0)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED # drawn over the grass, not added to it: added, it vanished on a sunlit lawn
+	m.billboard_keep_scale = true
+	_sparkle_mat = m
+	return m
+
+
 static func _hitbox(owner: Node3D, size: Vector3, centre: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 2
@@ -758,7 +788,11 @@ class Patch extends Node3D:
 	var green: MeshInstance3D
 	var dirt: MeshInstance3D
 	var glint: MeshInstance3D
+	var sparks: Array = [] # the sparkles over it while it can be dug: [quad, phase, x, z]
 	var _t := 0.0
+	const SPARK_RANGE := 45.0 # metres from the camera the sparkles still show
+	const SPARK_LOW := 0.35 # they rise from here ...
+	const SPARK_HIGH := 1.25 # ... to here, and start again
 
 	func display_name() -> String:
 		return "Lush patch of grass" if home.can_dig(self) else "Dug-over ground"
@@ -829,6 +863,17 @@ class Patch extends Node3D:
 		glint.position = Vector3(0.2, 0.12, -0.1)
 		glint.visibility_range_end = 16.0
 		add_child(glint)
+		for k in 4: # a faint sparkle rising over it, each star in its own time
+			var sp := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(0.46, 0.46)
+			sp.mesh = q
+			sp.material_override = home.sparkle_material()
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sp.visibility_range_end = SPARK_RANGE
+			var a := TAU * float(k) / 4.0 + float(hash(id) % 100) * 0.07
+			add_child(sp)
+			sparks.append([sp, float(k) * 0.27 + float(hash(id) % 17) * 0.05, cos(a) * 0.32, sin(a) * 0.32])
 		home._hitbox(self, Vector3(1.8, 0.4, 1.8), Vector3(0, 0.2, 0))
 		show_state()
 
@@ -836,6 +881,8 @@ class Patch extends Node3D:
 		var r: bool = home.can_dig(self)
 		green.visible = r
 		glint.visible = r
+		for e in sparks:
+			(e[0] as MeshInstance3D).visible = r
 		for c in get_children():
 			if c is MeshInstance3D and c.mesh is PrismMesh:
 				c.visible = r
@@ -847,6 +894,12 @@ class Patch extends Node3D:
 		_t += delta
 		var s := 0.6 + 0.6 * maxf(0.0, sin(_t * 2.6 + position.x)) # a slow glint, now and then
 		glint.scale = Vector3.ONE * s
+		for e in sparks: # each rises slowly, swelling and fading out, then starts again from the turf
+			var f := fposmod(_t * 0.28 + float(e[1]), 1.0)
+			var sp: MeshInstance3D = e[0]
+			sp.position = Vector3(float(e[2]), lerpf(SPARK_LOW, SPARK_HIGH, f), float(e[3]))
+			var tw := 0.75 + 0.25 * sin(_t * 7.0 + float(e[1]) * 20.0)
+			sp.scale = Vector3.ONE * maxf(0.001, sin(f * PI) * tw)
 
 
 ## An old chest, by a hut or standing by itself: opened once. Shut it is Alex's closed chest model
