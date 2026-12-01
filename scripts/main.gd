@@ -3651,8 +3651,8 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	if f.info().get("town", false) == true: # a town piece: only on a large plot of hers, never her farm (build_plus.gd)
 		inside = false
 		outside = buildplus != null and buildplus.town_ok(r, f.is_flat())
-		if outside and towngrowth != null and towngrowth.is_company(f):
-			outside = towngrowth.placement_ok(f, pos) # a company: a road at its door that reaches town (town_growth.gd)
+		if towngrowth != null and towngrowth.is_company(f): # a company: its own ground test (it carries its furniture), and a road at its door that reaches town (town_growth.gd)
+			outside = towngrowth.site_ok(f, r) and towngrowth.placement_ok(f, pos)
 	match str(f.info()["where"]):
 		"in":
 			if not inside:
