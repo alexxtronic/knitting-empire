@@ -34,6 +34,8 @@ var _req := {}
 var _lamp: OmniLight3D
 var _lantern: Node3D # the lantern model, hung from her left fist after dark
 var _swing := Vector3.ZERO # where her hand was a moment ago: the lantern lags behind it
+var _swinging := false # _swing has been set since the lantern came out
+var _hand_sk: Skeleton3D # the skeleton whose skeleton_updated hangs the lantern (her body is rebuilt on the act skip)
 
 
 func _ready() -> void:
@@ -160,6 +162,7 @@ func update(delta: float) -> void:
 			_lamp.visible = false
 		if _lantern:
 			_lantern.visible = false
+		_swinging = false
 		return
 	if _lamp == null:
 		_lamp = OmniLight3D.new()
@@ -174,26 +177,48 @@ func update(delta: float) -> void:
 		_lantern.name = "Lantern"
 		main.add_child(_lantern)
 		Catalog.model(LANTERN_MODEL, _lantern)
-	var at: Vector3 = pl.position + Vector3(0.0, 1.1, 0.0)
-	var sk: Skeleton3D = pl.body.skeleton if pl.body else null
-	if _lantern and sk and sk.find_bone("LeftHand") >= 0:
-		# her left fist (body.fist_c_l: the old Nora's main.FIST_C mirrored, or her model's own)
-		var bone := sk.find_bone("LeftHand")
-		var fist: Vector3 = sk.get_bone_global_rest(bone).affine_inverse() * (pl.body.fist_c_l as Vector3)
-		var hand: Vector3 = sk.global_transform * (sk.get_bone_global_pose(bone) * fist)
-		# it hangs straight down from the ring and lags a little behind her hand: a gentle swing
-		_swing = _swing.lerp(hand, 1.0 - exp(-delta * 14.0)) if _lantern.visible else hand
-		var lag := _swing - hand
-		_lantern.visible = true
-		_lantern.global_position = hand
-		_lantern.global_rotation = Vector3(clampf(lag.z * 2.5, -0.35, 0.35), pl.rotation.y, clampf(-lag.x * 2.5, -0.35, 0.35))
-		# the light sits at the flame, nudged out away from her side: right beside the sweater it
-		# burned a white patch on the knit (60_lantern_hand.png, 2026-11-15)
-		var out_dir := Vector3(hand.x - pl.position.x, 0.0, hand.z - pl.position.z)
-		at = hand + Vector3(0.0, -GLOBE_DROP, 0.0) + (out_dir.normalized() * LIGHT_OUT if out_dir.length() > 0.01 else Vector3.ZERO)
 	_lamp.visible = true
 	_lamp.light_energy = 3.2 * level
-	_lamp.position = at
+	var sk: Skeleton3D = pl.body.skeleton if pl.body else null
+	if sk == null or sk.find_bone("LeftHand") < 0 or _lantern == null:
+		_lamp.position = pl.position + Vector3(0.0, 1.1, 0.0)
+		return
+	# hung from her hand once the skeleton has posed this frame: from here (main._process, before she
+	# has moved and before the loop has stepped) the lantern hung where her hand was a frame ago, 7 cm
+	# behind her fist at a walk and floating beside it in first person (Alex, 2026-12-01)
+	if _hand_sk != sk:
+		if is_instance_valid(_hand_sk) and _hand_sk.skeleton_updated.is_connected(_follow_hand):
+			_hand_sk.skeleton_updated.disconnect(_follow_hand)
+		_hand_sk = sk
+		sk.skeleton_updated.connect(_follow_hand)
+		_follow_hand()
+	_lantern.visible = true
+
+
+## Called by her skeleton each time it has been posed (after the loop and the finger turns): the
+## lantern's ring sits in her left fist, upright whatever her arm does, lagging a little for a swing.
+func _follow_hand() -> void:
+	if _lantern == null or not is_instance_valid(_hand_sk):
+		return
+	var pl = main.player
+	var sk := _hand_sk
+	if pl.body == null or pl.body.skeleton != sk or not pl.body.hold_left:
+		return
+	var bone := sk.find_bone("LeftHand")
+	# her left fist (body.fist_c_l: the old Nora's main.FIST_C mirrored, or her model's own)
+	var fist: Vector3 = sk.get_bone_global_rest(bone).affine_inverse() * (pl.body.fist_c_l as Vector3)
+	var hand: Vector3 = sk.global_transform * (sk.get_bone_global_pose(bone) * fist)
+	var dt := maxf(main.get_process_delta_time(), 0.001)
+	# it hangs straight down from the ring and lags a little behind her hand: a gentle swing
+	_swing = _swing.lerp(hand, 1.0 - exp(-dt * 14.0)) if _swinging else hand
+	_swinging = true
+	var lag := _swing - hand
+	_lantern.global_position = hand
+	_lantern.global_rotation = Vector3(clampf(lag.z * 2.5, -0.35, 0.35), pl.rotation.y, clampf(-lag.x * 2.5, -0.35, 0.35))
+	# the light sits at the flame, nudged out away from her side: right beside the sweater it
+	# burned a white patch on the knit (60_lantern_hand.png, 2026-11-15)
+	var out_dir := Vector3(hand.x - pl.position.x, 0.0, hand.z - pl.position.z)
+	_lamp.position = hand + Vector3(0.0, -GLOBE_DROP, 0.0) + (out_dir.normalized() * LIGHT_OUT if out_dir.length() > 0.01 else Vector3.ZERO)
 
 
 # --- requests ----------------------------------------------------------------------------------

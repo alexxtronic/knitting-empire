@@ -81,6 +81,7 @@ const Hamlets = preload("res://scripts/hamlets.gd")
 const Hazards = preload("res://scripts/hazards.gd")
 const GiantNpc = preload("res://scripts/giant.gd")
 const HamletsCheck = preload("res://scripts/hamlets_check.gd")
+const LanternCheck = preload("res://scripts/lantern_check.gd")
 const Workers = preload("res://scripts/workers.gd")
 const Stars = preload("res://scripts/stars.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
@@ -6642,6 +6643,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=lantern" in OS.get_cmdline_user_args(): # just the lantern in her left fist, close up
+		await _wait(1.5)
+		await LanternCheck.new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=marcushouse" in OS.get_cmdline_user_args(): # just buying Marcus's house: his favour, the sale, her edits to it
 		await _wait(1.5)
 		await HouseSaleCheck.new().run(self)
@@ -10088,6 +10095,7 @@ func _empire_checks() -> void:
 		not lrow.is_empty() and Game.coins == 5000 - empire.lantern_price() and Game.has_item("lantern") and lit_night and lum_lantern > lum_woods * 1.15 and not empire.lantern_lit())
 	SB.phase_override = keep["ph"]
 	SB.clouds_override = keep["cl"]
+	await LanternCheck.new().run(self) # close up, standing, walking and from her eyes (60_lantern_close*.png, 60_lantern_fps.png)
 	# needles
 	var rosa := _villager("rosa")
 	Game.flags.erase("needles")
