@@ -1,5 +1,5 @@
-// Window glass: old hand-made panes you can see through, with a slight wobble to what's behind
-// them, a faint green-blue tint, and the sky and sun caught on them more at a glancing angle.
+// Window glass: panes you can see straight through (no wobble since 2026-12-01: `warp` is 0),
+// a faint green-blue tint, and the sky and sun caught on them more at a glancing angle.
 // Used by every window in the game (Catalog.window_glass(): Nora's house and Rosewood Cottage,
 // and the walk-in shops' "glass_<shop>" panes). It reads the opaque scene behind it from the
 // screen, so it draws what's in the room, lit as it is, rather than letting light through.
@@ -9,7 +9,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform vec3 tint : source_color = vec3(0.9, 0.96, 0.95);
-uniform float warp : hint_range(0.0, 0.1) = 0.022; // how far the ripples bend what's behind, in metres
+uniform float warp : hint_range(0.0, 0.1) = 0.0; // how far ripples bend what's behind, in metres. 0: flat, clear glass (Alex, 2026-12-01: "remove warp from windows"; it was 0.022, old crown glass)
 uniform float ripple : hint_range(0.5, 40.0) = 9.0; // ripples a metre
 uniform float clarity : hint_range(0.0, 1.0) = 0.86; // how much of what's behind shows face on
 uniform vec3 sheen : source_color = vec3(0.72, 0.82, 0.9); // the sky in the glass at a glancing angle
