@@ -359,75 +359,6 @@ def pastry():
     BAKERY["croissant"]((0, 0, 0.03), 180, mat, size=2.0, tilt=-50)
 
 
-def bread_loaf():
-    """Heart Bakery's sourdough: a long domed loaf, scored on top, floured at the ends."""
-    crust = K.plain("loaf_crust", "#b9773a", rough=0.7)
-    K.ball("loaf", 0.12, (0, 0, 0.055), crust, scale=(1.0, 0.55, 0.5), u=24, v=14, boxy=0.8)
-    score = K.plain("loaf_score", "#e9cf9c", rough=0.9)
-    for k in range(3):
-        cut = K.ball("score", 0.03, (-0.06 + 0.06 * k, 0, 0.112), score, scale=(1.0, 0.18, 0.12), u=10, v=6)
-        cut.rotation_euler = (0, 0, math.radians(35))
-
-
-def cinnamon_roll():
-    """A swirl of dough with white icing drizzled on top."""
-    dough = K.plain("roll_dough", "#c98a4b", rough=0.6)
-    spice = K.plain("roll_spice", "#7a4321", rough=0.7)
-    for k in range(4):
-        r = 0.03 + 0.022 * k
-        K.torus("swirl", r, 0.014, (0, 0, 0.03), dough if k % 2 == 0 else spice, major=28, minor=8)
-    K.cyl("roll_core", 0.03, 0.03, 0.045, (0, 0, 0.022), dough, verts=16)
-    icing = K.plain("roll_icing", "#f6efe2", rough=0.35)
-    for k in range(5):
-        a = math.radians(36.0 * k)
-        d = K.cyl("drizzle", 0.006, 0.006, 0.17, (0, 0, 0.05), icing, verts=8, rot=(90, 0, math.degrees(a)))
-
-
-def muffin():
-    """A blueberry muffin in a fluted paper case."""
-    paper = K.plain("muffin_case", "#d9c3a0", rough=0.8)
-    K.lathe("case", [(0.045, 0.0), (0.06, 0.07), (0.058, 0.072)], paper, steps=24)
-    top = K.plain("muffin_top", "#d39a52", rough=0.7)
-    K.ball("muffin_top", 0.068, (0, 0, 0.078), top, scale=(1, 1, 0.62), u=20, v=12)
-    berry = K.plain("blueberry", "#3b3566", rough=0.4)
-    rng = random.Random(8)
-    for k in range(7):
-        a, b = rng.uniform(0, 6.28), rng.uniform(0.15, 0.95)
-        K.ball("berry", 0.009, (0.066 * math.cos(a) * math.sin(b), 0.066 * math.sin(a) * math.sin(b), 0.078 + 0.042 * math.cos(b)), berry, u=8, v=6)
-
-
-def pie_slice():
-    """A wedge of apple pie: golden crust, apple filling showing at the cut, a lattice on top."""
-    import bmesh
-    ang = math.radians(50)
-    R, H = 0.13, 0.045
-    crust = K.plain("pie_crust", "#d9a35a", rough=0.65)
-    fill = K.plain("pie_fill", "#e8c46a", rough=0.5)
-    bm = bmesh.new()
-    pts = [(0.0, 0.0)] + [(R * math.cos(-ang / 2 + ang * i / 8), R * math.sin(-ang / 2 + ang * i / 8)) for i in range(9)]
-    lo = [bm.verts.new((x, y, 0.0)) for x, y in pts]
-    hi = [bm.verts.new((x, y, H)) for x, y in pts]
-    bm.faces.new(lo[::-1])
-    bm.faces.new(hi)
-    for i in range(len(pts)):
-        j = (i + 1) % len(pts)
-        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
-    me = bpy.data.meshes.new("pie")
-    bm.to_mesh(me)
-    bm.free()
-    ob = bpy.data.objects.new("pie", me)
-    bpy.context.scene.collection.objects.link(ob)
-    ob.data.materials.append(fill)
-    rim = K.plain("pie_rim", "#c98a42", rough=0.7)
-    for i in range(9):  # the crust's rolled edge round the outside
-        a = -ang / 2 + ang * i / 8
-        K.ball("edge", 0.014, (R * math.cos(a), R * math.sin(a), H), rim, u=8, v=6)
-    for k in range(3):  # the lattice
-        x = R * (0.35 + 0.2 * k)
-        K.box("lat", (0.008, 2 * x * math.tan(ang / 2) * 0.9, 0.006), (x, 0, H + 0.003), crust, bevel=0.002)
-    K.box("base", (R * 0.95, R * 0.02, 0.008), (R * 0.5, 0, 0.004), crust, bevel=0.002)
-
-
 def sweater():
     """A sweater laid out flat and tipped toward us: red knit, cream yoke stripe, ribbed cuffs and hem."""
     i, n = CL.yarn_maps("sweater_red", TEX, "#c8392c")
@@ -530,7 +461,6 @@ for vid in VEG:
 # --- the studio ------------------------------------------------------------------------------------
 
 def bounds():
-    "bread_loaf": bread_loaf, "cinnamon_roll": cinnamon_roll, "muffin": muffin, "pie_slice": pie_slice,
     lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:

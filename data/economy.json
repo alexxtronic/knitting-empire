@@ -207,15 +207,6 @@
     "lantern": 45,
     "first_needles": "Gran's bamboo needles",
     "needles": [
-  "bakery": {
-    "_about": "Heart Bakery's other goods (Alex, 2026-12-02: 'Give the baker more items to sell'): Giorgio sells them beside the pastry in his shop panel (scripts/shop_menu.gd), at 'price' less his friendship discount (5% a heart), into her bag, at most the pastry's 'max' of each. Eaten from her hand like the pastry: 'energy', 'food' (Hunger) and 'happiness' points. 'tab' is the shop panel's tab, 'lines' what Giorgio says. Names, prices, numbers and lines are DRAFTS.",
-    "goods": {
-      "bread_loaf": {"name": "Bread loaf", "tab": "Bread", "price": 14, "energy": 15, "food": 50, "happiness": 10, "color": [0.8, 0.56, 0.3], "lines": ["Sourdough. Three days I feed the starter. Eat it with butter.", "Still crackling. Listen to it."]},
-      "cinnamon_roll": {"name": "Cinnamon roll", "tab": "Pastries", "price": 18, "energy": 25, "food": 25, "happiness": 45, "color": [0.84, 0.6, 0.36], "lines": ["The icing is my nonna's. Don't tell Rosa I said that.", "Sticky fingers, happy heart."]},
-      "muffin": {"name": "Blueberry muffin", "tab": "Pastries", "price": 12, "energy": 20, "food": 20, "happiness": 25, "color": [0.55, 0.42, 0.62], "lines": ["Blueberries from the hedges past the swamp. Wild ones taste better.", "A small one. For the walk home."]},
-      "pie_slice": {"name": "Apple pie slice", "tab": "Pies", "price": 22, "energy": 30, "food": 40, "happiness": 35, "color": [0.9, 0.7, 0.42], "lines": ["Apples and a little cinnamon. Warm it by the fire if you can.", "Lattice top. Takes me an hour. Worth it."]}
-    }
-  },
       {"id": "steel", "name": "Steel needles", "price": 150, "floor": 2, "line": "Steel, love. They don't bend and they don't snag. You'll feel the difference by the second row."},
       {"id": "rosewood", "name": "Rosewood needles", "price": 500, "floor": 3, "line": "Rosewood. Warm in the hand. My own mother knitted with a pair just like these."},
       {"id": "silver", "name": "Silver needles", "price": 1500, "floor": 4, "line": "Silver. I've had these in the case eleven years waiting for someone good enough. Go on, they're yours."}

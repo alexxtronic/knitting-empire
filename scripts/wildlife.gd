@@ -468,6 +468,9 @@ func _assign_pens() -> void:
 		var r: Rect2 = (all[k] as Rect2)
 		if a.habitats.is_empty() or (a.habitats[0] as Rect2) != r:
 			a.habitats = [r]
+			# a spot it was walking to in its old pen is dropped: walked to in a straight line it took
+			# the animal through the fence into the other pen and back (Alex, 2026-12-02)
+			a.new_pen()
 			if not r.grow(0.3).has_point(Vector2(a.position.x, a.position.z)):
 				a.position = _pen_spot(r)
 

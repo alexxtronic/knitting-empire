@@ -65,6 +65,7 @@ var pen_inner := Rect2() # the largest rectangle of the pen's cells: where penne
 var strays: Array = [] # the loose sheep, not yet penned
 var herders: Array = [] # what the sheep move away from (Nora; the dog joins when it's in)
 var building := false # the fence builder is on
+const GATE_REACH := 1.8 # metres from a gate's middle at which it swings open for someone
 var tool := "fence" # what a click puts down: "fence" or "gate"
 var tin: Node3D # Gran's tin on the table: pay the rent
 var seed_tin: Node3D # Gran's seed tin on the kitchen counter, until she opens it
@@ -386,6 +387,7 @@ func _gate(a: Vector2, yaw: float) -> Node3D:
 	var hinge := Node3D.new()
 	hinge.name = "Gate"
 	hinge.position = Vector3(a.x, 0, a.y)
+	hinge.set_meta("mid", Vector3(a.x + cos(yaw) * 0.5, 0, a.y - sin(yaw) * 0.5))
 	hinge.rotation.y = yaw
 	var wood := Color(0.6, 0.45, 0.3)
 	for y in [0.25, 0.5, 0.75]:
@@ -776,10 +778,16 @@ func _process(delta: float) -> void:
 		if sel == NOTE_ITEM:
 			ui.show_note(NOTE_TEXT)
 	# the gate stands open while there are strays to bring in
+	var walkers := _gate_walkers()
 	for g in _fence_root.get_children():
 		if g.name.begins_with("Gate"):
 			var open_for: bool = not strays.is_empty() or (main.partners != null and main.partners.loose_out()) # a stray, or a sheep a sore man let out
-			var want := -1.35 if open_for and has_pen() else 0.0
+			var mid: Vector3 = g.get_meta("mid", g.position)
+			for w in walkers:
+				if w != null and is_instance_valid(w) and (w as Node3D).visible and Vector2(w.position.x - mid.x, w.position.z - mid.z).length() < GATE_REACH:
+					open_for = true
+					break
+			var want := -1.35 if open_for else 0.0
 			var base: float = g.get_meta("yaw", g.rotation.y)
 			g.set_meta("yaw", base)
 			g.rotation.y = lerp_angle(g.rotation.y, base + want, 1.0 - exp(-delta * 3.0))
@@ -825,6 +833,29 @@ func _free_dir(from: Vector3, dir: Vector3) -> Vector3:
 			continue
 		return d
 	return Vector3.ZERO
+
+
+## Any fence or gate between a and b: a penned animal never walks through one (wild_animal.gd).
+func crosses_any_fence(a: Vector3, b: Vector3) -> bool:
+	for key in fences:
+		var ends := edge_ends(key)
+		if Geometry2D.segment_intersects_segment(Vector2(a.x, a.z), Vector2(b.x, b.z), ends[0], ends[1]) != null:
+			return true
+	return false
+
+
+## Who a gate swings open for: Nora, her dog and his pack, an animal following him, a sheep on its
+## way in (Alex, 2026-12-02: "gate doors weren't opening for the new pen just walking through it").
+func _gate_walkers() -> Array:
+	var out: Array = [main.player, main.dog]
+	if main.kennel != null:
+		out.append_array(main.kennel.pack)
+	if main.wildlife:
+		out.append_array(main.wildlife.following())
+	for s in main.sheep_list:
+		if s.heading_in or not s.route.is_empty():
+			out.append(s)
+	return out
 
 
 func _crosses_fence(a: Vector3, b: Vector3) -> bool:

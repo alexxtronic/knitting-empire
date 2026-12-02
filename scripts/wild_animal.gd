@@ -376,7 +376,12 @@ func _process(delta: float) -> void:
 			# a pen a few metres across. They flipped its heading every frame (Alex, 2026-12-01:
 			# "sheep are glitching out in my pen vibrating").
 			_going_t += delta
-			if _going_t > 14.0:
+			var hs = main.homestead
+			if hs and hs.crosses_any_fence(position, position + to.normalized() * 0.5):
+				# never through a fence or a shut gate: a spot on the far side isn't its own pen's
+				_going = false
+				_wait = randf_range(0.5, 1.5)
+			elif _going_t > 14.0:
 				_going = false
 				_wait = randf_range(1.0, 3.0)
 			else:
@@ -502,6 +507,12 @@ func _follow_speed() -> float:
 	return clampf(float(wl.leader().speed) + 0.6, float(info.get("walk", 0.5)), 4.6)
 
 
+## Its pen changed (wildlife._assign_pens): forget the spot it was walking to in the old one.
+func new_pen() -> void:
+	_going = false
+	_wait = randf_range(0.3, 1.0)
+
+
 ## Moves into her pen for good: a new key for its coat, the pen for a habitat.
 func make_penned(pen_key: String, pen: Rect2) -> void:
 	key = pen_key
@@ -555,6 +566,9 @@ func _pick_target() -> void:
 			best = d
 			home = r
 	if penned:
+		if habitats.is_empty(): # between pens for a moment (wildlife._assign_pens gives it one): it waits
+			_wait = randf_range(0.5, 1.5)
+			return
 		_pick_in_pen(home)
 		return
 	for i in 10:

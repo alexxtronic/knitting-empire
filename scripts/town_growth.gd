@@ -927,15 +927,11 @@ func hand_actions(h) -> Array:
 			var label := str((a as Dictionary).get("label", ""))
 			if (id.begins_with("buy_") and id != "buy_sheep") or id.begins_with("ex_") or (id == "noop" and label.begins_with("Buy 3 wool")) or (id == "noop" and label.contains("you have one")):
 				acts.append(a)
-	return ShopMenu.collapse(acts, h) # one "Buy from <Name>…" row: the shop panel (shop_menu.gd)
+	return acts
 
 
 func hand_action(h, id: String) -> void:
 	h.face_point(main.player.position, 6.0)
-	if id == "shop_open": # the shop panel, with the town's own shopkeeper's goods (shop_menu.gd)
-		if _seller(h) != null:
-			main.shop_menu.open(_seller(h), h, ["buy_sheep", "Sheep"])
-		return
 	if id != "talk":
 		var seller = _seller(h)
 		if seller != null and (id.begins_with("buy_") or id.begins_with("ex_")) and id != "buy_sheep":
