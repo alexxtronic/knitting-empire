@@ -131,7 +131,7 @@ func problem(r: Rect2) -> String:
 			if main.explore != null and main.explore.clears(at):
 				return "There's a hut there that isn't for sale."
 			if main.regions != null and main.regions.water_depth(x, z) > 0.05:
-				return "That's water. Steve sells dry land."
+				return "That's water. Gary sells dry land."
 	return ""
 
 
@@ -171,10 +171,10 @@ func _process(delta: float) -> void:
 		apply()
 
 
-# --- Steve's row -------------------------------------------------------------------------------
+# --- Gary's row (Alex, 2026-12-02: "the real estate agent sells the land", not Steve) ---
 
 func rows_for(v) -> Array:
-	if v == null or str(v.vid) != "steve":
+	if v == null or str(v.vid) != "gary":
 		return []
 	var row: Dictionary = main._act("land_buy", line("row", "Buy land…"))
 	return [row]

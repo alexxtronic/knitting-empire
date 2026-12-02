@@ -45,7 +45,7 @@ var _press = null # Vector2 where the left button went down, or null
 var _dragged := false
 var _hover := ""
 
-## Land mode: Steve's land for sale (land.gd). A click sets the square's middle, the slider or [ and ]
+## Land mode: Gary's land for sale (land.gd). A click sets the square's middle, the slider or [ and ]
 ## (Shift for ten) its side, Enter or Buy buys it. Her land's outline shows in either mode.
 var land_mode = null # land.gd while she's choosing land, else null
 var land_spot = null # Vector3, the square's middle
@@ -118,7 +118,7 @@ func close() -> void:
 		_land_ui.visible = false
 
 
-## Opens the map to buy land from Steve (land.gd).
+## Opens the map to buy land from Gary (land.gd).
 func open_land(l) -> bool:
 	if active:
 		close()
@@ -562,7 +562,7 @@ func _draw() -> void:
 	draw_rect(Rect2(v.end.x, v.position.y, size.x - v.end.x, v.size.y), edge)
 	draw_rect(v, Color(GOLD, 0.5), false, 1.0)
 	# the heading and the keys
-	var top := "Land for sale (Steve)" if land_mode != null else "Map"
+	var top := "Land for sale (Gary)" if land_mode != null else "Map"
 	if _drawing:
 		top += "   (drawing…)"
 	draw_string(font, Vector2(40, 48), top, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, GOLD)

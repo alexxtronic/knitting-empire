@@ -38,11 +38,11 @@ func run(main: Node) -> void:
 	m._check("land: a pen panel 6 m from the house is on her land (%s)" % why_near, not why_near.contains("not your land"))
 	var far := _edge_at(hr.get_center().x, hr.position.y - 25.0)
 	var why_far: String = m.homestead.edge_problem(far)
-	m._check("land: 25 m out it's refused with Steve's hint (%s)" % why_far, why_far.contains("not your land") and why_far.contains("Steve"))
+	m._check("land: 25 m out it's refused with Gary's hint (%s)" % why_far, why_far.contains("not your land") and why_far.contains("Gary"))
 	# --- Steve's row
-	var steve = m._villager("steve")
+	var steve = m._villager("gary") # Gary sells land (the name is the old one)
 	var rows: Array = m._villager_actions(steve).filter(func(a): return a["id"] == "land_buy")
-	m._check("land: Steve's menu has Buy land", rows.size() == 1)
+	m._check("land: Gary's menu has Buy land", rows.size() == 1)
 	# --- a hill with a tree in the downs
 	Game.coins = 100000
 	var pick := Rect2()
