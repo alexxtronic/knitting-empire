@@ -1641,7 +1641,7 @@ func _update_walls() -> void:
 		var n := rf["node"] as Node3D
 		var lifted := lifted_groups.has(rf["group"])
 		if is_instance_valid(n):
-			n.visible = not lifted
+			n.visible = not lifted and not _knit_hidden.has(n)
 		if lifted:
 			open_rects.append((rf["rect"] as Rect2).grow(0.5))
 	var cdir := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
@@ -1651,8 +1651,8 @@ func _update_walls() -> void:
 		var at: Vector3 = (w["tall"] as Node3D).get_parent().global_position if (w["tall"] as Node3D).is_inside_tree() else Vector3.ZERO
 		var open := roofs.is_empty() or open_rects.any(func(r): return (r as Rect2).has_point(Vector2(at.x, at.z)))
 		var hide_it: bool = w["cut"] and open and not walls_up and not outdoors and (w["normal"] as Vector3).dot(cdir) > 0.25
-		w["tall"].visible = not hide_it
-		w["short"].visible = hide_it
+		w["tall"].visible = not hide_it and not _knit_hidden.has(w["tall"]) # hidden for the knitting view (_knit_frame)
+		w["short"].visible = hide_it and not _knit_hidden.has(w["short"])
 
 
 func _update_expand_button() -> void:
@@ -1847,6 +1847,7 @@ func _process(delta: float) -> void:
 	player.in_scene = story.is_playing()
 	_update_tags(delta)
 	_update_camera(delta)
+	_knit_keep_clear(delta)
 	see_through.update(delta)
 	_update_walls()
 	_update_chimneys()
@@ -3610,12 +3611,42 @@ func _knit_frame(on: bool) -> void:
 		if mi.visible:
 			mi.visible = false
 			_knit_hidden.append(mi)
+	_knit_view["facing"] = player.rotation.y
+	_knit_view["at"] = player.position
 	cam_yaw_goal = best["yaw"]
 	cam_glide = {"pos": best["pos"], "dist": best["dist"], "pitch": best["pitch"]}
 
 
+
+## While the knitting view is up, hide anything that comes to stand between the camera as it
+## really is and her (she may still be settling into the chair when the view is chosen).
+var _knit_clear_t := 0.0
+func _knit_keep_clear(delta: float) -> void:
+	if _knit_view.is_empty():
+		return
+	_knit_clear_t -= delta
+	if _knit_clear_t > 0.0:
+		return
+	_knit_clear_t = 0.25
+	# she was still turning or walking into the chair when the view was chosen: choose again
+	if absf(angle_difference(float(_knit_view.get("facing", 0.0)), player.rotation.y)) > 0.35 or (_knit_view.get("at", player.position) as Vector3).distance_to(player.position) > 0.3:
+		var keep := _knit_view.duplicate()
+		for mi in _knit_hidden:
+			if is_instance_valid(mi):
+				mi.visible = true
+		_knit_hidden.clear()
+		_knit_view = {}
+		_knit_frame(true)
+		for k in ["glide", "dist", "yaw", "target"]:
+			_knit_view[k] = keep[k]
+		return
+	for mi in knit_view_blockers():
+		if mi.visible:
+			mi.visible = false
+			_knit_hidden.append(mi)
+
 ## Turns round her to try, nearest the front (a little to one side) first.
-const KNIT_YAWS := [0.5, 0.2, 0.8, -0.2, 1.1, -0.5, 1.4, -0.8, 1.8, -1.2, 2.3, -1.7, 2.8, -2.3, PI]
+const KNIT_YAWS := [0.5, 0.2, 0.8, -0.2, 1.1, -0.5, 1.4, -0.8, -1.1] # never from behind: the chair's back hides her, so a wall in front is hidden instead
 var _knit_hidden: Array = [] # meshes hidden while she knits because they stood between her and the camera
 
 
@@ -3667,7 +3698,9 @@ func _knit_occluders() -> Array:
 		var c := box.get_center()
 		if Vector2(c.x - player.position.x, c.z - player.position.z).length() > 9.0 + box.size.length() * 0.5:
 			continue
-		if box.grow(0.05).has_point(ends[0]) or box.grow(0.05).has_point(ends[1]) or box.end.y < 0.35:
+		if box.end.y < 0.35:
+			continue # the floor, a rug
+		if _knit_chair is Node and (_knit_chair == mi or (_knit_chair as Node).is_ancestor_of(mi)):
 			continue
 		out.append([mi, box])
 	return out
