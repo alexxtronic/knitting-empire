@@ -146,6 +146,14 @@ HAND["horse"] = {
 # joint -> (dx, dy, dz) metres added to what measure() found, for both sides of a leg pair when the
 # name has no side ("Arm" moves LeftArm and RightArm, mirrored)
 FIX = {}
+# Tripo painted a few eyes badly: an eye smeared into the fur (the fox's right eye, both coats, Alex
+# 2026-12-02). Such an eye is baked again from the source mirrored across the head's middle, so it is a
+# copy of the good eye: id -> (the bad eye's centre in the source's space, the mirror plane's x, the
+# radius painted over (the blend's soft edge is the outer third)). Measured by ray from the front.
+EYE_MIRROR = {
+    "fox": ((-0.0487, -0.2383, 0.4665), 0.0202, 0.050),
+    "fox_shorn": ((-0.0531, -0.2631, 0.4729), 0.0055, 0.048),
+}
 
 
 def reset():
@@ -229,6 +237,8 @@ class Build:
             src.select_set(True)
             bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=0.012 * H,
                                 max_ray_distance=0.04 * H, margin=12, **extra)
+        if self.sid in EYE_MIRROR:
+            self.mirror_eye(src, low, nt, tex, col, nor)
         # the game's material: the baked colour and normal, matte like fur
         tex.image = col
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
@@ -243,6 +253,62 @@ class Build:
             img.file_format = "PNG"
             img.save()
         self.say("BAKED %s colour and normal at %d px" % (self.sid, TEX))
+
+    def mirror_eye(self, src, low, nt, tex, col, nor):
+        import numpy as np
+        eye, px, r = EYE_MIRROR[self.sid]
+        mir = src.copy()
+        mir.data = src.data.copy()
+        bpy.context.scene.collection.objects.link(mir)
+        flip = (Matrix.Translation((px, 0, 0)) @ Matrix.Scale(-1, 4, (1, 0, 0))
+                @ Matrix.Translation((-px, 0, 0)))
+        mir.data.transform(flip)
+        mir.data.flip_normals()
+        src.hide_render = True
+        patches = {}
+        for img, kind, extra in ((col, "DIFFUSE", {"pass_filter": {"COLOR"}}), (nor, "NORMAL", {"normal_space": "TANGENT"})):
+            pimg = bpy.data.images.new(img.name + "_mirror", TEX, TEX, alpha=False)
+            if kind == "NORMAL":
+                pimg.colorspace_settings.name = "Non-Color"
+            tex.image = pimg
+            nt.nodes.active = tex
+            activate(low, mir)
+            bpy.context.view_layer.objects.active = low
+            bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=0.012 * self.H,
+                                max_ray_distance=0.04 * self.H, margin=12, **extra)
+            patches[img.name] = pimg
+        # the mask: 1 inside the eye's radius, fading to 0 over its outer third, baked as emission
+        bsdf = nt.nodes["Principled BSDF"]
+        out = nt.nodes["Material Output"]
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        dist = nt.nodes.new("ShaderNodeVectorMath")
+        dist.operation = "DISTANCE"
+        dist.inputs[1].default_value = eye
+        ramp = nt.nodes.new("ShaderNodeMapRange")
+        ramp.inputs["From Min"].default_value = r
+        ramp.inputs["From Max"].default_value = r * 0.66
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(geo.outputs["Position"], dist.inputs[0])
+        nt.links.new(dist.outputs["Value"], ramp.inputs["Value"])
+        nt.links.new(ramp.outputs["Result"], emit.inputs["Color"])
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        mimg = bpy.data.images.new(self.sid + "_eye_mask", TEX, TEX, alpha=False)
+        mimg.colorspace_settings.name = "Non-Color"
+        tex.image = mimg
+        nt.nodes.active = tex
+        activate(low)
+        bpy.ops.object.bake(type="EMIT", margin=12)
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        for n in (geo, dist, ramp, emit):
+            nt.nodes.remove(n)
+        m = np.array(mimg.pixels[:]).reshape(-1, 4)[:, :1]
+        for img in (col, nor):
+            a = np.array(img.pixels[:]).reshape(-1, 4)
+            b = np.array(patches[img.name].pixels[:]).reshape(-1, 4)
+            a[:, :3] = a[:, :3] * (1 - m) + b[:, :3] * m
+            img.pixels[:] = a.ravel()
+        bpy.data.objects.remove(mir)
+        self.say("MIRRORED %s's eye at %s from the other side (%d texels painted)" % (self.sid, eye, int((m > 0.01).sum())))
 
     # --- 2. joints ------------------------------------------------------------------------------------
     def measure(self, ob):

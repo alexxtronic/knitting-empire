@@ -251,3 +251,18 @@ aisle. So the Run plays about 1.3 times its keyed speed at her pace.
     windswept standing still.
   - Two small scraps of tail hair float free of the tail (Hyper3D's). Too small to see in the game.
   - One hind hoof was modelled toe down; turned level it is slightly foreshortened.
+
+## The fox's right eye (2026-12-02)
+
+- Alex: "Fix the eye of the fox". Its right eye was a smear of black and cream in the fur. Close renders
+  of the source (`out_tripo/fox/fox_src.blend`) show the fault is in Tripo's own paint, not the bake;
+  the shorn fox's right eye is smeared the same way.
+- Fix in the build: `EYE_MIRROR` in `tripo_build.py` gives the bad eye's centre (by ray from the front
+  on the source), the head's middle and a radius; `mirror_eye()` bakes colour and normal again from the
+  source mirrored across that plane and blends them in over the eye with a soft-edged mask, so the right
+  eye is a copy of the good left one. Both models rebuilt; strides unchanged.
+- Realism pass: from the front both eyes now read as the same glossy black eye with its highlight and
+  cream rim, as a real fox's would; the mended eye sits a touch lower and further out than the left,
+  because Tripo's head is not quite symmetric, and a faint dark mark is left above it at the mask's edge.
+  Accepted: it reads as an eye at the game's distance. Not changed: the ears' bake (noted above).
+  The fennec borrows this model, so it is mended too.
