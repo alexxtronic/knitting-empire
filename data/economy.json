@@ -256,6 +256,8 @@
     "farm": {"name": "New Farm", "size": [7, 12], "barn_at": [0, -2.9], "pen": [-3.5, 1, 6, 5], "gate_wood": 2, "wood_coin": 3}
   },
   "build_prices": {
+    "_about_sell_share": "The share of a catalogue piece's price she gets back when she takes it up in Build & Buy (build_plus.gd sell_value()): 1.0 since 2026-12-02 (Alex: full price), it was half. A piece built from wood gives its wood back instead, and a copy of the world's own scenery gives nothing.",
+    "sell_share": 1.0,
     "prefixes": [["flowers_", 1], ["tuft_", 1], ["clover", 1], ["leaf_", 1], ["crop_", 2],
       ["bush_", 8], ["red_shrub", 8], ["arborvitae", 14], ["hedge", 12],
       ["rock_single", 12], ["rock_cluster", 15], ["rock_boulder", 30], ["rock_", 12],

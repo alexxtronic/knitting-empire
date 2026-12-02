@@ -6,7 +6,7 @@ extends Node
 ## there)." Then: "keep the current UX of build mode, I more mean I want the amount of purchaseable
 ## things to edit to be the same as our god mode").
 ##
-## Build mode keeps its own look and flow (main.gd's ghost, _pay_for, selling back for half); this
+## Build mode keeps its own look and flow (main.gd's ghost, _pay_for, selling back for what was paid); this
 ## widens what it can do to match god mode (god_mode.gd):
 ##   - The catalogue holds everything god mode's Place list holds. register() reads that list once at
 ##     launch (after the layout, before the HUD and the save): a catalogue piece stays itself, and every
@@ -321,11 +321,13 @@ func item_for(kind: String) -> String:
 	return id if Catalog.ITEMS.has(id) else ""
 
 
-## What taking a piece of hers back up gives: half its price, or nothing for a copy of the world's own.
+## What taking a piece of hers back up gives: its price in full (Alex, 2026-12-02: "Yes, full price";
+## "build_prices" "sell_share", 1.0: it was half), or nothing for a copy of the world's own or a piece
+## built from wood (that one gives its wood back: sell_wood()).
 func sell_value(f) -> int:
 	if f.has_meta("w") or f.has_meta("pw"):
 		return 0
-	return int(Catalog.ITEMS[f.item_id]["price"]) / 2
+	return int(round(int(Catalog.ITEMS[f.item_id]["price"]) * float(econ().get("sell_share", 1.0))))
 
 
 ## A piece built from her wood ("pw": the wood it took) gives all of that wood back when it's taken

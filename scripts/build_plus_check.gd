@@ -231,7 +231,7 @@ func run(main_node: Node) -> void:
 		m._sell_ghost()
 		if not held2:
 			m._cancel_ghost()
-		_check("taking it up gives half back (+%dc of %dc; held %s)" % [Game.coins - c0, int(Catalog.ITEMS[tree]["price"]), what], Game.coins - c0 == int(Catalog.ITEMS[tree]["price"]) / 2 and value == Game.coins - c0 and not m.furniture.has(tr))
+		_check("taking it up gives its price back (+%dc of %dc; held %s)" % [Game.coins - c0, int(Catalog.ITEMS[tree]["price"]), what], Game.coins - c0 == int(Catalog.ITEMS[tree]["price"]) and value == Game.coins - c0 and not m.furniture.has(tr))
 
 	# the world's own scenery on her farm: taken up for nothing, gone for good
 	var wel = null
