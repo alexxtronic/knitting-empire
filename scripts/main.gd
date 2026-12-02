@@ -3501,6 +3501,10 @@ func knit_skip_seconds(rarity: int) -> float:
 ## goes back to where it was.
 func _knit_frame(on: bool) -> void:
 	if not on:
+		for mi in _knit_hidden:
+			if is_instance_valid(mi):
+				mi.visible = true
+		_knit_hidden.clear()
 		if _knit_view.is_empty():
 			return
 		cam_glide = _knit_view["glide"]
@@ -3513,15 +3517,112 @@ func _knit_frame(on: bool) -> void:
 	if not _knit_view.is_empty():
 		return
 	_knit_view = {"glide": cam_glide, "dist": cam_dist, "yaw": cam_yaw_goal, "target": cam_target}
-	var yaw: float = player.rotation.y + 0.5 # in front of her, a little to one side
-	var dist := 4.6
+	# Alex, 2026-12-02: "should have clear view of nora when knitting on autopilot, often
+	# obstructed". Try views round her, nearest the front first, and take the first with a clear
+	# line to her head and chest; whatever still stands in the way is hidden until she gets up.
+	var occ := _knit_occluders()
+	var best := {}
+	for pitch in [18.0, 30.0, 45.0]:
+		for dist in [4.6, 3.4, 2.6]:
+			for off in KNIT_YAWS:
+				var v := _knit_cam(player.rotation.y + off, dist, pitch)
+				if _knit_hits(occ, v["eye"]).is_empty():
+					best = v
+					break
+			if not best.is_empty():
+				break
+		if not best.is_empty():
+			break
+	if best.is_empty():
+		best = _knit_cam(player.rotation.y + 0.5, 4.6, 18.0)
+	for mi in _knit_hits(occ, best["eye"]):
+		if mi.visible:
+			mi.visible = false
+			_knit_hidden.append(mi)
+	cam_yaw_goal = best["yaw"]
+	cam_glide = {"pos": best["pos"], "dist": best["dist"], "pitch": best["pitch"]}
+
+
+## Turns round her to try, nearest the front (a little to one side) first.
+const KNIT_YAWS := [0.5, 0.2, 0.8, -0.2, 1.1, -0.5, 1.4, -0.8, 1.8, -1.2, 2.3, -1.7, 2.8, -2.3, PI]
+var _knit_hidden: Array = [] # meshes hidden while she knits because they stood between her and the camera
+
+
+## The camera _process puts at this yaw, distance and pitch, with her at KnitGame.NORA_X.
+func _knit_cam(yaw: float, dist: float, pitch: float) -> Dictionary:
 	var view := get_viewport().get_visible_rect().size
 	var sc := minf(view.x / 1280.0, view.y / 720.0)
 	var ndc := (KnitGame.NORA_X - 640.0) * sc / (view.x * 0.5) # how far right of the middle she should sit
 	var half_w := dist * tan(deg_to_rad(cam.fov) * 0.5) * view.x / view.y
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
-	cam_yaw_goal = yaw
-	cam_glide = {"pos": player.position - right * ndc * half_w, "dist": dist, "pitch": 18.0}
+	var pos: Vector3 = player.position - right * ndc * half_w
+	var p := deg_to_rad(pitch)
+	var eye := pos + Vector3(sin(yaw) * cos(p), sin(p), cos(yaw) * cos(p)) * dist
+	return {"yaw": yaw, "dist": dist, "pitch": pitch, "pos": pos, "eye": eye}
+
+
+## Her head and chest, seated.
+func _knit_ends() -> Array[Vector3]:
+	var ends: Array[Vector3] = [player.position + Vector3(0, 0.8, 0), player.position + Vector3(0, 1.2, 0)]
+	var sk: Skeleton3D = player.body.skeleton if player.body else null
+	if sk and sk.find_bone("Head") >= 0:
+		ends[1] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin
+	return ends
+
+
+## Every visible mesh near her that could stand between her and a camera: walls, roofs, furniture,
+## props. Not her own, not what holds her (the chair, the floor, a rug) and not the ground.
+func _knit_occluders() -> Array:
+	var out := []
+	var ends := _knit_ends()
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == player or n == knit or n == hud or (dog != null and n == dog):
+			continue
+		if n is CanvasItem:
+			continue
+		if n is Node3D and not (n as Node3D).visible:
+			continue
+		stack.append_array(n.get_children())
+		if not (n is MeshInstance3D) or (n as MeshInstance3D).mesh == null:
+			continue
+		var mi := n as MeshInstance3D
+		if mi.transparency >= 0.99 or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		var box: AABB = (mi.global_transform * mi.get_aabb()).abs()
+		if box.size.x > 40.0 or box.size.z > 40.0:
+			continue # the ground, the sea
+		var c := box.get_center()
+		if Vector2(c.x - player.position.x, c.z - player.position.z).length() > 9.0 + box.size.length() * 0.5:
+			continue
+		if box.grow(0.05).has_point(ends[0]) or box.grow(0.05).has_point(ends[1]) or box.end.y < 0.35:
+			continue
+		out.append([mi, box])
+	return out
+
+
+## The occluders that lie across the line from `eye` to her head or chest.
+func _knit_hits(occ: Array, eye: Vector3) -> Array:
+	var hit := []
+	var ends := _knit_ends()
+	for o in occ:
+		var core: AABB = o[1]
+		core = core.grow(-minf(0.04, minf(core.size.x, minf(core.size.y, core.size.z)) * 0.2))
+		if core.has_point(eye):
+			hit.append(o[0])
+			continue
+		for e in ends:
+			var to := eye + (e - eye) * maxf(0.0, 1.0 - 0.3 / maxf(eye.distance_to(e), 0.01))
+			if core.intersects_segment(eye, to) != null:
+				hit.append(o[0])
+				break
+	return hit
+
+
+## For the checks: what still stands between the camera as it is now and her head or chest.
+func knit_view_blockers() -> Array:
+	return _knit_hits(_knit_occluders(), cam.global_position)
 
 
 func _on_knit_finished(res: Dictionary) -> void:
