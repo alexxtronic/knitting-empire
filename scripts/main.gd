@@ -232,6 +232,7 @@ var lighting # lighting.gd: morning mist and its light shafts, SDFGI on High and
 var regions # regions.gd: the swamp, the foothills and mountains, the beach and the sea, the east meadows
 var decor_root: Node3D
 var suburb # suburb.gd: Bretton Oaks, the cul-de-sac where the town sleeps
+var land: Node # her land and Steve's land sales (land.gd)
 var sign_to_town: Landmark
 var sign_to_farm: Landmark
 var price_board: Label3D
@@ -526,6 +527,9 @@ func _ready() -> void:
 	add_child(homestead)
 	homestead.apply()
 	forage = Forage.new()
+	land = preload("res://scripts/land.gd").new() # her land: pens only on it; Steve sells more
+	land.main = self
+	add_child(land)
 	forage.main = self
 	add_child(forage)
 	forage.apply()
@@ -2165,7 +2169,9 @@ func _input(e: InputEvent) -> void:
 	var kc := k.keycode if k.keycode != KEY_NONE else k.physical_keycode
 	if world_map != null and world_map.active:
 		# the full map is open: M or Esc closes it, and nothing else reaches the world behind it
-		if kc == KEY_ESCAPE or Keys.map(kc, ["world"]) == KEY_M:
+		if world_map.land_key(kc, k.shift_pressed):
+			pass # the land picker's own keys (world_map.gd)
+		elif kc == KEY_ESCAPE or Keys.map(kc, ["world"]) == KEY_M:
 			world_map.close()
 		get_viewport().set_input_as_handled()
 		return
@@ -7330,6 +7336,12 @@ func _autotest() -> void:
 	knit_cam.look_at(knit_at + knit_front * 0.1, Vector3.UP)
 	knit_cam.current = true
 	var knit_screen: bool = knit.visible # the knitting game covers the screen: out of the way for this picture
+	if "--only=land" in OS.get_cmdline_user_args(): # her land, and Steve's land on the map (land_check.gd)
+		await _wait(1.5)
+		await load("res://scripts/land_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	knit.visible = false
 	await _wait(0.2)
 	await _shot("02d_knit_hands.png")
@@ -13710,6 +13722,7 @@ func _villager_action(v, id: String) -> void:
 			if id.begins_with("gift_"):
 				var item := id.substr(5)
 				if int(f["gift"]) == Game.day or not Game.take_item(item):
+	acts.append_array(land.rows_for(v)) # Steve: buy land on the map (land.gd)
 					return
 				f["gift"] = Game.day
 				Game.add_need("love", 8.0)
@@ -13788,6 +13801,9 @@ func _build_cottage() -> void:
 	node.position = Vector3((dz.x + dz.y) * 0.5, 0, z0)
 	house_root.add_child(node)
 	var tall := Node3D.new()
+	if id == "land_buy": # Steve's map of land for sale (land.gd, world_map.gd)
+		land.open_picker()
+		return
 	node.add_child(tall)
 	var short := Node3D.new()
 	node.add_child(short)

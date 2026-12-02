@@ -204,7 +204,7 @@ func can_edit_at(at: Vector3) -> String:
 
 ## Scenery standing on a plot she owns is cleared (forage.apply hides it, like a felled tree).
 func clears(at: Vector3) -> bool:
-	return plot_at(Vector2(at.x, at.z)) != ""
+	return plot_at(Vector2(at.x, at.z)) != "" or (main.land != null and main.land.clears(at)) # and land from Steve (land.gd)
 
 
 func edges() -> Dictionary:

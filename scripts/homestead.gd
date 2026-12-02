@@ -226,7 +226,10 @@ static func nearest_edge(g: Vector3) -> String:
 func edge_problem(key: String) -> String:
 	var ends := edge_ends(key)
 	var mid: Vector2 = (ends[0] + ends[1]) * 0.5
-	if not main.LOT.grow(-1.0).has_point(mid) and not _on_plot(mid): # her farm, or a plot of hers (2026-12-01)
+	if main.land != null:
+		if not main.land.owns(mid): # her land: round the house, Gary's plots, Steve's squares (land.gd)
+			return main.land.line("not_yours", "That's not your land. Steve at Builder's Delight sells land.")
+	elif not main.LOT.grow(-1.0).has_point(mid) and not _on_plot(mid): # her farm, or a plot of hers (2026-12-01)
 		return "That's off your land."
 	if main.house_rect().grow(0.6).has_point(mid):
 		return "Too close to the house."
@@ -257,6 +260,10 @@ func _pen_ground() -> Rect2:
 			var p: Dictionary = main.builder.plot_def(str(id))
 			if not p.is_empty():
 				lot = lot.merge(main.builder.plot_rect(p).grow(1.0))
+	if main.land != null: # her home land and the land she bought from Steve (land.gd)
+		lot = lot.merge(main.land.home_rect().grow(1.0))
+		for r in main.land.bought():
+			lot = lot.merge((r as Rect2).grow(1.0))
 	return lot
 
 

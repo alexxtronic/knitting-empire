@@ -54,6 +54,9 @@ var sea_mat: ShaderMaterial
 var mounds: Array = []
 ## Level ground kept among them (data "flats": [x, z, radius, fade]): a hamlet's site (Larkhill).
 var flats: Array = []
+## Land she bought from Steve (land.gd): its hills are levelled, fading out over LAND_FADE metres past its edge.
+var land_flats: Array = [] # Rect2s
+const LAND_FADE := 4.0
 var mire := {} # the swamp's Deep Mire: centre (Vector2), half (Vector2, the island), moat (metres)
 var moat: MeshInstance3D
 var _relief_cells: Array = [] # walking-grid cells the mounds block (worked out once)
@@ -196,7 +199,24 @@ func relief(x: float, z: float) -> float:
 			var fd := Vector2(x - float(f[0]), z - float(f[1])).length()
 			if fd < float(f[2]) + float(f[3]):
 				best *= smoothstep(float(f[2]), float(f[2]) + float(f[3]), fd)
+		for lr in land_flats:
+			var q := Vector2(x, z)
+			var r: Rect2 = lr
+			var dd := (q - q.clamp(r.position, r.end)).length()
+			if dd < LAND_FADE:
+				best *= smoothstep(0.0, LAND_FADE, dd)
 	return best
+
+
+## Her bought land changed (land.gd): its hills go flat, so the lands' ground meshes and the cells the
+## steep faces block are worked out again (main._rebuild_grid() marks them).
+func reflatten(rects: Array) -> void:
+	land_flats = rects.duplicate()
+	_relief_cells.clear()
+	for id in grounds:
+		if defs.has(id) and defs[id].has("relief"):
+			var mi: MeshInstance3D = grounds[id]
+			mi.mesh = _ground_mesh(_rect(defs[id]["ground"]), 1.5, float(mi.get_meta("lift", GROUND_Y)))
 
 
 ## She walks over the hills and dunes now (Alex, 2026-11-27: "I still can't walk freely in the outer
@@ -439,9 +459,19 @@ func _ground_material(cols: Array, rect: Rect2, fade: float, wet_below: float) -
 ## A grid of 2 m squares over the land's ground rect, following height().
 func _ground(id: String, r: Dictionary, lift: float) -> void:
 	var rect := _rect(r["ground"])
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground_" + id
+	mi.set_meta("lift", lift)
+	mi.mesh = _ground_mesh(rect, 1.5 if r.has("relief") else 2.0, lift)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _ground_material(r["colours"], rect, 9.0, SEA_Y if id == "beach" else -100.0)
+	add_child(mi)
+	grounds[id] = mi
+
+
+func _ground_mesh(rect: Rect2, step: float, lift: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var step := 1.5 if r.has("relief") else 2.0
 	var nx := ceili(rect.size.x / step)
 	var nz := ceili(rect.size.y / step)
 	for j in nz + 1:
@@ -460,13 +490,7 @@ func _ground(id: String, r: Dictionary, lift: float) -> void:
 			st.add_index(a + nx + 2)
 			st.add_index(a + nx + 1)
 	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "Ground_" + id
-	mi.mesh = st.commit()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = _ground_material(r["colours"], rect, 9.0, SEA_Y if id == "beach" else -100.0)
-	add_child(mi)
-	grounds[id] = mi
+	return st.commit()
 
 
 ## A worn dirt trail: the same ground shader in earth colours, with a soft ragged edge. It's drawn

@@ -226,8 +226,9 @@ func _why(f, pos: Vector3) -> String:
 		return lock + "."
 	var plot: String = b.plot_at(r.get_center())
 	if plot == "":
-		if not (main.LOT as Rect2).grow(-1.0 if farm else 0.0).encloses(r):
-			return "That's not your land. It goes on your farm, or on a plot from Gary at Willow Homes."
+		var mine: bool = main.land.encloses(r.grow(-1.0)) if (farm and main.land != null) else (main.LOT as Rect2).grow(-1.0 if farm else 0.0).encloses(r) # the farm kit: anywhere on her land (land.gd)
+		if not mine:
+			return "That's not your land. It goes on your farm, a plot from Gary at Willow Homes, or land from Steve at Builder's Delight." if farm else "That's not your land. It goes on your farm, or on a plot from Gary at Willow Homes."
 		if (main.house_rect() as Rect2).grow(0.7 if farm else 1.9).intersects(r):
 			return "Leave some room round your house."
 	elif not b.plot_rect(b.plot_def(plot)).grow(0.11).encloses(r):

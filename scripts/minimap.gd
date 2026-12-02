@@ -167,6 +167,8 @@ func _draw() -> void:
 		draw_texture_rect(_sv.get_texture(), r, false)
 		if main.fog != null: # unexplored land, fogged as in the world (fog_of_war.gd)
 			main.fog.draw_on_map(self, _centre, _yaw, _span, SIZE)
+	if main.land != null: # her land's outline: home in gold, what she bought from Steve in green (land.gd)
+		main.land.outlines(self, to_map, 1.5)
 	if main.giant != null: # the cashmere goats' grazing ground, once the giant has told her (giant.gd)
 		main.giant.draw_on_map(self)
 	if main.objectives != null: # the tracked objective's route and badge (objectives.gd)

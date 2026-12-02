@@ -44,6 +44,16 @@ var _press = null # Vector2 where the left button went down, or null
 var _dragged := false
 var _hover := ""
 
+## Land mode: Steve's land for sale (land.gd). A click sets the square's middle, the slider or [ and ]
+## (Shift for ten) its side, Enter or Buy buys it. Her land's outline shows in either mode.
+var land_mode = null # land.gd while she's choosing land, else null
+var land_spot = null # Vector3, the square's middle
+var land_side := 10
+var _land_ui: PanelContainer
+var _land_slider: HSlider
+var _land_label: Label
+var _land_buy: Button
+var _land_why := "" # land_why() as last worked out (it looks over the whole square: not every frame)
 
 func _ready() -> void:
 	visible = false
@@ -102,6 +112,118 @@ func close() -> void:
 	visible = false
 	_press = null
 
+	land_mode = null
+	if _land_ui != null:
+		_land_ui.visible = false
+
+
+## Opens the map to buy land from Steve (land.gd).
+func open_land(l) -> bool:
+	if active:
+		close()
+	if not open():
+		return false
+	land_mode = l
+	land_spot = null
+	_land_controls()
+	_land_ui.visible = true
+	_land_slider.set_value_no_signal(land_side)
+	_land_refresh()
+	return true
+
+
+func _land_controls() -> void:
+	if _land_ui != null:
+		return
+	_land_ui = PanelContainer.new()
+	_land_ui.anchor_left = 1.0
+	_land_ui.anchor_right = 1.0
+	_land_ui.anchor_top = 1.0
+	_land_ui.anchor_bottom = 1.0
+	_land_ui.offset_left = -420
+	_land_ui.offset_right = -44
+	_land_ui.offset_top = -190
+	_land_ui.offset_bottom = -58
+	var v := VBoxContainer.new()
+	_land_ui.add_child(v)
+	_land_label = Label.new()
+	_land_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_land_label.custom_minimum_size = Vector2(360, 0)
+	v.add_child(_land_label)
+	_land_slider = HSlider.new()
+	var lc: Dictionary = Data.economy().get("land_sales", {})
+	_land_slider.min_value = float(lc.get("min_side", 1))
+	_land_slider.max_value = float(lc.get("max_side", 200))
+	_land_slider.step = 1.0
+	_land_slider.focus_mode = Control.FOCUS_NONE
+	_land_slider.value_changed.connect(func(x: float) -> void:
+		land_side = int(x)
+		_land_refresh())
+	v.add_child(_land_slider)
+	_land_buy = Button.new()
+	_land_buy.text = "Buy this land"
+	_land_buy.focus_mode = Control.FOCUS_NONE
+	_land_buy.pressed.connect(land_buy)
+	v.add_child(_land_buy)
+	add_child(_land_ui)
+
+
+func land_rect() -> Rect2:
+	return land_mode.square(land_spot, land_side) if land_spot != null else Rect2()
+
+
+## What the panel says and whether Buy works.
+func land_why() -> String:
+	if land_mode == null:
+		return ""
+	if land_spot == null:
+		return "Click the map where you'd like land."
+	return land_mode.problem(land_rect())
+
+
+func _land_refresh() -> void:
+	if _land_label == null or land_mode == null:
+		return
+	var area := land_side * land_side
+	var txt := "%d x %d m  ·  %s m²  ·  %sc\nBought so far %s of %s m² this act." % [land_side, land_side, main._thousands(area), main._thousands(land_mode.price(area)), main._thousands(land_mode.area_bought()), main._thousands(land_mode.cap())]
+	var why := land_why()
+	_land_why = why
+	if why != "":
+		txt += "\n" + why
+	_land_label.text = txt
+	_land_buy.disabled = why != ""
+	queue_redraw()
+
+
+## Buys the square chosen. True if she bought it.
+func land_buy() -> bool:
+	if land_mode == null or land_spot == null:
+		return false
+	var l = land_mode
+	var why: String = l.buy(land_rect())
+	if why != "":
+		main.hud.show_toast(why)
+		_land_refresh()
+		return false
+	close()
+	return true
+
+
+## The picker's keys: [ and ] (or - and =) for the side, Shift for ten at a time, Enter to buy.
+func land_key(kc: int, shift: bool) -> bool:
+	if land_mode == null:
+		return false
+	var d := 10 if shift else 1
+	match kc:
+		KEY_BRACKETLEFT, KEY_MINUS, KEY_KP_SUBTRACT:
+			_land_slider.value = clampi(land_side - d, int(_land_slider.min_value), int(_land_slider.max_value))
+		KEY_BRACKETRIGHT, KEY_EQUAL, KEY_KP_ADD:
+			_land_slider.value = clampi(land_side + d, int(_land_slider.min_value), int(_land_slider.max_value))
+		KEY_ENTER, KEY_KP_ENTER:
+			land_buy()
+		_:
+			return false
+	return true
 
 func _process(_delta: float) -> void:
 	if active:
@@ -348,6 +470,10 @@ func click(s: Vector2) -> bool:
 	if not Regions.BOUNDS.has_point(Vector2(g.x, g.z)):
 		return false
 	if main.minimap_walk(g):
+	if land_mode != null: # choosing land: the click sets the square's middle
+		land_spot = Vector3(roundf(g.x), 0, roundf(g.z))
+		_land_refresh()
+		return true
 		if main.minimap != null:
 			main.minimap.target = g
 		close()
@@ -410,6 +536,18 @@ func _draw() -> void:
 	if h != null:
 		_arrow(to_screen(h.global_position), h.global_transform.basis.z)
 	if main.minimap != null and main.minimap.target != null:
+	if main.land != null: # her land's outline (land.gd)
+		main.land.outlines(self, to_screen, 2.0)
+	if land_mode != null and land_spot != null:
+		var lr := land_rect()
+		var ok := _land_why == ""
+		var sr := Rect2(to_screen(Vector3(lr.position.x, 0, lr.position.y)), lr.size * _k)
+		if sr.size.x < 6.0: # a tiny square still shows
+			sr = sr.grow(3.0 - sr.size.x * 0.5)
+		var col := Color(0.4, 0.95, 0.45) if ok else Color(0.95, 0.35, 0.3)
+		draw_rect(sr, Color(col, 0.28))
+		draw_rect(sr, Color(0.08, 0.06, 0.03, 0.8), false, 4.0)
+		draw_rect(sr, col, false, 2.0)
 		var tp := to_screen(main.minimap.target)
 		draw_arc(tp, 7.0, 0, TAU, 24, Color(0.1, 0.1, 0.1, 0.6), 3.0)
 		draw_arc(tp, 7.0, 0, TAU, 24, Color(0.6, 0.95, 0.5), 1.8)
@@ -423,12 +561,14 @@ func _draw() -> void:
 	draw_rect(Rect2(v.end.x, v.position.y, size.x - v.end.x, v.size.y), edge)
 	draw_rect(v, Color(GOLD, 0.5), false, 1.0)
 	# the heading and the keys
-	var top := "Map"
+	var top := "Land for sale (Steve)" if land_mode != null else "Map"
 	if _drawing:
 		top += "   (drawing…)"
 	draw_string(font, Vector2(40, 48), top, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, GOLD)
 	var help := "Click to walk there  ·  wheel to zoom  ·  drag to look round  ·  M or Esc to close"
-	if _hover != "":
+	if land_mode != null:
+		help = "Click to choose the spot  ·  slider or [ ] for its size (Shift: 10 m)  ·  Enter to buy  ·  Esc to close"
+	elif _hover != "":
 		help = _hover
 	draw_string(font, Vector2(40, size.y - 18), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 
