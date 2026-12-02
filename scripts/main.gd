@@ -170,6 +170,7 @@ var fog: FogOfWar # the fog over land she hasn't explored yet (fog_of_war.gd)
 var wview: WardrobeView # the wardrobe from her eyes: her sweaters on hangers (wardrobe_view.gd)
 var sale: SweaterSale # selling a sweater to anyone in town, haggling over the price (sweater_sale.gd)
 var books_ui: BookPanel # the books she reads (book_panel.gd, data/books.json)
+var shop_menu: ShopMenu # "Buy from <Name>…": a seller's goods in a panel like Build & Buy's (shop_menu.gd)
 var _reading := false # she's sitting (or standing) with a book open; the panel's `closed` gets her up
 var _read_spot = null # the café seat she has (Interiors.ReadSpot), so no villager is sent to it
 var cafe_visits: CafeVisits # villagers dropping into the Coffee Shop for a coffee and a book (cafe_visits.gd)
@@ -369,6 +370,7 @@ func _ready() -> void:
 			p.position = Vector3(11.0 + i * 1.2, 0, -1.0 + j * 1.2)
 			add_child(p)
 			plots.append(p)
+	_register_bakery() # Heart Bakery's other goods, eaten like the pastry
 	for i in int(Game.START_SHEEP):
 		_add_sheep()
 	for v in _villager_defs():
@@ -444,6 +446,9 @@ func _ready() -> void:
 	hud._place(books_ui, 0.5, 0.5, Vector2.ZERO)
 	books_ui.closed.connect(_on_book_closed)
 	books_ui.picked.connect(_on_book_picked)
+	shop_menu = ShopMenu.new()
+	shop_menu.setup(hud, self)
+	hud.root.add_child(shop_menu)
 	Interiors.ReadSpot.main = self
 	minimap.main = self
 	hud.add_minimap(minimap)
@@ -2295,12 +2300,14 @@ func _input(e: InputEvent) -> void:
 ## A panel that wants the mouse is open (a book, the bag, a letter...): first person lets the mouse
 ## go while it is, and gives Esc to it (first_person.gd).
 func panel_open() -> bool:
-	return books_ui.visible or wardrobe_ui.visible or sale.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
+	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible
 
 
 func _ray_target(mpos: Vector2) -> Variant:
+			elif shop_menu.visible:
+				shop_menu.close()
 	var from := cam.project_ray_origin(mpos)
 	var to := from + cam.project_ray_normal(mpos) * 300.0
 	var q := PhysicsRayQueryParameters3D.create(from, to, 2)
@@ -3122,7 +3129,7 @@ func _actions_for(t) -> Array:
 		acts.append(g)
 		return acts
 	if t is Villager:
-		return _villager_actions(t)
+		return ring_rows(t)
 	if t is Landmark:
 		match t.kind:
 			"travel_town":
@@ -6890,6 +6897,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=pengates" in OS.get_cmdline_user_args(): # just pens side by side and their gates (pens_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/pens_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=empire" in OS.get_cmdline_user_args(): # just the empire: the 20-minute day, bright nights, lantern, needles, catching, requests
 		await _wait(1.5)
 		await _empire_checks()
@@ -6944,7 +6957,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)
@@ -13226,16 +13239,17 @@ func eat_item(item: String) -> bool:
 		return hamlets.witch.drink() # Thistle's potion: every need full for a week (witch.gd)
 	if Food.is_food(item):
 		return food.eat(item) # what she grows (food.gd)
-	if item != "pastry" or not Game.has_item(item) or player.busy or story.is_playing() or sleeping:
+	var baked := bakery_goods().has(item)
+	if (item != "pastry" and not baked) or not Game.has_item(item) or player.busy or story.is_playing() or sleeping:
 		return false
-	var p := pastry()
+	var p: Dictionary = bakery_goods()[item] if baked else pastry()
 	if not Game.take_item(item):
 		return false
 	Game.add_need("energy", float(p.get("energy", 30)))
 	Game.add_need("fullness", float(p.get("food", 30)))
 	Game.add_need("happiness", float(p.get("happiness", 40)))
 	hud.click("ui_open")
-	hud.show_toast("A pastry from Heart Bakery. (+%d energy, +%d food, +%d happiness)" % [int(p.get("energy", 30)), int(p.get("food", 30)), int(p.get("happiness", 40))])
+	hud.show_toast("%s from Heart Bakery. (+%d energy, +%d food, +%d happiness)" % [("A pastry" if not baked else str(p.get("name", item))), int(p.get("energy", 30)), int(p.get("food", 30)), int(p.get("happiness", 40))])
 	return true
 
 
@@ -13290,34 +13304,35 @@ func _villager_actions(v) -> Array:
 			acts.append(_act("sell_sweater", "Sell sweaters  (%d, %dc)" % [sw, sale.bulk_worth(_rosa_price(), "rosa_share")], sw > 0))
 			var wp := _yarn_price(Game.WOOL_PACK_PRICE)
 			if _wool_packs_left() > 0:
-				acts.append(_act("buy_wool", "Buy 3 wool  (%dc · %d left today)" % [wp, _wool_packs_left()], Game.coins >= wp))
+				acts.append(_shop(_act("buy_wool", "Buy 3 wool  (%dc · %d left today)" % [wp, _wool_packs_left()], Game.coins >= wp), "Yarn", "wool", wp))
 			else:
-				acts.append(_act("noop", "Buy 3 wool  (sold out till tomorrow)", false))
-			acts.append_array(empire.needle_rows()) # better needles, a step at a time
+				acts.append(_shop(_act("noop", "Buy 3 wool  (sold out till tomorrow)", false), "Yarn", "wool"))
+			for r in empire.needle_rows(): # better needles, a step at a time
+				acts.append(_shop(r, "Needles", "golden_needles"))
 			if homestead.story_farm() and not homestead.has_pen():
-				acts.append(_act("noop", "Buy a sheep  (build a pen first)", false))
+				acts.append(_shop(_act("noop", "Buy a sheep  (build a pen first)", false), "Sheep", "sheep"))
 			elif wildlife.pen_room() <= 0: # a pen holds four animals; another pen makes room
-				acts.append(_act("noop", "Buy a sheep  (your pens are full)", false))
+				acts.append(_shop(_act("noop", "Buy a sheep  (your pens are full)", false), "Sheep", "sheep"))
 			elif Game.sheep_count < Game.MAX_SHEEP:
 				var sp := _yarn_price(Game.SHEEP_PRICE)
-				acts.append(_act("buy_sheep", "Buy a sheep  (%dc · you have %d)" % [sp, Game.sheep_count], Game.coins >= sp))
+				acts.append(_shop(_act("buy_sheep", "Buy a sheep  (%dc · you have %d)" % [sp, Game.sheep_count], Game.coins >= sp), "Sheep", "sheep", sp))
 			else:
-				acts.append(_act("noop", "Your pen is full (%d sheep)" % Game.MAX_SHEEP, false))
+				acts.append(_shop(_act("noop", "Your pen is full (%d sheep)" % Game.MAX_SHEEP, false), "Sheep", "sheep"))
 		"rebecca": # the police officer: once she has left the offer open, Max can be reported any day (data/scenes/max.scene)
 			if Game.flag("max_report_open") == true and Game.flag("max_reported") != true and Game.flag("max_arrested") != true:
 				acts.append(_act("report_max", "Report Max"))
 		"steve": # Builder's Delight: wood, tools and seeds, anything for the house that isn't wool, food or coffee
 			var n := homestead.econ("wood_pack", 10)
 			var wp := homestead.econ("wood_pack_price", 30)
-			acts.append(_act("buy_wood", "Buy %d wood  (%dc)" % [n, wp], Game.coins >= wp))
+			acts.append(_shop(_act("buy_wood", "Buy %d wood  (%dc)" % [n, wp], Game.coins >= wp), "Building", "wood", wp))
 			var store := _store()
 			var tools: Dictionary = store.get("tools", {})
 			for t in tools:
 				var tp := int(tools[t])
 				if Game.has_item(t):
-					acts.append(_act("noop", "%s  (you have one)" % Hud.Slot.item_name(t), false))
+					acts.append(_shop(_act("noop", "%s  (you have one)" % Hud.Slot.item_name(t), false), "Tools", str(t)))
 				else:
-					acts.append(_act("buy_tool_" + t, "Buy a %s  (%dc)" % [Hud.Slot.item_name(t).to_lower(), tp], Game.coins >= tp))
+					acts.append(_shop(_act("buy_tool_" + t, "Buy a %s  (%dc)" % [Hud.Slot.item_name(t).to_lower(), tp], Game.coins >= tp), "Tools", str(t), tp))
 			var seeds: Dictionary = store.get("seeds", {})
 			var seed_rows: Array = []
 			for crop in seeds:
@@ -13325,19 +13340,27 @@ func _villager_actions(v) -> Array:
 					continue # the rarer seeds: only some days (data/crops.json "stock")
 				var pack: Array = seeds[crop]
 				var rare := str(Food.info(str(crop)).get("rarity", "common"))
-				seed_rows.append(_act("buy_seeds_" + crop, "Buy %d %s seeds  (%dc%s)" % [int(pack[0]), Food.one(str(crop)).to_lower(), int(pack[1]), "" if rare == "common" else " · " + rare], Game.coins >= int(pack[1])))
+				seed_rows.append(_shop(_act("buy_seeds_" + crop, "Buy %d %s seeds  (%dc%s)" % [int(pack[0]), Food.one(str(crop)).to_lower(), int(pack[1]), "" if rare == "common" else " · " + rare], Game.coins >= int(pack[1])), "Seeds", str(crop) + "_seeds", int(pack[1])))
 			if seed_rows.size() > 3:
 				for r in seed_rows:
 					r["group"] = "Seeds"
 			acts.append_array(seed_rows)
-			acts.append_array(empire.lantern_rows())
-			acts.append_array(explore.steve_rows()) # waders and the tent (explore.gd)
+			for r in empire.lantern_rows():
+				acts.append(_shop(r, "Gear", "lantern", empire.lantern_price() if r["id"] == "buy_lantern" else -1))
+			for r in explore.steve_rows(): # waders and the tent (explore.gd)
+				acts.append(_shop(r, "Gear", "tent" if str(r["label"]).to_lower().contains("tent") else "waders"))
 		"giorgio":
 			var pp := _pastry_price()
 			var room: bool = Game.count("pastry") < int(pastry().get("max", 6))
-			acts.append(_act("buy_pastry", "Buy a pastry  (%dc)" % pp if room else "Your bag's full of pastries", Game.coins >= pp and room))
+			acts.append(_shop(_act("buy_pastry", "Buy a pastry  (%dc)" % pp if room else "Your bag's full of pastries", Game.coins >= pp and room), "Pastries", "pastry", pp))
+			for bid in bakery_goods(): # the rest of the bakery's counter (data/economy.json "bakery")
+				var bg: Dictionary = bakery_goods()[bid]
+				var bp := _bake_price(str(bid))
+				var broom: bool = Game.count(str(bid)) < int(pastry().get("max", 6))
+				var bname := str(bg.get("name", bid))
+				acts.append(_shop(_act("buy_bake:" + str(bid), "Buy %s  (%dc)" % [bname.to_lower(), bp] if broom else "Your bag's full of %s" % bname.to_lower(), Game.coins >= bp and broom), str(bg.get("tab", "Bread")), str(bid), bp))
 		"sabrina":
-			acts.append(_act("buy_coffee", "Buy a coffee  (%dc)" % COFFEE_PRICE, Game.coins >= COFFEE_PRICE))
+			acts.append(_shop(_act("buy_coffee", "Buy a coffee  (%dc)" % COFFEE_PRICE, Game.coins >= COFFEE_PRICE), "Coffee", "coffee", COFFEE_PRICE))
 		"gary":
 			if not Town.COTTAGE_ON: # Rosewood Cottage is hidden for now (town.gd)
 				pass
@@ -13345,7 +13368,7 @@ func _villager_actions(v) -> Array:
 				acts.append(_act("noop", "Rosewood Cottage rent: %dc a day" % _cottage_rent(), false))
 			else:
 				var cp := _cottage_price()
-				acts.append(_act("buy_cottage", "Buy Rosewood Cottage  (%dc)" % cp, Game.coins >= cp))
+				acts.append(_shop(_act("buy_cottage", "Buy Rosewood Cottage  (%dc)" % cp, Game.coins >= cp), "Houses", "", cp))
 			for pl in HouseBuilder.plots(): # building plots: room for a new house (house_builder.gd)
 				var pid := str(pl["id"])
 				var row: Dictionary
@@ -13355,11 +13378,11 @@ func _villager_actions(v) -> Array:
 					var pp := builder.plot_price(pl)
 					row = _act("buy_plot:" + pid, "Buy a plot: %s, %s  (%sc)" % [pl["name"], pl["where"], _thousands(pp)], Game.coins >= pp)
 				row["group"] = "Building plots"
-				acts.append(row)
+				acts.append(_shop(row, "Land"))
 			for l in land_plots(): # his listings: out of reach for now, and not for sale yet
 				var row := _act("noop", "%s, %s  (%sc)" % [l["name"], l["where"], _thousands(int(l["price"]))], false)
 				row["group"] = "Land for sale"
-				acts.append(row)
+				acts.append(_shop(row, "Plots", "", -1 if builder.owns(pid) else builder.plot_price(pl)))
 		"lars": # he rents her the barn's stalls for her flock (homestead.gd)
 			if homestead.barn_rent_on():
 				var owed := homestead.barn_rent_owed()
@@ -13369,9 +13392,11 @@ func _villager_actions(v) -> Array:
 					acts.append(_act("noop", "Barn rent's paid. Next %dc on day %d" % [homestead.econ("barn_rent", 60), int(Game.flag("barn_rent_due", 0))], false))
 	acts.append_array(shepherd.rows_for(v)) # Rowan: hire him to watch the pen (shepherd.gd)
 	acts.append_array(partners.rows_for(v)) # Rowan, Lars or Gary: ask him out (partners.gd)
-	acts.append_array(kennel.rows_for(v)) # Lars: a dog for the pack, from Act 2 (kennel.gd)
+	for r in kennel.rows_for(v): # Lars: a dog for the pack, from Act 2 (kennel.gd)
+		acts.append(_shop(r, "Animals", "", kennel.next_price() if r["id"] == "dog_buy" else -1))
 	if v.vid == "lars" and horse != null:
-		acts.append_array(horse.rows_for(v)) # and a horse to ride, once Act 1 is done (horse.gd)
+		for r in horse.rows_for(v): # and a horse to ride, once Act 1 is done (horse.gd)
+			acts.append(_shop(r, "Animals", "", horse.price() if r["id"] == "horse_buy" else -1))
 	acts.append_array(jobs.actions_for(v.vid)) # take a job, work a shift (jobs.gd)
 	acts.append_array(empire.rows_for(v)) # a request for a rare knit: ask, or hand it over
 	acts.append_array(food.rows_for(v)) # food from her storage crate: they come and get it (food.gd)
@@ -13437,6 +13462,35 @@ func _villager_action(v, id: String) -> void:
 		return
 	if id == "sale_guided": # Act 1: Wren's first sale, if she shut the panel before it was done
 		sale.open_guided(v)
+## Heart Bakery's other goods (Alex, 2026-12-02: "Give the baker more items to sell"): data/economy.json
+## "bakery", id -> name, price, energy, food, happiness, tab. Eaten from her hand like the pastry.
+func bakery_goods() -> Dictionary:
+	return Data.economy().get("bakery", {}).get("goods", {})
+
+
+func _bake_price(id: String) -> int:
+	return int(round(float(bakery_goods().get(id, {}).get("price", 20)) * (1.0 - 0.05 * Game.hearts("giorgio"))))
+
+
+func _buy_bake(v, id: String) -> void:
+	var g: Dictionary = bakery_goods().get(id, {})
+	if g.is_empty() or Game.count(id) >= int(pastry().get("max", 6)) or not Game.spend(_bake_price(id)):
+		return
+	Game.add_item(id)
+	var said: Array = g.get("lines", ["Fresh this morning."])
+	_say(v, str(said[(Game.day + int(Game.friend(v.vid)["n"])) % maxi(1, said.size())]))
+	hud.show_toast("%s, wrapped for later (%d in your bag). Click it in your hand to eat it." % [str(g.get("name", id)), Game.count(id)])
+
+
+## The bag's names, colours and eat hints for the bakery's goods (once, at launch).
+func _register_bakery() -> void:
+	for id in bakery_goods():
+		var g: Dictionary = bakery_goods()[id]
+		var c: Array = g.get("color", [0.9, 0.7, 0.4])
+		Hud.Slot.extra[id] = [str(g.get("name", id)), Color(float(c[0]), float(c[1]), float(c[2]))]
+		Hud.Slot.food[id] = "%s (+%d energy, +%d hunger, +%d happiness)" % [Food.HINT, int(g.get("energy", 0)), int(g.get("food", 0)), int(g.get("happiness", 0))]
+
+
 		return
 	if id.begins_with("buy_tool_") or id.begins_with("buy_seeds_"):
 		_buy_from_store(v, id)
@@ -13565,6 +13619,22 @@ func _villager_action(v, id: String) -> void:
 				if v.romance and Game.hearts(v.vid) >= 2 and (loved or liked):
 					Game.add_stat(v.vid, "romance", 2 if loved else 1)
 				# a first-time gift can have its own scene ("@trigger gift rowan sweater")
+## Marks a buying row for the shop panel (shop_menu.gd): its tab, the item its picture comes from,
+## and its price (for "N more coins" when she's short). The ring shows these as one "Buy from" row.
+func _shop(row: Dictionary, tab: String, item := "", price := -1) -> Dictionary:
+	row["shop"] = tab
+	row["item"] = item
+	row["price"] = price
+	return row
+
+
+## The ring's rows for a villager: everything but the buying rows, which become one "Buy from <Name>…"
+## that opens the shop panel (Alex, 2026-12-02: "For any purchase I want it to be more like a menu").
+## Checks that look for a buying row read _villager_actions(), which still has them all.
+func ring_rows(v) -> Array:
+	return ShopMenu.collapse(_villager_actions(v), v)
+
+
 				var gift_scene := Story.find_trigger("gift", v.vid, item)
 				if gift_scene != "":
 					v.face_point(player.position, 3.0)
@@ -13722,6 +13792,12 @@ func _walk_wait(timeout := 30.0) -> void:
 		await _wait(0.25)
 		t += 0.25
 	await _wait(0.4)
+	if id == "shop_open": # the shop panel: what it buys comes back here, row by row (shop_menu.gd)
+		shop_menu.open(v)
+		return
+	if id.begins_with("buy_bake:"): # the bakery's other goods
+		_buy_bake(v, id.trim_prefix("buy_bake:"))
+		return
 
 
 func _town_checks() -> void:
