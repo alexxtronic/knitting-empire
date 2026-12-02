@@ -709,6 +709,7 @@ class Slot extends Button:
 		"turnip_seeds": ["Turnip seeds", Color(0.78, 0.66, 0.86)],
 		"pumpkin_seeds": ["Pumpkin seeds", Color(0.95, 0.8, 0.55)],
 		"pastry": ["Pastry", Color(0.93, 0.7, 0.38)], # from Heart Bakery, eaten from her hand (EDIBLE)
+		"coffee": ["Coffee", Color(0.55, 0.36, 0.22)], # a takeaway cup from Sabrina, drunk from her bag (Slot.food, main.drink_coffee)
 		"witch_potion": ["Thistle's potion", Color(0.62, 0.35, 0.85)], # from Hexwood's witch, drunk from her hand (EDIBLE, witch.gd)
 		# tools: a third entry says what a click does with it in her hand
 		"hoe": ["Hoe", Color(0.6, 0.45, 0.3), "right-click open ground on the farm and pick Dig bed"],

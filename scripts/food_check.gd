@@ -239,6 +239,9 @@ func run(main: Node) -> void:
 	food.collect_due(true)
 	m._check("food: an order still waiting at bedtime is settled by the morning (%d→%dc)" % [c1, Game.coins], food.orders().is_empty() and Game.coins == c1 + int(w2["pay"]))
 
+	# --- coffee goes in the bag, and eating or drinking has a hand to the mouth and the munch
+	await _coffee_checks()
+
 	Game.flags = keep["flags"]
 	Game.inv = keep["inv"]
 	Game.slots = keep["slots"]
@@ -252,3 +255,49 @@ func run(main: Node) -> void:
 	Game.warmth = keep["warmth"]
 	m.player.position = keep["pos"]
 	Game.sync_slots()
+
+
+func _coffee_checks() -> void:
+	var sab = m._villager("sabrina")
+	Game.inv.erase("coffee")
+	Game.sync_slots()
+	Game.coins = maxi(Game.coins, 100)
+	Game.energy = 30.0
+	Game.fullness = 30.0
+	Game.warmth = 50.0
+	var c0 := Game.coins
+	m._villager_action(sab, "buy_coffee")
+	m.hud.hide_dialogue()
+	m._check("food: a coffee from Sabrina goes in her bag and leaves her needs alone (%d coffee, %dc spent, energy %.0f, hunger %.0f, warmth %.0f)" % [Game.count("coffee"), c0 - Game.coins, Game.energy, Game.fullness, Game.warmth],
+		Game.count("coffee") == 1 and Game.coins < c0 and is_equal_approx(Game.energy, 30.0) and is_equal_approx(Game.fullness, 30.0) and is_equal_approx(Game.warmth, 50.0))
+	m._check("food: the coffee has a name, a picture and its number drinks it (%s, icon %s)" % [Hud.Slot.item_name("coffee"), str(ResourceLoader.exists("res://assets/icons/coffee.png"))],
+		Hud.Slot.item_name("coffee") == "Coffee" and Hud.Slot.food.has("coffee") and ResourceLoader.exists("res://assets/icons/coffee.png"))
+	var munch0 := int(m.audio.played.get("munch", 0)) if m.audio else 0
+	var muted_ok: bool = m.audio != null and m.audio._sfx.has("munch")
+	m.eat_item("coffee")
+	m._check("food: drinking it gives the lift (energy %.0f, hunger %.0f, warmth %.0f, %d left)" % [Game.energy, Game.fullness, Game.warmth, Game.count("coffee")],
+		Game.count("coffee") == 0 and is_equal_approx(Game.energy, 30.0 + m.COFFEE_LIFT) and is_equal_approx(Game.fullness, 30.0 + m.COFFEE_LIFT) and Game.warmth > 50.0)
+	m._check("food: the munch plays as she drinks (%d plays, loaded %s)" % [int(m.audio.played.get("munch", 0)) - munch0, str(muted_ok)], muted_ok and int(m.audio.played.get("munch", 0)) == munch0 + 1)
+	# look at her from close in front while her hand is up
+	var cam: Camera3D = m.get_viewport().get_camera_3d()
+	var keep_cam := cam.global_transform
+	var t := 0.0
+	while t < 0.55:
+		await m.get_tree().process_frame
+		t += m.get_process_delta_time()
+		var f: Vector3 = m.player.global_transform.basis.z
+		cam.global_transform = Transform3D.IDENTITY.translated(m.player.global_position + f * 1.6 + Vector3.UP * 1.45).looking_at(m.player.global_position + Vector3.UP * 1.3)
+	await m._shot("97_drink_coffee.png")
+	m._check("food: her right hand comes up to her mouth with the cup (rose %.2f m, cup shown %s)" % [m.eat_anim.peak_move, str(is_instance_valid(m.eat_anim._prop))],
+		m.eat_anim.peak_move > 0.25 and is_instance_valid(m.eat_anim._prop))
+	t = 0.0
+	while m.eat_anim.active() and t < 4.0:
+		await m.get_tree().process_frame
+		t += m.get_process_delta_time()
+	cam.global_transform = keep_cam
+	m._check("food: and goes back down, the cup gone (%.1f s)" % t, not m.eat_anim.active() and not is_instance_valid(m.eat_anim._prop))
+	Game.inv["turnip"] = 1
+	Game.energy = 50.0
+	m.eat_item("turnip")
+	m._check("food: eating from her bag plays it too (%d munches)" % (int(m.audio.played.get("munch", 0)) - munch0), int(m.audio.played.get("munch", 0)) == munch0 + 2 and m.eat_anim.active())
+	m.eat_anim.stop()

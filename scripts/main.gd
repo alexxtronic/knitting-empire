@@ -51,6 +51,7 @@ const Mail = preload("res://scripts/mail.gd")
 const Jobs = preload("res://scripts/jobs.gd")
 const Forage = preload("res://scripts/forage.gd")
 const Food = preload("res://scripts/food.gd")
+const EatAnim = preload("res://scripts/eat_anim.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const WardrobePanel = preload("res://scripts/wardrobe_panel.gd")
 const WardrobeView = preload("res://scripts/wardrobe_view.gd")
@@ -175,6 +176,7 @@ var shop_menu: ShopMenu # "Buy from <Name>…": a seller's goods in a panel like
 var _reading := false # she's sitting (or standing) with a book open; the panel's `closed` gets her up
 var _read_spot = null # the café seat she has (Interiors.ReadSpot), so no villager is sent to it
 var cafe_visits: CafeVisits # villagers dropping into the Coffee Shop for a coffee and a book (cafe_visits.gd)
+var eat_anim: EatAnim # her hand to her mouth and the munch when she eats or drinks from her bag (eat_anim.gd)
 var food: Food # what she grows, eats, stores in the crate by her door and sells from it (food.gd)
 var mail: Mail # the post (mail.gd): the mailbox by the porch, letters and sweater orders
 const MAILBOX_POS := Vector3(11.6, 0, 5.0) # beside the lane, just past the porch; its door faces the lane
@@ -364,6 +366,9 @@ func _ready() -> void:
 	food = Food.new()
 	food.main = self
 	add_child(food)
+	eat_anim = EatAnim.new()
+	eat_anim.main = self
+	add_child(eat_anim)
 	Food.register()
 	grid_blockers.append(food.build(self)) # the storage crate by the front door
 	house_root = Node3D.new()
@@ -6041,6 +6046,7 @@ func _cast_checks() -> void:
 	Game.energy = 30.0
 	Game.fullness = 30.0
 	_villager_action(sab, "buy_coffee")
+	drink_coffee() # it goes in her bag now (2026-12-02); drunk at once here
 	_check("she sells coffee, and it warms Nora up (%.0f -> %.0f)" % [warm0, Game.warmth], "buy_coffee" in sab_acts and Game.warmth > warm0)
 	_check("a coffee gives back 40 energy and 40 hunger (%.0f, %.0f)" % [Game.energy, Game.fullness], is_equal_approx(Game.energy, 70.0) and is_equal_approx(Game.fullness, 70.0))
 	hud.hide_dialogue()
@@ -13516,6 +13522,31 @@ func _store() -> Dictionary:
 	return _store_cache
 
 
+	var ate := _eat_item(item)
+	if ate and eat_anim:
+		eat_anim.play(item) # her hand to her mouth twice, the munch
+	return ate
+
+
+## A coffee from her bag: what buying one gave before it went in the bag (warmth, a little happiness,
+## COFFEE_LIFT energy and hunger).
+func drink_coffee() -> bool:
+	if not Game.has_item("coffee") or player.busy or story.is_playing() or sleeping:
+		return false
+	if not Game.take_item("coffee"):
+		return false
+	Game.add_need("warmth", COFFEE_WARMTH)
+	Game.add_need("happiness", 2.0)
+	Game.add_need("energy", COFFEE_LIFT)
+	Game.add_need("fullness", COFFEE_LIFT)
+	hud.click("ui_open")
+	hud.show_toast("A hot coffee. (+%d energy, +%d hunger, +%d warmth)" % [int(COFFEE_LIFT), int(COFFEE_LIFT), int(COFFEE_WARMTH)])
+	return true
+
+
+func _eat_item(item: String) -> bool:
+	if item == "coffee":
+		return drink_coffee()
 func _buy_from_store(v, id: String) -> void:
 	var store := _store()
 	if id.begins_with("buy_tool_"):
@@ -13823,13 +13854,10 @@ func _register_bakery() -> void:
 				hud.show_toast("A pastry, wrapped for later (%d in your bag). Click it in your hand to eat it." % Game.count("pastry"))
 		"buy_coffee":
 			if Game.spend(COFFEE_PRICE):
-				Game.add_need("warmth", COFFEE_WARMTH)
-				Game.add_need("happiness", 2.0)
-				Game.add_need("energy", COFFEE_LIFT)
-				Game.add_need("fullness", COFFEE_LIFT)
+				Game.add_item("coffee") # a takeaway cup for her bag, drunk when she likes (Alex, 2026-12-02): drink_coffee()
 				var said: Array = ["One coffee. Don't say it's cute in here.", "It's hot. Obviously. It's coffee.", "Here. You look like you needed it. Whatever."] if Game.stat("sabrina", "trust") < 10 else ["Made it the way you like. Don't make it weird.", "Extra hot. You're always freezing.", "On the house. Kidding. Six coins."]
 				_say(v, said[(Game.day + int(f["n"])) % said.size()])
-				hud.show_toast("A hot coffee. (+%d energy, +%d hunger, +%d warmth)" % [int(COFFEE_LIFT), int(COFFEE_LIFT), int(COFFEE_WARMTH)])
+				hud.show_toast("A coffee to go (%d in your bag). Press its number to drink it." % Game.count("coffee"))
 		"pay_barn_rent":
 			if homestead.pay_barn_rent():
 				var thanks: Array = ["Cheers, neighbour. Stalls are mucked out and the straw's fresh.", "All good. Your lot are the best-behaved lodgers I've had.", "Thanks! I'll put it towards a new radio for the barn. The sheep have opinions."]

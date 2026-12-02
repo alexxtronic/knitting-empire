@@ -507,6 +507,18 @@ def witch_potion():
     m.rotation_euler = (math.radians(80), 0, math.radians(-30))
 
 
+def coffee():
+    """Sabrina's coffee to go (main.gd buy_coffee): a cream paper cup, a kraft sleeve and a brown lid
+    with its sip spout."""
+    paper = K.plain("cup_paper", "#efe7d6", rough=0.6)
+    sleeve = K.plain("cup_sleeve", "#a8774a", rough=0.85)
+    lid = K.plain("cup_lid", "#4a2f1e", rough=0.45)
+    K.lathe("cup", [(0.0, 0.0), (0.06, 0.0), (0.062, 0.004), (0.082, 0.24), (0.084, 0.245)], paper, steps=40)
+    K.lathe("sleeve", [(0.068, 0.07), (0.073, 0.072), (0.078, 0.16), (0.073, 0.162)], sleeve, steps=40)
+    K.lathe("lid", [(0.0, 0.272), (0.07, 0.27), (0.088, 0.258), (0.09, 0.244), (0.084, 0.24)], lid, steps=40)
+    K.cyl("spout", 0.012, 0.014, 0.012, (0.05, 0, 0.276), lid, verts=12)
+
+
 def needles_for(item):
     def build():
         mat = K.plain(item, NEEDLES[item], rough=0.4 if item != "bone_needles" else 0.55)
@@ -520,6 +532,7 @@ ITEMS = {
     "wood": wood, "hay": hay, "leaves": leaves, "gate": gate, "gran_note": gran_note, "lantern": lantern,
     "pastry": pastry, "sweater": sweater, "waders": waders, "tent": tent, "witch_potion": witch_potion,
 }
+    "coffee": coffee,
 for nid in NEEDLES:
     ITEMS[nid] = needles_for(nid)
 for vid in VEG:

@@ -105,6 +105,7 @@ static func register() -> void:
 		if is_food(str(id)):
 			Hud.Slot.food[id] = "%s (%s)" % [HINT, gives(str(id))]
 	Hud.Slot.food["pastry"] = HINT
+	Hud.Slot.food["coffee"] = "press its number, or right-click it, to drink it (+40 energy, +40 hunger, warmth)"
 
 
 func now() -> float:
