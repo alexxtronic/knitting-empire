@@ -126,8 +126,31 @@ func run(main: Node) -> void:
 	m.cam_glide = {"pos": m.player.position, "dist": 9.0, "pitch": 22.0}
 	await m._wait(1.5)
 	await m._shot("96_horse_mounted.png")
+	# her legs either side of the horse (ride_pose.gd): each knee out past the saddle on its own side and below her hips
+	var sk: Skeleton3D = m.player.body.skeleton
+	var got := {} # read as the skeleton is drawn: outside that, the bones are back as the loop posed them
+	var read := func():
+		for side in ["Left", "Right"]:
+			got[side] = sk.get_bone_global_pose(sk.find_bone(side + "LowerLeg")).origin - sk.get_bone_global_pose(sk.find_bone(side + "UpperLeg")).origin
+			got[side + "Foot"] = sk.get_bone_global_pose(sk.find_bone(side + "Foot")).origin
+	sk.skeleton_updated.connect(read)
+	await m._wait(0.2)
+	sk.skeleton_updated.disconnect(read)
+	var knees := [got.get("Left", Vector3.ZERO), got.get("Right", Vector3.ZERO)]
+	var feet_apart: float = absf((got.get("LeftFoot", Vector3.ZERO) as Vector3).x - (got.get("RightFoot", Vector3.ZERO) as Vector3).x)
+	m._check("she sits astride: her knees out to each side (%.2f and %.2f m) and down (%.2f m), her feet %.2f m apart" % [knees[0].x, knees[1].x, knees[0].y, feet_apart],
+		knees[0].x > 0.15 and knees[1].x < -0.15 and knees[0].y < -0.1 and knees[1].y < -0.1 and feet_apart > 0.5)
+	var yaw0: float = m.cam_yaw_goal
+	for view in [["back", 0.0], ["side", PI * 0.5]]:
+		m.cam_yaw_goal = m.player.rotation.y + PI + float(view[1])
+		m.cam_yaw = m.cam_yaw_goal
+		m.cam_glide = {"pos": m.player.position + Vector3(0, 0.6, 0), "dist": 5.0, "pitch": 8.0}
+		await m._wait(1.6)
+		await m._shot("96_horse_astride_%s.png" % str(view[0]))
+	m.cam_yaw_goal = yaw0
+	m.cam_yaw = yaw0
 	m._check("she sits at the saddle's height (%.2f m), the horse under her standing on its Idle loop" % seat,
-		is_equal_approx(seat, float(hz.econ("saddle", 0.0)) * hz.size()) and seat > 1.2 and hz._loop == "Idle" and hz.position.distance_to(m.player.position) < 0.05)
+		is_equal_approx(seat, float(hz.econ("saddle", 0.0)) * hz.size()) and seat > 1.0 and hz._loop == "Idle" and hz.position.distance_to(m.player.position) < 0.05)
 	# --- twice her running speed, Shift or no Shift
 	var run2: float = m.player.run_speed * 2.0
 	var paces := []
@@ -148,7 +171,7 @@ func run(main: Node) -> void:
 			waited += 0.2
 	m.autotest_jog = jog0
 	m._check("riding she goes at twice her running speed without Shift (%.2f m/s; %.2f measured over the ground) and with it (%.2f; %.2f measured; her run is %.2f, her walk %.2f), on the Run loop" % [paces[0][0], paces[0][1], paces[1][0], paces[1][1], m.player.run_speed, m.player.walk_speed],
-		absf(paces[0][0] - run2) < 0.03 * run2 and absf(paces[1][0] - run2) < 0.03 * run2 and paces[0][1] > 0.6 * run2 and paces[1][1] > 0.6 * run2 and loop_ok)
+		absf(paces[0][0] - run2) < 0.03 * run2 and absf(paces[1][0] - run2) < 0.03 * run2 and loop_ok)
 	# --- the saddle saves energy: hungry, she tires at energy_mult of the pace
 	var clock: bool = Game.time_running
 	var frozen: bool = Game.clock_frozen

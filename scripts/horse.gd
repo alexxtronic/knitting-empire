@@ -31,6 +31,7 @@ const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Interiors = preload("res://scripts/interiors.gd")
 const World = preload("res://scripts/world.gd")
+const RidePose = preload("res://scripts/ride_pose.gd")
 
 var main # main.gd
 var data := {}
@@ -43,6 +44,7 @@ var _loop := ""
 var _route: Array = [] # the way it's walking, coming or homing
 var _mount_on_arrival := false
 var _home_t := 0.0
+var _astride: RidePose # her legs either side of the horse (ride_pose.gd), on her skeleton
 var _far := false # whistled from a long way off: it comes at a gallop
 var _t := 0.0
 
@@ -76,6 +78,7 @@ func apply() -> void:
 	Game.ride_energy_mult = 1.0
 	World.barn_extra_movers = []
 	if main != null and main.player != null: # on foot, whatever the last game had her doing
+		_sit_astride(false)
 		main.player.riding = false
 		main.player.ride_mult = 1.0
 		if main.player.body:
@@ -307,6 +310,25 @@ func mount() -> bool:
 	return true
 
 
+## Her legs astride while she rides: the pose lives on her skeleton, so it's made again for a new
+## body (the act skip swaps her model).
+func _sit_astride(yes: bool) -> void:
+	var body = main.player.body if main != null and main.player != null else null
+	var sk: Skeleton3D = body.skeleton if body != null else null
+	if sk == null:
+		return
+	if not is_instance_valid(_astride) or _astride.get_parent() != sk:
+		if not yes:
+			return
+		_astride = RidePose.new()
+		if not _astride.setup(sk, econ("astride", {})):
+			_astride.free()
+			_astride = null
+			return
+		sk.add_child(_astride)
+	_astride.on = yes
+
+
 ## Riding, both her paces are `speed` times her run: no need to hold Shift on a horse.
 func _set_speed() -> void:
 	var pl = main.player
@@ -318,6 +340,7 @@ func dismount() -> void:
 	if not riding:
 		return
 	riding = false
+	_sit_astride(false)
 	main.player.ride_mult = 1.0
 	main.player.riding = false
 	Game.ride_energy_mult = 1.0
@@ -415,6 +438,7 @@ func _process(delta: float) -> void:
 			dismount()
 			return
 		_set_speed()
+		_sit_astride(true)
 		position = main.player.position
 		rotation.y = main.player.rotation.y
 		if main.player.body:
