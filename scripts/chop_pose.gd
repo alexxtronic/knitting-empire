@@ -13,9 +13,12 @@ var total := 3.4
 var swings := 2
 var impact: Callable # called with the blow's number when it lands
 var _hit := 0
+var hand_y := 0.0 # her right hand's height over her feet after the swing's pose (for the check)
+var head_y := 0.0 # her head bone's, the same way
 
 var _arms: Array = [] # [upper, lower, hand, side (+1 her left, -1 her right)]
 var _chest := -1
+var _head := -1
 
 # Each arm's upper and lower bone directions, raised and at the blow (right arm; left mirrored by
 # the stance below). Both hands meet on the handle: raised over the right shoulder, down in front.
@@ -34,6 +37,7 @@ func setup(sk: Skeleton3D) -> bool:
 		if up >= 0 and lo >= 0 and hand >= 0:
 			_arms.append([up, lo, hand, float(pair[1])])
 	_chest = sk.find_bone("Chest")
+	_head = sk.find_bone("Head")
 	return _arms.size() == 2
 
 
@@ -97,6 +101,11 @@ func _process_modification() -> void:
 		var b: Array = DOWN_R if right else DOWN_L
 		_aim(sk, int(arm[0]), int(arm[1]), (a[0] as Vector3).lerp(b[0], down))
 		_aim(sk, int(arm[1]), int(arm[2]), (a[1] as Vector3).lerp(b[1], down))
+		if right:
+			var sy := sk.global_transform.basis.get_scale().y
+			hand_y = sk.get_bone_global_pose(int(arm[2])).origin.y * sy
+			if _head >= 0:
+				head_y = sk.get_bone_global_pose(_head).origin.y * sy
 
 
 ## Turns `bone` by the shortest way so the line to its `child` points along `dir` (her own space).

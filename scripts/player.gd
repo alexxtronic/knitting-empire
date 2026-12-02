@@ -517,8 +517,8 @@ func _animate(delta: float, walking: bool) -> void:
 			want = "Idle"
 		elif _sitting:
 			want = "SitKnit" if _activity_text == "Knitting" else "SitIdle"
-		elif _activity_text == "Reading":
-			want = "Idle"
+		elif _activity_text == "Reading" or _activity_text == "Chopping":
+			want = "Idle" # stands to read, and to swing the axe (chop_pose.gd)
 		else:
 			want = "Work"
 	elif walking:

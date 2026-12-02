@@ -11671,16 +11671,15 @@ func _early_checks() -> void:
 		var used := _tool_click("axe", null, cam.unproject_position(tree.xf.origin + Vector3(0, 0.8, 0)))
 		# her two slow swings (chop_pose.gd): the axe up, then the blow, the chop sound at each
 		var chops0 := int(audio.played.get("wood_chop", 0))
-		await _tool_wait(func(): return is_instance_valid(_chop) and _chop.t >= 0.0, 30.0)
+		await _until(func(): return is_instance_valid(_chop) and _chop.t >= 0.0, 30.0)
 		var per: float = _chop.total / float(_chop.swings) if is_instance_valid(_chop) else 1.8
 		var raised_ok := false
 		if is_instance_valid(_chop):
-			await _tool_wait(func(): return _chop.t >= per * 0.5, 5.0)
-			var hand := player.body.skeleton.find_bone("RightHand")
-			var sk: Skeleton3D = player.body.skeleton
-			raised_ok = (sk.global_transform * sk.get_bone_global_pose(hand).origin).y > player.global_position.y + 1.6
+			await _until(func(): return _chop.t >= per * 0.5, 5.0)
+			raised_ok = _chop.hand_y > _chop.head_y
+			print("CHOP raised hand at %.2f m, head %.2f m" % [_chop.hand_y, _chop.head_y])
 			await _shot("56_chop_raised.png")
-			await _tool_wait(func(): return chop_hits >= 1, 5.0)
+			await _until(func(): return chop_hits >= 1, 5.0)
 			await _shot("56_chop_blow.png")
 		await _tool_wait(func(): return Game.count("wood") > wood0, 45.0)
 		var chops := int(audio.played.get("wood_chop", 0)) - chops0
@@ -11706,6 +11705,8 @@ func _early_checks() -> void:
 	var from_coins := _pay_for("bench")
 	_check("early: a bench (%s) is built from %d wood when she has it (%s: wood %d, coins %d), and bought when she hasn't (%s: coins %d)" % [Catalog.price_text("bench"), bw, from_wood, w_left, c_left, from_coins, Game.coins],
 		bw > 0 and from_wood and w_left == 3 and c_left == 1000 and from_coins and Game.coins == 1000 - int(Catalog.ITEMS["bench"]["price"]))
+		var dist0 := cam_dist
+		cam_dist = 9.0
 	Game.inv.erase("wood")
 	Game.coins = 0
 	var poor := Catalog.affordable("bench", 0, 0)
@@ -11725,6 +11726,7 @@ func _early_checks() -> void:
 	for c in Catalog.CATS:
 		tabs.append("%s %d" % [c, Catalog.in_cat(c).size()])
 	_check("early: Builder's Delight's catalogue has %d pieces in six rooms (%s), each with its room and model (%s)" % [(Catalog.INDOOR + Catalog.OUTDOOR).size(), ", ".join(tabs), str(bad)],
+		cam_dist = dist0
 		bad.is_empty() and (Catalog.INDOOR + Catalog.OUTDOOR).size() >= 50 and Catalog.CATS.all(func(c): return Catalog.in_cat(c).size() >= 4))
 	Game.coins = 500
 	Game.inv["wood"] = 30
@@ -11851,6 +11853,14 @@ func _tool_checks() -> void:
 	var taken := _till_problem(plots[0].position)
 	var clicked := _tool_click("hoe", null, cam.unproject_position(spot))
 	var offered: bool = ground_actions(spot).any(func(a): return a["id"] == "dig")
+## Waits (frame by frame) until `done` is true, busy or not: for looking at an activity mid-way.
+func _until(done: Callable, secs := 10.0) -> void:
+	var t := 0.0
+	while not done.call() and t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
 	var used := dig_bed(_plot_spot(spot))
 	await _tool_wait(func(): return plots.size() > n0)
 	_check("hoe: a plain click never digs (%s); right click offers 'Dig bed' on open ground (%s)" % [clicked, offered], not clicked and offered)
