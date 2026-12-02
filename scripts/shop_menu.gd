@@ -168,6 +168,9 @@ static func card_text(a: Dictionary) -> Array:
 	var l := str(a.get("label", ""))
 	var i := l.find("  (")
 	var name := (l.substr(0, i) if i >= 0 else l).trim_prefix("Buy ")
+	for art in ["a ", "an "]: # "Buy a axe" reads as "A axe" on a card: the card names the thing alone
+		if name.begins_with(art):
+			name = name.trim_prefix(art)
 	var rest := l.substr(i + 3).trim_suffix(")") if i >= 0 else ""
 	if str(a["id"]) == "noop":
 		rest = ""
