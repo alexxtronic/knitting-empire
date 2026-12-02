@@ -10280,6 +10280,24 @@ func _sale_checks() -> void:
 	_check("a job drops wool ('%s', +%d) or a piece for the house ('%s': the catalogue says '%s', placing it costs nothing: %s, coins %d -> %d, left %d)" % [got_wool, Game.count("wool") - w0, got_piece, label, paid, coins1, Game.coins, Catalog.given(piece)],
 		Game.count("wool") > w0 and piece != "" and label.begins_with("Yours") and paid and Game.coins == coins1 and Catalog.given(piece) == 0)
 	Game.flags = flags0
+	# Alex, 2026-12-02: Wren wore the red pin with "Sell a sweater…" greyed. Bought from her today:
+	# the pin must then be a live Request row's, and the greyed group must say why.
+	var wv = _villager("wren")
+	if wv:
+		Game.add_sweater(1, "")
+		var nsd: Dictionary = (Game.flag("npc_sweater_day", {}) as Dictionary).duplicate()
+		var nsd0 := nsd.duplicate()
+		nsd["wren"] = Game.day
+		Game.set_flag("npc_sweater_day", nsd)
+		var wacts: Array = _villager_actions(wv)
+		var sale_live := wacts.any(func(a): return str(a.get("group", "")) == SweaterSale.GROUP and bool(a.get("enabled", true)))
+		var req_live := wacts.any(func(a): return str(a.get("group", "")) == "Request" and bool(a.get("enabled", true)))
+		var pin: bool = townsfolk.villager_wants(wv)
+		_check("Wren's pin only with a live sell or request row (pin %s, sell %s, request %s)" % [pin, sale_live, req_live], not pin or sale_live or req_live)
+		var folded: Array = hud.pie._fold(wacts).filter(func(a): return str(a.get("label", "")) == SweaterSale.GROUP + "…")
+		_check("a greyed 'Sell a sweater…' says why on its second line (%s)" % [str(folded.map(func(a): return a.get("hint", "")))],
+			folded.size() == 1 and not bool(folded[0]["enabled"]) and str(folded[0].get("hint", "")) != "")
+		Game.set_flag("npc_sweater_day", nsd0)
 	Game.day = day0
 	Game.coins = coins_start
 	Game.inv = inv0

@@ -106,6 +106,11 @@ func _fold(actions: Array) -> Array:
 			out.append(groups[g])
 		groups[g]["children"].append(a)
 		groups[g]["enabled"] = groups[g]["enabled"] or bool(a.get("enabled", true))
+	for g in groups: # a greyed group says why on its second line: its first row's own words
+		var grp: Dictionary = groups[g]
+		if not bool(grp["enabled"]) and not (grp["children"] as Array).is_empty():
+			var c: Dictionary = grp["children"][0]
+			grp["hint"] = str(c.get("hint", "")) if str(c.get("hint", "")) != "" else str(c.get("label", "")).split("  (")[0]
 	return out
 
 

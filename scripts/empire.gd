@@ -321,7 +321,8 @@ func rows_for(v) -> Array:
 	if r.is_empty():
 		var d := due()
 		if str(d.get("who", "")) == v.vid:
-			rows.append(_row("request_ask", "Ask what %s wanted" % v.title))
+			rows.append(_row("request_ask", "Ask what %s wanted" % v.title)) # the red pin over them is this request
+			rows[-1]["hint"] = "A request: the red pin is for this"
 	elif str(r.get("who", "")) == v.vid:
 		if _made(r) > 0:
 			rows.append(_row("request_give", "Give %s the sweater  (+%dc)" % [v.title, payout()]))
