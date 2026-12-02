@@ -1,0 +1,34 @@
+{
+  "blend": "/Users/alexdamore/Desktop/Vibe_Code/knitting-empire/art/world_assets/tree_stump/out/PR_TreeStump_master.blend",
+  "summary": {
+    "tris_by_lod": {
+      "0": 4200
+    },
+    "fail": [],
+    "warn": [
+      "PR_TreeStump_LOD0: no material"
+    ]
+  },
+  "objects": [
+    {
+      "name": "PR_TreeStump_LOD0",
+      "type": "MESH",
+      "warn": [
+        "no material"
+      ],
+      "fail": [],
+      "info": {
+        "tris_evaluated": 4200,
+        "verts_evaluated": 2161,
+        "verts": 2161,
+        "faces": 4200,
+        "boundary_edges": 120,
+        "nonmanifold_edges": 0,
+        "islands": 1,
+        "uv_loops_outside_0_1": 0,
+        "materials": [],
+        "modifiers": []
+      }
+    }
+  ]
+}

@@ -3780,6 +3780,11 @@ func _begin_place(id: String) -> void:
 	_update_ghost(_last_mouse)
 
 
+## The share of a wall's, opening's or floor's coins that comes back when it's taken down ("building" "refund").
+func _refund_share() -> float:
+	return float(HouseBuilder.econ().get("refund", 1.0))
+
+
 ## Build & Buy's Undo button: whatever Ctrl/Cmd+Z would undo with the tool she has up (the pen
 ## builder's last panel, a house tool's last edit in her Bretton Oaks house, else Build & Buy's own).
 func build_undo() -> void:
@@ -4061,7 +4066,7 @@ func furniture_entry(f: Furniture) -> Dictionary:
 	if f.has_meta("co"):
 		e["co"] = int(f.get_meta("co")) # which of her companies this is (town_growth.gd)
 	if f.has_meta("pw"):
-		e["pw"] = int(f.get_meta("pw")) # the wood it was built from: what taking it up gives half of, instead of coins
+		e["pw"] = int(f.get_meta("pw")) # the wood it was built from: what taking it up gives back, instead of coins
 	return e
 
 
@@ -7286,7 +7291,7 @@ func _autotest() -> void:
 	set_mode(Mode.BUILD)
 	cam_target = Vector3(4, 0, 3)
 	await _wait(0.6)
-	var nthumb := (Catalog.INDOOR + Catalog.OUTDOOR).size()
+	var nthumb := hud.item_buttons.size() # every card: the catalogue's rooms and the Buildings tab (its greyed town buildings too)
 	var tw8 := 0.0
 	while hud.thumbs.done.size() < nthumb and tw8 < 20.0:
 		await _wait(0.2)
@@ -11394,7 +11399,7 @@ func _early_checks() -> void:
 		forage.apply()
 		var back: bool = not tree.cut
 		Game.day = day0
-		_check("early: the axe fells the tree (%s, gone %s) for %d wood, and it grows back in a fortnight (%s)" % [used, felled, Game.count("wood") - wood0, back],
+		_check("early: the axe fells the tree (%s, gone %s) for %d wood, and it grows back when its days are up (%s)" % [used, felled, Game.count("wood") - wood0, back],
 			used and felled and Game.count("wood") - wood0 == int(forage.econ("tree_wood", 8)) and back)
 	# wooden pieces are built from her wood when she has enough, otherwise bought
 	var bw := Catalog.wood_cost("bench")
@@ -14019,7 +14024,7 @@ func _opening_checks(room: Array, c: Vector2) -> void:
 	var wood_used := 10 - Game.count("wood")
 	var leaf := house_root.find_children("Door", "Node3D", true, false).size()
 	_check("build: the Door tool swaps it for a door paid in wood (%s, %d wood, +%dc for the window), hung in the gap (%d), and she can walk through (%s)" % [builder.edges().get(wk), wood_used, back_c, leaf, _walkable(cell)],
-		builder.edges().get(wk) == "hdoor" and wood_used == int(HouseBuilder.opening_cost("hdoor")[1]) and back_c == int(round(win_cost * 0.5)) and leaf >= 1 and _walkable(cell))
+		builder.edges().get(wk) == "hdoor" and wood_used == int(HouseBuilder.opening_cost("hdoor")[1]) and back_c == int(round(win_cost * _refund_share())) and leaf >= 1 and _walkable(cell))
 	set_mode(Mode.LIVE)
 	player.position = Vector3(mid.x, 0, mid.z) + (Vector3(0, 0, 1.0) if wk.ends_with("h") else Vector3(1.0, 0, 0))
 	await _wait(1.2)
@@ -14037,8 +14042,8 @@ func _opening_checks(room: Array, c: Vector2) -> void:
 	var w0 := Game.count("wood")
 	c0 = Game.coins
 	builder.click(mid)
-	_check("build: clicked again, the door comes out with half its wood back, not coins (%s, +%d wood, +%dc)" % [builder.edges().get(wk), Game.count("wood") - w0, Game.coins - c0],
-		builder.edges().get(wk) == "wall" and Game.count("wood") - w0 == int(HouseBuilder.opening_cost("hdoor")[1]) / 2 and Game.coins == c0)
+	_check("build: clicked again, the door comes out with all its wood back, not coins (%s, +%d wood, +%dc)" % [builder.edges().get(wk), Game.count("wood") - w0, Game.coins - c0],
+		builder.edges().get(wk) == "wall" and Game.count("wood") - w0 == int(HouseBuilder.opening_cost("hdoor")[1]) and Game.coins == c0)
 	Game.take_item("wood", Game.count("wood"))
 	# sliding doors in one of the house's own walls
 	builder.set_tool("slide")
@@ -14072,8 +14077,8 @@ func _opening_checks(room: Array, c: Vector2) -> void:
 		builder.house_openings().get(hk) == "slide" and (Game.flag("built_paid", {}) as Dictionary).has(hk))
 	c0 = Game.coins
 	builder.click(hmid)
-	_check("build: taken out again, half the coins come back (+%dc) and the wall is whole (%s)" % [Game.coins - c0, not builder.house_openings().has(hk)],
-		Game.coins - c0 == int(round(slide_cost * 0.5)) and not builder.house_openings().has(hk))
+	_check("build: taken out again, the coins come back (+%dc) and the wall is whole (%s)" % [Game.coins - c0, not builder.house_openings().has(hk)],
+		Game.coins - c0 == int(round(slide_cost * _refund_share())) and not builder.house_openings().has(hk))
 	# a doorway from an older save, with nothing kept of what paid for it
 	var d: Dictionary = builder.edges().duplicate()
 	d[wk] = "door"
@@ -14082,8 +14087,8 @@ func _opening_checks(room: Array, c: Vector2) -> void:
 	builder.set_tool("wall")
 	c0 = Game.coins
 	builder.click(mid)
-	_check("build: a doorway from an older save comes down for half its price in coins (+%dc of %dc)" % [Game.coins - c0, HouseBuilder.price("door")],
-		Game.coins - c0 == int(round(HouseBuilder.price("door") * 0.5)) and not builder.edges().has(wk))
+	_check("build: a doorway from an older save comes down for its price in coins (+%dc of %dc)" % [Game.coins - c0, HouseBuilder.price("door")],
+		Game.coins - c0 == int(round(HouseBuilder.price("door") * _refund_share())) and not builder.edges().has(wk))
 	builder.set_tool("wall")
 	builder.click(mid) # back up as the plain wall it was
 	builder.set_tool("")
@@ -14120,8 +14125,8 @@ func _floor_checks(c: Vector2) -> void:
 	c0 = Game.coins
 	builder.click(g)
 	var wood_used := 40 - Game.count("wood")
-	_check("build: oak boards over it are paid in wood (%d wood) and the carpet comes up for half its coins (+%dc)" % [wood_used, Game.coins - c0],
-		wood_used == n * int(HouseBuilder.floor_cost("wood_oak")[1]) and Game.coins - c0 == int(round(carpet_cost * 0.5)) and builder.floors().get(HouseBuilder.cell_key(cells[0])) == "wood_oak")
+	_check("build: oak boards over it are paid in wood (%d wood) and the carpet comes up for its coins (+%dc)" % [wood_used, Game.coins - c0],
+		wood_used == n * int(HouseBuilder.floor_cost("wood_oak")[1]) and Game.coins - c0 == int(round(carpet_cost * _refund_share())) and builder.floors().get(HouseBuilder.cell_key(cells[0])) == "wood_oak")
 	Game.take_item("wood", Game.count("wood"))
 	# white tile through the house
 	var hq := Vector2(HOUSE_W * 0.5, 1.0)
@@ -14157,8 +14162,8 @@ func _floor_checks(c: Vector2) -> void:
 	builder.click(Vector3(hq.x, 0, hq.y))
 	var w0 := Game.count("wood")
 	builder.click(g)
-	_check("build: plank boards take them up again, half back in what paid (+%dc for the tile, +%d wood for the oak, %d left)" % [Game.coins - c0, Game.count("wood") - w0, builder.floors().size()],
-		Game.coins - c0 == int(round(tile_cost * 0.5)) and Game.count("wood") - w0 == n * int(HouseBuilder.floor_cost("wood_oak")[1]) / 2 and builder.floors().is_empty())
+	_check("build: plank boards take them up again, the coins and the wood back (+%dc for the tile, +%d wood for the oak, %d left)" % [Game.coins - c0, Game.count("wood") - w0, builder.floors().size()],
+		Game.coins - c0 == int(round(tile_cost * _refund_share())) and Game.count("wood") - w0 == n * int(HouseBuilder.floor_cost("wood_oak")[1]) and builder.floors().is_empty())
 	Game.take_item("wood", Game.count("wood"))
 	builder.set_tool("")
 	set_mode(Mode.LIVE)
@@ -14185,7 +14190,7 @@ func _undo_checks(room: Array) -> void:
 	builder.set_tool("wall")
 	builder.click(_edge_mid(k))
 	var got := Game.coins - c0
-	_check("undo: taking a wall down pays half back (%dc) and drops the edge" % got, got == int(round(HouseBuilder.price("wall") * 0.5)) and not builder.edges().has(k))
+	_check("undo: taking a wall down pays it back (%dc) and drops the edge" % got, got == int(round(HouseBuilder.price("wall") * _refund_share())) and not builder.edges().has(k))
 	buildplus.undo()
 	_check("undo: Ctrl/Cmd+Z puts that wall back with its record and takes the refund out of her purse again (edges %s, coins %d→%d)" % [str(builder.edges().size()), c0, Game.coins],
 		builder.edges() == walls0 and Game.coins == c0 and (Game.flag("built_paid", {}) as Dictionary) == paid0 and buildplus.undo_stack.is_empty())
@@ -14205,8 +14210,8 @@ func _undo_checks(room: Array) -> void:
 	hud.set_wall_tool("deconstruct")
 	builder.click(_edge_mid(k))
 	var back_w := Game.count("wood") - w2
-	_check("deconstruct: the Take down tool removes the wall and refunds half its wood as wood (+%d wood, button lit %s)" % [back_w, hud.wall_btns["deconstruct"].button_pressed],
-		not builder.edges().has(k) and back_w == int(floor(spent_w * 0.5)) and hud.wall_btns["deconstruct"].button_pressed)
+	_check("deconstruct: the Take down tool removes the wall and refunds all its wood as wood (+%d wood, button lit %s)" % [back_w, hud.wall_btns["deconstruct"].button_pressed],
+		not builder.edges().has(k) and back_w == spent_w and hud.wall_btns["deconstruct"].button_pressed)
 	buildplus.undo()
 	_check("deconstruct: undo puts it back and takes that wood out again (wood %d→%d)" % [w2, Game.count("wood")], builder.edges().has(k) and Game.count("wood") == w2)
 	buildplus.undo_stack.clear()

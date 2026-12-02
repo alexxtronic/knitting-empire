@@ -155,8 +155,8 @@ func run(main: Node) -> void:
 	var base_back: int = Game.coins - c0
 	var base_gone: bool = (wi.cfg["walls"] as Array).size() == n_walls # hers is back, his first is gone
 	hs.undo()
-	m._check("her wall taken down gives half back (+%dc of %dc), undone (%dc); one of Marcus's own gives nothing (+%dc, gone %s), undone (walls %d)" % [half, wall_c, after_undo - c0, base_back, base_gone, (wi.cfg["walls"] as Array).size()],
-		half == roundi(wall_c * 0.5) and after_undo == c0 and base_back == 0 and base_gone and (wi.cfg["walls"] as Array).size() == n_walls + 1)
+	m._check("her wall taken down gives what it cost back (+%dc of %dc), undone (%dc); one of Marcus's own gives nothing (+%dc, gone %s), undone (walls %d)" % [half, wall_c, after_undo - c0, base_back, base_gone, (wi.cfg["walls"] as Array).size()],
+		half == roundi(wall_c * float(m.builder.econ().get("refund", 1.0))) and after_undo == c0 and base_back == 0 and base_gone and (wi.cfg["walls"] as Array).size() == n_walls + 1)
 	var saved: Variant = Game.flag("marcus_house_layout", null)
 	var drew: bool = (wi.cfg["walls"] as Array).size() == n_walls + 1 and (wi.cfg["rooms"] as Array).size() == n_rooms + 1
 	var in_save: bool = saved is Dictionary and ((saved as Dictionary)["walls"] as Array).size() == n_walls + 1 and ((saved as Dictionary)["rooms"] as Array).size() == n_rooms + 1

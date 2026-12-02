@@ -1,0 +1,70 @@
+{
+  "blend": "/Users/alexdamore/Desktop/Vibe_Code/knitting-empire/art/world_assets/tree_stump/out/PR_TreeStump_master.blend",
+  "mode": "clay",
+  "engine": "workbench",
+  "bbox_min": [
+    -0.48891541361808777,
+    -0.4559212923049927,
+    0.0
+  ],
+  "bbox_max": [
+    0.516979455947876,
+    0.47356483340263367,
+    0.4251038432121277
+  ],
+  "size_xyz": [
+    1.0058948993682861,
+    0.9294861555099487,
+    0.4251038432121277
+  ],
+  "objects": [
+    "PR_TreeStump_GateHigh"
+  ],
+  "renders": {
+    "front": {
+      "file": "review/03_forms/clay_front.png",
+      "az_el_lens": [
+        0,
+        0,
+        0
+      ],
+      "distance": 4.464743077754974
+    },
+    "side": {
+      "file": "review/03_forms/clay_side.png",
+      "az_el_lens": [
+        90,
+        0,
+        0
+      ],
+      "distance": 4.502947449684143
+    },
+    "threequarter": {
+      "file": "review/03_forms/clay_threequarter.png",
+      "az_el_lens": [
+        35,
+        15,
+        50
+      ],
+      "distance": 2.405026839735607
+    },
+    "top": {
+      "file": "review/03_forms/clay_top.png",
+      "az_el_lens": "top",
+      "distance": 4.212551921606064
+    },
+    "ref": {
+      "file": "review/03_forms/clay_ref.png",
+      "az_el_lens": [
+        0.0,
+        18.6,
+        85.0
+      ],
+      "distance": 3.23954826593399
+    },
+    "gameplay": {
+      "file": "review/03_forms/clay_gameplay_90px.png",
+      "subject_px": 90
+    }
+  }
+}

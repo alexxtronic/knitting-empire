@@ -1,0 +1,29 @@
+{
+  "name": "tree_stump",
+  "triangles": 4200,
+  "materials": [
+    "tree_stump"
+  ],
+  "size_m_blender_xyz": [
+    0.998,
+    0.928,
+    0.45
+  ],
+  "min_m": [
+    -0.481,
+    -0.453,
+    -0.03
+  ],
+  "max_m": [
+    0.516,
+    0.476,
+    0.42
+  ],
+  "images": [
+    "tree_stump_color",
+    "tree_stump_normal"
+  ],
+  "glb_bytes": 1374664,
+  "front": "-Y in Blender, +Z in Godot",
+  "origin": "centre of the trunk on the ground"
+}

@@ -1,0 +1,48 @@
+{
+  "blend": "/Users/alexdamore/Desktop/Vibe_Code/knitting-empire/art/world_assets/tree_stump/out/PR_TreeStump_master.blend",
+  "mode": "wire",
+  "engine": "workbench",
+  "bbox_min": [
+    -0.4812486171722412,
+    -0.4527580440044403,
+    -0.029999999329447746
+  ],
+  "bbox_max": [
+    0.5164231657981873,
+    0.4756319224834442,
+    0.41999998688697815
+  ],
+  "size_xyz": [
+    0.9976717829704285,
+    0.9283899664878845,
+    0.44999998807907104
+  ],
+  "objects": [
+    "PR_TreeStump_LOD0"
+  ],
+  "renders": {
+    "threequarter": {
+      "file": "review/04_topology/wire_threequarter.png",
+      "az_el_lens": [
+        35,
+        15,
+        50
+      ],
+      "distance": 2.453226527199149
+    },
+    "top": {
+      "file": "review/04_topology/wire_top.png",
+      "az_el_lens": "top",
+      "distance": 4.2249999940395355
+    },
+    "ref": {
+      "file": "review/04_topology/wire_ref.png",
+      "az_el_lens": [
+        0.0,
+        18.6,
+        85.0
+      ],
+      "distance": 3.3113316362723704
+    }
+  }
+}

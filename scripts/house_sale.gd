@@ -400,7 +400,7 @@ func price_text(t: String) -> String:
 		"h_step_add":
 			return "A step past Marcus's own costs %s." % b.cost_line({"x": step_cost()}, 0)
 		"h_step_del":
-			return "Taking out a step you added gives half back."
+			return "Taking out a step you added gives back what you paid."
 	return ""
 
 

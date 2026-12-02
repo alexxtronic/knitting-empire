@@ -1,0 +1,61 @@
+{
+  "file": "/Users/alexdamore/Desktop/Vibe_Code/knitting-empire/art/world_assets/tree_stump/out/tree_stump.glb",
+  "errors": [
+    "geometry sits 0.030 m below the ground plane"
+  ],
+  "meshes": [
+    {
+      "name": "tree_stump",
+      "tris": 4200,
+      "verts": 2311,
+      "uv": true,
+      "materials": [
+        "tree_stump"
+      ],
+      "skinned": false,
+      "shape_keys": 0
+    }
+  ],
+  "armatures": [],
+  "clips": [],
+  "materials": [
+    "tree_stump"
+  ],
+  "images": [
+    {
+      "name": "tree_stump_color",
+      "size": [
+        1024,
+        1024
+      ],
+      "ok": true
+    },
+    {
+      "name": "tree_stump_normal",
+      "size": [
+        1024,
+        1024
+      ],
+      "ok": true
+    }
+  ],
+  "bounds_m": {
+    "min": [
+      -0.4812,
+      -0.4528,
+      -0.03
+    ],
+    "max": [
+      0.5164,
+      0.4756,
+      0.42
+    ],
+    "size": [
+      0.9977,
+      0.9284,
+      0.45
+    ]
+  },
+  "height_m": 0.45,
+  "render": "review/09_roundtrip/roundtrip_clay_threequarter.png"
+}

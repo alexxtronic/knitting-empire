@@ -328,13 +328,13 @@ func sell_value(f) -> int:
 	return int(Catalog.ITEMS[f.item_id]["price"]) / 2
 
 
-## A piece built from her wood ("pw": the wood it took) gives half of that wood back when it's taken
+## A piece built from her wood ("pw": the wood it took) gives all of that wood back when it's taken
 ## up, and no coins (2026-12-01: with every tree hers to fell, wood sold on as furniture would be
 ## coins that never came from a sweater).
 func sell_wood(f) -> int:
 	if f.has_meta("w") or not f.has_meta("pw"):
 		return 0
-	return int(f.get_meta("pw")) / 2
+	return int(f.get_meta("pw")) # all of it (Alex, 2026-12-01: "wood should refund 100% when taken back")
 
 
 ## A piece outside her farm's lot: in her area, clear of the town's buildings, trees and pools.

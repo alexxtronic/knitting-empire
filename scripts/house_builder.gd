@@ -945,7 +945,7 @@ func _set_paid(k: String, part: String, v: Variant) -> void:
 func _refund(paid: Array) -> Array:
 	var share := float(econ().get("refund", 0.5))
 	var c := int(round(int(paid[0]) * share))
-	var w := int(floor(int(paid[1]) * share))
+	var w := int(paid[1]) # wood comes back whole (Alex, 2026-12-01: "wood should refund 100% when taken back"); coins by the share
 	Game.coins += c
 	if w > 0:
 		Game.add_item("wood", w)
@@ -1138,7 +1138,7 @@ func floor_check(cells: Array, kind: String) -> Dictionary:
 		n += 1
 		if now != "planks":
 			var p: Array = paid.get(cell_key(c), floor_cost(now))
-			back = [back[0] + int(round(int(p[0]) * share)), back[1] + int(floor(int(p[1]) * share))]
+			back = [back[0] + int(round(int(p[0]) * share)), back[1] + int(p[1])]
 	out["n"] = n
 	out["back"] = back
 	if n == 0:
@@ -1550,7 +1550,7 @@ func hover_at(g: Variant) -> void:
 				continue
 			var p := _paid_part(hover, part, kind)
 			var share := float(econ().get("refund", 0.5))
-			back = [back[0] + int(round(int(p[0]) * share)), back[1] + int(floor(int(p[1]) * share))]
+			back = [back[0] + int(round(int(p[0]) * share)), back[1] + int(p[1])]
 		hover_ok = false
 		hover_note = "Click to take this wall down (%s back)." % _back_text(back)
 		mat = "down"
@@ -1562,10 +1562,10 @@ func hover_at(g: Variant) -> void:
 		elif bool(c["undo"]):
 			var p := _paid_part(hover, "open", tool)
 			var share := float(econ().get("refund", 0.5))
-			hover_note = "Click to take the %s out (%s back)." % [label(tool).to_lower(), _back_text([int(round(int(p[0]) * share)), int(floor(int(p[1]) * share))])]
+			hover_note = "Click to take the %s out (%s back)." % [label(tool).to_lower(), _back_text([int(round(int(p[0]) * share)), int(p[1])])]
 			mat = "down"
 		else:
-			hover_note = "%s here: %s%s" % [label(tool), cost_line({"open": opening_cost(tool)}, 0), " (the %s comes out, half back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
+			hover_note = "%s here: %s%s" % [label(tool), cost_line({"open": opening_cost(tool)}, 0), " (the %s comes out: what you paid for it comes back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
 			mat = "ok"
 	else:
 		var c := check(hover, tool)
@@ -1652,13 +1652,13 @@ func _hover_deconstruct(g: Variant) -> void:
 		_ghost.material_override = _mats["down"]
 		_ghost.visible = true
 		hover_ok = true
-		hover_note = "Click to take down %s (%s back, in what you paid with)." % [what, _back_text(back)]
+		hover_note = "Click to take down %s (%s back)." % [what, _back_text(back)]
 	else:
 		var cells := floor_cells_at(q)
 		if not cells.is_empty() and _floor_now(cells[0]) != "planks":
 			hover_cells = cells
 			hover_ok = true
-			hover_note = "Click to take up this floor (half back, in what you paid with)."
+			hover_note = "Click to take up this floor (what you paid comes back)."
 		else:
 			hover_ok = false
 			hover_note = "Nothing of yours to take down here. Point at a wall or opening you built, or a laid floor."
@@ -1667,7 +1667,7 @@ func _hover_deconstruct(g: Variant) -> void:
 
 func _refund_preview(paid: Array) -> Array:
 	var share := float(econ().get("refund", 0.5))
-	return [int(round(int(paid[0]) * share)), int(floor(int(paid[1]) * share))]
+	return [int(round(int(paid[0]) * share)), int(paid[1])]
 
 
 ## A click in build mode with a wall tool: the Wall tool builds on the edge or takes one of her walls

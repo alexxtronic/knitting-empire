@@ -1,0 +1,19 @@
+{
+  "render": "review/final/ref_material.png",
+  "iou_compose_style": 0.9694,
+  "iou_width_registered": 0.9741,
+  "height_ratio_model_over_ref": 0.9926,
+  "band_width_error_over_height_top_to_bottom": [
+    0.0116,
+    0.0296,
+    -0.009,
+    -0.0013,
+    -0.0155,
+    0.0026,
+    0.009,
+    0.0219,
+    -0.0142,
+    0.0606
+  ],
+  "worst_band": 0.0606
+}

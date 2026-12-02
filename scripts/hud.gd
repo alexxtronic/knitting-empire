@@ -1222,15 +1222,15 @@ func _build_catalog() -> void:
 		var oc: Array = HB.opening_cost(kind)
 		var wc: Array = HB.wall_cost()
 		wall_pick.add_item("%s · %s" % [HB.label(kind), ("%dc / %d wood" % [wc[0], wc[1]]) if kind == "wall" else ("+%dc / %d wood" % [oc[0], oc[1]])])
-	wall_pick.tooltip_text = "A wall's price, and what an opening adds to it (or costs by itself in a wall that already stands). Click it again to take it out, half back."
+	wall_pick.tooltip_text = "A wall's price, and what an opening adds to it (or costs by itself in a wall that already stands). Click it again to take it out: what you paid comes back, wood as wood and coins as coins."
 	wall_pick.item_selected.connect(func(i: int): wall_tool_chosen.emit(HB.KINDS[i]))
-	toggle.call(wrow, "deconstruct", "Take down", "Click a wall or opening you built, or a laid floor, to take it down. Half of what it cost comes back, in what you paid with (wood as wood).",
+	toggle.call(wrow, "deconstruct", "Take down", "Click a wall or opening you built, or a laid floor, to take it down. What you paid comes back in full, wood as wood and coins as coins.",
 		func(): wall_tool_chosen.emit("deconstruct" if wall_btns["deconstruct"].button_pressed else ""))
 	wall_btn = wall_btns["walls"]
 	door_btn = wall_btns["walls"]
 	# floors: carpet, tile or oak boards over a whole room at a click (Alex, 2026-11-17)
 	var frow: HBoxContainer = tool_row.call("Floor")
-	toggle.call(frow, "floor", "Lay", "Pick a floor in the list, then click a room (your house, one you've built, a company of yours) to lay it over the whole room. Paid per 2 m square, in wood if it has a wood price and you have enough, else coins. Plank boards take it up again, half back.",
+	toggle.call(frow, "floor", "Lay", "Pick a floor in the list, then click a room (your house, one you've built, a company of yours) to lay it over the whole room. Paid per 2 m square, in wood if it has a wood price and you have enough, else coins. Plank boards take it up again and what you paid comes back.",
 		func(): wall_tool_chosen.emit("floor" if wall_btns["floor"].button_pressed else ""))
 	floor_pick = pick.call(frow)
 	for fk in HB.FLOORS:

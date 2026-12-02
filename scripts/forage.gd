@@ -16,8 +16,16 @@ const Interiors = preload("res://scripts/interiors.gd")
 ## The scenery the shears take, by the start of its kind's name (the tree kinds are the axe's).
 const PLANTS := ["bush_", "flowers_", "tuft_", "clover"]
 
+## What a felled tree leaves behind until it grows back (Alex, 2026-12-01: "a felled tree leaves this
+## stump behind until it rebuilds the next day"; art/world_assets/tree_stump).
+const STUMP := "res://assets/props/tree_stump.glb"
+## A stump's size against the model's (made for a maple or a spruce), by the start of the tree's model name.
+const STUMP_SIZE := {"tree_palm_small": 0.4, "tree_palm": 0.55, "tree_sapling": 0.35, "tree_willow": 1.15, "tree_oak": 1.25}
+const STUMP_BLOCK := 0.3 # metres: half the square a stump of size 1 blocks on the walking grid
+
 var main # main.gd
 var _econ := {}
+var stumps := {} # key_of(tree) -> {"node": Node3D, "rect": Rect2}: every felled tree's stump, while it's down
 
 
 func _ready() -> void:
@@ -95,7 +103,8 @@ func fell_row(el) -> Dictionary:
 func fell(el) -> int:
 	_record(el)
 	_set_cut(el, true)
-	main._rebuild_grid() # its trunk no longer stands in the way
+	sync_stumps() # its stump stands where it stood
+	main._rebuild_grid() # its trunk no longer stands in the way (its stump does)
 	var wood := int(econ("tree_wood", 5))
 	Game.add_item("wood", wood)
 	return wood
@@ -181,8 +190,69 @@ func apply() -> void:
 		if el.cut != on:
 			_set_cut(el, on)
 			grid = true # trees, rocks and the rest stand in the walking grid's way
+	if sync_stumps():
+		grid = true
 	if grid:
 		main._rebuild_grid()
+
+
+## How big a tree's stump is, against the model.
+static func stump_size(el) -> float:
+	var model: String = el.kind.get_slice("-", el.kind.get_slice_count("-") - 1)
+	var k := 1.0
+	var best := 0
+	for prefix in STUMP_SIZE:
+		if model.begins_with(str(prefix)) and str(prefix).length() > best:
+			best = str(prefix).length()
+			k = float(STUMP_SIZE[prefix])
+	return k * clampf((el.xf.basis.get_scale() as Vector3).x, 0.7, 1.5)
+
+
+## A stump for every tree she has felled that hasn't grown back, and none for the rest: called when
+## one falls and from apply() (every morning, after a load). A tree taken up for good in Build & Buy,
+## or cleared with a plot, leaves none. Stumps block the walking grid by a small square, are in her
+## save only through Game.flags["cut"], and never reach the world editor or data/world_layout.json.
+## True if any stump came or went.
+func sync_stumps() -> bool:
+	if main == null or main.god == null:
+		return false
+	var cut: Dictionary = Game.flag("cut", {})
+	var want := {}
+	for el in main.god.els:
+		if el.scenery and el.cut and not el.deleted and is_tree(el.kind) and cut.has(key_of(el)):
+			want[key_of(el)] = el
+	var changed := false
+	for k in stumps.keys():
+		if want.has(k):
+			continue
+		var s: Dictionary = stumps[k]
+		main.grid_blockers.erase(s["rect"])
+		main.place_blockers.erase(s["rect"])
+		if is_instance_valid(s["node"]):
+			(s["node"] as Node3D).queue_free()
+		stumps.erase(k)
+		changed = true
+	if not ResourceLoader.exists(STUMP):
+		return changed
+	for k in want:
+		if stumps.has(k):
+			continue
+		var el = want[k]
+		var node := (load(STUMP) as PackedScene).instantiate() as Node3D
+		var size := stump_size(el)
+		var at: Vector3 = el.xf.origin
+		node.name = "Stump"
+		main.add_child(node)
+		node.global_transform = Transform3D(Basis(Vector3.UP, fposmod(float(hash(k)) * 0.001, TAU)).scaled(Vector3.ONE * size), at)
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).visibility_range_end = 110.0 # not drawn from across the map
+		var half := STUMP_BLOCK * size
+		var rect := Rect2(at.x - half, at.z - half, half * 2.0, half * 2.0)
+		main.grid_blockers.append(rect)
+		main.place_blockers.append(rect)
+		stumps[k] = {"node": node, "rect": rect}
+		changed = true
+	return changed
 
 
 func _record(el) -> void:

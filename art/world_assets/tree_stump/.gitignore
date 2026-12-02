@@ -1,0 +1,6 @@
+out/*.blend
+out/*.blend1
+out/bake/
+out/*.log
+review/_work/
+__pycache__/

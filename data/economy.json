@@ -104,7 +104,8 @@
     "recolor": 15,
     "_about_paint": "Build mode's Paint tool (house_builder.gd; Alex, 2026-11-20: paint interior and exterior walls for a small coin cost), a draft: coins per 2 m of one side of a wall. Coins only, nothing back; no paint is free.",
     "paint": 5,
-    "refund": 0.5,
+    "_about_refund": "The share of what she paid that comes back when a wall, opening, floor or stair step is taken down or out, in what she paid with (Alex, 2026-12-01: 'you just get refunded with whatever currency you paid in full'). It was 0.5. Wood always comes back whole, whatever this says (house_builder.gd _refund()).",
+    "refund": 1.0,
     "new_house_fee": 600,
     "plots": [
       {"id": "lane_end", "name": "Lane End", "where": "by the road into town", "rect": [28, -12, 8, 10], "price": 1600},
@@ -282,7 +283,7 @@
     "tree_wood": 8,
     "mulch_leaves": 3,
     "mulch_growth": 0.25,
-    "tree_regrow_days": 14,
+    "tree_regrow_days": 1,
     "plant_regrow_days": 2,
     "leaves": {"bush_": 3, "tuft_": 1, "flowers_": 1, "clover": 1}
   },

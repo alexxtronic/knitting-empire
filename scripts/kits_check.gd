@@ -117,16 +117,20 @@ func _felling() -> void:
 		await m._shot("80_kits_fell_far.png")
 		var key := Forage.key_of(far)
 		var felled: bool = far.cut and Game.flag("cut", {}).has(key)
+		var stump: Dictionary = m.forage.stumps.get(key, {})
+		var stump_node = stump.get("node")
+		var stood: bool = stump_node != null and is_instance_valid(stump_node) and (stump_node as Node3D).global_position.distance_to(far.xf.origin) < 0.05 and m.grid_blockers.has(stump.get("rect"))
+		var has_model: bool = ResourceLoader.exists(Forage.STUMP)
 		var day0: int = Game.day
-		Game.day = day0 + int(m.forage.econ("plant_regrow_days", 2)) + 1
-		m.forage.apply()
-		var still: bool = far.cut # a tree, not a bush: a couple of days don't bring it back
-		Game.day = day0 + int(m.forage.econ("tree_regrow_days", 14))
+		var days: int = int(m.forage.econ("tree_regrow_days", 1))
+		Game.day = day0 + days
 		m.forage.apply()
 		var back: bool = not far.cut
+		await m._wait(0.1)
+		var gone: bool = not m.forage.stumps.has(key) and (stump.is_empty() or not m.grid_blockers.has(stump.get("rect")))
 		Game.day = day0
-		_check("the axe fells a far land's tree (%s at %s: '%s', clicked %s, +%d wood, cut %s), still down after three days (%s), back in a fortnight (%s)" % [far.kind, far.xf.origin.round(), why, used, Game.count("wood"), felled, still, back],
-			why == "" and used and Game.count("wood") == wood and felled and still and back)
+		_check("the axe fells a far land's tree (%s at %s: '%s', clicked %s, +%d wood, cut %s); its stump stands where it stood and blocks the way (%s; the model is there: %s); %d day on the tree is back (%s) and the stump gone (%s)" % [far.kind, far.xf.origin.round(), why, used, Game.count("wood"), felled, stood, has_model, days, back, gone],
+			why == "" and used and Game.count("wood") == wood and felled and (stood or not has_model) and back and gone)
 	# the town's and Bretton Oaks' stay
 	var town = _tree(Vector3(Town.TOWN.get_center().x, 0, Town.TOWN.get_center().y), func(el): return Town.TOWN.has_point(Vector2(el.xf.origin.x, el.xf.origin.z)))
 	if town != null:
@@ -374,7 +378,7 @@ func _wood_and_house() -> void:
 	m.hud.wall_tool_chosen.emit("deconstruct")
 	b.hover_at(g)
 	b.click(g)
-	_check("taken down it gives half its wood back as wood (%d wood, coins unchanged %s)" % [Game.count("wood"), Game.coins == c1], not b.edges().has(ext) and Game.count("wood") == 3 + int(HouseBuilder.wall_cost()[1]) / 2 and Game.coins == c1)
+	_check("taken down it gives all its wood back as wood (%d wood, coins unchanged %s)" % [Game.count("wood"), Game.coins == c1], not b.edges().has(ext) and Game.count("wood") == 3 + int(HouseBuilder.wall_cost()[1]) and Game.coins == c1)
 	m.hud.wall_tool_chosen.emit("")
 	# undo: the wall coming down, the wall, then the whole house in one step
 	m.buildplus.undo()
@@ -450,8 +454,8 @@ func _wood_and_house() -> void:
 		m._build_click(m.cam.unproject_position(bench.position + Vector3(0, 0.3, 0)), false)
 		var label: String = m.hud.sell_btn.text
 		m._sell_ghost()
-		_check("a bench built from %d wood (took %d, kept in her save: %s) comes apart for half its wood and no coins ('%s': wood %d, coins %d)" % [bw, used, entry.get("pw", "-"), label, Game.count("wood"), Game.coins],
-			used == bw and int(entry.get("pw", 0)) == bw and "wood" in label and Game.count("wood") == 100 - bw + bw / 2 and Game.coins == 500)
+		_check("a bench built from %d wood (took %d, kept in her save: %s) comes apart for all its wood and no coins ('%s': wood %d, coins %d)" % [bw, used, entry.get("pw", "-"), label, Game.count("wood"), Game.coins],
+			used == bw and int(entry.get("pw", 0)) == bw and "wood" in label and Game.count("wood") == 100 and Game.coins == 500)
 	else:
 		_check("a bench built from wood went down on the plot", false)
 	# as it was
