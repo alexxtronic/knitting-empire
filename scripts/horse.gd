@@ -177,11 +177,10 @@ func price() -> int:
 	return int(econ("price", 1500))
 
 
-## Whether Lars is selling yet: not during Act 1's guided part.
+## Whether Lars is selling: from the start of the game, to anyone with the coins (Alex, 2026-12-02:
+## "users can unlock horse and ride at any point in the game as long as they have the coin").
 func for_sale() -> bool:
-	var story: bool = Game.flag("story_farm", false) == true
-	var done: bool = Game.flag("act1_done", false) == true
-	return not owned and (done or not story)
+	return not owned
 
 
 ## Lars's rows.
@@ -229,7 +228,8 @@ func ke_actions() -> Array:
 		return [{"id": "buy", "label": "Buy her from Lars  (%sc)" % main._thousands(price()), "enabled": Game.coins >= price()}]
 	if riding:
 		return [{"id": "dismount", "label": "Get off", "enabled": true}]
-	return [{"id": "mount", "label": "Ride her  (G)", "enabled": _blocked() == ""}]
+	var why := _blocked()
+	return [{"id": "mount", "label": "Ride her  (G)" if why == "" else "Ride her: %s" % why, "enabled": why == ""}]
 
 
 func ke_action(id: String) -> void:
@@ -237,6 +237,7 @@ func ke_action(id: String) -> void:
 		"buy":
 			buy(main._villager("lars") if main.has_method("_villager") else null)
 		"mount":
+			_leave_fps()
 			if _indoors(position) or _indoors(main.player.position):
 				call_over()
 			else:
@@ -249,8 +250,12 @@ func ke_action(id: String) -> void:
 func _blocked() -> String:
 	if not owned:
 		return "You have no horse."
-	if main.fp_blocked() or main.fps.active:
+	if main.dog != null and main.dog.controlled:
+		return "Not while you're the dog (Tab)."
+	if main.fp_blocked():
 		return "Not now."
+	if main.fps.active and main.fps.locked:
+		return "Step away from here first."
 	if main.player.busy:
 		return "Finish what you're doing first."
 	return ""
@@ -281,6 +286,7 @@ func key() -> void:
 	if riding:
 		dismount()
 		return
+	_leave_fps()
 	var d := Vector2(position.x - main.player.position.x, position.z - main.player.position.z).length()
 	if d <= float(econ("mount_reach", 4.0)) and not _indoors(position) and not _indoors(main.player.position):
 		mount()
@@ -288,6 +294,13 @@ func key() -> void:
 		call_over()
 	else:
 		main.hud.show_toast(str(econ("too_far", "She's too far off to hear you whistle. She'll be in Lars's barn.")))
+
+
+## First person (V) hands back the overhead camera when she goes to ride: from her eyes beside the
+## horse in its stall the camera sat in its flank (Alex's screenshot, 2026-12-02).
+func _leave_fps() -> void:
+	if main.fps.active and not main.fps.locked:
+		main.fps.leave()
 
 
 func mount() -> bool:
@@ -381,8 +394,13 @@ func call_over() -> void:
 		return
 	_route = way
 	_far = position.distance_to(to) > float(econ("far", 60.0))
-	_mount_on_arrival = not in_barn
+	_mount_on_arrival = true
 	state = "coming"
+	if in_barn: # she walks out to meet her, and gets on whichever of them arrives last
+		var meet: Vector3 = main._open_near(to + (to - st["aisle"]).normalized() * 1.4, 0.8)
+		main.player.walk(main._find_path(main.player.position, meet), func():
+			if owned and not riding and state == "loose" and position.distance_to(main.player.position) <= float(econ("mount_reach", 4.0)) and why_not() == "":
+				mount())
 	World.barn_gate_hold = {}
 	main.hud.show_toast(str(econ("out_toast", "%s walks out to the yard. G beside her to get on.") if in_barn else (econ("far_toast", "You whistle. %s is a long way off, but she's coming.") if _far else econ("whistle_toast", "You whistle. %s comes trotting."))) % display_name())
 

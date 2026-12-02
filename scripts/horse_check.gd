@@ -88,6 +88,21 @@ func run(main: Node) -> void:
 	var sheep4: Dictionary = World.barn_stall(3)
 	m._check("the flock's fourth sheep shares another stall (%.1f m from the horse's)" % (sheep4["stall"] as Vector3).distance_to(st["stall"]),
 		World.barn_horse and (sheep4["stall"] as Vector3).distance_to(st["stall"]) > 1.5)
+	# --- for sale from the start: Act 1's guided part, on a story farm (Alex, 2026-12-02)
+	var keep_story = Game.flags.get("story_farm", null)
+	var keep_done = Game.flags.get("act1_done", null)
+	Game.flags["story_farm"] = true
+	Game.flags.erase("act1_done")
+	Game.coins = price
+	var a1: Array = m._villager_actions(lars).filter(func(a): return str(a["id"]) == "horse_buy")
+	var a1_own: Array = hz.ke_actions()
+	m._check("in Act 1 with %dc Lars sells her (%s) and so does a click on her ('%s')" % [price, str(a1[0]["enabled"]) if not a1.is_empty() else "no row", str(a1_own[0]["label"])],
+		a1.size() == 1 and a1[0]["enabled"] and str(a1_own[0]["id"]) == "buy" and a1_own[0]["enabled"])
+	for k in [["story_farm", keep_story], ["act1_done", keep_done]]:
+		if k[1] == null:
+			Game.flags.erase(k[0])
+		else:
+			Game.flags[k[0]] = k[1]
 	Game.coins = price - 1
 	var lrows: Array = m._villager_actions(lars)
 	var row: Array = lrows.filter(func(a): return str(a["id"]) == "horse_buy")
@@ -221,14 +236,30 @@ func run(main: Node) -> void:
 	m.cam_glide = {"pos": hz.position, "dist": 8.0, "pitch": 40.0}
 	await m._wait(2.0)
 	await m._shot("96_horse_home.png")
-	# --- from inside the barn she comes out to the yard, and isn't ridden indoors
+	# --- the reason shown when she can't: playing the dog
+	m.dog.controlled = true
+	var dog_row: Dictionary = hz.ke_actions()[0]
+	m.dog.controlled = false
+	m._check("playing the dog, her row is greyed and says why ('%s')" % str(dog_row["label"]),
+		not dog_row["enabled"] and str(dog_row["label"]).length() > "Ride her  (G)".length())
+	# --- from inside the barn, in first person (Alex's screenshot): Ride walks both out and she gets on
+	m.fps.toggle()
+	await m._wait(0.5)
+	var fps_on: bool = m.fps.active
+	var fps_row: Dictionary = hz.ke_actions()[0]
 	hz.ke_action("mount")
+	var fps_left: bool = not m.fps.active
 	waited = 0.0
-	while hz.state == "coming" and waited < 15.0:
+	while not hz.riding and waited < 20.0:
 		await m._wait(0.25)
 		waited += 0.25
-	m._check("asked for from inside the barn, she walks out to the yard (%.1f s) and waits; nobody rides indoors (%s)" % [waited, hz.why_not()],
-		not hz.riding and hz.state == "loose" and not _in_barn(hz.position) and hz.why_not() != "")
+	m._check("in first person inside the barn, Ride is offered (%s, '%s'), leaves first person (%s), and she is up in the saddle out of the barn (%.1f s)" % [str(fps_on), str(fps_row["label"]), str(fps_left), waited],
+		fps_on and fps_row["enabled"] and fps_left and hz.riding and m.player.riding and not _in_barn(m.player.position))
+	m.cam_glide = {"pos": m.player.position, "dist": 9.0, "pitch": 26.0}
+	await m._wait(1.0)
+	await m._shot("96_horse_from_barn.png")
+	hz.dismount()
+	await m._wait(0.3)
 	# --- whistled back from the farm
 	var house: Vector2 = m.house_rect().get_center()
 	var pen: Vector2 = m.pen_rect.get_center()
