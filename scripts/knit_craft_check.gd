@@ -149,6 +149,27 @@ func run(m: Node) -> void:
 	await m._wait(0.3)
 	m._check("knit menu: \"Scarf for the dog\" takes %d slots and knits a scarf (%d scarves, wool %d)" % [scarf_slots, m.scarves.owned().size(), Game.count("wool")],
 		scarf_slots == m.scarves.wool() and m.scarves.owned().size() == 1 and Game.count("wool") == 0)
+	# --- Act 1's first knit: Gran's three wool, before act1_done, through the menu
+	Game.flags.erase("act1_done")
+	Game.inv.erase("wool")
+	Game.inv.erase("fox_fibre")
+	Game.flags.erase("yarn_stars")
+	Game.add_item("wool", 3)
+	m._perform(chair, "knit")
+	await m._wait(0.2)
+	var pre: int = menu.units().size()
+	var no_switch: bool = not menu._kind_btns["scarf"].visible
+	sw0 = Game.sweaters.size()
+	Game.energy = 80.0
+	menu.confirm(false)
+	t = 0.0
+	await m._wait(0.2)
+	while m.knit.active and t < 15.0:
+		await m._wait(0.1)
+		t += 0.1
+	await m._wait(1.2)
+	m._check("knit menu: Act 1's first knit through the menu: Gran's 3 wool already in the slots (%d), no scarf switch (%s), one press knits a sweater (%d -> %d, wool %d)" % [pre, no_switch, sw0, Game.sweaters.size(), Game.count("wool")],
+		pre == 3 and no_switch and Game.sweaters.size() == sw0 + 1 and Game.count("wool") == 0)
 	m.knit_menu_in_tests = false
 	Stars.on = bool(keep["stars"])
 	Game.flags = keep["flags"]

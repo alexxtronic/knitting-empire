@@ -169,13 +169,12 @@ func run(main: Node) -> void:
 	ewe.wool = 1.0
 	m._finish_shear(ewe)
 	Game.add_item("wool", 4) # Rosa's: plain
-	var chair_label := ""
-	for f in m.furniture:
-		if f.item_id == "rocking_chair":
-			chair_label = str(m._actions_for(f)[0]["label"])
-			break
-	m._check("a five-star sheep's two balls of wool are five-star among plain ones (%d wool: %s), and the chair says what they'll make ('%s')" % [Game.count("wool"), Game.star_summary("wool"), chair_label],
-		Game.count("wool") == 6 and Game.star_summary("wool") == "%s ×2" % Stars.text(5) and chair_label.contains(Stars.text(5)) and chair_label.contains(KnitGame.rarity_name(5)))
+	# The knit menu (knit_craft.gd) shows the stars as the units' average: two five-star balls and a plain one make four.
+	var counts: Array = Game.star_counts("wool")
+	var menu_stars: int = preload("res://scripts/knit_craft.gd").stars_of([{"id": "wool", "stars": 5}, {"id": "wool", "stars": 5}, {"id": "wool", "stars": 1}])
+	var chair_label := "%s units by star, menu stars %d" % [str(counts), menu_stars]
+	m._check("a five-star sheep's two balls of wool are five-star among plain ones (%d wool: %s), and the knit menu counts them (%s)" % [Game.count("wool"), Game.star_summary("wool"), chair_label],
+		Game.count("wool") == 6 and Game.star_summary("wool") == "%s ×2" % Stars.text(5) and counts == [4, 0, 0, 0, 2] and menu_stars == 4)
 	var bag_back: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
 	var led_back: Dictionary = (bag_back.get("flags", {}) as Dictionary).get("yarn_stars", {})
 	m._check("the bag's stars go through a save (read back: '%s')" % Stars.summary(led_back, "wool", 6), Stars.summary(led_back, "wool", 6) == "%s ×2" % Stars.text(5))
