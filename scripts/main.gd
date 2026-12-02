@@ -4,6 +4,7 @@ extends Node3D
 
 const Catalog = preload("res://scripts/catalog.gd")
 const World = preload("res://scripts/world.gd")
+const ChopPose = preload("res://scripts/chop_pose.gd")
 const Furniture = preload("res://scripts/furniture.gd")
 const PerfCheck = preload("res://scripts/perf_check.gd")
 const SuburbCheck = preload("res://scripts/suburb_check.gd")
@@ -1818,6 +1819,7 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 # --- camera & per-frame -------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_update_chop()
 	if title_on:
 		cam_yaw_goal += delta * 0.035 # a slow drift round the farm behind the title
 	player.in_scene = story.is_playing()
@@ -2991,7 +2993,41 @@ func _fell(tree) -> void:
 	var away := (player.position - trunk)
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
-	_tool_walk(trunk, trunk + away * 1.3, 6.0, "Chopping", 2.6, _finish_chop.bind(tree))
+	var secs := float(forage.econ("chop_secs", 3.6))
+	_tool_walk(trunk, trunk + away * 1.3, 6.0, "Chopping", secs, _finish_chop.bind(tree))
+	chop_hits = 0
+	_chop_trunk = trunk
+
+
+var chop_hits := 0 # blows landed in the last felling (the check counts them)
+var _chop_trunk := Vector3.ZERO
+var _chop: ChopPose
+
+
+## Her two slow swings while "Chopping" runs (chop_pose.gd), the chop sound at each blow. Started
+## from _process the first frame the activity is on, so it fits the walk however long it takes.
+func _update_chop() -> void:
+	var chopping: bool = player != null and player.busy and player.activity_text() == "Chopping"
+	var sk: Skeleton3D = player.body.skeleton if player != null and player.body != null else null
+	if sk == null:
+		return
+	if not is_instance_valid(_chop) or _chop.get_parent() != sk:
+		if not chopping:
+			return
+		_chop = ChopPose.new()
+		if not _chop.setup(sk):
+			_chop.free()
+			_chop = null
+			return
+		sk.add_child(_chop)
+	if chopping and _chop.t < 0.0 and chop_hits == 0:
+		player.face_point(_chop_trunk)
+		_chop.start(player._activity_total, int(forage.econ("chop_swings", 2)), func(_n):
+			chop_hits += 1
+			if audio:
+				audio.play("wood_chop", 0.0, 0.06))
+	elif not chopping and _chop.t >= 0.0:
+		_chop.stop()
 
 
 ## A click on a tree's trunk without the axe in hand: the ring's one row, "Fell it for wood", greyed
@@ -11414,7 +11450,23 @@ func _early_checks() -> void:
 		await _wait(1.2)
 		var wood0 := Game.count("wood")
 		var used := _tool_click("axe", null, cam.unproject_position(tree.xf.origin + Vector3(0, 0.8, 0)))
+		# her two slow swings (chop_pose.gd): the axe up, then the blow, the chop sound at each
+		var chops0 := int(audio.played.get("wood_chop", 0))
+		await _tool_wait(func(): return is_instance_valid(_chop) and _chop.t >= 0.0, 30.0)
+		var per: float = _chop.total / float(_chop.swings) if is_instance_valid(_chop) else 1.8
+		var raised_ok := false
+		if is_instance_valid(_chop):
+			await _tool_wait(func(): return _chop.t >= per * 0.5, 5.0)
+			var hand := player.body.skeleton.find_bone("RightHand")
+			var sk: Skeleton3D = player.body.skeleton
+			raised_ok = (sk.global_transform * sk.get_bone_global_pose(hand).origin).y > player.global_position.y + 1.6
+			await _shot("56_chop_raised.png")
+			await _tool_wait(func(): return chop_hits >= 1, 5.0)
+			await _shot("56_chop_blow.png")
 		await _tool_wait(func(): return Game.count("wood") > wood0, 45.0)
+		var chops := int(audio.played.get("wood_chop", 0)) - chops0
+		_check("early: felling swings the axe twice, raised over her head (%s) and down, the chop sound at each blow (%d hits, %d sounds) before the tree falls" % [raised_ok, chop_hits, chops],
+			raised_ok and chop_hits == 2 and chops == 2)
 		await _wait(0.6)
 		await _shot("56_felled.png")
 		var felled: bool = tree.cut

@@ -283,6 +283,8 @@
   },
   "forage": {
     "tree_wood": 8,
+    "chop_secs": 3.6,
+    "chop_swings": 2,
     "mulch_leaves": 3,
     "mulch_growth": 0.25,
     "tree_regrow_days": 1,
