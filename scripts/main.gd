@@ -4350,7 +4350,7 @@ func _tips() -> Array:
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
 			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Start a bonfire (%d wood). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
-		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. Every pen keeps four animals: open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
+		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds as many animals as its shorter side is long (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
 		["rowan", after_act1 and Game.hearts("rowan") >= 1, "Rowan has more to say than he lets on. Talk to him once a day and a little more comes out."],
@@ -7100,6 +7100,12 @@ func _autotest() -> void:
 			print("AUTOTEST DONE")
 			get_tree().quit()
 			return
+	if "--only=pens" in OS.get_cmdline_user_args(): # a pen holds its shorter side; the "3/5" label (pen_size_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/pen_size_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=coach" in OS.get_cmdline_user_args(): # Play as the dog, the Dog button, the Next line (coach_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/coach_check.gd").new().run(self)
@@ -10587,8 +10593,8 @@ func _empire_checks() -> void:
 	var sheep0 := Game.sheep_count
 	Game.sheep_count = 2 # room for two in the one pen: all her one dog can herd
 	var hm: int = wildlife.max_herd() # two a dog (herd_per_dog), and she has only her first
-	_check("a pen holds four animals, sheep included (%d pen, %d places, %d left with two sheep), and there are wild rabbits to catch (%d)" % [wildlife.pens().size(), wildlife.pen_capacity() - (4 if wildlife.stalls_rented() else 0), wildlife.pen_room(), rabbits.size()],
-		wildlife.pens().size() == 1 and wildlife.pen_capacity() - (4 if wildlife.stalls_rented() else 0) == 4 and rabbits.size() >= 4)
+	_check("a pen holds its shorter side in animals, sheep included (%d pen, %d places, %d left with two sheep), and there are wild rabbits to catch (%d)" % [wildlife.pens().size(), wildlife.pen_capacity() - (4 if wildlife.stalls_rented() else 0), wildlife.pen_room(), rabbits.size()],
+		wildlife.pens().size() == 1 and wildlife.pen_capacity() - (4 if wildlife.stalls_rented() else 0) == wildlife.pen_places(wildlife.pens()[0]) and rabbits.size() >= 4)
 	if rabbits.size() < 4:
 		wildlife.clear()
 		Game.sheep_count = sheep0
@@ -10741,7 +10747,7 @@ func _empire_checks() -> void:
 	wildlife._assign_pens()
 	var in_second: int = wildlife.penned().filter(func(a): return second.grow(0.3).has_point(Vector2(a.position.x, a.position.z))).size()
 	_check("another pen makes room for four more (%d places with two pens), and her animals spread over them (%d of 2 moved to the second with three sheep in the first)" % [cap2, in_second],
-		cap2 == 8 and in_second == 1)
+		cap2 == wildlife.pen_places(pen) + 3 and in_second == maxi(0, 2 - (wildlife.pen_places(pen) - 3)))
 	homestead.pens = pens0
 	Game.sheep_count = 2
 	wildlife._assign_pens()

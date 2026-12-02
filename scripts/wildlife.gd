@@ -54,6 +54,8 @@ var crabs: Array = [] # crabs.gd groups on the beach
 var built := false
 var _said_t := 0.0 # seconds before "he can only herd so many" may be said again
 var _cull_t := 0.0
+var _label_t := 0.0
+var _pen_labels: Array = [] # Label3D over each pen: "3/5", red when full (_update_pen_labels)
 var _spots := {} # wild animal key -> [species, n, where it was placed], to put another there later
 
 
@@ -202,6 +204,10 @@ func _open_spot(rng: RandomNumberGenerator, r: Rect2, fallback := Vector3.INF) -
 
 
 func _process(delta: float) -> void:
+	_label_t -= delta
+	if _label_t <= 0.0:
+		_label_t = 0.25
+		_update_pen_labels()
 	if not built:
 		return
 	_said_t = maxf(0.0, _said_t - delta)
@@ -351,10 +357,19 @@ func pen_size() -> int:
 	return maxi(1, int(data.get("pen_size", 4)))
 
 
-## How many animals she can keep, her sheep included: `pen_size` in every pen, and `barn_stalls`
+## How many one pen holds (Alex, 2026-12-02: "A 5x5 pen can hold 5 max, 6x6 holds 6"): its shorter
+## side in metres (1 m fence cells) times `pen_per_side`, at least `pen_min`. A 3 x 6 pen holds 3.
+func pen_places(r: Rect2) -> int:
+	var side := minf(r.size.x, r.size.y)
+	return maxi(int(data.get("pen_min", 1)), int(round(side * float(data.get("pen_per_side", 1.0)))))
+
+
+## How many animals she can keep, her sheep included: each pen's `pen_places()`, and `barn_stalls`
 ## more in Lars's barn while its rent is paid up (homestead.gd).
 func pen_capacity() -> int:
-	var n := pens().size() * pen_size()
+	var n := 0
+	for r in pens():
+		n += pen_places(r as Rect2)
 	if n > 0 and stalls_rented():
 		n += int(data.get("barn_stalls", 4))
 	return n
@@ -457,7 +472,7 @@ func _assign_pens() -> void:
 		return
 	var free: Array = []
 	for i in all.size():
-		free.append(pen_size() - (Game.sheep_count if i == 0 else 0))
+		free.append(pen_places(all[i] as Rect2) - (Game.sheep_count if i == 0 else 0))
 	for a in penned():
 		var k := 0
 		for i in all.size():
@@ -643,3 +658,58 @@ func fibre_count() -> int:
 		n += Game.count(id)
 	return n
 
+
+## How many live in each pen now, in pens() order: her sheep in the first, each penned animal in
+## the pen it was put in (_assign_pens), any it couldn't place in the first.
+func pen_counts() -> Array:
+	var all := pens()
+	var counts: Array = []
+	for i in all.size():
+		counts.append(Game.sheep_count if i == 0 else 0)
+	if all.is_empty():
+		return counts
+	var placed := 0
+	for a in penned():
+		var k := 0
+		if not a.habitats.is_empty():
+			var at: int = all.find(a.habitats[0])
+			k = maxi(0, at)
+		counts[k] = int(counts[k]) + 1
+		placed += 1
+	# penned on her list but not built as nodes (the wildlife not built, a far load): the first pen
+	counts[0] = int(counts[0]) + maxi(0, penned_list().size() - placed)
+	return counts
+
+
+## A small "3/5" over the middle of each pen (Alex, 2026-12-02), white, red when full. Hidden in
+## a story scene, on the title, in the cinematic camera and the world editor.
+func _update_pen_labels() -> void:
+	var all := pens()
+	var show: bool = main != null and not main.title_on and not (main.story and main.story.is_playing()) \
+		and not (main.cinema and main.cinema.active) and not (main.god and main.god.active)
+	var counts := pen_counts()
+	while _pen_labels.size() < all.size():
+		var l := Label3D.new()
+		l.name = "PenCount"
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = false
+		l.fixed_size = false
+		l.pixel_size = float(data.get("pen_label_size", 0.008))
+		l.font_size = 64
+		l.outline_size = 14
+		l.outline_modulate = Color(0, 0, 0, 0.75)
+		add_child(l)
+		_pen_labels.append(l)
+	for i in _pen_labels.size():
+		var l: Label3D = _pen_labels[i]
+		if i >= all.size() or not show:
+			l.visible = false
+			continue
+		var r: Rect2 = all[i]
+		var cap := pen_places(r)
+		var n: int = int(counts[i])
+		var c := r.get_center()
+		l.position = Vector3(c.x, float(data.get("pen_label_height", 2.2)), c.y)
+		l.text = "%d/%d" % [n, cap]
+		l.modulate = Color(1.0, 0.32, 0.28) if n >= cap else Color(1, 1, 1)
+		l.visible = true
