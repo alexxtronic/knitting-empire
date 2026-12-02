@@ -434,6 +434,8 @@ func _cull() -> void:
 
 func _on_scene_started(_id: String) -> void:
 	paused = true
+	if main.gossip != null:
+		main.gossip.cancel()
 	var kept: bool = main.events != null and main.events.keeps_scene() # she's at a town party: it stays round the scene
 	for p in people:
 		if kept and str(p.state) == "party":
@@ -537,6 +539,7 @@ func actions(p) -> Array:
 
 
 func action(p, id: String) -> void:
+	main.gossip.interrupt(p)
 	p.face_point(main.player.position, 6.0)
 	if main.house_sale != null and main.house_sale.action(p, id):
 		return
@@ -545,6 +548,8 @@ func action(p, id: String) -> void:
 			var want := want_talk(p) # the red pin: what they're after, not the usual line
 			if want == "" and main.events != null:
 				want = main.events.talk_line(p) # at a town party: a word about the day (town_events.gd)
+			if want == "":
+				want = main.gossip.talk_line(p.vid, p.talks, p.talks) # their own past, or what they think of someone
 			main.hud.show_dialogue(p.title, -1, want if want != "" else line_for(p), p.vid)
 		"sale":
 			if Game.count("sweater") == 0 or not SweaterSale.considers(p.vid):

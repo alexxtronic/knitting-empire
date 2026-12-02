@@ -68,6 +68,8 @@ const Partners = preload("res://scripts/partners.gd")
 const PartnersCheck = preload("res://scripts/partners_check.gd")
 const HouseSale = preload("res://scripts/house_sale.gd")
 const Townsfolk = preload("res://scripts/townsfolk.gd")
+const Gossip = preload("res://scripts/gossip.gd")
+const GossipCheck = preload("res://scripts/gossip_check.gd")
 const BookPanel = preload("res://scripts/book_panel.gd")
 const CafeVisits = preload("res://scripts/cafe_visits.gd")
 const ReadingPose = preload("res://scripts/reading_pose.gd")
@@ -204,6 +206,7 @@ var house_sale: HouseSale # Marcus's task, buying his house, and her edits to it
 var shepherd: Shepherd # Rowan watching the pen for a fee, and the flags his advice waits for (shepherd.gd)
 var partners: Partners # her partner out of Rowan, Lars and Gary, the sore one and his pranks (partners.gd)
 var wolves: Wolves # wolves at night, after her penned animals (wolves.gd, data/wolves.json)
+var gossip: Gossip # backstory, gossip and the chats between neighbours (gossip.gd, data/gossip.json)
 var townsfolk: Townsfolk # the town's passers-by and the red pin over anyone who wants a sweater (townsfolk.gd)
 var towngrowth: TownGrowth # the town expansion: roads that reach town, her companies and their keepers (town_growth.gd)
 var buildings: Node # Build & Buy's Buildings tab: the starter house and farm kits, every town building (buildings.gd)
@@ -564,6 +567,10 @@ func _ready() -> void:
 	add_child(townsfolk)
 	if _autotest_dir == "":
 		townsfolk.build()
+	gossip = Gossip.new()
+	gossip.main = self
+	gossip.on = _autotest_dir == "" # the autotest turns it on for its own check (scripts/gossip_check.gd)
+	add_child(gossip)
 	empire = Empire.new()
 	empire.main = self
 	add_child(empire)
@@ -7071,6 +7078,12 @@ func _autotest() -> void:
 	if "--only=townsfolk" in OS.get_cmdline_user_args(): # just the townsfolk: wandering, benches, the café, the red pin
 		await _wait(1.5)
 		await _townsfolk_checks()
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=gossip" in OS.get_cmdline_user_args(): # just the gossip and the chats between neighbours
+		await _wait(1.5)
+		await GossipCheck.new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -13800,6 +13813,15 @@ func bakery_goods() -> Dictionary:
 	return Data.economy().get("bakery", {}).get("goods", {})
 
 
+## Past the first hello, now and then their own past or what they think of someone (gossip.gd), else the usual line.
+func _gossip_or_line(v) -> String:
+	if int(Game.friend(v.vid)["n"]) > 0:
+		var g: String = gossip.talk_line(v.vid, int(Game.friend(v.vid)["n"]))
+		if g != "":
+			return g
+	return _talk_line(v)
+
+
 func _bake_price(id: String) -> int:
 	return int(round(float(bakery_goods().get(id, {}).get("price", 20)) * (1.0 - 0.05 * Game.hearts("giorgio"))))
 
@@ -13813,6 +13835,7 @@ func _buy_bake(v, id: String) -> void:
 	_say(v, str(said[(Game.day + int(Game.friend(v.vid)["n"])) % maxi(1, said.size())]))
 	hud.show_toast("%s, wrapped for later (%d in your bag). Click it in your hand to eat it." % [str(g.get("name", id)), Game.count(id)])
 
+	gossip.interrupt(v) # a chat they were in stops: Nora wants a word
 
 ## The bag's names, colours and eat hints for the bakery's goods (once, at launch).
 func _register_bakery() -> void:
@@ -13850,7 +13873,7 @@ func _register_bakery() -> void:
 			var want := townsfolk.want_talk(v) if townsfolk != null and scene_id == "" and argue == "" and sharp == "" else ""
 			if want == "" and events != null and scene_id == "" and argue == "" and sharp == "":
 				want = events.talk_line(v) # at a town party: a word about the day (town_events.gd)
-			var line := "" if scene_id != "" or argue != "" else (sharp if sharp != "" else (want if want != "" else _talk_line(v)))
+			var line := "" if scene_id != "" or argue != "" else (sharp if sharp != "" else (want if want != "" else _gossip_or_line(v)))
 			f["n"] = int(f["n"]) + 1
 			if int(f["talk"]) != Game.day:
 				f["talk"] = Game.day
