@@ -9,6 +9,7 @@ extends RefCounted
 ## done (the story's own goal line leads until then). Every line is a draft.
 
 const Keys = preload("res://scripts/keybinds.gd")
+const Data = preload("res://scripts/data.gd")
 
 
 ## [id, text]: the id is what the checks read; "" when there's nothing to say.
@@ -36,6 +37,17 @@ static func next_step(main: Node) -> Array:
 		return ["shear", "Shear your %s%s: the coat has grown back. Click it in the pen and choose Shear." % [names[0], more]]
 	if wl == null:
 		return ["", ""]
+	# short of coins: the free ways forward (Alex, 2026-12-02: "encourage chopping wood or sleeping so
+	# animals get more fur when coin is low"). Numbers in data/economy.json "coach".
+	var c: Dictionary = Data.load_json("economy").get("coach", {})
+	if Game.coins < int(c.get("low_coins", 60)):
+		var animals: int = main.sheep_list.filter(func(s): return is_instance_valid(s)).size() + wl.penned().size()
+		if animals > 0 and Game.hour >= float(c.get("sleep_from", 17)):
+			return ["sleep", "Sleep till morning: their coats grow back overnight, and shorn wool is free. Click your bed."]
+		if (wl.pens().is_empty() or wl.pen_room() <= 0) and Game.count("wood") < int(c.get("pen_wood", 9)):
+			if Game.count("axe") > 0:
+				return ["fell", "Fell trees for wood (free with your axe) to build another pen: click a tree's trunk with the axe in hand. More pens, more animals, more wool."]
+			return ["fell", "Fell trees for wood to build another pen: Steve sells an axe, and every tree outside town is then free wood."]
 	if wl.pens().is_empty():
 		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), open Build (B), press F and click to lay fence round a patch of your farm, then set a gate in it (G)."]
 	if wl.pen_room() > 0:
