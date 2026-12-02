@@ -64,6 +64,6 @@ Checked part by part against a real slatted vegetable storage chest:
 - Iron bands over the lid wrapping its front edge, hinge pins and leaves at the back: as real.
 - The hasp hangs from the open lid's front edge with its ring: as real for an open hasp.
 - Rope through iron eyes: as real.
-- The food shows whatever the crate holds, even when it is empty in the game. Not real, and not
-  fixed: the vegetables are part of the one mesh. A separate "food" part the game hides at zero
-  would fix it.
+- The food showed even with the crate empty. Fixed the same day (Alex: "Yes, hide them"): the heap
+  and its straw are a part of their own, `food`, which scripts/food.gd hides while nothing is stored;
+  a thin dark lining inside the boards replaced the solid dark block, so the empty crate shows its floor.

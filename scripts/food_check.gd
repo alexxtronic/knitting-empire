@@ -149,7 +149,18 @@ func run(main: Node) -> void:
 	var rows0: Array = m._actions_for(crate)
 	m._check("food: a click on the crate offers to put her food in (%s)" % ", ".join(rows0.map(func(r): return str(r["label"]))),
 		rows0.size() >= 2 and str(rows0[0]["id"]) == "crate_put" and bool(rows0[0]["enabled"]) and "19" in str(rows0[0]["label"]))
+	var heap := crate.find_child("food", true, false) as Node3D
+	food._show_food()
+	var heap_empty: bool = heap != null and heap.visible
+	var stored_before: int = food.stored_n()
 	food.crate_action("crate_put")
+	food._show_food()
+	m._check("food: the crate's heap of vegetables shows only while it holds food (empty with %d inside: shown %s; with %d: shown %s)" % [stored_before, str(heap_empty), food.stored_n(), str(heap != null and heap.visible)],
+		heap != null and stored_before == 0 and not heap_empty and heap.visible)
+	await m._cast_frame(crate.global_position, 1.6, 5.0, m.CAM_PITCH_LOW)
+	food.crate.find_child("food", true, false).visible = false
+	await m._shot("92_food_crate_empty.png")
+	food._show_food()
 	m._check("food: her food goes in (%d inside, worth %dc; %d turnips left in the bag; '%s')" % [food.stored_n(), food.worth(), Game.count("turnip"), m.hud.toast_label.text],
 		food.stored_n() == 19 and food.worth() == 14 * 5 + 3 * 15 + 2 * 35 and Game.count("turnip") == 0 and Game.count("strawberry") == 0)
 	Game.inv["turnip"] = 200

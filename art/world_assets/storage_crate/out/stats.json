@@ -1,34 +1,22 @@
 {
   "name": "storage_crate",
-  "triangles": 19360,
+  "triangles": 19396,
   "materials": [
     "crate_post",
     "crate_board",
     "crate_iron",
     "crate_inside",
-    "turnip_bulb",
-    "turnip_stalk",
-    "turnip_leaf",
-    "carrot_skin",
-    "carrot_ring",
-    "veg_leaf",
-    "pumpkin_skin",
-    "pumpkin_stem",
-    "pumpkin_stem_tip",
-    "tomato_skin",
-    "tomato_calyx",
-    "crate_straw",
     "crate_lid",
     "crate_rope"
   ],
   "size_m": [
     1.219,
-    0.754,
+    0.74,
     1.168
   ],
   "min_m": [
     -0.61,
-    -0.371,
+    -0.357,
     0.0
   ],
   "max_m": [
@@ -60,5 +48,5 @@
     "turnip_leaf",
     "turnip_leaf_n"
   ],
-  "glb_bytes": 2704684
+  "glb_bytes": 2706904
 }

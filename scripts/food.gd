@@ -187,6 +187,16 @@ func plant_rows() -> Array:
 
 # --- the crate -----------------------------------------------------------------------------------
 
+## The vegetables heaped in the crate's model (its "food" part) show only while it holds food
+## (Alex, 2026-12-02); empty, the open crate shows its bare floor.
+func _show_food() -> void:
+	if crate == null:
+		return
+	var heap := crate.find_child("food", true, false) as Node3D
+	if heap != null:
+		heap.visible = stored_n() > 0
+
+
 func build(root: Node3D) -> Rect2:
 	crate = Crate.new()
 	crate.food = self
@@ -197,6 +207,7 @@ func build(root: Node3D) -> Rect2:
 	if Catalog.model(MODEL, crate) == null: # not built or imported yet: a plain box stands in
 		Catalog.box(crate, Vector3(1.0, 0.6, 0.7), Vector3(0, 0.3, 0), Color(0.62, 0.44, 0.26))
 		Catalog.box(crate, Vector3(1.06, 0.06, 0.76), Vector3(0, 0.63, 0), Color(0.5, 0.34, 0.2))
+	_show_food()
 	var body := StaticBody3D.new()
 	body.collision_layer = 2
 	body.collision_mask = 0
@@ -433,6 +444,7 @@ func _process(delta: float) -> void:
 	if _t < 1.0:
 		return
 	_t = 0.0
+	_show_food()
 	if main != null and (main.story.is_playing() or main.sleeping):
 		return
 	collect_due()

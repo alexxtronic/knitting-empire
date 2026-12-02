@@ -123,10 +123,16 @@ def build():
                 K.ball("bolt", 0.014, (sx * px, sy * (py + POST / 2 - 0.002), z), iron, scale=(1, 0.5, 1), u=10, v=6)
         for sx in (-1, 1):
             K.uv_box(K.box("slat_end", (T, D, h), (sx * (L / 2 + T / 2), 0, z), slat, bevel=0.009, seg=2), 1.5, grain="y")
-    # the floor, and a dark lining inside the boards so the gaps show shadow, not daylight
+    # the floor, and a thin dark lining inside the boards so the gaps show shadow, not daylight
     K.uv_box(K.box("floor", (L, D, T), (0, 0, FOOT + T / 2), slat, bevel=0.004, seg=1), 1.5, grain="x")
-    K.box("inside", (L - 0.01, D - 0.01, BODY - 0.16), (0, 0, FOOT + T + (BODY - 0.16) / 2), dark, bevel=0.0, seg=1)
+    for sy in (-1, 1):
+        K.box("inside", (L - 0.004, 0.006, BODY - 0.02), (0, sy * (D / 2 - 0.004), FOOT + BODY / 2), dark, bevel=0.0, seg=1)
+    for sx in (-1, 1):
+        K.box("inside", (0.006, D - 0.004, BODY - 0.02), (sx * (L / 2 - 0.004), 0, FOOT + BODY / 2), dark, bevel=0.0, seg=1)
+    before = set(bpy.data.objects)
     veg({"straw": straw})
+    for o in made(before):  # a part of its own, "food": the game hides it while the crate is empty
+        o.name = "food"
 
     # the lid, built shut and then swung open on its hinges: three thick planks the long way, an
     # iron band over each end wrapping the front edge, the hasp and its ring in the middle
@@ -181,7 +187,7 @@ def build():
             K.torus("rope_eye", 0.024, 0.008, (x0 + sx * 0.004, y, z0), iron, rot=(0, 90, 0), major=14, minor=6)
 
     out = os.path.join(HERE, "out")
-    K.finish(NAME, out, max_tris=20000)
+    K.finish(NAME, out, max_tris=20000, parts={"food": ("food", (0, 0, 0))})
     shutil.copy(os.path.join(out, NAME + ".glb"), os.path.join(PROPS, NAME + ".glb"))
     print("COPIED", NAME)
 
