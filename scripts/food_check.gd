@@ -240,7 +240,7 @@ func run(main: Node) -> void:
 	m._check("food: an order still waiting at bedtime is settled by the morning (%d→%dc)" % [c1, Game.coins], food.orders().is_empty() and Game.coins == c1 + int(w2["pay"]))
 
 	# --- coffee goes in the bag, and eating or drinking has a hand to the mouth and the munch
-	await _coffee_checks()
+	await _coffee_checks(keep)
 
 	Game.flags = keep["flags"]
 	Game.inv = keep["inv"]
@@ -257,7 +257,7 @@ func run(main: Node) -> void:
 	Game.sync_slots()
 
 
-func _coffee_checks() -> void:
+func _coffee_checks(keep: Dictionary) -> void:
 	var sab = m._villager("sabrina")
 	Game.inv.erase("coffee")
 	Game.sync_slots()
@@ -272,32 +272,41 @@ func _coffee_checks() -> void:
 		Game.count("coffee") == 1 and Game.coins < c0 and is_equal_approx(Game.energy, 30.0) and is_equal_approx(Game.fullness, 30.0) and is_equal_approx(Game.warmth, 50.0))
 	m._check("food: the coffee has a name, a picture and its number drinks it (%s, icon %s)" % [Hud.Slot.item_name("coffee"), str(ResourceLoader.exists("res://assets/icons/coffee.png"))],
 		Hud.Slot.item_name("coffee") == "Coffee" and Hud.Slot.food.has("coffee") and ResourceLoader.exists("res://assets/icons/coffee.png"))
+	var keep_cam := [m.cam_dist, m.cam_yaw]
+	m.player.position = keep["pos"] # out on open ground, away from the crate and the house wall
+	m.player.rotation.y = 0.0
+	await m._wait(0.3)
+	await m._cast_frame(m.player.global_position, m.player.rotation.y, 2.8, m.CAM_PITCH_LOW)
 	var munch0 := int(m.audio.played.get("munch", 0)) if m.audio else 0
 	var muted_ok: bool = m.audio != null and m.audio._sfx.has("munch")
 	m.eat_item("coffee")
 	m._check("food: drinking it gives the lift (energy %.0f, hunger %.0f, warmth %.0f, %d left)" % [Game.energy, Game.fullness, Game.warmth, Game.count("coffee")],
 		Game.count("coffee") == 0 and is_equal_approx(Game.energy, 30.0 + m.COFFEE_LIFT) and is_equal_approx(Game.fullness, 30.0 + m.COFFEE_LIFT) and Game.warmth > 50.0)
 	m._check("food: the munch plays as she drinks (%d plays, loaded %s)" % [int(m.audio.played.get("munch", 0)) - munch0, str(muted_ok)], muted_ok and int(m.audio.played.get("munch", 0)) == munch0 + 1)
-	# look at her from close in front while her hand is up
-	var cam: Camera3D = m.get_viewport().get_camera_3d()
-	var keep_cam := cam.global_transform
+	# the game's own camera, brought in close on her front, while her hand is up
 	var t := 0.0
 	while t < 0.55:
 		await m.get_tree().process_frame
 		t += m.get_process_delta_time()
-		var f: Vector3 = m.player.global_transform.basis.z
-		cam.global_transform = Transform3D.IDENTITY.translated(m.player.global_position + f * 1.6 + Vector3.UP * 1.45).looking_at(m.player.global_position + Vector3.UP * 1.3)
 	await m._shot("97_drink_coffee.png")
-	m._check("food: her right hand comes up to her mouth with the cup (rose %.2f m, cup shown %s)" % [m.eat_anim.peak_move, str(is_instance_valid(m.eat_anim._prop))],
+	m._check("food: her right hand comes up to her mouth with the cup (rose %.2f m, gap %.2f m, cup shown %s)" % [m.eat_anim.peak_move, m.eat_anim._ik.hand_gap if m.eat_anim._ik else -1.0, str(is_instance_valid(m.eat_anim._prop))],
 		m.eat_anim.peak_move > 0.25 and is_instance_valid(m.eat_anim._prop))
 	t = 0.0
 	while m.eat_anim.active() and t < 4.0:
 		await m.get_tree().process_frame
 		t += m.get_process_delta_time()
-	cam.global_transform = keep_cam
+	m.cam_dist = keep_cam[0]
+	m.cam_yaw = keep_cam[1]
 	m._check("food: and goes back down, the cup gone (%.1f s)" % t, not m.eat_anim.active() and not is_instance_valid(m.eat_anim._prop))
 	Game.inv["turnip"] = 1
 	Game.energy = 50.0
+	Game.inv["shears"] = 1
+	Game.sync_slots()
+	m.hud.hot_sel = maxi(0, Game.slots.find("shears"))
+	await m.get_tree().process_frame
 	m.eat_item("turnip")
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	m._check("food: a tool in her hand is put away while she eats (shown %s)" % str(m._tool_hand != null and m._tool_hand.visible), m._tool_hand == null or not m._tool_hand.visible)
 	m._check("food: eating from her bag plays it too (%d munches)" % (int(m.audio.played.get("munch", 0)) - munch0), int(m.audio.played.get("munch", 0)) == munch0 + 2 and m.eat_anim.active())
 	m.eat_anim.stop()

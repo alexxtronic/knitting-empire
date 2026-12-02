@@ -2859,7 +2859,8 @@ func _update_held_tool() -> void:
 			if m:
 				m.transform = _tool_in_fist(sk, id)
 	if _tool_hand:
-		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying() and not player.dancing
+		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying() and not player.dancing \
+			and not (eat_anim and eat_anim.active()) # the hand is busy with a cup or a bite (eat_anim.gd)
 		for mi in _grip_meshes:
 			mi.set_blend_shape_value(mi.find_blend_shape_by_name("grip_R"), 1.0 if _tool_hand.visible else 0.0)
 		player.body.grip_right = _tool_hand.visible # a rig with finger bones curls them (hand_pose.gd)
