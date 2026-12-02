@@ -488,7 +488,7 @@ func pen_it(a: Node3D) -> void:
 	_assign_pens() # puts it in the first pen with a free place
 	Game.add_need("happiness", 12.0)
 	var fname := item_name(a.fibre())
-	main.hud.show_toast("%s%s is in your pen! Comb it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
+	main.hud.show_toast("%s%s is in your pen! Shear it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
 		str(a.info.get("name", a.species)), ("  " + Stars.text(a.stars)) if Stars.on else "", fname, pen_capacity() - pen_room(), pen_capacity()])
 	main.story.trigger("event", "animal_penned")
 

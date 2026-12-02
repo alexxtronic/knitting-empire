@@ -491,7 +491,7 @@ func actions(w) -> Array:
 	var status := "Minding your animals"
 	match str(w.state):
 		"to_animal", "working":
-			status = "Shearing" if w.animal and w.animal.has_method("is_woolly") else "Combing"
+			status = "Shearing"
 		"carrying":
 			var g := record(w.for_granny)
 			status = "Taking yarn to %s" % ("Granny " + str(g.get("name", "")) if not g.is_empty() else "your basket")

@@ -328,7 +328,7 @@ func rows_for(v) -> Array:
 		elif r.has("rarity"):
 			rows.append(_row("noop", "A %s sweater or better  (+%dc)" % [RARITY[clampi(int(r["rarity"]), 1, 5) - 1], int(r["pay"])], false))
 		else:
-			rows.append(_row("noop", "A sweater of %s  (find a %s, comb it, knit with its fibre)" % [_fibre_name(str(r["fibre"])).to_lower(), _animal_of(str(r["fibre"]))], false))
+			rows.append(_row("noop", "A sweater of %s  (find a %s, shear it, knit with its fibre)" % [_fibre_name(str(r["fibre"])).to_lower(), _animal_of(str(r["fibre"]))], false))
 	return rows
 
 

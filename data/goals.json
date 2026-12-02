@@ -3,7 +3,7 @@
 	"goals": [
 		{"id": "catch", "line": "Catch a wild animal with the dog (Tab, then bark)", "check": "caught", "reward": 20},
 		{"id": "pen", "line": "Lead a wild animal home to a pen", "check": "penned", "reward": 25},
-		{"id": "comb", "line": "Comb a wild animal for its fibre", "check": "combed", "reward": 25},
+		{"id": "comb", "line": "Shear a wild animal for its fibre", "check": "combed", "reward": 25},
 		{"id": "knit_fibre", "line": "Knit a sweater with wild fibre", "check": "fibre_knits", "reward": 40},
 		{"id": "sell_face", "line": "Sell a sweater to someone face to face", "check": "face_sales", "reward": 30},
 		{"id": "steel", "line": "Buy Rosa's steel needles", "check": "needles", "needles": "steel", "reward": 40},

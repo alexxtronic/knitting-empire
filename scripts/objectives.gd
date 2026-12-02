@@ -457,7 +457,7 @@ func _request_items(out: Array, used: Dictionary) -> void:
 			t = sweater_target()
 		else:
 			var fibre := str(r.get("fibre", ""))
-			text = "Make %s for %s: find a %s, comb it and knit with its fibre  (+%dc)" % [what, who, e._animal_of(fibre), int(r.get("pay", 0))]
+			text = "Make %s for %s: find a %s, shear it and knit with its fibre  (+%dc)" % [what, who, e._animal_of(fibre), int(r.get("pay", 0))]
 			t = fibre_target(fibre)
 		out.append(_o("request", "side", text, t))
 		if v:

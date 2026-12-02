@@ -26,6 +26,6 @@
       "fit": {"ease": 1.22}
     }
   },
-  "work": ["Shearing", "Combing", "Watering", "Planting", "Mulching", "Harvesting"],
+  "work": ["Shearing", "Watering", "Planting", "Mulching", "Harvesting"],
   "keep": 8
 }

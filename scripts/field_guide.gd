@@ -65,7 +65,7 @@ func refresh() -> void:
 	var data := Data.load_json("wildlife")
 	var all := species()
 	var n := all.size()
-	_count.text = "Seen %d of %d   ·   Caught %d   ·   Combed %d" % [goals.guide_count("seen"), n, goals.guide_count("caught"), goals.guide_count("combed")]
+	_count.text = "Seen %d of %d   ·   Caught %d   ·   Shorn %d" % [goals.guide_count("seen"), n, goals.guide_count("caught"), goals.guide_count("combed")]
 	for c in _body.get_children():
 		c.queue_free()
 	var names: Dictionary = data.get("tier_names", {})
@@ -105,7 +105,7 @@ func _card(id: String, info: Dictionary, col: Color) -> Control:
 	var marks := HBoxContainer.new()
 	marks.alignment = BoxContainer.ALIGNMENT_CENTER
 	marks.add_theme_constant_override("separation", 8)
-	for m in [["Seen", seen], ["Caught", int(e.get("caught", 0)) > 0], ["Combed", int(e.get("combed", 0)) > 0]]:
+	for m in [["Seen", seen], ["Caught", int(e.get("caught", 0)) > 0], ["Shorn", int(e.get("combed", 0)) > 0]]:
 		marks.add_child(hud._label(str(m[0]), 12, GOLD if m[1] else Color(DIM, 0.6)))
 	vb.add_child(marks)
 	pc.add_child(vb)

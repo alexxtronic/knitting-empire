@@ -21,16 +21,19 @@ static func next_step(main: Node) -> Array:
 		return ["sell", "Sell your sweater. Offer it to anyone in town: a red pin over someone's head means they want one today and will pay well, everyone else pays a little less. Or rent the market stall in the square after noon: buyers come to you there and offer more."]
 	if Game.has_item("wool", 3):
 		return ["knit", "Knit a sweater: click the rocking chair. (Wild fibre knits a rarer one.)"]
-	var ready := 0
+	# name the ones that are ready, so she clicks the right one and not a shorn penmate (Alex, 2026-12-02:
+	# "Told me to comb animal but it was already naked")
+	var names: Array = []
 	for s in main.sheep_list:
 		if is_instance_valid(s) and s.has_method("is_woolly") and s.is_woolly():
-			ready += 1
+			names.append("sheep")
 	if wl:
 		for a in wl.penned():
 			if a.has_method("has_fur") and a.has_fur():
-				ready += 1
-	if ready > 0:
-		return ["shear", "%d of your animals %s a coat ready: click one in the pen to shear or comb it." % [ready, "has" if ready == 1 else "have"]]
+				names.append(str((a.info as Dictionary).get("name", a.species)).to_lower())
+	if not names.is_empty():
+		var more := "" if names.size() == 1 else " and %d more" % (names.size() - 1)
+		return ["shear", "Shear your %s%s: the coat has grown back. Click it in the pen and choose Shear." % [names[0], more]]
 	if wl == null:
 		return ["", ""]
 	if wl.pens().is_empty():

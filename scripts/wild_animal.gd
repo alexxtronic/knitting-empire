@@ -292,10 +292,10 @@ func ke_actions() -> Array:
 	var fname: String = wl.item_name(fibre())
 	if Stars.on and stars >= 2:
 		fname = "%s %s" % [Stars.text(stars), fname]
-	var verb := "Shear  (+1 %s)" % fname if species == "sheep" else "Comb its coat  (+1 %s)" % fname
+	var verb := "Shear  (+1 %s)" % fname # one word for every animal (Alex, 2026-12-02: "remove the word 'comb' from the game, only sheer")
 	var a: Dictionary = main._act("comb", verb, has_fur())
 	if not has_fur():
-		a["label"] = "Shear" if species == "sheep" else "Comb its coat"
+		a["label"] = "Shear"
 		a["hint"] = "coat growing back"
 		a["progress"] = regrow()
 	var rows := [a]
@@ -313,7 +313,7 @@ func ke_action(id: String) -> void:
 				return
 			if Game.use_energy(3.0):
 				hold(4.0)
-				main.player.start_activity("Shearing" if species == "sheep" else "Combing", 2.0, Callable(wl, "combed").bind(self))
+				main.player.start_activity("Shearing", 2.0, Callable(wl, "combed").bind(self))
 		"free":
 			wl.set_free(self)
 		"watch":
