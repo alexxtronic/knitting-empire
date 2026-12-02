@@ -394,6 +394,8 @@ func _gate(a: Vector2, yaw: float) -> Node3D:
 	var hinge := Node3D.new()
 	hinge.name = "Gate"
 	hinge.position = Vector3(a.x, 0, a.y)
+	# found by this meta, never by name: a second "Gate" added beside one still being freed is renamed by
+	# Godot, and the gates of a pen built later never swung (Alex, 2026-12-02)
 	hinge.set_meta("mid", Vector3(a.x + cos(yaw) * 0.5, 0, a.y - sin(yaw) * 0.5))
 	hinge.rotation.y = yaw
 	var wood := Color(0.6, 0.45, 0.3)
@@ -761,6 +763,7 @@ func _save_strays() -> void:
 
 
 func _process(delta: float) -> void:
+	_swing_gates(delta)
 	if not story_farm():
 		return
 	_herd(delta)
@@ -785,10 +788,14 @@ func _process(delta: float) -> void:
 		_last_sel = sel
 		if sel == NOTE_ITEM:
 			ui.show_note(NOTE_TEXT)
+
+## Every gate swings open while strays are loose or someone is walking through it; runs on any farm,
+## not only the story farm, since a pen she builds herself has gates on an old save too.
+func _swing_gates(delta: float) -> void:
 	# the gate stands open while there are strays to bring in
 	var walkers := _gate_walkers()
 	for g in _fence_root.get_children():
-		if g.name.begins_with("Gate"):
+		if g.has_meta("mid"):
 			var open_for: bool = not strays.is_empty() or (main.partners != null and main.partners.loose_out()) # a stray, or a sheep a sore man let out
 			var mid: Vector3 = g.get_meta("mid", g.position)
 			for w in walkers:

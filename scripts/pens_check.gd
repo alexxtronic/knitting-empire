@@ -87,7 +87,7 @@ func run(m: Node) -> void:
 	var all_ok := true
 	var notes := []
 	for g in hs._fence_root.get_children():
-		if not g.name.begins_with("Gate"):
+		if not g.has_meta("mid") or g.is_queued_for_deletion():
 			continue
 		var mid: Vector3 = g.get_meta("mid")
 		var base: float = g.get_meta("yaw", g.rotation.y)

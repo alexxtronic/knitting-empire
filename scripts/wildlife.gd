@@ -391,7 +391,10 @@ func pen_size() -> int:
 ## How many one pen holds (Alex, 2026-12-02: "A 5x5 pen can hold 5 max, 6x6 holds 6"): its shorter
 ## side in metres (1 m fence cells) times `pen_per_side`, at least `pen_min`. A 3 x 6 pen holds 3.
 func pen_places(r: Rect2) -> int:
-	var side := minf(r.size.x, r.size.y)
+	# a pen's rect is its cells inset 0.45 m from the fence (homestead._largest_rect: a 3 x 3 pen is
+	# 2.1 m across), so count whole cells: without this a 3 x 3 pen held 2 and Act 1's second stray
+	# had no room
+	var side := ceilf(minf(r.size.x, r.size.y) - 0.01)
 	return maxi(int(data.get("pen_min", 1)), int(round(side * float(data.get("pen_per_side", 1.0)))))
 
 
