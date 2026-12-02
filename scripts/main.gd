@@ -2210,7 +2210,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if mode == Mode.BUILD and kc == KEY_Z and k.is_command_or_control_pressed() and not god.active and house_sale.tool == "":
-		buildplus.undo() # Build & Buy: her last stroke, placement, move or removal (build_plus.gd)
+		build_undo() # the pen builder's while it's up, else Build & Buy's last stroke, placement, move or removal
 		get_viewport().set_input_as_handled()
 		return
 	var handled := true
