@@ -520,6 +520,52 @@ func spend_star_yarn(id: String, need: int) -> int:
 	return Stars.take_best(yarn_stars(), id, count(id))
 
 
+## How many units of a stack she has at each star, [★1, ★2, ★3, ★4, ★5] (the knit menu's cards).
+## Reading never makes the ledger.
+func star_counts(id: String) -> Array:
+	var total := count(id)
+	var out := [total, 0, 0, 0, 0]
+	if not Stars.on or not flags.has("yarn_stars") or total <= 0:
+		return out
+	var led: Dictionary = (flags["yarn_stars"] as Dictionary).duplicate(true)
+	Stars.clamp_to(led, id, total)
+	var r := Stars._row(led, id)
+	for i in 4:
+		out[i + 1] = int(r[i])
+		out[0] -= int(r[i])
+	return out
+
+
+## The knit menu's chosen units ([{"id", "stars"}]) are spent: exactly those stars come out of the
+## ledger, then the units out of the stacks. Nothing is spent unless she has them all.
+func spend_units(units: Array) -> bool:
+	var need := {} # id -> [n at ★1..★5]
+	for u in units:
+		var id := str(u.get("id", ""))
+		if not need.has(id):
+			need[id] = [0, 0, 0, 0, 0]
+		need[id][clampi(int(u.get("stars", 1)), 1, 5) - 1] += 1
+	for id in need:
+		var have := star_counts(id)
+		for s in 5:
+			if int(need[id][s]) > int(have[s]):
+				return false
+	for id in need:
+		var n := 0
+		for s in 5:
+			n += int(need[id][s])
+		if flags.has("yarn_stars") and (flags["yarn_stars"] as Dictionary).has(id):
+			var led: Dictionary = flags["yarn_stars"]
+			Stars.clamp_to(led, id, count(id))
+			var r := Stars._row(led, id).duplicate()
+			for s in range(1, 5):
+				r[s - 1] = int(r[s - 1]) - int(need[id][s])
+			led[id] = r
+			Stars.clamp_to(led, id, count(id))
+		take_item(id, n)
+	return true
+
+
 ## "★★★★★ ×2 · ★★★ ×1" for the starred units of a stack ("" when it's all plain).
 func star_summary(id: String) -> String:
 	if not Stars.on or not flags.has("yarn_stars"):

@@ -642,7 +642,28 @@ func coach_target(id: String) -> Variant:
 			return _pen_point()
 		"catch":
 			return _wild(func(_a): return true)
+		"sleep":
+			return _bed()
+		"fell":
+			return _tree()
 	return null
+
+
+## The nearest tree she may fell (the coach's "fell" step), or null.
+func _tree() -> Variant:
+	if main.god == null or main.forage == null:
+		return null
+	var h := _hero_pos()
+	var best = null
+	var bd := INF
+	for el in main.god.els:
+		if el.deleted or el.cut or not main.forage.is_tree(el.kind) or main.forage.fell_problem(el) != "":
+			continue
+		var d := _flat(el.xf.origin, h)
+		if d < bd:
+			bd = d
+			best = el.xf.origin
+	return best
 
 
 ## An Empire goal to where its next action happens.

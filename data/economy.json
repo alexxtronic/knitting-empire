@@ -193,6 +193,11 @@
       }
     }
   },
+  "_about_coach": "The Next line's free ways forward when coins are short (scripts/coach.gd; Alex, 2026-12-02: \"Game should encourage chopping wood or sleeping so animals get more fur when coin is low\"). Under 'low_coins' coins (about what Steve wants for a pen's wood) and with nothing to sell, knit or shear: from 'sleep_from' o'clock with every animal bare it says to sleep (the coats grow back overnight); with no pen room and under 'pen_wood' wood (the smallest pen, 7 panels and a 2-wood gate) it says to fell trees with the axe, or that Steve sells one. Drafts.",
+  "coach": {"low_coins": 60, "pen_wood": 9, "sleep_from": 17},
+  "_about_land_sales": "Her land and Steve's land sales (scripts/land.gd; Alex, 2026-12-02: \"Users can only build pens on their land, which extends around 20 pen lengths around the granny starter house ... Steve sells land anywhere on the map ... from 1 square meter all the way up to 40,000 square meters (10 acres) ... not possible to get more than 2,000 square meters in act one\"). 'home_reach' is how far her own land runs out from the house's walls each way, in metres (a pen panel is 1 m). A square from Steve costs 'fee' plus 'per_m2' a square metre; 'min_side' and 'max_side' (metres) bound one square; 'cap_by_act' is the most she may have bought in all by each act (Acts 1 to 4), whatever she can pay. Bought land is cleared of trees, rocks and bushes and its hills are levelled. All drafts.",
+  "land_sales": {"home_reach": 20, "fee": 40, "per_m2": 1.5, "min_side": 1, "max_side": 200, "cap_by_act": [2000, 12000, 40000, 120000],
+    "lines": {"row": "Buy land…", "toast_bought": "It's yours: %d m² of cleared ground. Steve's lads have been out with the saws.", "not_yours": "That's not your land. Steve at Builder's Delight sells land."}},
   "_about_store": "Builder's Delight (Steve): her tools, seeds and wood over the counter (Alex, 2026-11-14: a new game starts with only Gran's shears). 'tools' is tool id -> price; 'seeds' is crop id -> [seeds in a packet, price]; 'seed_tin' is what Gran's seed tin on the kitchen counter holds. 'wool_packs_a_day' is how many packs of wool Rosa will sell her in one day, so her own animals matter.",
   "store": {
     "tools": {"hoe": 25, "watering_can": 40, "shovel": 45, "scythe": 60, "axe": 80},
@@ -207,6 +212,15 @@
     "lantern": 45,
     "first_needles": "Gran's bamboo needles",
     "needles": [
+  "bakery": {
+    "_about": "Heart Bakery's other goods (Alex, 2026-12-02: 'Give the baker more items to sell'): Giorgio sells them beside the pastry in his shop panel (scripts/shop_menu.gd), at 'price' less his friendship discount (5% a heart), into her bag, at most the pastry's 'max' of each. Eaten from her hand like the pastry: 'energy', 'food' (Hunger) and 'happiness' points. 'tab' is the shop panel's tab, 'lines' what Giorgio says. Names, prices, numbers and lines are DRAFTS.",
+    "goods": {
+      "bread_loaf": {"name": "Bread loaf", "tab": "Bread", "price": 14, "energy": 15, "food": 50, "happiness": 10, "color": [0.8, 0.56, 0.3], "lines": ["Sourdough. Three days I feed the starter. Eat it with butter.", "Still crackling. Listen to it."]},
+      "cinnamon_roll": {"name": "Cinnamon roll", "tab": "Pastries", "price": 18, "energy": 25, "food": 25, "happiness": 45, "color": [0.84, 0.6, 0.36], "lines": ["The icing is my nonna's. Don't tell Rosa I said that.", "Sticky fingers, happy heart."]},
+      "muffin": {"name": "Blueberry muffin", "tab": "Pastries", "price": 12, "energy": 20, "food": 20, "happiness": 25, "color": [0.55, 0.42, 0.62], "lines": ["Blueberries from the hedges past the swamp. Wild ones taste better.", "A small one. For the walk home."]},
+      "pie_slice": {"name": "Apple pie slice", "tab": "Pies", "price": 22, "energy": 30, "food": 40, "happiness": 35, "color": [0.9, 0.7, 0.42], "lines": ["Apples and a little cinnamon. Warm it by the fire if you can.", "Lattice top. Takes me an hour. Worth it."]}
+    }
+  },
       {"id": "steel", "name": "Steel needles", "price": 150, "floor": 2, "line": "Steel, love. They don't bend and they don't snag. You'll feel the difference by the second row."},
       {"id": "rosewood", "name": "Rosewood needles", "price": 500, "floor": 3, "line": "Rosewood. Warm in the hand. My own mother knitted with a pair just like these."},
       {"id": "silver", "name": "Silver needles", "price": 1500, "floor": 4, "line": "Silver. I've had these in the case eleven years waiting for someone good enough. Go on, they're yours."}
@@ -234,7 +248,13 @@
     "more_chance": 0.5,
     "first": 3.0,
     "pause": 8.0,
-    "reach": 70.0
+    "reach": 70.0,
+    "_about_look": "Behind the stall the mouse looks round (drag with either button held, or two fingers on a trackpad): up to 'look_turn' degrees left and right of the customer's spot, 'look_up' up and 'look_down' down. The view starts 'start_turn' degrees to her left (toward the square) and 'start_up' degrees higher than straight at the customer, so the sweaters on the counter don't fill it. Drafts.",
+    "look_turn": 120.0,
+    "look_up": 35.0,
+    "look_down": 45.0,
+    "start_turn": 22.0,
+    "start_up": 6.0
   },
   "fog": {
     "_about": "The fog over unexplored land (scripts/fog_of_war.gd, Alex 2026-11-17): everything outside a circle round the farm and Maple Grove (centre [x, z], radius, then fade metres to full fog) is under a light fog until she, or the dog she plays, has been within reveal metres of it. cell is the explored grid's cell in metres; top is the fog layer's height; density and max_alpha set how thick it looks (max_alpha < 1: you always see through it).",

@@ -63,3 +63,17 @@ func run(m: Node) -> void:
 	var db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice"))
 	m._check("the Voices slider sets the Voice bus (%.1f dB)" % db, absf(db - linear_to_db(0.16)) < 0.2 and absf(a.voice_volume - 0.4) < 0.01)
 	m.hud.voice_slider.value = keep
+	# the clippers: shear.wav plays as she starts shearing (sound is muted, so count what was played)
+	m._check("the shearing sound is loaded (shear.wav)", a._sfx.has("shear"))
+	if not m.sheep_list.is_empty():
+		var sh = m.sheep_list[0]
+		var keep_wool: float = sh.wool
+		var keep_e: float = Game.energy
+		sh.wool = 1.0
+		Game.energy = 100.0
+		var shears := int(a.played.get("shear", 0))
+		m._perform(sh, "shear")
+		m._check("shearing a sheep plays the clippers (%d -> %d)" % [shears, int(a.played.get("shear", 0))], int(a.played.get("shear", 0)) == shears + 1)
+		m.player.cancel_activity()
+		sh.wool = keep_wool
+		Game.energy = keep_e

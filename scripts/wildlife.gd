@@ -318,6 +318,37 @@ func max_herd() -> int:
 	return int(data.get("herd_per_dog", 2)) * dogs
 
 
+## The daily catch limit (Alex, 2026-12-02: "restrictions on animals collected each day to prevent
+## spamming collection. Maybe 3 per day to start, scales as game goes on"): `catch_per_day` in the
+## data by act, and `catch_per_extra_dog` more for each dog past her first. An animal counts the
+## moment it gives in and follows the dog (frightened()), so a herd can never grow past the day's
+## allowance and one let go on the way home still counts. Kept in Game.flags["catches"]
+## ({"day", "n"}), read against Game.day, so a new morning (sleep, a bonfire's night, a load) starts at 0.
+func catch_limit() -> int:
+	var by: Array = data.get("catch_per_day", [3]) as Array
+	var n: int = int(by[clampi(Game.act - 1, 0, by.size() - 1)]) if not by.is_empty() else 3
+	var dogs: int = main.kennel.count() if main and main.kennel else 1
+	return n + int(data.get("catch_per_extra_dog", 0)) * maxi(0, dogs - 1)
+
+
+func caught_today() -> int:
+	var c: Variant = Game.flag("catches", {})
+	if not (c is Dictionary) or int((c as Dictionary).get("day", -1)) != Game.day:
+		return 0
+	return int((c as Dictionary).get("n", 0))
+
+
+func _count_catch() -> void:
+	Game.flags["catches"] = {"day": Game.day, "n": caught_today() + 1}
+
+
+## What the meter and the toast say once the day's allowance is used ("" while there's room).
+func catch_full_text() -> String:
+	if caught_today() < catch_limit():
+		return ""
+	return "Enough for today: %d of %d caught" % [caught_today(), catch_limit()]
+
+
 func penned_list() -> Array:
 	var l: Variant = Game.flag("penned", [])
 	return l if l is Array else []
@@ -397,6 +428,8 @@ func round_up_problem(a: Node3D) -> String:
 		return "the pens are full"
 	if following().size() >= max_herd():
 		return "he can only herd %d at a time" % max_herd()
+	if catch_full_text() != "":
+		return catch_full_text().to_lower()
 	return ""
 
 
@@ -422,6 +455,14 @@ func barked(at: Vector3, power: float = -1.0) -> int:
 			blocked = "Your pens are full. Build another pen to keep more animals."
 		elif following().size() >= max_herd():
 			blocked = "He can only herd %d at a time. Take these home first." % max_herd()
+		elif catch_full_text() != "":
+			blocked = "%s. The next one can be caught tomorrow." % catch_full_text()
+			a.refusal = catch_full_text()
+			a.frighten(0.25) # it still takes fright and bolts, but never fills: nothing gives in
+			if a.fright > 0.9:
+				a.fright = 0.9
+				a._full_t = 0.0
+				a._show_meter()
 		else:
 			var near := lerpf(1.0, BARK_FAR_GAIN, smoothstep(BARK_NEAR, BARK_RANGE, d))
 			var pw: float = power if power >= 0.0 else (main.dog.bark_power() if main and main.dog else 1.0) # his knitted scarf (scarves.gd)
@@ -436,13 +477,14 @@ func barked(at: Vector3, power: float = -1.0) -> int:
 ## Its fright meter is full: it gives in and follows the dog home.
 func frightened(a: Node3D) -> void:
 	a.caught = true
+	_count_catch()
 	EmpireGoals.mark(a.species, "caught") # the Field Guide and the goal list
 	a.fleeing = 0.0
 	a.fright = 0.0
 	a._show_meter()
 	Game.add_need("happiness", 6.0)
 	var n := following().size()
-	main.hud.show_toast("The %s gives in and falls in behind the dog. Lead it home to a pen.  (%d of %d)" % [str(a.info.get("name", a.species)).to_lower(), n, max_herd()])
+	main.hud.show_toast("The %s gives in and falls in behind the dog. Lead it home to a pen.  (%d of %d; %d of %d caught today)" % [str(a.info.get("name", a.species)).to_lower(), n, max_herd(), caught_today(), catch_limit()])
 
 
 ## Twice a second: an animal following the dog moves in once he has brought it to a pen, and the

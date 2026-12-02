@@ -41,5 +41,7 @@ static func next_step(main: Node) -> Array:
 	if wl.pen_room() > 0:
 		if not wl.following().is_empty():
 			return ["lead", "Lead it home: walk the dog back to your pen and in through the gate."]
-		return ["catch", "Catch an animal for your pen: click the dog and choose Play as the dog (or press %s), go up to a wild animal, and bark (right-click) until its Fright bar fills. Then lead it home." % dog_key]
+		if wl.catch_full_text() != "":
+			return ["caught_enough", "That's enough catching for today (%d of %d caught). Shear and knit what you have: more can be caught tomorrow." % [wl.caught_today(), wl.catch_limit()]]
+		return ["catch", "Catch an animal for your pen: click the dog and choose Play as the dog (or press %s), go up to a wild animal, and bark (right-click) until its Fright bar fills. Then lead it home.  (%d of %d caught today)" % [dog_key, wl.caught_today(), wl.catch_limit()]]
 	return ["full", "Your pens are full and the coats are growing back. Build another pen (Build, then F) for more animals, or buy wool from Rosa while you wait."]

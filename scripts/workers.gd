@@ -1110,6 +1110,8 @@ func _kid_step(w) -> void:
 				w.settle_at(Vector3(w.position.x, 0, w.position.z))
 				w.face_point(a.global_position, secs + 1.0)
 				w.anim_override = "Work"
+				if main.player.global_position.distance_to(w.position) < 20.0: # her clippers, quieter, only within earshot
+					main.audio.play("shear", -14.0, 0.04)
 				w.state = "working"
 				w.until = _secs() + secs
 		"working":

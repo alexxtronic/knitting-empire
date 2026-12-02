@@ -107,15 +107,17 @@ func can_knit(fibre: String) -> bool:
 
 
 ## The knitting game is done: take the wool (and fibre) and keep the scarf. Returns its quality, or
-## 0 if she no longer had what it takes.
-func knitted(rarity: int, fibre: String) -> int:
-	if fibre != "" and not can_knit(fibre):
+## 0 if she no longer had what it takes. `paid`: the knit menu spent the yarn and rolled the grade.
+func knitted(rarity: int, fibre: String, paid := false) -> int:
+	if not paid and fibre != "" and not can_knit(fibre):
 		fibre = ""
-	if not can_knit(fibre):
+	if not paid and not can_knit(fibre):
 		main.hud.show_toast("You need %d wool for a scarf." % wool())
 		return 0
 	var q := clampi(rarity, 1, 5)
-	if fibre != "":
+	if paid:
+		pass
+	elif fibre != "":
 		Game.take_item("wool", fibre_wool())
 		Game.take_item(fibre)
 		q = maxi(q, main.wildlife.knit_floor(fibre))

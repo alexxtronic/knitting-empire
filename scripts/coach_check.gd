@@ -9,6 +9,7 @@ extends RefCounted
 
 const Coach = preload("res://scripts/coach.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
+const Forage = preload("res://scripts/forage.gd")
 
 
 func run(m: Node) -> void:
@@ -85,6 +86,41 @@ func run(m: Node) -> void:
 	else:
 		Game.flags["story_farm"] = story0
 	m._check("with no pen it says to build one, and how (\"%s\")" % str(no_pen[1]), str(no_pen[0]) == "pen" and "Build a pen" in str(no_pen[1]) and "gate" in str(no_pen[1]))
+	# short of coins: the free ways forward (Alex, 2026-12-02)
+	var coins0: int = Game.coins
+	var hour0: float = Game.hour
+	var axe0: int = Game.count("axe")
+	var wood0: int = Game.count("wood")
+	Game.coins = 5
+	Game.hour = 20.0
+	var sleep: Array = Coach.next_step(m)
+	var bed = m.objectives.coach_target(str(sleep[0]))
+	m._check("low on coins at night with every coat shorn, it says to sleep and points at her bed (\"%s\", %s)" % [str(sleep[1]), str(bed.item_id) if bed is Node3D else str(bed)],
+		str(sleep[0]) == "sleep" and bed is Node3D and "bed" in str(bed.item_id))
+	Game.hour = 10.0
+	Game.inv.erase("wood")
+	if axe0 == 0:
+		Game.add_item("axe", 1)
+	m.homestead.pens = []
+	Game.flags["story_farm"] = true
+	var fell: Array = Coach.next_step(m)
+	var tree = m.objectives.coach_target(str(fell[0]))
+	var tree_ok := false
+	if tree is Vector3:
+		for el in m.god.els:
+			if not el.cut and not el.deleted and Forage.is_tree(el.kind) and el.xf.origin.distance_to(tree) < 0.01 and m.forage.fell_problem(el) == "":
+				tree_ok = true
+	Game.take_item("axe", 1)
+	var no_axe: Array = Coach.next_step(m)
+	m._check("low on coins with no wood for a pen and an axe, it says to fell trees and points at one she may fell (\"%s\", %s); without the axe it names Steve (\"%s\")" % [str(fell[1]), str(tree), str(no_axe[1])],
+		str(fell[0]) == "fell" and "axe" in str(fell[1]) and tree_ok and str(no_axe[0]) == "fell" and "Steve" in str(no_axe[1]))
+	m.homestead.pens = pens0
+	if story0 == null:
+		Game.flags.erase("story_farm")
+	else:
+		Game.flags["story_farm"] = story0
+	Game.coins = coins0
+	Game.hour = hour0
 	# on the goal list
 	EmpireGoals.on = true
 	Game.add_sweater(1, "")

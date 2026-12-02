@@ -46,6 +46,7 @@ var fleeing := 0.0 # seconds of bolting left
 var walked := 0.0 # metres covered (for the autotest)
 var fright := 0.0 # 0..1: how frightened the dog's barking has made it (1 = it gives in)
 var caught := false # frightened into following the dog home
+var refusal := "" # what the meter says instead of "Fright" once the day's catches are used (wildlife.catch_full_text())
 var penned := false # lives in one of her pens
 ## Its own quality, 1..5 (stars.gd; wildlife.gd rolls it): what it's combed for carries these stars,
 ## and a sweater knitted with that is at least as good. Five stars glow.
@@ -314,6 +315,7 @@ func ke_action(id: String) -> void:
 			if Game.use_energy(3.0):
 				hold(4.0)
 				main.player.start_activity("Shearing", 2.0, Callable(wl, "combed").bind(self))
+				main.audio.play("shear", -4.0, 0.04)
 		"free":
 			wl.set_free(self)
 		"watch":
@@ -475,7 +477,9 @@ func _show_meter() -> void:
 		q.center_offset.x = -METER_W * 0.5 * (1.0 - fill)
 		(q.material as StandardMaterial3D).albedo_color = Color(0.45, 0.9, 0.4) if full else Color(1.0, 0.86, 0.3).lerp(Color(1.0, 0.25, 0.18), fright)
 		var word := _meter.get_child(0) as Label3D
-		word.text = "Following!" if full else "Fright"
+		if refusal != "" and wl and wl.catch_full_text() == "":
+			refusal = "" # a new day
+		word.text = "Following!" if full else (refusal if refusal != "" else "Fright")
 		word.modulate = Color(0.75, 1.0, 0.7) if full else Color(1.0, 0.95, 0.82)
 
 

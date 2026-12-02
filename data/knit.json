@@ -1,4 +1,14 @@
 {
 	"_about": "Skipping the knitting game (Alex, 2026-12-01): she knits by herself behind a bar that takes skip_seconds[rarity - 1] real seconds, Common first, never more than 20 (knit_game.gd SKIP_MAX clamps it whatever is written here). All drafts.",
-	"skip_seconds": [6, 9, 12, 16, 20]
+	"skip_seconds": [6, 9, 12, 16, 20],
+	"craft": {
+		"_about": "The knit menu's odds (Alex, 2026-12-02; scripts/knit_craft.gd). Every chance is the chance of AT LEAST that grade (cumulative), on the sweater's five grades Common, Uncommon, Rare, Epic, Legendary: Alex's 'rare' is Rare (3, a rare-tier fibre's own grade, its knit_floor) and his 'ultra rare' is Epic (4, an ultra-rare fibre's). Common is always 100. plain: the odds with plain wool only, by grade (his '2 sheep': 100 / 40 Rare / 10 Ultra rare; Uncommon 70 and Legendary 2 are ours). with_fibre: when a wild fibre is in the slots, keyed by how many slots hold the rarest fibre there (1, 2 or 3; a scarf's two slots count as round(n * 3 / 2)), the chances one grade below that fibre's own grade, at it, one above and two above (his 2 sheep + 1 fox: 80 Rare, 70 Ultra rare; 1 sheep + 2 fox: 90, 85; the rest ours). A grade lower than one below takes the 'below' chance; one more than two above is 0. Other, less rare fibres in the mix count as plain wool. A mix is never worse than plain wool (the larger of the two is taken) and the chances never rise with the grade. On top of that, as before: her needles' floor makes every grade up to it 100, a sore man's hidden needles pull the odds down a grade, and the stars: the average of the units' stars, rounded to the nearest with a half going up (2, 2, 4 -> 3; 1, 2, 2 -> 2; 2, 3 -> 3), is the least it can be. game_bonus: what the knitting game adds to every grade above Common, in percentage points, by the grade the game gave (Common .. Legendary): a poor game takes a little off, a perfect one adds a lot. The roll is one draw per knit from the day, a counter in the save and the save's salt, so a reload can't roll again. On autopilot the bar takes skip_seconds for the likeliest grade (the highest at 50% or more); the grade itself is rolled only when it fills. All drafts.",
+		"plain": [100, 70, 40, 10, 2],
+		"with_fibre": {
+			"1": [90, 80, 70, 15],
+			"2": [95, 90, 85, 25],
+			"3": [100, 100, 90, 35]
+		},
+		"game_bonus": [-5, 0, 5, 12, 20]
+	}
 }

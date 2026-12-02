@@ -85,6 +85,7 @@ var settle := 0 # the least this knit will be whatever she plays (0: not told); 
 var what := "sweater" # what's on the needles, for the words on screen
 var skip_len := 6.0 # how long the skip bar takes, real seconds
 var skip_t := 0.0
+var craft: Array = [] # from the knit menu (knit_craft.gd): the game's shift to the odds by grade; the grade itself is rolled after
 
 var song: Dictionary = {}
 var notes: Array = []
@@ -177,6 +178,7 @@ func open(opts: Dictionary = {}) -> void:
 	what = str(opts.get("what", "sweater"))
 	skip_len = clampf(float(opts.get("skip_seconds", 6.0)), 0.5, SKIP_MAX)
 	skip_t = 0.0
+	craft = opts.get("craft", [])
 	asked = bool(opts.get("ask", false)) and not opts.has("song")
 	ask_sel = 1 if settle >= 5 else 0 # nothing left to play for: Skip is the one under her finger
 	active = true
@@ -185,6 +187,12 @@ func open(opts: Dictionary = {}) -> void:
 	sel = 0
 	if asked:
 		state = State.ASK
+		queue_redraw()
+		return
+	if bool(opts.get("skip_now", false)): # the knit menu's autopilot: straight to the bar
+		state = State.SKIP
+		result = {"skipped": true, "rarity": maxi(settle, 1), "cancelled": false}
+		skip_started.emit()
 		queue_redraw()
 		return
 	if opts.has("song"):
@@ -803,7 +811,10 @@ func _draw_skip() -> void:
 	var q := maxi(settle, 1)
 	var mid := PANEL_W * 0.5
 	_text("Knitting…", Vector2(mid, 290), 40, CREAM, 1)
-	_text("%s %s" % [rarity_name(q), what], Vector2(mid, 330), 24, rarity_color(q), 1)
+	if craft.is_empty():
+		_text("%s %s" % [rarity_name(q), what], Vector2(mid, 330), 24, rarity_color(q), 1)
+	else: # on autopilot: the grade is rolled when the bar fills, not before
+		_text("A %s on autopilot" % what, Vector2(mid, 330), 22, CREAM, 1)
 	draw_rect(SKIP_BAR, Color(0.22, 0.18, 0.15))
 	draw_rect(Rect2(SKIP_BAR.position, Vector2(SKIP_BAR.size.x * clampf(skip_t / maxf(skip_len, 0.01), 0.0, 1.0), SKIP_BAR.size.y)), BRASS)
 	draw_rect(SKIP_BAR, Color("5c1717"), false, 2.0)
@@ -817,7 +828,12 @@ func _draw_result() -> void:
 	var got := int(result.get("rarity", 1))
 	var rar := shown(got) # what she really gets: never less than her yarn and needles make it
 	var col := rarity_color(rar)
-	_text("%s %s" % [rarity_name(rar), what], Vector2(mid, 215), 44, col, 1)
+	if not craft.is_empty(): # the knit menu's: the game moves the odds; the grade is rolled after
+		var b := int(craft[clampi(got, 1, craft.size()) - 1]) if not craft.is_empty() else 0
+		_text("A %s game" % rarity_name(got), Vector2(mid, 215), 40, col, 1)
+		_text("%s%d points on every grade's chance" % ["+" if b >= 0 else "", b], Vector2(mid, 462), 17, col, 1)
+	else:
+		_text("%s %s" % [rarity_name(rar), what], Vector2(mid, 215), 44, col, 1)
 	if rar == 5:
 		for k in 9: # a little shine for a Legendary
 			var a := TAU * k / 9.0 + _result_t
@@ -828,7 +844,9 @@ func _draw_result() -> void:
 	_text("Perfect %d   Great %d   Good %d   Dropped %d" % [c[0], c[1], c[2], c[3]], Vector2(mid, 368), 18, Color(0.9, 0.85, 0.76), 1)
 	_text("Score %d   ·   Longest run %d" % [int(result.get("score", 0)), int(result.get("max_combo", 0))], Vector2(mid, 404), 18, Color(0.9, 0.85, 0.76), 1)
 	var cap := max_rarity(int(result.get("difficulty", 1)))
-	if rar > got:
+	if not craft.is_empty():
+		pass
+	elif rar > got:
 		_text("Her yarn and needles make it %s all the same." % rarity_name(rar), Vector2(mid, 462), 15, col, 1)
 	elif rar >= cap and cap < 5:
 		_text("That's the most this pattern can give. Try a harder one!", Vector2(mid, 462), 15, col, 1)

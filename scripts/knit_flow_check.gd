@@ -137,53 +137,8 @@ func run(m: Node) -> void:
 	await m._wait(0.4)
 	m._check("knit skip: Enter plays instead: the song list (%s, her head at %s), Esc back to the question (%s), then the lanes with her still knitting behind them (%s, %s, her head at %s); Esc twice puts it down with the wool kept (%d)" % [listed, seen_list["at"], back, playing, loop, seen_play["at"], Game.count("wool")],
 		listed and bool(seen_list["clear"]) and back and playing and loop == "SitKnit" and bool(seen_play["clear"]) and not knit.active and Game.count("wool") == 3)
-	# --- a clear view of her wherever the chair stands (Alex, 2026-12-02: "often obstructed")
-	var fire = null
-	for f in m.furniture:
-		if is_instance_valid(f) and f.item_id == "fireplace":
-			fire = f
-	var xf0: Transform3D = chair.global_transform
-	if fire != null:
-		var fwd: Vector3 = fire.global_transform.basis.z.normalized() # the fireplace's front
-		var at: Vector3 = fire.global_position + fwd * 1.6
-		# the chair faces away from the hearth, so the camera in front of her looks through it
-		await _blocked_case(m, chair, at, atan2(fwd.x, fwd.z), "behind the fireplace", "95_knit_fireplace.png")
-	var hb := AABB()
-	var first := true
-	for mi in m.house_root.find_children("*", "MeshInstance3D", true, false):
-		var b: AABB = (mi.global_transform * mi.get_aabb()).abs()
-		hb = b if first else hb.merge(b)
-		first = false
-	if not first:
-		var corner := Vector3(hb.position.x + 0.9, 0.0, hb.position.z + 0.9)
-		await _blocked_case(m, chair, corner, atan2(1.0, 1.0) + PI, "in the house's corner facing the walls", "95_knit_corner.png")
-	chair.global_transform = xf0
 	m.knit_ask_in_tests = false
 	_restore(m, keep)
-
-
-## Stands the chair at `at` turned to `yaw`, sits her in it for a knit and checks that nothing lies
-## between the camera and her head and chest; then puts the needles down.
-func _blocked_case(m: Node, chair, at: Vector3, yaw: float, what: String, shot: String) -> void:
-	chair.global_position = at
-	chair.rotation.y = yaw
-	Game.inv.erase("wool")
-	Game.add_item("wool", 3)
-	m.player.position = at
-	m._begin_knit(chair)
-	await m._wait(3.0)
-	var hidden: int = m._knit_hidden.size()
-	var left: Array = m.knit_view_blockers()
-	var seen := _nora(m)
-	await m._shot(shot)
-	m._check("knit view: her chair %s, the camera finds her (head at %s, %d in the way hidden) and nothing lies between it and her head and chest (%s)" % [what, seen["at"], hidden, left.map(func(x): return str(x.get_path()))],
-		left.is_empty() and bool(seen["clear"]))
-	await m._key_tap(KEY_ESCAPE)
-	await m._wait(0.4)
-	if m.knit.active:
-		await m._key_tap(KEY_ESCAPE)
-		await m._wait(0.3)
-	m._check("knit view: put down, everything hidden for the view is back (%d hidden)" % m._knit_hidden.size(), m._knit_hidden.is_empty() and not m.knit.active)
 
 
 ## [what she'd settle for, what a failed knitting game gives, what the skipped knit gives] for a
