@@ -162,4 +162,4 @@ func refresh() -> void:
 		c.queue_free()
 	if home.story_farm() and not home.main.story.is_playing():
 		if Game.count("wood") > 0 or Game.count("gate") > 0:
-			_hints.add_child(hud._button("Craft (G)", func(): toggle_craft()))
+			_hints.add_child(hud._button("Craft" if home.main.horse != null and home.main.horse.owned else "Craft (G)", func(): toggle_craft()))

@@ -646,7 +646,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					toggle_builder()
 					get_viewport().set_input_as_handled()
 			KEY_G:
-				if story_farm():
+				# G is the horse's key once she owns one (horse.gd): the craft panel keeps its button
+				if story_farm() and not (main.horse != null and main.horse.owned):
 					ui.toggle_craft()
 					get_viewport().set_input_as_handled()
 			KEY_Z:
