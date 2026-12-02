@@ -6074,7 +6074,7 @@ func _job_checks() -> void:
 	_check("a bakery shift: %d tasks inside Heart Bakery (%s, in '%s'), the goal shows the next ('%s'), picked up again after a click away" % [n_bake, ", ".join(tasks_seen.keys()), inside, goal_text],
 		n_bake == 8 and inside == "bakery" and tasks_seen.has("Feeding the oven") and tasks_seen.has("Sweeping up") and goal_text.contains("Heart Bakery") and interrupted and not jobs.working())
 	_check("the shift pays and takes its hours and her energy (+%dc, %.1fh -> %.1fh, energy %.0f, food %.0f after a warm loaf)" % [Game.coins - c0, h0, Game.hour, Game.energy, Game.fullness],
-		Game.coins == c0 + int(defs["bakery"]["pay"]) and Game.hour >= h0 + float(defs["bakery"]["hours"]) - 0.01 and Game.energy < 90.0 and str(Game.flag("goal", "")) in ["", "false"])
+		Game.coins == c0 + int(defs["bakery"]["pay"]) and Game.hour >= h0 + float(defs["bakery"]["hours"]) - 0.01 and Game.energy < 100.0 - 0.9 * float(defs["bakery"]["drain"]["energy"]) * Game.ENERGY_DRAIN and str(Game.flag("goal", "")) in ["", "false"])
 	Game.hour = 6.5
 	_check("one shift a day ('%s')" % jobs.shift_problem("bakery"), jobs.shift_problem("bakery") == "already worked today")
 

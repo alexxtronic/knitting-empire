@@ -129,9 +129,10 @@ static func validate(has_builder: Callable) -> Array:
 	for id in furniture():
 		if not has_builder.call(id):
 			errs.append("furniture '%s' has no builder in catalog.gd" % id)
-	for id in crops():
-		if not items.has(id):
-			errs.append("crop '%s' has no sell price in economy.json" % id)
+	var crop_rows := crops()
+	for id in crop_rows:
+		if not items.has(id) and int(crop_rows[id].get("sell", 0)) <= 0: # its price is crops.json "sell" now (food.gd)
+			errs.append("crop '%s' has no sell price in crops.json or economy.json" % id)
 	var dlg := dialogue()
 	for v in villagers():
 		var id := str(v["id"])
