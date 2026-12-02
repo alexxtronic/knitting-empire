@@ -12,6 +12,7 @@ extends Control
 ## the dog and her tracked objective. A click walks her there (main.minimap_walk) and closes the map; the
 ## wheel zooms round the mouse, a drag pans. M or Esc closes it. Every label is a draft.
 
+const Data = preload("res://scripts/data.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Regions = preload("res://scripts/regions.gd")
 const Town = preload("res://scripts/town.gd")
