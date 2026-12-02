@@ -10632,11 +10632,15 @@ func _empire_checks() -> void:
 	Game.coins = 5000
 	var lrow: Array = _villager_actions(steve).filter(func(a): return a["id"] == "buy_lantern")
 	_villager_action(steve, "buy_lantern")
+	var lum_woods_mid := _screen_brightness(true)
 	hud.hide_dialogue()
 	await _wait(0.5)
 	var lit_night: bool = empire.lantern_lit()
 	await _shot("60_night_lantern.png")
-	var lum_lantern := _screen_brightness()
+	hud.root.visible = false # measured as the woods were, without the HUD's dark panels in the mean
+	await _wait(0.15)
+	var lum_lantern := _screen_brightness(true) # round her, against the same middle without it
+	hud.root.visible = true
 	# in her left hand, hanging from its ring
 	var lantern_node := get_node_or_null("Lantern") as Node3D
 	var in_hand: bool = empire.lantern_in_hand() and lantern_node != null
@@ -10656,8 +10660,8 @@ func _empire_checks() -> void:
 	await LanternCheck.new().run(self) # close up, standing, walking and from her eyes (60_lantern_close*.png, 60_lantern_fps.png)
 	Game.hour = 12.0
 	await _wait(0.4)
-	_check("Steve sells a lantern (%s, %d left): it lights itself in the dark (%s, the picture %.2f against %.2f without) and is out by day (%s)" % [str(lrow[0]["label"]) if not lrow.is_empty() else "no row", Game.coins, lit_night, lum_lantern, lum_woods, empire.lantern_lit()],
-		not lrow.is_empty() and Game.coins == 5000 - empire.lantern_price() and Game.has_item("lantern") and lit_night and lum_lantern > lum_woods * 1.15 and not empire.lantern_lit())
+	_check("Steve sells a lantern (%s, %d left): it lights itself in the dark (%s, the picture %.2f against %.2f without) and is out by day (%s)" % [str(lrow[0]["label"]) if not lrow.is_empty() else "no row", Game.coins, lit_night, lum_lantern, lum_woods_mid, empire.lantern_lit()],
+		not lrow.is_empty() and Game.coins == 5000 - empire.lantern_price() and Game.has_item("lantern") and lit_night and lum_lantern > lum_woods_mid * 1.15 and not empire.lantern_lit())
 	SB.phase_override = keep["ph"]
 	SB.clouds_override = keep["cl"]
 	# needles
@@ -10820,9 +10824,9 @@ func _empire_checks() -> void:
 	await _wait(0.8)
 	await _shot("60_penned.png")
 	var inside: int = wildlife.penned().filter(func(a): return pen.grow(0.3).has_point(Vector2(a.position.x, a.position.z))).size()
-	_check("they follow him home (%.1f m on their own legs) and move into the pen (%d penned, %d inside it, %d on her list); with her two sheep the pen is full (%d places left, Rosa: %s)" % [followed, wildlife.penned().size(), inside, wildlife.penned_list().size(), wildlife.pen_room(), str(_villager_actions(rosa).filter(func(a): return str(a["label"]).begins_with("Buy a sheep")).map(func(a): return a["label"]))],
+	_check("they follow him home (%.1f m on their own legs) and move into the pen (%d penned, %d inside it, %d on her list); with her two sheep that's four in the pen (%d places left, Rosa: %s)" % [followed, wildlife.penned().size(), inside, wildlife.penned_list().size(), wildlife.pen_room(), str(_villager_actions(rosa).filter(func(a): return str(a["label"]).begins_with("Buy a sheep")).map(func(a): return a["label"]))],
 		wildlife.penned().size() == 2 and inside == 2 and followed > 2.0 and wildlife.penned_list().size() == 2 and (Game.flag("wild_gone", {}) as Dictionary).has(key0)
-		and (wildlife.pen_room() == 0 or wildlife.stalls_rented()))
+		and (wildlife.pen_room() == wildlife.pen_places(wildlife.pen()) - 4 or wildlife.stalls_rented())) # two sheep and two rabbits in a pen of pen_places() (its shorter side, 36eb691)
 	rabbit = wildlife.penned()[0] if not wildlife.penned().is_empty() else rabbit
 	var a0 := Game.count("angora")
 	var rows_pen: Array = rabbit.ke_actions()
@@ -10980,7 +10984,7 @@ const BARK_WAIT := 0.65 # a little longer than the dog needs between barks (Dog.
 
 
 ## How bright the picture on screen is, 0..1 (the mean of its pixels' luminance), for the night checks.
-func _screen_brightness() -> float:
+func _screen_brightness(middle := false) -> float:
 	var img := get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
 		return 0.0
@@ -10992,6 +10996,9 @@ func _screen_brightness() -> float:
 	return sum / float(img.get_width() * img.get_height())
 
 
+	if middle: # the middle third, round her: a light she carries, not the whole view
+		var w := img.get_width(); var h := img.get_height()
+		img = img.get_region(Rect2i(w / 3, h / 3, w / 3, h / 3))
 ## The knitted sweaters: fifty designs; Nora's wardrobe (what she knits hangs there, she picks what
 ## she wears, or her city coat); villagers wear a sweater only once they buy one from her.
 func _sweater_checks() -> void:
