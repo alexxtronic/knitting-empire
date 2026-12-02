@@ -130,6 +130,33 @@ func run(main: Node) -> void:
 		m._finish_harvest(bed)
 		m._check("food: a ripe bed of carrots gives its yield (%d→%d; '%s')" % [c0, Game.count("carrot"), m.hud.toast_label.text], Game.count("carrot") - c0 == int(crops["carrot"]["yield"]) and bed.crop == "")
 
+	# --- every crop has a model in the bed at every stage (Alex's Tripo plants, 2026-12-02)
+	var bare: Array = []
+	for id in crops:
+		for st in 4:
+			if Plot.crop_model_for(str(id), st).is_empty():
+				bare.append("%s %d" % [str(id), st])
+	m._check("food: every crop has a model in the bed at each of its four stages (%d crops; without: %s)" % [crops.size(), ", ".join(bare)], bare.is_empty())
+	var new_ids: Array = crops.keys().filter(func(k): return not ["turnip", "pumpkin"].has(str(k)))
+	var was: Array = m.plots.map(func(p): return [p.crop, p.growth])
+	for part in [1.0, 0.7]:
+		var mid := Vector3.ZERO
+		var n := mini(m.plots.size(), new_ids.size())
+		for i in n:
+			var p = m.plots[i]
+			p.crop = str(new_ids[i])
+			p.growth = p.hours_needed() * part
+			p.refresh()
+			mid += p.position / float(n)
+		await m._wait(0.4)
+		if n > 0:
+			await m._cast_frame(mid, 3.2, 7.0, m.CAM_PITCH_LOW)
+			await m._shot("92_food_beds_ripe.png" if part == 1.0 else "92_food_beds_growing.png")
+	for i in m.plots.size():
+		m.plots[i].crop = str(was[i][0])
+		m.plots[i].growth = float(was[i][1])
+		m.plots[i].refresh()
+
 	# --- the crate
 	Game.flags.erase("crate")
 	Game.flags.erase("crate_orders")

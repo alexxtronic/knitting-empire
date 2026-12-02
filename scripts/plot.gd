@@ -131,6 +131,23 @@ func _process(delta: float) -> void:
 		crop_root.position.y = 0.02 * sin(_bob * 3.0)
 
 
+## The model for a crop at a stage: [path, scale, may be turned round], or [] for the plain shapes.
+## A crop with a model for each stage (turnip, pumpkin) uses its own. The eight crops from Alex's
+## Tripo sheet (art/world_assets/crops/tripo_crops.py, 2026-12-02) have only the ripe plant: they
+## sprout as the turnip's seedlings and young leaves, then stand at PART_GROWN of their size, then whole.
+const PART_GROWN := 0.62
+static func crop_model_for(id: String, at_stage: int) -> Array:
+	if at_stage < 0 or id == "":
+		return []
+	if ResourceLoader.exists(CROP_MODEL % [id, at_stage]):
+		return [CROP_MODEL % [id, at_stage], 1.0, ResourceLoader.exists(CROP_MODEL % [id, 0])]
+	if not ResourceLoader.exists(CROP_MODEL % [id, 3]):
+		return []
+	if at_stage <= 1:
+		return [CROP_MODEL % ["turnip", at_stage], 1.0, true] if ResourceLoader.exists(CROP_MODEL % ["turnip", at_stage]) else []
+	return [CROP_MODEL % [id, 3], PART_GROWN, false]
+
+
 func refresh() -> void:
 	_stage = stage()
 	if soil:
@@ -140,12 +157,15 @@ func refresh() -> void:
 	for c in crop_root.get_children():
 		c.queue_free()
 	crop_root.position.y = 0
-	if _stage >= 0 and ResourceLoader.exists(CROP_MODEL % [crop, _stage]):
-		var inst := Catalog.model(CROP_MODEL % [crop, _stage], crop_root)
+	var found := crop_model_for(crop, _stage)
+	if not found.is_empty():
+		var inst := Catalog.model(str(found[0]), crop_root)
 		if inst:
 			inst.name = "CropModel"
-			# half the plots turn their crop round, so a field of them doesn't repeat exactly
-			if int(absf(position.x * 3.1 + position.z * 1.7)) % 2 == 1:
+			inst.scale = Vector3.ONE * float(found[1])
+			# half the plots turn their crop round, so a field of them doesn't repeat exactly (not a
+			# Tripo crop: those are made to be seen from the front and their backs are plain)
+			if bool(found[2]) and int(absf(position.x * 3.1 + position.z * 1.7)) % 2 == 1:
 				inst.rotation.y = PI
 			if _stage == 3:
 				Catalog.glow(Catalog.ball(crop_root, 0.05, Vector3(0, 0.85, 0), Color(1.0, 0.9, 0.4)), Color(1.0, 0.9, 0.4), 3.0)
