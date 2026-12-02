@@ -591,7 +591,10 @@ func _farm() -> void:
 func _pen_undo() -> void:
 	var hs = m.homestead
 	var wood_flag = Game.flag("act1_wood")
-	Game.set_flag("act1_wood", 1)
+	Game.set_flag("act1_wood", true)
+	# a pen already stands here: unset, pen_done would be set by the first panel and put the builder down
+	var pen_flag = Game.flag("pen_done")
+	Game.set_flag("pen_done", true)
 	Game.inv["wood"] = 10
 	m.buildplus.undo_stack.clear()
 	m.set_mode(m.Mode.BUILD)
@@ -600,11 +603,26 @@ func _pen_undo() -> void:
 	await m._key_tap(KEY_F)
 	await m._wait(0.3)
 	var on: bool = hs.building
-	var base := Vector2i(roundi(m.LOT.position.x) + 2, roundi(m.LOT.position.y) + 2)
-	var keys := [hs.edge_key(base.x, base.y, true), hs.edge_key(base.x + 1, base.y, true)]
+	# two open edges side by side on her land (pens go only there since land.gd): looked for, not assumed
+	var keys := []
+	var hr: Rect2 = m.house_rect()
+	for dz in range(3, 18):
+		for dx in range(-12, 12):
+			var bx := roundi(hr.get_center().x) + dx
+			var bz := roundi(hr.end.y) + dz
+			var a: String = hs.edge_key(bx, bz, true)
+			var b: String = hs.edge_key(bx + 1, bz, true)
+			if hs.edge_problem(a) == "" and hs.edge_problem(b) == "" and not hs.fences.has(a) and not hs.fences.has(b):
+				keys = [a, b]
+				break
+		if not keys.is_empty():
+			break
+	if keys.is_empty():
+		keys = [hs.edge_key(0, 0, true), hs.edge_key(1, 0, true)]
 	var placed := 0
 	for k in keys:
-		if hs.place(k, "fence") == "":
+		var why_p: String = hs.place(k, "fence")
+		if why_p == "":
 			placed += 1
 	var w2: int = Game.count("wood")
 	m.hud.build_undo_btn.pressed.emit()
@@ -622,6 +640,10 @@ func _pen_undo() -> void:
 	_check("pen builder on in Build & Buy (%s): two panels (%d, wood 10 -> %d), the heading's Undo takes one (wood %d), Ctrl/Cmd+Z the other (wood %d), a third undo has nothing ('%s')" % [on, placed, w2, after_btn, after_z, said],
 		on and placed == 2 and one_gone and after_btn == w2 + 1 and both_gone and after_z == 10 and hs.undo_stack.is_empty() and "Nothing to undo" in said)
 	hs.set_builder(false)
+	if pen_flag == null:
+		Game.flags.erase("pen_done")
+	else:
+		Game.set_flag("pen_done", pen_flag)
 	if wood_flag == null:
 		Game.flags.erase("act1_wood")
 	else:
