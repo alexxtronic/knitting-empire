@@ -52,7 +52,7 @@ CHARS = {
     "giorgio": dict(blend="tools/character_build/giorgio_hyper_eyes/giorgio_hyper_eyes.blend", rig="Giorgio", body="giorgio_hyperMesh", neck=0.12, neck_dy=0.07, collar_up=0.04, collar_h=0.055, dip=0.015, collar_back=0.04),
     "sabrina": dict(blend="tools/character_build/sabrina_tripo_eyes/sabrina_tripo_eyes.blend", rig="Nora", body="sabrina_tripoMesh", collar_up=0.03),
     "rosa": dict(blend="tools/character_build/rosa_tripo_eyes/rosa_tripo_eyes.blend", rig="Rosa", body="rosa_tripoMesh", collar_up=0.04, collar_h=0.035, collar_head=True),
-    "lars": dict(blend="tools/character_build/lars_hyper_eyes/lars_hyper_eyes.blend", rig="Lars", body="lars_hyperMesh", neck=0.075, collar_up=0.04),
+    "lars": dict(blend="tools/character_build/lars_hyper_eyes/lars_hyper_eyes.blend", rig="Lars", body="lars_hyperMesh", neck=0.075, collar_up=0.075, collar_head="red", collar_h=0.03, dip=0.02),
 }
 
 NC = 64          # points round the body
@@ -625,6 +625,31 @@ def _closest_on(chain, p):
     return best
 
 
+def _red_points(body):
+    """Per body point: is it painted red in the body's colour map (a red shirt), or joined by an edge to
+    a point that is (a plaid's pale lines, the collar's rim)?"""
+    img = next(n.image for m in body.data.materials if m and m.node_tree for n in m.node_tree.nodes
+               if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 1024)
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    uv = body.data.uv_layers[0].data
+    red = np.zeros(len(body.data.vertices), dtype=bool)
+    seen = np.zeros(len(red), dtype=bool)
+    for l in body.data.loops:
+        if seen[l.vertex_index]:
+            continue
+        seen[l.vertex_index] = True
+        u = uv[l.index].uv
+        r, g, b = px[int(u.y * h) % h, int(u.x * w) % w][:3]
+        red[l.vertex_index] = r > 0.15 and g < 0.45 * r and b < 0.45 * r
+    near = red.copy()
+    for e in body.data.edges:
+        a, b = e.vertices
+        if red[a] or red[b]:
+            near[a] = near[b] = True
+    return near
+
+
 def tuck_key(body, sweater, co, dom, marks, lip, B, extra=()):
     """The body's `under_sweater` key, for the game to turn on with the sweater. Every body point the
     knit covers goes under it, however far out it stands (a stiff collar, an apron's bib, a chef's
@@ -654,6 +679,9 @@ def tuck_key(body, sweater, co, dom, marks, lip, B, extra=()):
     yc, zc = marks["yc"], marks["zc"]
     up = marks.get("collar_up", 0.0)
     head_ok = marks.get("collar_head", False)   # a collar bound to the head (the rigid head reaches it)
+    # "red": only head-bound points painted as a red shirt (Lars's collar stands up to his jaw line, and
+    # the points beside it on the head are his beard and the hair on his nape, which must stay)
+    cloth = _red_points(body) if head_ok == "red" else None
     cx, cy = marks["c2"]
     th = np.asarray(marks["col_theta"])
 
@@ -696,6 +724,8 @@ def tuck_key(body, sweater, co, dom, marks, lip, B, extra=()):
         if not (boxed or marks["hem_z"] - 0.06 < p.z < ct_max + up):
             continue
         if skip[i] and not (head_ok and names[i] == "Head" and p.z < ct_max + up):
+            continue
+        if cloth is not None and names[i] == "Head" and not cloth[i]:
             continue
         q = p.copy()
         ang = math.atan2(p.x - cx, -(p.y - cy))
