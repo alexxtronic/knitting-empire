@@ -41,3 +41,29 @@ Checked part by part against a real slatted vegetable storage chest:
 - Rope handles: a loop through each end, knots against the board. As real.
 - Nothing says "food" on it (no stencil, nothing showing). A real crate wouldn't either; if Alex wants
   it to read as the food store from afar, that is a design choice for the reference picture.
+
+## Rebuilt from a ChatGPT reference (2026-12-02)
+- Reference: ref/crate.jpg, made in ChatGPT in Alex's Chrome on 2026-12-02 (he was signed in there).
+  A chunky honey-orange chest: three wide boards a side with gaps, a stout post outside each corner
+  with dome bolts, a thick three-plank lid propped open, iron bands and a ring hasp on the lid, rope
+  handles through iron eyes, turnips, carrots, a pumpkin and tomatoes heaped inside.
+- Build: 19,360 triangles (the vegetables are most of them), 1.22 m wide, the lid open 52 degrees.
+  The vegetables are the bag icons' own builders (item_icons/make_icons.py) and the crops' turnip
+  bulb and pumpkin, on a bed of straw.
+- Light bake: done (light_bake PROPS and Lighting.BAKED list it), 512 px atlas.
+- Review: review/hero.png, top.png, game.png, back.png, clay.png, and in the game
+  (--only=food, 92_food_crate.png). My own reading, no fresh reviewer.
+- Against the reference: same parts in the same places. Differences: the wood's painted grain is
+  plainer (ring knots, no brushwork), the rope is smooth where the reference's is twisted, and the
+  vegetables are fewer and simpler.
+
+### Realism pass on the rebuild
+- Posts outside the corners with a bolt into each board's end: how a heavy crate is built. Kept.
+- A lid propped half open would fall shut: the reference shows nothing holding it. Added a flat iron
+  stay inside each end, rim to lid, as a real chest has. Kept.
+- Iron bands over the lid wrapping its front edge, hinge pins and leaves at the back: as real.
+- The hasp hangs from the open lid's front edge with its ring: as real for an open hasp.
+- Rope through iron eyes: as real.
+- The food shows whatever the crate holds, even when it is empty in the game. Not real, and not
+  fixed: the vegetables are part of the one mesh. A separate "food" part the game hides at zero
+  would fix it.

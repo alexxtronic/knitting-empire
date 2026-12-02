@@ -27,7 +27,7 @@ const BAKED := [
 	"dining_table", "fence_post", "fence_rails", "fence_section", "filing_cabinet", "fireplace",
 	"flour_sacks", "gran_bed", "hay_bale", "kitchen", "lamp", "lamp_post", "mailbox", "market_stall",
 	"milk_churn", "office_desk", "plaza_fountain", "rocking_chair", "rug_red", "scarecrow",
-	"shop_counter", "sofa", "spinning_wheel", "sweater_rack", "trash_can", "wardrobe", "yarn_shelf",
+	"shop_counter", "sofa", "spinning_wheel", "storage_crate", "sweater_rack", "trash_can", "wardrobe", "yarn_shelf",
 	"sunflowers", "rose_bush", "mallow", "hollyhocks", "hydrangea", "computer", "arborvitae", "red_shrub",
 	"clawfoot_bath", "coat_rack", "dining_chair", "double_bed", "dresser", "kitchen_dresser", "nightstand", "single_bed",
 	"mushroom_lamp", "paper_lantern_lamp", "tripod_lamp", "arc_lamp", "pleated_lamp", "tulip_lamp", "chaise_longue", "papasan_chair", "wingback_chair", "egg_chair", "scallop_chair", "floor_lounger", "knit_pouf", "cushion_pile", "bunny_stool", "rug_scallop", "rug_checker", "rug_arch", "floor_vase", "cactus_trio", "fiddle_fig", "plant_stand", "arch_mirror", "basket_trio", "candle_stand", "mushroom_table", "pedestal_table",

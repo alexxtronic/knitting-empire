@@ -1,28 +1,40 @@
 {
   "name": "storage_crate",
-  "triangles": 4332,
+  "triangles": 19360,
   "materials": [
     "crate_post",
     "crate_board",
     "crate_iron",
     "crate_inside",
+    "turnip_bulb",
+    "turnip_stalk",
+    "turnip_leaf",
+    "carrot_skin",
+    "carrot_ring",
+    "veg_leaf",
+    "pumpkin_skin",
+    "pumpkin_stem",
+    "pumpkin_stem_tip",
+    "tomato_skin",
+    "tomato_calyx",
+    "crate_straw",
     "crate_lid",
     "crate_rope"
   ],
   "size_m": [
-    1.156,
-    0.718,
-    0.667
+    1.219,
+    0.754,
+    1.168
   ],
   "min_m": [
-    -0.578,
-    -0.358,
+    -0.61,
+    -0.371,
     0.0
   ],
   "max_m": [
-    0.578,
-    0.36,
-    0.667
+    0.61,
+    0.383,
+    1.168
   ],
   "images": [
     "crate_board",
@@ -30,7 +42,23 @@
     "crate_lid",
     "crate_lid_n",
     "crate_post",
-    "crate_post_n"
+    "crate_post_n",
+    "crate_straw",
+    "crate_straw_n",
+    "pumpkin_green",
+    "pumpkin_green_n",
+    "pumpkin_leaf",
+    "pumpkin_leaf_n",
+    "pumpkin_skin",
+    "pumpkin_skin_n",
+    "pumpkin_small",
+    "pumpkin_small_n",
+    "pumpkin_stem",
+    "pumpkin_stem_n",
+    "turnip_bulb",
+    "turnip_bulb_n",
+    "turnip_leaf",
+    "turnip_leaf_n"
   ],
-  "glb_bytes": 439316
+  "glb_bytes": 2704684
 }

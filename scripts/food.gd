@@ -25,7 +25,7 @@ const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const MODEL := "res://assets/props/storage_crate.glb"
 const CRATE_POS := Vector3(8.56, 0.0, 4.32) # against the house's east wall, just past the front door (the other side has the sunflowers and a lamp post)
 const CRATE_YAW := PI * 0.5 # its front to the yard
-const CRATE_SIZE := Vector2(0.75, 1.16) # on the ground, x by z, as it stands
+const CRATE_SIZE := Vector2(0.8, 1.22) # on the ground, x by z, as it stands
 const HINT := "press its number, or right-click it, to eat one"
 
 static var CROPS: Dictionary = Data.crops()

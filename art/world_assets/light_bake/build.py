@@ -101,6 +101,7 @@ PROPS = {
     "single_bed": (0.8, True),
     "sofa": (0.8, True),
     "spinning_wheel": (0.6, True),
+    "storage_crate": (0.6, True),
     "sweater_rack": (0.7, True),
     "trash_can": (0.6, True),
     "wardrobe": (0.7, True),

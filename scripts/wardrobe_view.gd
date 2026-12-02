@@ -260,9 +260,14 @@ func _hanger(parent: Node3D, wood: Material, brass: Material) -> void:
 	hook.rotation_degrees = Vector3(0, 0, 90)
 	parent.add_child(hook)
 	_rod(parent, Vector3(0, -0.016, 0), Vector3(0, -0.06, 0), 0.0035, brass)
+	# the wooden shoulders and bar are a part of their own: hidden while a sweater hangs on them
+	# (Alex, 2026-12-02: they poked through the knit), shown on the empty hanger of the one she wears
+	var arms := Node3D.new()
+	arms.name = "Arms"
+	parent.add_child(arms)
 	for s in [-1.0, 1.0]:
-		_rod(parent, Vector3(0, -0.058, 0), Vector3(s * 0.2, -0.105, 0), 0.011, wood)
-	_rod(parent, Vector3(-0.19, -0.12, 0), Vector3(0.19, -0.12, 0), 0.005, wood)
+		_rod(arms, Vector3(0, -0.058, 0), Vector3(s * 0.2, -0.105, 0), 0.011, wood)
+	_rod(arms, Vector3(-0.19, -0.12, 0), Vector3(0.19, -0.12, 0), 0.005, wood)
 
 
 func _rod(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:
@@ -354,6 +359,9 @@ func _process(delta: float) -> void:
 	# the hangers slide on the rail and swing
 	for i in hangers.size():
 		var h: Dictionary = hangers[i]
+		var arms := (h["swing"] as Node3D).get_node_or_null("Arms") as Node3D
+		if arms != null:
+			arms.visible = not (h["sweater"] as MeshInstance3D).visible
 		var tx := _target_x(i)
 		var ax := 70.0 * (tx - float(h["x"])) - 13.0 * float(h["vx"])
 		h["vx"] = float(h["vx"]) + ax * delta
@@ -508,31 +516,9 @@ func _refresh_text() -> void:
 	_title.text = "%s  %s" % [str(d.get("name", "")), "★".repeat(s)]
 	var wearing: bool = str(d.get("id", "")) == Game.worn_design
 	var kind: String = "Gran's, a keepsake" if d.get("keepsake", false) else TIER[s - 1]
-	_sub.text = "%s%s%s     %d of %d" % [kind, "  ·  you're wearing it" if wearing else "",
-		"" if d.get("keepsake", false) else "  ·  in your bag too, ready to sell", focus + 1, hangers.size()]
-	_hint.text = "←  →  browse     %s     %s%sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
-		"" if d.get("keepsake", false) else "B  place in bag to sell     ",
+	_sub.text = "%s%s     %d of %d" % [kind, "  ·  you're wearing it" if wearing else "", focus + 1, hangers.size()]
+	_hint.text = "←  →  browse     %s     %sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
 		"" if Game.worn_design == "" else "X  take off what you're wearing     "]
-
-
-## B: "place in bag" (Alex, 2026-12-01: "so you can take it to the market stall and sell"). Every
-## sweater on the rail is already counted in her bag's Sweater stack, and the stall sells from
-## there, so this only takes it off her if she has it on and says so. Gran's keepsake stays.
-func to_bag() -> String:
-	if not active or _closing or _pick_t >= 0.0 or hangers.is_empty():
-		return ""
-	var id := str(hangers[focus]["design"])
-	var d := Sweaters.design(id)
-	var said := ""
-	if d.get("keepsake", false):
-		said = "Gran's old sweater stays on its hanger. It's a keepsake, not one to sell."
-	else:
-		if id == Game.worn_design:
-			hang_up()
-		said = "%s is folded into your bag (Sweater ×%d). Rent the market stall in town to sell it." % [str(d.get("name", "The sweater")), Game.count("sweater")]
-		main.hud.click("ui_open")
-	main.hud.show_toast(said)
-	return said
 
 
 # --- input (main.gd hands everything here while it's open) -----------------------------------------
@@ -547,8 +533,6 @@ func handle_key(kc: Key) -> bool:
 			pick(focus)
 		KEY_X:
 			city_coat()
-		KEY_B:
-			to_bag()
 		KEY_ESCAPE, KEY_V:
 			close()
 	return true # nothing else while she's at the wardrobe
