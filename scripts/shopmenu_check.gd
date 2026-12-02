@@ -87,6 +87,7 @@ func run(main: Node) -> void:
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
+	esc.set_meta("ke_test", true)
 	m._input(esc)
 	await m._wait(0.2)
 	m._check("Esc closes the panel", not sm.visible)
@@ -100,7 +101,7 @@ func run(main: Node) -> void:
 	await m._wait(0.3)
 	await m._shot("97_shop_giorgio.png")
 	for bid in m.bakery_goods():
-		m._check("%s has its picture" % bid, Hud.Slot.icon(str(bid)) != null)
+		m._check("%s has its picture" % bid, load("res://scripts/hud.gd").Slot.icon(str(bid)) != null)
 	var b0: int = Game.count("bread_loaf")
 	c0 = Game.coins
 	sm.buy("buy_bake:bread_loaf")
