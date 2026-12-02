@@ -740,7 +740,7 @@ func _update_pen_labels() -> void:
 		l.no_depth_test = false
 		l.fixed_size = false
 		l.pixel_size = float(data.get("pen_label_size", 0.008))
-		l.font_size = 64
+		l.font_size = 56 # the same as a name tag (villager.gd), with pen_label_size 0.0055 (Alex, 2026-12-02)
 		l.outline_size = 14
 		l.outline_modulate = Color(0, 0, 0, 0.75)
 		add_child(l)

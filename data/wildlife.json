@@ -14,7 +14,7 @@
   "pen_per_side": 1,
   "pen_min": 1,
   "pen_label_height": 2.2,
-  "pen_label_size": 0.008,
+  "pen_label_size": 0.0055,
   "_about_pen_places": "Each pen holds its shorter side (in 1 m fence cells) times pen_per_side, at least pen_min (Alex, 2026-12-02: a 5x5 pen holds 5, 6x6 holds 6; scripts/wildlife.gd pen_places()). pen_size is no longer used for capacity. The '3/5' label over each pen sits pen_label_height m up, pen_label_size m a pixel.",
   "barn_stalls": 4,
   "tiers": ["common", "rare", "ultra_rare", "legendary", "mythic", "fabled"],
