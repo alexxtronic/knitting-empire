@@ -30,6 +30,7 @@ const STAND := Vector3(0.0, 0.0, -0.95) # behind the counter
 const CUSTOMER := Vector3(0.0, 0.0, 1.05) # in front of it
 const STEP_OUT := Vector3(-0.6, 0.0, 2.2) # where she stands once she packs up (the nearest open ground to it)
 const EYE := 1.55
+const LOOK := 0.0025 # radians a pixel of mouse, as in first_person.gd
 const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
 const GOLD := Color(0.95, 0.80, 0.46)
 const TEXT := Color(0.97, 0.93, 0.85)
@@ -70,6 +71,8 @@ var _no: Button
 var _prev: Button
 var _next: Button
 var _t := 0.0
+var look_yaw := 0.0 # radians the player has turned the view from the customer's spot (the mouse; + is to her left)
+var look_pitch := 0.0 # and up (+) or down
 
 
 ## The click box on the stall: it lists the stall's row and walks her to its front.
@@ -305,6 +308,8 @@ func open() -> bool:
 	var at := _w(STAND)
 	p.position = Vector3(at.x, p.position.y, at.z)
 	main.fps.locked = true
+	look_yaw = deg_to_rad(float(cfg("start_turn", 22.0)))
+	look_pitch = deg_to_rad(float(cfg("start_up", 6.0)))
 	_face(_w(CUSTOMER) + Vector3(0, 1.3, 0), true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	active = true
@@ -370,9 +375,21 @@ func handle_key(kc: Key) -> bool:
 	return true
 
 
-## Clicks on the world do nothing while she's behind the stall (the panel's buttons take theirs).
-func handle_mouse(_e: InputEvent) -> void:
-	pass
+## Clicks on the world do nothing while she's behind the stall (the panel's buttons take theirs), but
+## dragging with a button held, or two fingers on a trackpad, looks round.
+func handle_mouse(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			look((e as InputEventMouseMotion).relative)
+	elif e is InputEventPanGesture:
+		look((e as InputEventPanGesture).delta * 8.0)
+
+
+## Turns her view by a mouse movement in pixels, within the stall's limits.
+func look(rel: Vector2) -> void:
+	var turn := deg_to_rad(float(cfg("look_turn", 120.0)))
+	look_yaw = clampf(look_yaw - rel.x * LOOK, -turn, turn)
+	look_pitch = clampf(look_pitch - rel.y * LOOK, -deg_to_rad(float(cfg("look_down", 45.0))), deg_to_rad(float(cfg("look_up", 35.0))))
 
 
 func waiting() -> bool:
@@ -598,8 +615,8 @@ func _face(at: Vector3, snap: bool, delta := 0.0) -> void:
 	var d := at - eye
 	if d.length() < 0.01:
 		return
-	var yaw := atan2(-d.x, -d.z)
-	var pitch := clampf(asin(clampf(d.normalized().y, -1.0, 1.0)), deg_to_rad(-60.0), deg_to_rad(40.0))
+	var yaw := atan2(-d.x, -d.z) + look_yaw
+	var pitch := clampf(asin(clampf(d.normalized().y, -1.0, 1.0)) + look_pitch, deg_to_rad(-70.0), deg_to_rad(60.0))
 	var k := 1.0 if snap else 1.0 - exp(-6.0 * delta)
 	main.fps.yaw = lerp_angle(main.fps.yaw, yaw, k)
 	main.fps.pitch = lerpf(main.fps.pitch, pitch, k)

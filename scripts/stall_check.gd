@@ -187,6 +187,22 @@ func run(main: Node) -> void:
 	m._check("'Rent the stall for today' takes the %dc fee and stands her behind it in locked first person (%.1f s, active %s, first person %s, locked %s, coins %d, %.2f m from her spot)" % [MarketStall.fee(), t, st.active, m.fps.active, m.fps.locked, Game.coins, m.player.position.distance_to(Vector3(stand.x, m.player.position.y, stand.z))],
 		st.active and m.fps.active and m.fps.locked and Game.coins == 500 - MarketStall.fee() and MarketStall.paid_today() and m.player.position.distance_to(Vector3(stand.x, m.player.position.y, stand.z)) < 0.2)
 	await m._shot("85_stall_behind.png")
+	var yaw0: float = m.fps.yaw
+	var pan := InputEventPanGesture.new()
+	pan.delta = Vector2(-40.0, 0.0) # two fingers to the left: the view turns left
+	st.handle_mouse(pan)
+	await m._wait(1.0)
+	var turned: float = rad_to_deg(angle_difference(yaw0, m.fps.yaw))
+	await m._shot("85_stall_look.png")
+	for i in 40:
+		st.look(Vector2(-400.0, 0.0))
+	var cap: float = rad_to_deg(st.look_yaw)
+	var still: bool = st.active and m.fps.locked and m.player.position.distance_to(Vector3(stand.x, m.player.position.y, stand.z)) < 0.2 and st._layer.visible
+	m._check("the mouse looks round behind the stall: a drag turned the view %.0f degrees, held to %.0f at most, her still at her spot with the panel up (%s)" % [turned, cap, still],
+		turned > 20.0 and absf(cap - float(MarketStall.cfg("look_turn", 120.0))) < 0.5 and still)
+	st.look_yaw = 0.0
+	st.look_pitch = 0.0
+	await m._wait(0.6)
 	st.handle_key(KEY_ESCAPE)
 	await m._wait(0.5)
 	var out_ok: bool = not st.active and not m.fps.active and not m.fps.locked and m._walkable(m._cell(m.player.position))
