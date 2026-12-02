@@ -10545,6 +10545,10 @@ func _sale_checks() -> void:
 		var folded: Array = hud.pie._fold(wacts).filter(func(a): return str(a.get("label", "")) == SweaterSale.GROUP + "…")
 		_check("a greyed 'Sell a sweater…' says why on its second line (%s)" % [str(folded.map(func(a): return a.get("hint", "")))],
 			folded.size() == 1 and not bool(folded[0]["enabled"]) and str(folded[0].get("hint", "")) != "")
+		hud.show_menu(Vector2(640, 400), _name_of(wv), wacts, func(_id): pass)
+		await _wait(0.5)
+		await _shot("61_sale_wren_ring.png")
+		hud.hide_menu()
 		Game.set_flag("npc_sweater_day", nsd0)
 	Game.day = day0
 	Game.coins = coins_start
