@@ -98,7 +98,7 @@ func knit_rows() -> Array:
 	var rows := []
 	for k in kinds():
 		var d := kind(k)
-		rows.append(main._act("knit_wear:" + str(k), "%s…  (%d wool · %s)" % [str(d.get("label", k)), wool(k), str(d.get("what", ""))], Game.has_item("wool", wool(k))))
+		rows.append(main._act("knit_wear:" + str(k), "%s…  (%d lamb wool · %s)" % [str(d.get("label", k)), wool(k), str(d.get("what", ""))], Game.has_item("wool", wool(k))))
 	return rows
 
 
@@ -109,7 +109,7 @@ func can_knit(k: String) -> bool:
 ## The knitting game is done: take the wool and keep the piece. Returns its quality, or 0.
 func knitted(k: String, rarity: int) -> int:
 	if not can_knit(k):
-		main.hud.show_toast("You need %d wool for %s." % [wool(k), str(kind(k).get("name", k))])
+		main.hud.show_toast("You need %d lamb wool for %s." % [wool(k), str(kind(k).get("name", k))])
 		return 0
 	Game.take_item("wool", wool(k))
 	var q := clampi(rarity, 1, 5)

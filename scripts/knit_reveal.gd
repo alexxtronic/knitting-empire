@@ -281,7 +281,7 @@ func _open(fibre: String, put_by: String, pay: int) -> void:
 	_tier.text = Tiers.name_of(tier)
 	_tier.add_theme_color_override("font_color", col.lightened(0.15))
 	_stars.text = "★".repeat(stars) + "☆".repeat(5 - stars)
-	var yarn := _line("plain_yarn", "sheep's wool") if fibre == "" or fibre == "wool" else (str(main.wildlife.item_name(fibre)).to_lower() if main != null and main.wildlife != null else fibre)
+	var yarn := _line("plain_yarn", "lamb wool") if fibre == "" or fibre == "wool" else (str(main.wildlife.item_name(fibre)).to_lower() if main != null and main.wildlife != null else fibre)
 	_yarn.text = _line("yarn", "Knitted from %s") % yarn
 	price = int(main.sale.fair(stars, tier)) if main != null and main.sale != null else 0
 	_price.text = _line("sells_for", "Sells for about %dc") % price

@@ -696,7 +696,7 @@ func set_dog(here: bool, playing: bool, banner: String) -> void:
 class Slot extends Button:
 	## What each thing she can carry is called, and the colour of its token until it has a picture.
 	const ITEM_INFO := {
-		"wool": ["Wool", Color(0.97, 0.97, 0.94)],
+		"wool": ["Lamb wool", Color(0.97, 0.97, 0.94)], # its id stays "wool" (Alex, 2026-12-03: "lamb wool" across the game)
 		"turnip": ["Turnip", Color(0.82, 0.62, 0.9)],
 		"pumpkin": ["Pumpkin", Color(0.98, 0.55, 0.15)],
 		"sweater": ["Sweater", Color(0.85, 0.25, 0.2)],

@@ -1,7 +1,7 @@
 {
   "_about": "Everything villagers say (all drafts for Alex). 'gift_lines' are what they say to a gift they don't love (by villager, then item); anything missing gets a polite thank-you. {sweater} = Rosa's sweater price today, {cottage} = cottage price, {rent} = cottage rent. 'lines' has three tiers per villager: 0-1 hearts, 2-3 hearts, 4-5 hearts.",
   "intro": {
-    "rosa": "Oh, a new face! I'm Rosa. The Yarn Barn's mine, and some mornings you'll find me on the market stall instead. Wool, yarn, the odd sheep, and I buy sweaters: {sweater}c each today.",
+    "rosa": "Oh, a new face! I'm Rosa. The Yarn Barn's mine, and some mornings you'll find me on the market stall instead. Lamb wool, yarn, the odd sheep, and I buy sweaters: {sweater}c each today.",
     "gary": "Gary. Willow Homes. Property, prospects, and frankly the best hair in the valley. You're Ellie's granddaughter? Lovely. Starter farm. We all start somewhere.",
     "giorgio": "Come in, come in, out of the cold. Giorgio. Everything in that case I made before the sun was up. Sit down. You look like someone who forgot to eat.",
     "sabrina": "Hi. Welcome to Cappuccino Cafe. Yes, that's the actual name. No, I didn't pick it. What do you want?",
@@ -16,7 +16,7 @@
     "rosa": [
       [
         "Sweaters are going for {sweater}c today. Prices change every morning, so check the board.",
-        "Out of wool? Three bundles makes one sweater, if you don't drop stitches.",
+        "Out of lamb wool? Three bundles makes one sweater, if you don't drop stitches.",
         "If you ever grow pumpkins, save one for me. I make a mean pie."
       ],
       [

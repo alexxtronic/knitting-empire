@@ -102,11 +102,11 @@ func name_of(s: Dictionary) -> String:
 func knit_rows() -> Array:
 	if Game.flag("act1_done") != true:
 		return []
-	var rows: Array = [main._act("knit_scarf", "Knit a scarf for the dog…  (%d wool)" % wool(), Game.has_item("wool", wool()))]
+	var rows: Array = [main._act("knit_scarf", "Knit a scarf for the dog…  (%d lamb wool)" % wool(), Game.has_item("wool", wool()))]
 	for id in main.wildlife.fibres():
 		if Game.count(id) <= 0:
 			continue
-		rows.append(main._act("knit_scarf:" + id, "Knit the dog a %s scarf…  (%d wool + 1 · likely %s)" % [main.wildlife.item_name(id).to_lower(), fibre_wool(), Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", fibre_wool())))
+		rows.append(main._act("knit_scarf:" + id, "Knit the dog a %s scarf…  (%d lamb wool + 1 · likely %s)" % [main.wildlife.item_name(id).to_lower(), fibre_wool(), Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", fibre_wool())))
 	return rows
 
 
@@ -124,7 +124,7 @@ func knitted(tier_id: String, stars: int, fibre: String, paid := false) -> int:
 	if not paid and fibre != "" and not can_knit(fibre):
 		fibre = ""
 	if not paid and not can_knit(fibre):
-		main.hud.show_toast("You need %d wool for a scarf." % wool())
+		main.hud.show_toast("You need %d lamb wool for a scarf." % wool())
 		return 0
 	if not paid:
 		if fibre != "":

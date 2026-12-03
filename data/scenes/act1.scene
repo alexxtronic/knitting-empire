@@ -98,7 +98,7 @@ Wren (worried): I can't stop, so here's Maple Grove in one breath.
 @home barbara off
 # the overview points at each building wherever the world editor puts it ("by <building>")
 @camera by building_shop 0 3 13 yaw building_shop
-Wren (neutral): The Yarn Barn. Rosa sells the wool, and she'll buy whatever you knit.
+Wren (neutral): The Yarn Barn. Rosa sells the lamb wool, and she'll buy whatever you knit.
 @camera by building_bakery 0 3 13 yaw building_bakery
 Wren (neutral): Heart Bakery. Giorgio. Don't try to pay for your first loaf.
 @camera by building_homegoods 0 3 13 yaw building_homegoods
@@ -205,9 +205,9 @@ Nora (surprised): "For my Nora."
 > "My needles are in the basket by the rocking chair, with the last three skeins off our own sheep. Make something with your hands. It always helped me. It will help you."
 > "Whatever happened out there, love, it stays out there. In here it's just you and the kettle. I'll write: Barbara brings the post at nine. All my love, always. Gran."
 Nora (sad): ...Okay. Okay, Gran.
-> She folds the note into her pocket. In the basket by the rocking chair: Gran's old needles, worn pale where her fingers held them, and three skeins of cream wool.
+> She folds the note into her pocket. In the basket by the rocking chair: Gran's old needles, worn pale where her fingers held them, and three skeins of cream lamb wool.
 @give wool 3
-@toast Gran's note is in your bag, with her needles and 3 wool. Rent: 90c a week, into her tin on the table.
+@toast Gran's note is in your bag, with her needles and 3 lamb wool. Rent: 90c a week, into her tin on the table.
 @set act1_note
 @goal Knit your first sweater in Gran's rocking chair | 2.4 3.6
 @toast Click the rocking chair and choose Knit.
@@ -266,7 +266,7 @@ Wren (wry): Then think about it now. Name your price, and I'll tell you if you'r
 @camera between wren nora 4.5
 Wren (happy): Sold. My sister's going to be so jealous.
 Wren (neutral): Now, advice from someone who runs a town on no money: don't sit on it. Steve at Builder's Delight sells seed, and Ellie's beds out front are still dug. Grow your own food and every coin goes further.
-Wren (wry): And Rosa at the Yarn Barn sells wool. You'll want more of it. A lot more, I think.
+Wren (wry): And Rosa at the Yarn Barn sells lamb wool. You'll want more of it. A lot more, I think.
 Nora (warm): Seeds, then yarn. Thank you, Wren. Really.
 @walk wren 7.6 3.0 nowait
 @wait 1.2
@@ -381,8 +381,8 @@ Rowan (warm): Nothing to be sorry for. I'll tread quieter.
 Nora (warm): Thanks.
 @label keep
 Rowan (neutral): If you want them, they're yours. Finders keepers, out here.
-Rowan (wry): Rosa says you've been buying wool off her by the skein. Every one of those is coins walking out your door.
-Rowan (neutral): Two sheep is wool every day, for nothing but grass. Pen them, shear them, knit it, sell it. That's the whole trade.
+Rowan (wry): Rosa says you've been buying lamb wool off her by the skein. Every one of those is coins walking out your door.
+Rowan (neutral): Two sheep is lamb wool every day, for nothing but grass. Pen them, shear them, knit it, sell it. That's the whole trade.
 Nora (surprised): You make it sound easy.
 Rowan (wry): It isn't. So we'll do it one job at a time. First job: a pen, or they'll wander back the way they came.
 Nora (worried): Gran's pen is long gone. I've never built anything in my life.
@@ -439,7 +439,7 @@ Nora (warm): Welcome home, you two. That makes three of us.
 > Rowan's whistle again from the hill. Then, faint on the wind: "Now shear them!"
 @set act1_flock_in
 @camera player
-@toast Rowan's task 3 of 4: shear your sheep (click a woolly one, Shear) and knit a sweater from their wool.
+@toast Rowan's task 3 of 4: shear your sheep (click a woolly one, Shear) and knit a sweater from their lamb wool.
 @goal Rowan 3/4. Shear your sheep: click a woolly one and choose Shear
 
 == act1_sheared
@@ -447,14 +447,14 @@ Nora (warm): Welcome home, you two. That makes three of us.
 @requires act1_flock_in !act1_knit3 !act1_done
 @once
 Nora (wry): Warm, greasy, and mine. Gran would be so proud. Also she'd say I did it wrong.
-@goal Rowan 3/4. Knit a sweater from their wool in Gran's rocking chair | 2.4 3.6
+@goal Rowan 3/4. Knit a sweater from their lamb wool in Gran's rocking chair | 2.4 3.6
 
 == act1_knit3
 @trigger event knit_done
 @requires act1_flock_in !act1_done
 @once
 @goal
-Nora (happy): Her own sheep, her own wool, her own sweater. Not one coin spent on it.
+Nora (happy): Her own sheep, her own lamb wool, her own sweater. Not one coin spent on it.
 @set act1_knit3
 @toast Rowan's task 4 of 4: sell it to someone in town. Ask anyone if they're looking for a sweater, or take it to Rosa.
 @goal Rowan 4/4. Sell your sweater to someone in Maple Grove | 50 -2
@@ -523,7 +523,7 @@ Rosa (warm): Pay me when the sweaters sell. They will, love.
 @set rosa_credit
 > Five skeins. More than anyone's handed her in a long time, and it isn't even charity. It's a bet on her.
 Nora (warm): Thank you. Really.
-@journal note Market day | Rosa shouted across the whole plaza. She gave me wool on credit, like I'm someone worth betting on. Sixty coins for something I made with my own hands.
+@journal note Market day | Rosa shouted across the whole plaza. She gave me lamb wool on credit, like I'm someone worth betting on. Sixty coins for something I made with my own hands.
 > Somewhere past the stalls, faint on the wind from the farm road, something says "baa". Then something else says it louder.
 Rosa (wry): Hear that? Strays off the ridge, this time of year. Rowan up the hill will know what to do with them.
 @farm strays

@@ -43,10 +43,10 @@ static func next_step(main: Node) -> Array:
 	if Game.coins < int(c.get("low_coins", 60)):
 		var animals: int = main.sheep_list.filter(func(s): return is_instance_valid(s)).size() + wl.penned().size()
 		if animals > 0 and Game.hour >= float(c.get("sleep_from", 17)):
-			return ["sleep", "Sleep till morning: their coats grow back overnight, and shorn wool is free. Click your bed."]
+			return ["sleep", "Sleep till morning: their coats grow back overnight, and shorn lamb wool is free. Click your bed."]
 		if (wl.pens().is_empty() or wl.pen_room() <= 0) and Game.count("wood") < int(c.get("pen_wood", 9)):
 			if Game.count("axe") > 0:
-				return ["fell", "Fell trees for wood (free with your axe) to build another pen: click a tree's trunk with the axe in hand. More pens, more animals, more wool."]
+				return ["fell", "Fell trees for wood (free with your axe) to build another pen: click a tree's trunk with the axe in hand. More pens, more animals, more lamb wool."]
 			return ["fell", "Fell trees for wood to build another pen: Steve sells an axe, and every tree outside town is then free wood."]
 	if wl.pens().is_empty():
 		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), open Build (B), press F and click to lay fence round a patch of your farm, then set a gate in it (G)."]
@@ -56,4 +56,4 @@ static func next_step(main: Node) -> Array:
 		if wl.catch_full_text() != "":
 			return ["caught_enough", "That's enough catching for today (%d of %d caught). Shear and knit what you have: more can be caught tomorrow." % [wl.caught_today(), wl.catch_limit()]]
 		return ["catch", "Catch an animal for your pen: click the dog and choose Play as the dog (or press %s), go up to a wild animal, and bark (right-click) until its Fright bar fills. Then lead it home.  (%d of %d caught today)" % [dog_key, wl.caught_today(), wl.catch_limit()]]
-	return ["full", "Your pens are full and the coats are growing back. Build another pen (Build, then F) for more animals, or buy wool from Rosa while you wait."]
+	return ["full", "Your pens are full and the coats are growing back. Build another pen (Build, then F) for more animals, or buy lamb wool from Rosa while you wait."]

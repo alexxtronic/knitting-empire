@@ -210,10 +210,10 @@ static func fibre_of(i: int) -> String:
 	return "wool" if f == "" else f
 
 
-## What players read for a fibre: "sheep's wool", "angora fluff", "fox fluff"...
+## What players read for a fibre: "lamb wool", "angora fluff", "fox fluff"...
 static func fibre_name(fibre: String) -> String:
 	if fibre == "" or fibre == "wool":
-		return "sheep's wool"
+		return "lamb wool"
 	return str(((Data.load_json("wildlife").get("fibres", {}) as Dictionary).get(fibre, {}) as Dictionary).get("name", fibre)).to_lower()
 
 
@@ -283,7 +283,7 @@ static func has_for(vid: String) -> bool:
 	return false
 
 
-## "a fox fluff sweater", "a sheep's wool sweater", or "a sweater" while it's off.
+## "a fox fluff sweater", "a lamb wool sweater", or "a sweater" while it's off.
 static func wanted_text(vid: String) -> String:
 	var want := wanted_fibre(vid)
 	return "a sweater" if want == "" else "a %s sweater" % fibre_name(want)

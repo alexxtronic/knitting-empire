@@ -43,6 +43,8 @@ var _eye := Vector3.ZERO # her eyes in her own space, smoothed
 var _have_eye := false
 var _copies: Array = [] # [original MeshInstance3D, headless copy (or null), original cast_shadow]
 var _menu_freed := false # the mouse was let go so the action ring can be clicked
+var mouse_wanted: Input.MouseMode = Input.MOUSE_MODE_VISIBLE # the pointer as first person wants it (_mouse())
+var mouse_in_tests := false # the autotest leaves the real pointer alone unless a check sets this
 var _layer: CanvasLayer
 var _dot: Control
 var _hint: Label
@@ -128,8 +130,7 @@ func enter() -> void:
 	_layer.visible = true
 	_hint.visible = true
 	get_tree().create_timer(6.0).timeout.connect(func(): _hint.visible = false)
-	if main._autotest_dir == "":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_mouse(Input.MOUSE_MODE_CAPTURED)
 	_update(0.0)
 
 
@@ -150,7 +151,7 @@ func leave() -> void:
 	_layer.visible = false
 	key_down.clear()
 	_menu_freed = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_mouse(Input.MOUSE_MODE_VISIBLE, true)
 	# the overhead camera picks up behind her, looking the way she was looking
 	main.cam_yaw_goal = yaw
 	main.cam_yaw = yaw
@@ -385,21 +386,23 @@ func _update(delta: float) -> void:
 			(copy as MeshInstance3D).set_blend_shape_value(k, mi.get_blend_shape_value(k))
 	# the action ring, or a panel it opened (a book, a letter, the bag), wants the mouse; it comes
 	# back once they're gone
+	# (main.panel_open() lists them: the knit menu, its reveal, the shop, the haggle panel...)
 	if main.panel_open():
-		if not _menu_freed and main._autotest_dir == "":
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if not _menu_freed:
+			_mouse(Input.MOUSE_MODE_VISIBLE)
 		_menu_freed = true
 	elif _menu_freed and not main.hud.is_menu_open():
 		_menu_freed = false
-		if main._autotest_dir == "":
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_mouse(Input.MOUSE_MODE_CAPTURED)
 	_aim_t -= delta
 	if _aim_t <= 0.0:
 		_aim_t = 0.15
 		var t = main._ray_target(_centre())
 		var acts: Array = main._actions_for(t) if t != null else []
 		_aim.text = main._name_of(t) if not acts.is_empty() else ""
-	_dot.visible = not main.hud.is_menu_open()
+	if main.panel_open():
+		_aim.text = "" # what's under the dot isn't written over a panel (the knit menu's "Storage crate")
+	_dot.visible = not main.hud.is_menu_open() and not main.panel_open()
 
 
 ## Locked: only the camera follows her eyes, looking where yaw and pitch say.
@@ -465,9 +468,9 @@ func use() -> bool:
 	if acts.is_empty():
 		return false
 	main.hud.show_menu(c, main._name_of(t), acts, func(id): main._do_action(t, id))
+	_menu_freed = true
+	_mouse(Input.MOUSE_MODE_VISIBLE)
 	if main._autotest_dir == "":
-		_menu_freed = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		Input.warp_mouse(c)
 	return true
 
@@ -517,11 +520,20 @@ func handle_mouse(e: InputEvent) -> void:
 			if main.hud.is_menu_open():
 				main.hud.hide_menu() # a click outside the ring closes it
 			elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and main._autotest_dir == "":
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED # a click after Cmd-Tab takes the mouse back
+				_mouse(Input.MOUSE_MODE_CAPTURED) # a click after Cmd-Tab takes the mouse back
 			else:
 				use()
 	elif e is InputEventPanGesture: # two fingers on a Mac trackpad look round
 		look((e as InputEventPanGesture).delta * 8.0)
+
+
+## Sets the pointer: captured for looking round, visible while the ring or a panel has it. The
+## autotest leaves the real pointer alone (its window ignores the mouse) unless `mouse_in_tests` is
+## set; `mouse_wanted` says what it would be either way. `always` sets it even in the autotest (leaving).
+func _mouse(mode: Input.MouseMode, always := false) -> void:
+	mouse_wanted = mode
+	if main._autotest_dir == "" or mouse_in_tests or (always and mode == Input.MOUSE_MODE_VISIBLE):
+		Input.mouse_mode = mode
 
 
 ## Turns the view by a mouse movement in pixels.

@@ -516,7 +516,7 @@ func _granny_rows(w) -> Array:
 	elif not (g.get("done", []) as Array).is_empty():
 		rows.append(_row("noop", "A sweater waits: your wardrobes are full (%d of %d)" % [Game.sweaters.size(), capacity()], false))
 	else:
-		rows.append(_row("noop", "No needles: she can't knit without a pair" if not has_needles(g) else "Out of yarn: give her 3 wool", false))
+		rows.append(_row("noop", "No needles: she can't knit without a pair" if not has_needles(g) else "Out of yarn: give her 3 lamb wool", false))
 	if hungry(g):
 		rows[0] = _row("noop", "Too hungry to knit: bring her something to eat", false)
 	if not has_needles(g):
@@ -524,10 +524,10 @@ func _granny_rows(w) -> Array:
 	rows.append_array(_feed_rows(w, g))
 	var cap := int(cfg("granny", "yarn_cap", 12))
 	var wool := int(g.get("wool", 0))
-	rows.append(_row("give_wool", "Give her 3 wool  (she has %d)" % wool, Game.has_item("wool", 3) and wool + 3 <= cap))
+	rows.append(_row("give_wool", "Give her 3 lamb wool  (she has %d)" % wool, Game.has_item("wool", 3) and wool + 3 <= cap))
 	var n := mini(Game.count("wool"), cap - wool)
 	if n > 3:
-		rows.append(_row("give_all", "Give her %d wool" % n))
+		rows.append(_row("give_all", "Give her %d lamb wool" % n))
 	for f in main.wildlife.fibres():
 		if Game.count(f) > 0 and f != "wool":
 			rows.append(_row("give_fibre:" + str(f), "Give her %s  (knits a likely %s)" % [main.wildlife.item_name(f), Tiers.name_of(Tiers.of_fibre(str(f)))]))
@@ -537,7 +537,7 @@ func _granny_rows(w) -> Array:
 
 
 func _fibre_label(f: String) -> String:
-	return "wool" if f == "" or f == "wool" else main.wildlife.item_name(f).to_lower()
+	return "lamb wool" if f == "" or f == "wool" else main.wildlife.item_name(f).to_lower()
 
 
 func action(w, id: String) -> void:
@@ -598,7 +598,7 @@ func hire_granny(id: String) -> bool:
 	if w:
 		w.hired = true
 	_place_grannies()
-	main.hud.show_toast("Granny %s will knit for you, in a knitting chair of her own in your house. She needs a pair of needles and wool." % name_of(id))
+	main.hud.show_toast("Granny %s will knit for you, in a knitting chair of her own in your house. She needs a pair of needles and lamb wool." % name_of(id))
 	return true
 
 
@@ -694,7 +694,7 @@ func _yarn_count(g: Dictionary, item: String) -> int:
 
 
 func _yarn_text(g: Dictionary) -> String:
-	var parts := ["%d wool" % int(g.get("wool", 0))]
+	var parts := ["%d lamb wool" % int(g.get("wool", 0))]
 	var ws := Stars.summary(_stars_of(g), "wool", int(g.get("wool", 0)))
 	if ws != "":
 		parts[0] += " (%s)" % ws
@@ -1218,7 +1218,7 @@ func _carry_on(w) -> void:
 	for f in w.carry:
 		Game.add_item(str(f), int(w.carry[f]))
 	_unload_stars(w.vid, Game.yarn_stars())
-	main.hud.show_toast("%s put %s in your basket." % [w.title, ", ".join(w.carry.keys().map(func(f): return "%d %s" % [int(w.carry[f]), "wool" if f == "wool" else main.wildlife.item_name(f).to_lower()]))])
+	main.hud.show_toast("%s put %s in your basket." % [w.title, ", ".join(w.carry.keys().map(func(f): return "%d %s" % [int(w.carry[f]), "lamb wool" if f == "wool" else main.wildlife.item_name(f).to_lower()]))])
 	w.carry = {}
 	w.state = "returning"
 	_go(w, _kid_spot(w))

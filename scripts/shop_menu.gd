@@ -163,7 +163,7 @@ static func why(a: Dictionary) -> String:
 	return l.substr(i + 1).trim_suffix(")") if i >= 0 and str(a["id"]) == "noop" else ("Not enough coins" if p > 0 or l.contains("c)") else "Not now")
 
 
-## A card's name and its price line, from the row's own label ("Buy 3 wool  (20c · 2 left today)").
+## A card's name and its price line, from the row's own label ("Buy 3 lamb wool  (20c · 2 left today)").
 static func card_text(a: Dictionary) -> Array:
 	var l := str(a.get("label", ""))
 	var i := l.find("  (")

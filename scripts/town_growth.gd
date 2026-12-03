@@ -925,7 +925,7 @@ func hand_actions(h) -> Array:
 		for a in main._villager_actions(seller):
 			var id := str((a as Dictionary).get("id", ""))
 			var label := str((a as Dictionary).get("label", ""))
-			if (id.begins_with("buy_") and id != "buy_sheep") or id.begins_with("ex_") or (id == "noop" and label.begins_with("Buy 3 wool")) or (id == "noop" and label.contains("you have one")):
+			if (id.begins_with("buy_") and id != "buy_sheep") or id.begins_with("ex_") or (id == "noop" and label.begins_with("Buy 3 lamb wool")) or (id == "noop" and label.contains("you have one")):
 				acts.append(a)
 	return ShopMenu.collapse(acts, h) # one "Buy from <Name>…" row: the shop panel (shop_menu.gd)
 

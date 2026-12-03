@@ -387,7 +387,7 @@ func refresh() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(140, 58)
-		b.text = "%s\n%s  ×%d" % [main.wildlife.item_name(y["id"]) if y["id"] != "wool" else "Wool", Stars.text(int(y["stars"])), int(y["n"])]
+		b.text = "%s\n%s  ×%d" % [main.wildlife.item_name(y["id"]) if y["id"] != "wool" else "Lamb wool", Stars.text(int(y["stars"])), int(y["n"])]
 		b.add_theme_font_size_override("font_size", 13)
 		var tex := "res://assets/icons/%s.png" % y["id"]
 		if ResourceLoader.exists(tex):
@@ -406,7 +406,7 @@ func refresh() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(170, 62)
-		b.text = "empty" if s.is_empty() else "%s\n%s" % [main.wildlife.item_name(s["id"]) if s["id"] != "wool" else "Wool", Stars.text(int(s["stars"]))]
+		b.text = "empty" if s.is_empty() else "%s\n%s" % [main.wildlife.item_name(s["id"]) if s["id"] != "wool" else "Lamb wool", Stars.text(int(s["stars"]))]
 		b.pressed.connect(clear_slot.bind(i))
 		_slot_box.add_child(b)
 		slot_btns.append(b)

@@ -2341,8 +2341,14 @@ func _input(e: InputEvent) -> void:
 ## go while it is, and gives Esc to it (first_person.gd).
 func panel_open() -> bool:
 	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
+## Every panel that wants the mouse. First person (first_person.gd) frees the pointer while one is
+## open and takes it back for looking round once they're all shut: a panel opened from her eyes must
+## be listed here, or it opens with no pointer (Alex, 2026-12-03: the knit menu had none).
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
-		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible
+		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible \
+		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) \
+		or (world_map != null and world_map.visible) or (objectives != null and objectives.is_open()) \
+		or (towngrowth != null and towngrowth.naming_open())
 
 
 func _ray_target(mpos: Vector2) -> Variant:
@@ -3155,14 +3161,15 @@ func _actions_for(t) -> Array:
 				var knitter = workers.sitter(t) if workers else null # a hired granny's chair: her menu (workers.gd)
 				if knitter != null:
 					return workers.actions(knitter)
-				# four rows (Alex, 2026-12-02): Rest, Knit, Read, Design; what to knit and with which yarn is
-				# the knit menu's (knit_craft.gd). Hats and gloves would join only while Knitwear.on.
+				# Knit and Design only (Alex, 2026-12-03: "Remove rest and read a book as options on the rocking
+				# chair"; the other seats keep theirs); what to knit and with which yarn is the knit menu's
+				# (knit_craft.gd). Hats and gloves would join only while Knitwear.on.
 				var mine := Patterns.pattern(Patterns.chosen()) # a pattern of her own on the needles (patterns.gd)
 				var knit_label: String = "Knit…" if mine.is_empty() else "Knit…  (pattern: %s)" % str(mine.get("name", ""))
 				var yarn: int = Game.count("wool") + wildlife.fibre_count()
 				var can: bool = yarn >= 3 or (Game.flag("act1_done") == true and yarn >= scarves.wool() and Game.count("wool") >= 1)
 				var design_rows: Array = [_act("design_pattern", "Design a pattern…")] if Game.knit_xp > 0 else [] # once she has knitted one
-				return [_act("rest", "Rest  (+energy)"), _act("knit", knit_label, can), _act("read_book", "Read a book…")] + design_rows + knitwear.knit_rows()
+				return [_act("knit", knit_label, can)] + design_rows + knitwear.knit_rows()
 			"sofa":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
 			"bench", "bench_short":
@@ -3176,7 +3183,7 @@ func _actions_for(t) -> Array:
 					_act("snack", "Grab a snack  (5c)", Game.coins >= 5),
 				]
 			"spinning_wheel":
-				return [_act("spin", "Spin wool  (just for fun)", Game.has_item("wool"))]
+				return [_act("spin", "Spin lamb wool  (just for fun)", Game.has_item("wool"))]
 			"bookshelf":
 				return [_act("read", "Read a knitting book"), _act("read_pick", "Choose a book…")]
 			"wardrobe":
@@ -3216,10 +3223,10 @@ func _actions_for(t) -> Array:
 				return [] if Game.owns_cottage else [_act("info", "About this cottage")]
 		return []
 	if t is Sheep:
-		var shear := _act("shear", "Shear  (+2 wool)", t.is_woolly())
+		var shear := _act("shear", "Shear  (+2 lamb wool)", t.is_woolly())
 		if not t.is_woolly():
 			shear["label"] = "Shear"
-			shear["hint"] = "wool regrowing"
+			shear["hint"] = "lamb wool regrowing"
 			shear["progress"] = t.wool
 		return [shear, _act("pet", "Pet")]
 	return []
@@ -3305,7 +3312,7 @@ func _perform(t, id: String) -> void:
 	if id.begins_with("knit_wear:"): # a hat or gloves for her: plain wool, the knitting game for its quality
 		var kind := id.trim_prefix("knit_wear:")
 		if not knitwear.can_knit(kind):
-			hud.show_toast("You need %d wool for that." % knitwear.wool(kind))
+			hud.show_toast("You need %d lamb wool for that." % knitwear.wool(kind))
 			return
 		if Game.use_energy(6.0):
 			_knit_fibre = ""
@@ -3318,7 +3325,7 @@ func _perform(t, id: String) -> void:
 	if id == "knit_scarf" or id.begins_with("knit_scarf:"): # a scarf for the dog: less wool, or a little and a wild fibre
 		var sf := id.trim_prefix("knit_scarf").trim_prefix(":")
 		if not scarves.can_knit(sf):
-			hud.show_toast("You need %d wool%s for the dog's scarf." % [scarves.fibre_wool() if sf != "" else scarves.wool(), "" if sf == "" else " and the " + wildlife.item_name(sf)])
+			hud.show_toast("You need %d lamb wool%s for the dog's scarf." % [scarves.fibre_wool() if sf != "" else scarves.wool(), "" if sf == "" else " and the " + wildlife.item_name(sf)])
 			return
 		if Game.use_energy(6.0):
 			_knit_fibre = sf
@@ -3331,7 +3338,7 @@ func _perform(t, id: String) -> void:
 	if id.begins_with("knit_fibre:"): # two wool and one wild fibre: the sweater is at least that fibre's floor
 		var fibre := id.trim_prefix("knit_fibre:")
 		if not (Game.has_item("wool", 2) and Game.has_item(fibre)):
-			hud.show_toast("You need 2 wool and the %s." % wildlife.item_name(fibre))
+			hud.show_toast("You need 2 lamb wool and the %s." % wildlife.item_name(fibre))
 			return
 		if Game.use_energy(10.0):
 			_knit_fibre = fibre
@@ -3347,7 +3354,7 @@ func _perform(t, id: String) -> void:
 				knit_menu.open(t)
 				return
 			if not Game.has_item("wool", 3):
-				hud.show_toast("You need 3 wool to knit a sweater. Shear a sheep!")
+				hud.show_toast("You need 3 lamb wool to knit a sweater. Shear a sheep!")
 				return
 			if Game.use_energy(10.0):
 				_knit_fibre = ""
@@ -3379,7 +3386,7 @@ func _perform(t, id: String) -> void:
 		"spin":
 			player.start_activity("Spinning", 3.0, func():
 				Game.add_need("happiness", 4.0)
-				hud.show_toast("The wheel hums. Your wool is nice and even now."))
+				hud.show_toast("The wheel hums. Your lamb wool is nice and even now."))
 		"wardrobe":
 			wview.open(t) # the list (wardrobe_ui) if first person can't start
 		"wardrobe_off":
@@ -3946,7 +3953,7 @@ func _finish_shear(s) -> void:
 	s.hold(0.0)
 	Game.add_starred("wool", 2, s.stars) # her stars go with her wool (stars.gd)
 	Game.add_need("fitness", 3.0)
-	hud.show_toast("Snip snip! +2 wool%s." % ((" " + Stars.text(s.stars)) if Stars.on else ""))
+	hud.show_toast("Snip snip! +2 lamb wool%s." % ((" " + Stars.text(s.stars)) if Stars.on else ""))
 	_story_event_soon("sheared") # Act 1: Rowan's third task
 
 
@@ -4533,8 +4540,8 @@ func _tips() -> Array:
 	var after_act1: bool = Game.flag("act1_done") == true
 	return [
 		["click", after_act1, "Click anything (sheep, the rocking chair, soil, people) to see what you can do with it."],
-		["shear", after_act1 and Game.count("wool") < 3, "Sheep grow wool every day. Click a woolly one to shear it: three wool knit one sweater."],
-		["knit", after_act1 and Game.has_item("wool", 3), "Enough wool for a sweater. Click the rocking chair and choose Knit."],
+		["shear", after_act1 and Game.count("wool") < 3, "Sheep grow lamb wool every day. Click a woolly one to shear it: three lamb wool knit one sweater."],
+		["knit", after_act1 and Game.has_item("wool", 3), "Enough lamb wool for a sweater. Click the rocking chair and choose Knit."],
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
 			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Start a bonfire (%d wood). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
@@ -11068,7 +11075,7 @@ func _empire_checks() -> void:
 	for i in packs + 1:
 		_villager_action(rosa, "buy_wool")
 		hud.hide_dialogue()
-	var sold_out: Array = _villager_actions(rosa).filter(func(a): return str(a["label"]).begins_with("Buy 3 wool"))
+	var sold_out: Array = _villager_actions(rosa).filter(func(a): return str(a["label"]).begins_with("Buy 3 lamb wool"))
 	var got_wool := Game.count("wool") - w0
 	Game.day += 1
 	_check("Rosa sells %d packs of wool a day and no more (+%d wool from %d tries, then '%s'); there's more tomorrow (%d left)" % [packs, got_wool, packs + 1, str(sold_out[0]["label"]) if not sold_out.is_empty() else "?", _wool_packs_left()],
@@ -13800,9 +13807,9 @@ func _villager_actions(v) -> Array:
 			acts.append(_act("sell_sweater", "Sell sweaters  (%d, %dc)" % [sw, sale.bulk_worth(_rosa_price(), "rosa_share")], sw > 0))
 			var wp := _yarn_price(Game.WOOL_PACK_PRICE)
 			if _wool_packs_left() > 0:
-				acts.append(_shop(_act("buy_wool", "Buy 3 wool  (%dc · %d left today)" % [wp, _wool_packs_left()], Game.coins >= wp), "Yarn", "wool", wp))
+				acts.append(_shop(_act("buy_wool", "Buy 3 lamb wool  (%dc · %d left today)" % [wp, _wool_packs_left()], Game.coins >= wp), "Yarn", "wool", wp))
 			else:
-				acts.append(_shop(_act("noop", "Buy 3 wool  (sold out till tomorrow)", false), "Yarn", "wool"))
+				acts.append(_shop(_act("noop", "Buy 3 lamb wool  (sold out till tomorrow)", false), "Yarn", "wool"))
 			for r in empire.needle_rows(): # better needles, a step at a time
 				acts.append(_shop(r, "Needles", "golden_needles"))
 			if homestead.story_farm() and not homestead.has_pen():

@@ -1,6 +1,6 @@
 extends RefCounted
 ## --only=knit (after knit_flow_check.gd): the knit menu (Alex, 2026-12-02; knit_craft.gd). The
-## rocking chair's four rows; Alex's three example mixes giving his numbers exactly; 2★, 2★, 4★
+## rocking chair's two rows (Knit, Design); the menu from first person keeps the pointer; Alex's three example mixes giving his numbers exactly; 2★, 2★, 4★
 ## making a 3★ knit; the menu's cards, slots and live meter (97_knit_menu.png); plain wool alone
 ## filling the slots by itself; the chosen units spent and no others; the autopilot's roll the same
 ## for the same save; playing the game for better odds. Leaves the game as it found it.
@@ -28,9 +28,9 @@ func run(m: Node) -> void:
 	Game.flags.erase("pranks")
 	Game.flags["act1_done"] = true
 	Game.knit_xp = maxi(Game.knit_xp, 1)
-	# --- four rows
+	# --- two rows (Alex, 2026-12-03: no Rest or Read on the rocking chair; the armchair keeps them)
 	var ids: Array = m._actions_for(chair).map(func(a): return str(a["id"]))
-	m._check("knit menu: the rocking chair has four rows, Rest, Knit, Read, Design (%s)" % str(ids), ids == ["rest", "knit", "read_book", "design_pattern"])
+	m._check("knit menu: the rocking chair has two rows, Knit and Design (%s)" % str(ids), ids == ["knit", "design_pattern"])
 	# --- the rarity from the yarn (Alex, 2026-12-03): the rarest tier in the slots and how many hold it
 	var w := {"id": "wool", "stars": 1}
 	var fx := {"id": "fox_fibre", "stars": 1}
@@ -203,6 +203,8 @@ func run(m: Node) -> void:
 	await m._wait(0.2)
 	var pre: int = menu.units().size()
 	var no_switch: bool = not menu._kind_btns["scarf"].visible
+	await m._wait(0.3)
+	await m._shot("97_knit_menu_act1.png")
 	sw0 = Game.sweaters.size()
 	Game.energy = 80.0
 	menu.confirm(false)
@@ -214,6 +216,51 @@ func run(m: Node) -> void:
 	await m._wait(1.2)
 	m._check("knit menu: Act 1's first knit through the menu: Gran's 3 wool already in the slots (%d), no scarf switch (%s), one press knits a sweater (%d -> %d, wool %d)" % [pre, no_switch, sw0, Game.sweaters.size(), Game.count("wool")],
 		pre == 3 and no_switch and Game.sweaters.size() == sw0 + 1 and Game.count("wool") == 0)
+	# --- from her eyes (Alex, 2026-12-03: "cursor wasn't showing up at the knit screen"): the knit menu
+	# opened in first person frees the pointer, clicks past it don't look round or use, and closing it
+	# gives the mouse back to looking round. The real pointer is set for these few frames only.
+	Game.add_item("wool", 3)
+	m.player.position = chair.global_position + chair.front() * 1.2
+	var fps_on := false
+	if m.fps.can_enter():
+		m.fps.enter()
+		fps_on = m.fps.active
+	m.fps.mouse_in_tests = true
+	m.fps._mouse(Input.MOUSE_MODE_CAPTURED)
+	await m._wait(0.2)
+	m._perform(chair, "knit")
+	await m._wait(0.3)
+	var open_mode: int = Input.mouse_mode
+	var open_want: int = m.fps.mouse_wanted
+	var listed: bool = m.panel_open()
+	var yaw0: float = m.fps.yaw
+	var mv := InputEventMouseMotion.new()
+	mv.relative = Vector2(200, 0)
+	m.fps.handle_mouse(mv)
+	var still: bool = is_equal_approx(m.fps.yaw, yaw0)
+	await m._shot("97_knit_menu_fps.png")
+	m.fps.mouse_in_tests = false # closing wants it captured again: recorded, the real pointer left alone
+	menu.close_menu()
+	await m._wait(0.3)
+	var back_want: int = m.fps.mouse_wanted
+	m._check("knit menu from first person: the pointer shows while it's open (Input %d, wanted %d, visible %d; listed in panel_open %s), the mouse doesn't turn her view past it (%s), and closing it wants the mouse captured again for looking round (%d, captured %d; first person %s -> %s)" % [open_mode, open_want, Input.MOUSE_MODE_VISIBLE, listed, still, back_want, Input.MOUSE_MODE_CAPTURED, fps_on, m.fps.active],
+		fps_on and open_mode == Input.MOUSE_MODE_VISIBLE and open_want == Input.MOUSE_MODE_VISIBLE and listed and still and back_want == Input.MOUSE_MODE_CAPTURED and m.fps.active)
+	# every other panel that can open from her eyes is listed too: the reveal, the world map, the objectives
+	var others := {}
+	if not Game.sweaters.is_empty():
+		m.reveal.show_sweater(Game.sweaters.size() - 1, "")
+		await m._wait(0.2)
+		others["reveal"] = m.reveal.visible and m.panel_open()
+		m.reveal._close(false)
+	if m.objectives.panel != null: # Objectives.on is off in the autotest: its panel shown by hand
+		m.objectives.panel.visible = true
+		others["objectives"] = m.objectives.is_open() and m.panel_open()
+		m.objectives.panel.visible = false
+	await m._wait(0.2)
+	m._check("knit menu from first person: the knit reveal and the objectives panel also count as panels that want the pointer (%s), and with them shut nothing does (%s)" % [str(others), not m.panel_open()],
+		not others.values().has(false) and not m.panel_open())
+	m.fps.leave()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	m.knit_menu_in_tests = false
 	Stars.on = bool(keep["stars"])
 	Game.flags = keep["flags"]

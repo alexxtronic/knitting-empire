@@ -689,7 +689,7 @@ func knit_rows() -> Array:
 		if Game.count(id) <= 0:
 			continue
 		var st := Game.best_stars(id) # her best-starred unit goes in (stars.gd)
-		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 wool + 1%s · likely %s)" % [item_name(id), (" " + Stars.text(st)) if st >= 2 else "", Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", 2)))
+		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 lamb wool + 1%s · likely %s)" % [item_name(id), (" " + Stars.text(st)) if st >= 2 else "", Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", 2)))
 	return rows
 
 
