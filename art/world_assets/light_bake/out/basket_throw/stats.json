@@ -1,0 +1,14 @@
+{
+  "id": "basket_throw",
+  "atlas": 256,
+  "reach": 0.6,
+  "samples": 256,
+  "device": "METAL",
+  "light_mean": 0.451,
+  "light_p05": 0.075,
+  "seconds": 17.3,
+  "glb_bytes": 951420,
+  "lost_nodes": [],
+  "lost_materials": [],
+  "lost_images": []
+}

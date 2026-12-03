@@ -530,9 +530,10 @@ def needles_for(item):
 ITEMS = {
     "turnip": turnip, "pumpkin": pumpkin, "turnip_seeds": turnip_seeds, "pumpkin_seeds": pumpkin_seeds,
     "wood": wood, "hay": hay, "leaves": leaves, "gate": gate, "gran_note": gran_note, "lantern": lantern,
+    "bread_loaf": bread_loaf, "cinnamon_roll": cinnamon_roll, "muffin": muffin, "pie_slice": pie_slice,
     "pastry": pastry, "sweater": sweater, "waders": waders, "tent": tent, "witch_potion": witch_potion,
-}
     "coffee": coffee,
+}
 for nid in NEEDLES:
     ITEMS[nid] = needles_for(nid)
 for vid in VEG:
@@ -543,7 +544,6 @@ for vid in VEG:
 # --- the studio ------------------------------------------------------------------------------------
 
 def bounds():
-    "bread_loaf": bread_loaf, "cinnamon_roll": cinnamon_roll, "muffin": muffin, "pie_slice": pie_slice,
     lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:

@@ -145,6 +145,18 @@ PROPS = {
     "candle_stand": (0.6, True),
     "mushroom_table": (0.6, True),
     "pedestal_table": (0.6, True),
+    # the luxury interior pack (art/world_assets/luxury_decor); the three wall pieces aren't baked, the pendant hangs
+    "egg_chair_leather": (0.6, True),
+    "footstool_leather": (0.6, True),
+    "lounge_chair_velvet": (0.6, True),
+    "wishbone_chair": (0.6, True),
+    "sideboard_tambour": (0.6, True),
+    "pendant_tiered": (0.6, False),
+    "mushroom_lamp_cream": (0.6, True),
+    "vase_glass": (0.6, True),
+    "coffee_table_pedestal": (0.6, True),
+    "swan_chair_velvet": (0.6, True),
+    "nesting_tables": (0.6, True),
     # the Tripo house pieces (art/world_assets/tripo_decor); the three wall pieces aren't baked
     "rug_scallop_blue": (0.3, True),
     "rug_checker_fringe": (0.3, True),

@@ -1,0 +1,11 @@
+THINNED horse: 500000 -> 30000 triangles
+MEASURE horse: height 2.270, paws fore y -0.671 x +-0.072, hind y 0.928 x +-0.070
+LEG LF: upper 0.462 m, lower 0.402 m, hoof at 40 deg (turned -1 to stand)
+LEG RF: upper 0.484 m, lower 0.436 m, hoof at 33 deg (turned 6 to stand)
+LEG LH: upper 0.520 m, lower 0.368 m, hoof at 35 deg (turned -0 to stand)
+LEG RH: upper 0.533 m, lower 0.397 m, hoof at 126 deg (turned -91 to stand)
+HEAD nose at y -2.071 z 1.619; head 0.558 m long; tail 4 points
+BAKED horse colour and normal at 2048 px
+SKIN 14932 vertices on 19 bones, 1810 rigid on the head
+STRIDE {'Walk': 1.156, 'Trot': 3.401, 'Run': 5.556}
+EXPORTED horse: 30000 triangles, 19 bones -> assets/wildlife/horse.glb

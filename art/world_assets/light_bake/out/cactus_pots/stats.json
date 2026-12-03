@@ -1,0 +1,14 @@
+{
+  "id": "cactus_pots",
+  "atlas": 256,
+  "reach": 0.6,
+  "samples": 256,
+  "device": "METAL",
+  "light_mean": 0.533,
+  "light_p05": 0.097,
+  "seconds": 25.6,
+  "glb_bytes": 753908,
+  "lost_nodes": [],
+  "lost_materials": [],
+  "lost_images": []
+}

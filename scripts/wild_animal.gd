@@ -314,8 +314,8 @@ func ke_action(id: String) -> void:
 				return
 			if Game.use_energy(3.0):
 				hold(4.0)
-				main.player.start_activity("Shearing", 2.0, Callable(wl, "combed").bind(self))
 				main.audio.play("shear", -4.0, 0.04)
+				main.player.start_activity("Shearing", 2.0, Callable(wl, "combed").bind(self))
 		"free":
 			wl.set_free(self)
 		"watch":

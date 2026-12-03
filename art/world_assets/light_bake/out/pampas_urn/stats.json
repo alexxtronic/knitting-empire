@@ -1,0 +1,14 @@
+{
+  "id": "pampas_urn",
+  "atlas": 256,
+  "reach": 0.6,
+  "samples": 256,
+  "device": "METAL",
+  "light_mean": 0.709,
+  "light_p05": 0.315,
+  "seconds": 17.8,
+  "glb_bytes": 872268,
+  "lost_nodes": [],
+  "lost_materials": [],
+  "lost_images": []
+}

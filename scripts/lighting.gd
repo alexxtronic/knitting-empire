@@ -30,6 +30,7 @@ const BAKED := [
 	"shop_counter", "sofa", "spinning_wheel", "storage_crate", "sweater_rack", "trash_can", "wardrobe", "yarn_shelf",
 	"sunflowers", "rose_bush", "mallow", "hollyhocks", "hydrangea", "computer", "arborvitae", "red_shrub",
 	"clawfoot_bath", "coat_rack", "dining_chair", "double_bed", "dresser", "kitchen_dresser", "nightstand", "single_bed",
+	"egg_chair_leather", "footstool_leather", "lounge_chair_velvet", "wishbone_chair", "sideboard_tambour", "pendant_tiered", "mushroom_lamp_cream", "vase_glass", "coffee_table_pedestal", "swan_chair_velvet", "nesting_tables",
 	"mushroom_lamp", "paper_lantern_lamp", "tripod_lamp", "arc_lamp", "pleated_lamp", "tulip_lamp", "chaise_longue", "papasan_chair", "wingback_chair", "egg_chair", "scallop_chair", "floor_lounger", "knit_pouf", "cushion_pile", "bunny_stool", "rug_scallop", "rug_checker", "rug_arch", "floor_vase", "cactus_trio", "fiddle_fig", "plant_stand", "arch_mirror", "basket_trio", "candle_stand", "mushroom_table", "pedestal_table",
 	"rug_scallop_blue", "rug_checker_fringe", "rug_rainbow", "pampas_urn", "cactus_pots", "fig_planter", "plant_ladder", "mirror_easel", "basket_throw", "candelabra_iron", "toadstool_table", "tulip_table_oak",
 	"stereo_set", "aquarium", "dome_lamp", "desk_globe", "espresso_machine", "bar_cart", "boucle_chair", "arch_bookcase", "record_stand", "arc_lamp_brass", "chess_set", "aroma_diffuser", "knit_basket", "retro_speaker"

@@ -44,7 +44,6 @@ var _off := Vector2.ZERO # screen point of world (0, 0)
 var _press = null # Vector2 where the left button went down, or null
 var _dragged := false
 var _hover := ""
-
 ## Land mode: Gary's land for sale (land.gd). A click sets the square's middle, the slider or [ and ]
 ## (Shift for ten) its side, Enter or Buy buys it. Her land's outline shows in either mode.
 var land_mode = null # land.gd while she's choosing land, else null
@@ -55,6 +54,7 @@ var _land_slider: HSlider
 var _land_label: Label
 var _land_buy: Button
 var _land_why := "" # land_why() as last worked out (it looks over the whole square: not every frame)
+
 
 func _ready() -> void:
 	visible = false
@@ -112,7 +112,6 @@ func close() -> void:
 	active = false
 	visible = false
 	_press = null
-
 	land_mode = null
 	if _land_ui != null:
 		_land_ui.visible = false
@@ -225,6 +224,7 @@ func land_key(kc: int, shift: bool) -> bool:
 		_:
 			return false
 	return true
+
 
 func _process(_delta: float) -> void:
 	if active:
@@ -470,11 +470,11 @@ func click(s: Vector2) -> bool:
 	var g := to_world(s)
 	if not Regions.BOUNDS.has_point(Vector2(g.x, g.z)):
 		return false
-	if main.minimap_walk(g):
 	if land_mode != null: # choosing land: the click sets the square's middle
 		land_spot = Vector3(roundf(g.x), 0, roundf(g.z))
 		_land_refresh()
 		return true
+	if main.minimap_walk(g):
 		if main.minimap != null:
 			main.minimap.target = g
 		close()
@@ -536,7 +536,6 @@ func _draw() -> void:
 	var h: Node3D = main.dog if (main.dog != null and main.dog.controlled) else main.player
 	if h != null:
 		_arrow(to_screen(h.global_position), h.global_transform.basis.z)
-	if main.minimap != null and main.minimap.target != null:
 	if main.land != null: # her land's outline (land.gd)
 		main.land.outlines(self, to_screen, 2.0)
 	if land_mode != null and land_spot != null:
@@ -549,6 +548,7 @@ func _draw() -> void:
 		draw_rect(sr, Color(col, 0.28))
 		draw_rect(sr, Color(0.08, 0.06, 0.03, 0.8), false, 4.0)
 		draw_rect(sr, col, false, 2.0)
+	if main.minimap != null and main.minimap.target != null:
 		var tp := to_screen(main.minimap.target)
 		draw_arc(tp, 7.0, 0, TAU, 24, Color(0.1, 0.1, 0.1, 0.6), 3.0)
 		draw_arc(tp, 7.0, 0, TAU, 24, Color(0.6, 0.95, 0.5), 1.8)

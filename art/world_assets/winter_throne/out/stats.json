@@ -1,0 +1,36 @@
+{
+  "name": "winter_throne",
+  "triangles": 14452,
+  "materials": [
+    "throne_oak",
+    "throne_iron",
+    "throne_endgrain",
+    "throne_birch",
+    "throne_fur"
+  ],
+  "size_m": [
+    1.72,
+    1.456,
+    2.665
+  ],
+  "min_m": [
+    -0.86,
+    -0.731,
+    0.0
+  ],
+  "max_m": [
+    0.86,
+    0.725,
+    2.665
+  ],
+  "images": [
+    "throne_birch",
+    "throne_endgrain",
+    "throne_endgrain_n",
+    "throne_fur",
+    "throne_fur_n",
+    "throne_oak",
+    "throne_oak_n"
+  ],
+  "glb_bytes": 1813396
+}

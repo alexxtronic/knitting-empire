@@ -1,0 +1,14 @@
+{
+  "id": "lounge_chair_velvet",
+  "atlas": 256,
+  "reach": 0.6,
+  "samples": 256,
+  "device": "METAL",
+  "light_mean": 0.565,
+  "light_p05": 0.0,
+  "seconds": 24.1,
+  "glb_bytes": 598340,
+  "lost_nodes": [],
+  "lost_materials": [],
+  "lost_images": []
+}

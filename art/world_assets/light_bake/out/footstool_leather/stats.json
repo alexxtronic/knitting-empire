@@ -1,0 +1,14 @@
+{
+  "id": "footstool_leather",
+  "atlas": 256,
+  "reach": 0.6,
+  "samples": 256,
+  "device": "METAL",
+  "light_mean": 0.497,
+  "light_p05": 0.0,
+  "seconds": 7.7,
+  "glb_bytes": 479072,
+  "lost_nodes": [],
+  "lost_materials": [],
+  "lost_images": []
+}
