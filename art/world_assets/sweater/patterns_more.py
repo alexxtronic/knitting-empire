@@ -1104,22 +1104,25 @@ def water_lilies(p, g):
 
 
 def runny_time(p, g):
-    """Our own surreal scene."""
-    sky, sand, clock, rim, hand, branch, shadow = 1, 2, 3, 4, 5, 6, 7
+    """Our own surreal scene: farm clocks going soft in the heat."""
+    sky, field, clock, rim, hand, wood, shadow, hay = 1, 2, 3, 4, 5, 6, 7, 8
     p.fill(sky)
-    p.put(p.Y > 11, sand)
-    p.put(p.ln([(-9, 11), (-4, 6.5), (-2.5, 6.3)], 0.6) | p.ln([(-6, 9), (-7.8, 6.8)], 0.4), branch)
-    p.put(p.r(-11, 10.6, -7.6, 17.4) & (p.Y > 11.5) & (p.X < -6.5), branch)
-    p.put(p.e(1.0, 7.4, 4.5, 3.0) | p.poly([(-2.6, 7.5), (-1.0, 13.8), (0.6, 14.2), (1.4, 9)]), rim)
-    p.put(p.e(1.0, 7.4, 3.8, 2.4) | p.poly([(-1.8, 8.4), (-0.6, 13.2), (0.0, 13.4), (0.8, 9)]), clock)
+    p.put(p.Y > 10.5, field)
+    for x in (-8.5, -1.5, 5.5):
+        p.put(p.r(x - 0.5, 6.0, x + 0.5, 12.5), wood)
+    p.put(p.r(-11, 6.4, 11, 7.2), wood)
+    p.put(p.e(-3.0, 7.4, 3.6, 1.9) | p.poly([(-5.2, 7.6), (-4.4, 12.8), (-3.4, 13.2), (-2.6, 8.4)]), rim)
+    p.put(p.e(-3.0, 7.4, 3.0, 1.4) | p.poly([(-4.6, 8.2), (-4.0, 12.3), (-3.6, 12.4), (-3.2, 8.6)]), clock)
     for a in range(12):
         t = a / 12 * 2 * math.pi
-        p.put(p.c(1.0 + 3.1 * math.cos(t), 7.4 + 1.9 * math.sin(t), 0.25), hand)
-    p.put(p.ln([(1.0, 7.4), (2.8, 6.4)], 0.35) | p.ln([(1.0, 7.4), (0.6, 5.6)], 0.35), hand)
-    p.put(p.r(3.0, 12.0, 9.5, 14.5), shadow)
-    p.put(p.e(6.0, 13.4, 2.2, 1.0) | p.poly([(7.8, 13.4), (8.6, 16.6), (9.2, 16.8), (8.8, 13.2)]), clock)
-    p.put(p.ring(6.0, 13.4, 1.6, 2.2) & p.e(6.0, 13.4, 2.2, 1.0), rim)
-    p.put(p.c(-6.5, 2.5, 1.4), rim)
+        p.put(p.c(-3.0 + 2.5 * math.cos(t), 7.4 + 1.1 * math.sin(t), 0.22), hand)
+    p.put(p.ln([(-3.0, 7.4), (-1.6, 6.9)], 0.3) | p.ln([(-3.0, 7.4), (-3.3, 6.5)], 0.3), hand)
+    p.put(p.e(6.0, 15.6, 3.6, 0.6), shadow)
+    p.put(p.e(6.0, 13.0, 3.2, 2.6), hay)
+    p.put(p.ring(6.0, 13.0, 1.0, 1.4) | p.ring(6.0, 13.0, 2.0, 2.3), wood)
+    p.put(p.e(4.6, 10.6, 1.6, 0.8, 15) | p.poly([(3.2, 10.8), (2.6, 14.6), (3.2, 14.8), (4.0, 11.2)]), clock)
+    p.put(p.ring(4.6, 10.6, 0.9, 1.3) & p.e(4.6, 10.6, 1.6, 0.8, 15), rim)
+    p.put(p.c(7.5, 2.5, 1.4), clock)
 
 
 def apples_adrift(p, g):
@@ -1633,8 +1636,8 @@ def designs(patterns):
         ["#3f6f6a", "#5f9a8a", "#2f5a4a", "#4f8a4a", "#e9a3b8", "#f6efe6", "#7fb0c8", "#5f8a3a", gold],
         "Monet's footbridge over the water lilies.")
     add("runny_time", "Runny Time", 5, picture(runny_time, rib=4, sleeves=sl_stripes([(2, 2), (6, None)])),
-        ["#c9a46a", "#9cc9e6", "#d9b47a", "#e8c84a", "#8a6a2a", "#2a2320", "#5a4a3a", "#b8935a"],
-        "A pocket watch melting off a dead branch in a desert. Don't be late.")
+        ["#c9a46a", "#9cc9e6", "#8ab85a", "#e8c84a", "#8a6a2a", "#2a2320", "#8a5a32", "#5f8a3a", "#e8c870"],
+        "A pocket watch gone soft over a fence rail, another sliding off a hay bale. Too hot for clocks.")
     add("apples_adrift", "Apples Adrift", 5, picture(apples_adrift, rib=7, sleeves=sl_scatter(b(APPLE, b=5, g=6, r=3), 140, 102)),
         ["#2f4a6e", "#9cc9e6", "#f8f6f0", "#c8302c", "#7aa83a", "#5a3a1e", "#3f7a3f", "#3d6fb8"],
         "Apples hanging in the sky, going nowhere.")

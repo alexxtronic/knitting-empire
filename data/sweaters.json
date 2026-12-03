@@ -1735,14 +1735,15 @@
    "colours": [
     "#c9a46a",
     "#9cc9e6",
-    "#d9b47a",
+    "#8ab85a",
     "#e8c84a",
     "#8a6a2a",
     "#2a2320",
-    "#5a4a3a",
-    "#b8935a"
+    "#8a5a32",
+    "#5f8a3a",
+    "#e8c870"
    ],
-   "about": "A pocket watch melting off a dead branch in a desert. Don't be late."
+   "about": "A pocket watch gone soft over a fence rail, another sliding off a hay bale. Too hot for clocks."
   },
   {
    "id": "apples_adrift",
