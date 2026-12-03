@@ -165,8 +165,8 @@ func run(main: Node) -> void:
 	var n0 := Game.sweaters.size()
 	Game.hour += float(wk.cfg("granny", "hours", {})["wool"]) + 0.1
 	wk._knit_all()
-	m._check("the hours passed, the sweater is in her wardrobe at least at the granny's skill (%d -> %d, quality %d >= %d)" % [n0, Game.sweaters.size(), int(Game.sweaters[-1]) if Game.sweaters.size() > n0 else 0, int(rec["skill"])],
-		Game.sweaters.size() == n0 + 1 and int(Game.sweaters[-1]) >= int(rec["skill"]) and (wk.st()["made"] as Array).size() == 1)
+	m._check("the hours passed, the sweater is in her wardrobe, knitted like the autopilot from plain wool (%d -> %d, %s %d★)" % [n0, Game.sweaters.size(), Game.tier_of(Game.sweaters.size() - 1) if Game.sweaters.size() > n0 else "", int(Game.sweaters[-1]) if Game.sweaters.size() > n0 else 0],
+		Game.sweaters.size() == n0 + 1 and int(Game.sweaters[-1]) == 1 and ["common", "rare"].has(Game.tier_of(Game.sweaters.size() - 1)) and (wk.st()["made"] as Array).size() == 1)
 	# a fibre knit
 	Game.inv["angora"] = 1
 	wk.action(g, "give_fibre:angora") # the fibre first: with 3 wool she'd start a plain one
@@ -175,8 +175,8 @@ func run(main: Node) -> void:
 	rec = wk.record("wk_granny_0")
 	kn = rec.get("knit", {})
 	var fibre_hours: float = wk.knit_hours("angora")
-	m._check("angora given: her next is an angora sweater that takes longer (%.0f h against %.0f)" % [fibre_hours, wk.knit_hours("")],
-		not kn.is_empty() and str(kn["fibre"]) == "angora" and fibre_hours > wk.knit_hours("") and int(kn["q"]) >= m.wildlife.knit_floor("angora"))
+	m._check("angora given: her next is an angora sweater that takes longer (%.0f h against %.0f), knitted like the autopilot (%s, %s★)" % [fibre_hours, wk.knit_hours(""), str(kn.get("tier", "")), str(kn.get("q", ""))],
+		not kn.is_empty() and str(kn["fibre"]) == "angora" and fibre_hours > wk.knit_hours("") and int(kn["q"]) >= 1 and preload("res://scripts/tiers.gd").IDS.has(str(kn.get("tier", ""))))
 	Game.hour += fibre_hours + 0.1
 	wk._knit_all()
 	m._check("it comes out with its fibre, in the wardrobe (%s)" % str(Game.sweater_fibres[-1]), str(Game.sweater_fibres[-1]) == "angora")

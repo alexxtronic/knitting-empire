@@ -1,5 +1,5 @@
 ## The Lookbook (Menu > Lookbook; Alex approved 2026-11-18): the fifty sweater designs in
-## data/sweaters.json, by stars, each with a crop of its own colour map (assets/sweaters/textures/),
+## data/sweaters.json, by rarity (the six animal tiers), each with a crop of its own colour map (assets/sweaters/textures/),
 ## knitted or not. A design she has knitted is one in Game.wardrobe; one she hasn't is dimmed and
 ## nameless. The count is at the top. Every line is a DRAFT until Alex approves it.
 extends PanelContainer
@@ -8,7 +8,7 @@ const Sweaters = preload("res://scripts/sweaters.gd")
 const GOLD := Color(0.95, 0.80, 0.46) # hud.gd's colours
 const TEXT := Color(0.97, 0.93, 0.85)
 const DIM := Color(0.55, 0.5, 0.45)
-const STAR_NAMES := ["", "Common", "Rare", "Ultra rare", "Legendary"] # the designs' stars (sweaters.json)
+const Tiers = preload("res://scripts/tiers.gd") # the designs' rarity: the six animal tiers (Sweaters.tier_of)
 const CROP := Rect2(176, 44, 204, 204) # the front of the torso in the colour map (1024 x 512): columns 42 to 92, rows 9 to 59, where the pictures are
 
 var hud: Node
@@ -79,11 +79,11 @@ func refresh() -> void:
 	_count.text = "Knitted %d of %d designs" % [knitted(), all.size()]
 	for c in _body.get_children():
 		c.queue_free()
-	for stars in range(1, 5):
-		var ds := all.filter(func(d): return int(d["stars"]) == stars)
+	for t in Tiers.IDS:
+		var ds := all.filter(func(d): return Sweaters.tier_of(d) == t)
 		if ds.is_empty():
 			continue
-		_body.add_child(hud._label("%s  (%s)" % [STAR_NAMES[stars], "*".repeat(stars)], 17, GOLD))
+		_body.add_child(hud._label(Tiers.name_of(t), 17, Tiers.color_of(t).lightened(0.15)))
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 8)
 		row.add_theme_constant_override("v_separation", 8)

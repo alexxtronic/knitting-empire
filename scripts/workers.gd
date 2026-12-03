@@ -46,6 +46,7 @@ const Interiors = preload("res://scripts/interiors.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 const Worker = preload("res://scripts/worker.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const TICK := 0.5
@@ -529,7 +530,7 @@ func _granny_rows(w) -> Array:
 		rows.append(_row("give_all", "Give her %d wool" % n))
 	for f in main.wildlife.fibres():
 		if Game.count(f) > 0 and f != "wool":
-			rows.append(_row("give_fibre:" + str(f), "Give her %s  (knits a %s or better)" % [main.wildlife.item_name(f), KnitGame.rarity_name(maxi(main.wildlife.knit_floor(f), Game.best_stars(str(f))))]))
+			rows.append(_row("give_fibre:" + str(f), "Give her %s  (knits a likely %s)" % [main.wildlife.item_name(f), Tiers.name_of(Tiers.of_fibre(str(f)))]))
 	rows.append(_row("talk", "Talk"))
 	rows.append(_row("dismiss", "Let her go"))
 	return rows
@@ -716,7 +717,7 @@ func _knit_all() -> void:
 		var k: Dictionary = g.get("knit", {})
 		_account(g) # hungry hours first, so a sweater that waited isn't finished by them
 		if not k.is_empty() and now_h() >= float(k["until"]):
-			(g["done"] as Array).append({"q": int(k["q"]), "fibre": str(k["fibre"])})
+			(g["done"] as Array).append({"q": int(k["q"]), "tier": str(k.get("tier", Tiers.of_fibre(str(k["fibre"])))), "fibre": str(k["fibre"])})
 			g["knit"] = {}
 		var done: Array = g.get("done", [])
 		while not done.is_empty() and room() > 0:
@@ -736,39 +737,67 @@ func _start(g: Dictionary) -> void:
 		if int(fb[f]) > 0 and (best == "" or main.wildlife.knit_floor(f) > main.wildlife.knit_floor(best)):
 			best = str(f)
 	var led := _stars_of(g)
-	var star := 1 # the best-starred unit that goes in: the least the sweater can be (stars.gd)
+	var star := 1 # the best-starred unit that goes in (stars.gd): it comes back if she's let go
+	var units: Array = [] # she knits like the knit menu's autopilot (2026-12-03): the units' average stars, the tier rule
 	if best != "" and wool >= 2:
 		star = Stars.take_best(led, best, int(fb[best]))
 		fb[best] = int(fb[best]) - 1
 		if int(fb[best]) <= 0:
 			fb.erase(best)
+		units.append({"id": best, "stars": star})
+		for x in _plainest(led, "wool", wool, 2):
+			units.append({"id": "wool", "stars": x})
 		g["wool"] = wool - 2
 	elif wool >= 3:
 		best = ""
 		star = Stars.take_best(led, "wool", wool)
+		units.append({"id": "wool", "stars": star})
+		for x in _plainest(led, "wool", wool - 1, 2):
+			units.append({"id": "wool", "stars": x})
 		g["wool"] = wool - 3
 	else:
 		return
 	Stars.clamp_to(led, "wool", int(g["wool"])) # the rest of it is her plainest wool
-	var q := maxi(int(g.get("skill", 1)), star)
-	if best != "":
-		q = maxi(q, main.wildlife.knit_floor(best))
-	g["knit"] = {"fibre": best, "q": clampi(q, 1, 5), "star": star, "from": now_h(), "until": now_h() + knit_hours(best)}
+	var seq := int(g.get("knits", 0)) + 1
+	g["knits"] = seq
+	var tier := KnitCraft.roll_tier(KnitCraft.tier_odds(units), "granny:%s:%d" % [str(g["id"]), seq])
+	g["knit"] = {"fibre": best, "q": KnitCraft.stars_of(units), "tier": tier, "star": star, "from": now_h(), "until": now_h() + knit_hours(best)}
+
+
+## The stars of the `n` plainest units of a stack of `total` in a ledger (plain ones are one star).
+static func _plainest(led: Dictionary, id: String, total: int, n: int) -> Array:
+	var out: Array = []
+	var plain := maxi(0, total - Stars.tracked(led, id))
+	var r: Array = Stars._row(led, id).duplicate()
+	for k in n:
+		if plain > 0:
+			plain -= 1
+			out.append(1)
+			continue
+		var got := 1
+		for i in r.size():
+			if int(r[i]) > 0:
+				r[i] = int(r[i]) - 1
+				got = i + 2
+				break
+		out.append(got)
+	return out
 
 
 ## Hangs a finished sweater in her wardrobe (over the cap only when a granny is let go) and remembers whose it is.
 func _deposit(g: Dictionary, d: Dictionary, quiet := false) -> void:
 	var q := int(d["q"])
 	var fibre := str(d["fibre"])
-	var design := Sweaters.design_for(q, randi())
-	Game.add_sweater(q, design)
+	var tier := str(d.get("tier", Tiers.of_fibre(fibre)))
+	var design := Sweaters.design_for(tier, randi())
+	Game.add_sweater(q, design, tier)
 	if fibre != "":
 		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
 	Game.wardrobe[design] = maxi(q, int(Game.wardrobe.get(design, 0)))
-	(st()["made"] as Array).append({"design": design, "q": q, "fibre": fibre, "who": str(g["id"]), "share": float(g["share"])})
+	(st()["made"] as Array).append({"design": design, "q": q, "tier": tier, "fibre": fibre, "who": str(g["id"]), "share": float(g["share"])})
 	if not quiet:
 		main.audio.play("journal")
-		main.hud.show_toast("Granny %s finished a %s %s sweater. It's in your wardrobe (%d of %d)." % [str(g["name"]), KnitGame.rarity_name(q), _fibre_label(fibre), Game.sweaters.size(), capacity()])
+		main.hud.show_toast("Granny %s finished a %s %s sweater. It's in your wardrobe (%d of %d)." % [str(g["name"]), Tiers.label(tier, q), _fibre_label(fibre), Game.sweaters.size(), capacity()])
 
 
 # --- needles and food ----------------------------------------------------------------------------

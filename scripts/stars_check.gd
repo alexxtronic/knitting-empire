@@ -153,15 +153,16 @@ func run(main: Node) -> void:
 		Game.count("angora") == 1 and Game.best_stars("angora") == 4 and str(comb_row["label"]).contains(Stars.text(4)))
 	Game.add_item("wool", 2)
 	var rows: Array = wl.knit_rows().filter(func(x): return x["id"] == "knit_fibre:angora")
-	var floor_n: int = m.empire.needle_floor()
 	var sw0 := Game.sweaters.size()
 	m._knit_fibre = "angora"
-	var settle1: int = m.knit_settle() # what "Skip the game and settle for ..." offers: the same, stars and all
-	m._finish_knit(1) # the knitting game failed outright
+	m._knit_units = m._auto_units("angora", 2)
+	var settle1: int = m.knit_settle() # autopilot (2026-12-03): the units' average, ★★★★ + ★ + ★ = ★★
+	m._finish_knit(settle1)
 	var q1: int = Game.sweaters[-1] if Game.sweaters.size() == sw0 + 1 else 0
-	m._check("the chair's row says so ('%s'), and knitted with a failed knitting game the sweater is still four stars' worth (%s; needles' floor %d, angora's %d), tagged angora, the yarn used (%d wool, %d angora, ledger '%s')" % [str(rows[0]["label"]) if not rows.is_empty() else "no row", KnitGame.rarity_name(q1), floor_n, wl.knit_floor("angora"), Game.count("wool"), Game.count("angora"), Game.star_summary("angora")],
-		not rows.is_empty() and str(rows[0]["label"]).contains(Stars.text(4)) and str(rows[0]["label"]).contains(KnitGame.rarity_name(maxi(4, wl.knit_floor("angora"))))
-		and q1 == maxi(4, maxi(floor_n, wl.knit_floor("angora"))) and settle1 == q1 and str(Game.sweater_fibres[-1]) == "angora" and Game.count("wool") == 0 and Game.count("angora") == 0 and Game.star_summary("angora") == "")
+	var t1: String = str(Game.sweater_tiers[-1]) if Game.sweaters.size() == sw0 + 1 else ""
+	m._check("the chair's row says so ('%s'), and on autopilot the sweater is the units' average (%s, %s from ★★★★ angora and two plain wool), tagged angora, the yarn used (%d wool, %d angora, ledger '%s')" % [str(rows[0]["label"]) if not rows.is_empty() else "no row", Stars.text(q1), t1, Game.count("wool"), Game.count("angora"), Game.star_summary("angora")],
+		not rows.is_empty() and str(rows[0]["label"]).contains(Stars.text(4)) and str(rows[0]["label"]).contains("Common")
+		and q1 == 2 and settle1 == q1 and t1 == "common" and str(Game.sweater_fibres[-1]) == "angora" and Game.count("wool") == 0 and Game.count("angora") == 0 and Game.star_summary("angora") == "")
 
 	# --- a sheep's wool
 	var ewe = m.sheep_list[0]
@@ -181,26 +182,32 @@ func run(main: Node) -> void:
 	Game.take_item("wool", 1) # anything else that takes wool takes the plainest
 	var after_take := Game.star_summary("wool")
 	m._knit_fibre = ""
-	m._finish_knit(1)
+	m._knit_units = m._auto_units("", 3)
+	m._finish_knit(m.knit_settle())
 	var q2: int = Game.sweaters[-1]
 	var left := Game.star_summary("wool")
 	Game.add_item("wool", 1)
 	m._knit_fibre = ""
-	m._finish_knit(1)
+	m._knit_units = m._auto_units("", 3)
+	m._finish_knit(m.knit_settle())
 	var q3: int = Game.sweaters[-1]
-	m._check("wool taken for something else is the plainest (still %s); a sweater takes one starred ball and two plain, so two failed knits give two %s sweaters (%s, then %s; one starred ball left between them: '%s'; %d wool left, '%s')" % [after_take, KnitGame.rarity_name(5), KnitGame.rarity_name(q2), KnitGame.rarity_name(q3), left, Game.count("wool"), Game.star_summary("wool")],
-		after_take == "%s ×2" % Stars.text(5) and q2 == 5 and q3 == 5 and left == "%s ×1" % Stars.text(5) and Game.count("wool") == 0 and Game.star_summary("wool") == "")
+	m._check("wool taken for something else is the plainest (still %s); the old rows take one starred ball and two plain, so two autopilot knits give two %s sweaters (%s, then %s: ★★★★★ + ★ + ★ averaged; one starred ball left between them: '%s'; %d wool left, '%s')" % [after_take, Stars.text(2), Stars.text(q2), Stars.text(q3), left, Game.count("wool"), Game.star_summary("wool")],
+		after_take == "%s ×2" % Stars.text(5) and q2 == 2 and q3 == 2 and left == "%s ×1" % Stars.text(5) and Game.count("wool") == 0 and Game.star_summary("wool") == "")
 	Game.add_item("wool", 3) # Gran's three, Act 1's: plain
 	var plain_best := Game.best_stars("wool")
 	m._knit_fibre = ""
-	m._finish_knit(1)
+	m._knit_units = m._auto_units("", 3)
+	var settle4: int = m.knit_settle()
+	m._finish_knit(settle4)
 	var q4: int = Game.sweaters[-1]
 	Game.add_starred("wool", 3, 2)
 	m._knit_fibre = ""
-	m._finish_knit(4)
+	m._knit_units = m._auto_units("", 3)
+	var played5: int = preload("res://scripts/knit_craft.gd").final_stars(m._knit_units, 4)
+	m._finish_knit(played5)
 	var q5: int = Game.sweaters[-1]
-	m._check("plain wool (Gran's, Rosa's) changes nothing: a failed knit is her needles' floor (%s, floor %d, best %d star); and the knitting game still raises a two-star ball's sweater (%s)" % [KnitGame.rarity_name(q4), floor_n, plain_best, KnitGame.rarity_name(q5)],
-		plain_best == 1 and q4 == maxi(1, floor_n) and q5 == maxi(4, floor_n))
+	m._check("plain wool (Gran's, Rosa's) knits one star on autopilot (%s, best %d star); and the knitting game raises three ★★ balls' sweater to what she played (%s)" % [Stars.text(q4), plain_best, Stars.text(q5)],
+		plain_best == 1 and q4 == 1 and q5 == 4)
 	Game.flags.erase("yarn_stars")
 	Game.inv.erase("wool")
 
@@ -235,8 +242,8 @@ func run(main: Node) -> void:
 	var basket: String = wk._yarn_text(granny)
 	wk._start(granny)
 	var gk: Dictionary = granny.get("knit", {})
-	m._check("a kid shearing the five-star sheep carries five-star wool to a granny (%s), and her sweater from it is %s though her own hand is %s (all three balls used: %d left)" % [basket, KnitGame.rarity_name(int(gk.get("q", 0))), KnitGame.rarity_name(1), int(granny["wool"])],
-		int(kid.carry.get("wool", 0)) == 2 and basket.contains(Stars.text(5)) and int(gk.get("q", 0)) == 5 and int(gk.get("star", 0)) == 5 and int(granny["wool"]) == 0)
+	m._check("a kid shearing the five-star sheep carries five-star wool to a granny (%s), and she knits like the autopilot: her sweater is the average of ★★★★★, ★★★★★ and her plain ball, %s (all three balls used: %d left)" % [basket, Stars.text(int(gk.get("q", 0))), int(granny["wool"])],
+		int(kid.carry.get("wool", 0)) == 2 and basket.contains(Stars.text(5)) and int(gk.get("q", 0)) == 4 and int(gk.get("star", 0)) == 5 and int(granny["wool"]) == 0)
 	Game.flags.erase("yarn_stars")
 	Game.inv["wool"] = 5
 	Game.add_starred("wool", 1, 3)

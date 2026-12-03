@@ -12,6 +12,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Patterns = preload("res://scripts/patterns.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 const DIR := "res://assets/sweaters/"
 const TEX := "res://assets/sweaters/textures/"
 const SHADER := preload("res://shaders/sweater.gdshader")
@@ -62,21 +63,31 @@ static func design(id: String) -> Dictionary:
 	return {}
 
 
-## The designs with this many stars.
-static func of_stars(stars: int) -> Array:
-	return designs().filter(func(d): return int(d["stars"]) == stars)
+## A design's rarity: its "tier" (one of the six animal tiers, written by the designs' build), or
+## until it has one its old "stars" (1 Common, 2 Rare, 3 Ultra Rare, 4 Legendary).
+static func tier_of(d: Dictionary) -> String:
+	if d.has("tier"):
+		return Tiers.norm(str(d["tier"]))
+	return Tiers.at(clampi(int(d.get("stars", 1)), 1, 4) - 1)
 
 
-## The game's sweater rarity (1 Common .. 5 Legendary, Game.sweaters) as the designs' stars (1..4):
-## Common and Uncommon are both one star.
-static func stars_for(rarity: int) -> int:
-	return [1, 1, 2, 3, 4][clampi(rarity, 1, 5) - 1]
+## The designs of this tier. Mythic and Fabled borrow Legendary's (then the next plainer tier's)
+## while there are none of their own.
+static func of_tier(tier: String) -> Array:
+	var r := Tiers.rank(tier)
+	while r >= 0:
+		var t := Tiers.at(r)
+		var ds := designs().filter(func(d): return tier_of(d) == t)
+		if not ds.is_empty():
+			return ds
+		r -= 1
+	return designs()
 
 
-## A design for a sweater of this rarity, picked by `pick` (any number; the same number gives the
-## same design, so an old save gets the same one every time).
-static func design_for(rarity: int, pick: int) -> String:
-	var ds := of_stars(stars_for(rarity))
+## A design for a sweater of this tier (a sweater's rarity, from its yarn), picked by `pick` (any
+## number; the same number gives the same design, so an old save gets the same one every time).
+static func design_for(tier: String, pick: int) -> String:
+	var ds := of_tier(tier)
 	if ds.is_empty():
 		return ""
 	return str(ds[posmod(pick, ds.size())]["id"])

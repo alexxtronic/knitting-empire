@@ -6,6 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const Patterns = preload("res://scripts/patterns.gd")
 const Stars = preload("res://scripts/stars.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 
 signal toast(text: String)
 signal day_started(day: int)
@@ -26,7 +27,10 @@ const MAX_HOUSE_LEVEL := 3
 ## v5: adds typed chats with villagers (the last lines of each conversation).
 ## v6: every sweater has a rarity (1 Common .. 5 Legendary), kept in `sweaters` (scripts/knit_game.gd).
 ## v7: Daniel is Max. v8: tools are bought. v9: the act (1..4, scripts/acts.gd); an older save is Act 1.
-const SAVE_VERSION := 9
+## v10 (2026-12-03): a sweater's rarity is one of the six animal tiers (`sweater_tiers`, from its yarn)
+## and `sweaters` holds its stars (1..5, the knit's quality): an old sweater's grade becomes its stars
+## and its tier comes from the fibre it was tagged with (plain wool: Common). The dog's scarves too.
+const SAVE_VERSION := 10
 ## Relationship stats and their ranges. Familiarity drives hearts (20 per heart).
 const STATS := {"familiarity": [0, 100], "trust": [-50, 100], "romance": [0, 100]}
 
@@ -43,10 +47,11 @@ var COTTAGE_PRICE := 0
 var MAX_HEARTS := 5
 var START_COINS := 250
 var START_INVENTORY := {}
-## What a sweater of each rarity sells for, as a fraction of the economy.json price (which is for a Rare one).
-var RARITY_PRICE: Array = [0.6, 0.8, 1.0, 1.5, 2.4]
-## A sweater that wasn't knitted in the game (a gift, a story, an old save) counts as this rarity: Rare.
-const BASE_RARITY := 3
+## What a sweater of each star (1..5) sells for, as a fraction of the economy.json price (which is for
+## a three-star Common one), before its tier's value (economy.json "wants" "value", sweater_sale.gd).
+var STAR_PRICE: Array = [0.6, 0.8, 1.0, 1.5, 2.4]
+## A sweater that wasn't knitted in the game (a gift, a story, an old save) has this many stars.
+const BASE_STARS := 3
 
 var save_path := "user://knitting_empire_save.json"
 
@@ -78,14 +83,17 @@ var warmth_rate := 1.0
 var cold_bite := 1.0
 ## Knitting skill: sweaters knit so far. Quality (1..5 stars) grows with it.
 var knit_xp: int = 0
-## The rarity (1 Common .. 5 Legendary) of each sweater she carries; its length is inv["sweater"].
+## The stars (1..5, the knit's quality) of each sweater she carries; its length is inv["sweater"].
 var sweaters: Array = []
+## The rarity of each of those sweaters, one of the six animal tiers ("common" .. "fabled",
+## scripts/tiers.gd), from its yarn (knit_craft.gd), in the same order.
+var sweater_tiers: Array = []
 ## The design of each of those sweaters (data/sweaters.json), in the same order.
 var sweater_designs: Array = []
 ## The wild fibre each of those sweaters was knitted with (a data/wildlife.json "fibres" id, "" for
 ## plain wool), in the same order. The online store's orders want a fibre (scripts/online_store.gd).
 var sweater_fibres: Array = []
-## Every design she has ever knit (design id -> the best rarity she knit it in): the Lookbook's count.
+## Every design she has ever knit (design id -> the most stars she knit it in): the Lookbook's count.
 ## Not what's in the wardrobe in her house: that holds the sweaters she has now (stored()), and one
 ## she sells is gone from it (Alex, 2026-11-28).
 var wardrobe: Dictionary = {}
@@ -132,7 +140,7 @@ func load_tuning() -> void:
 	MAX_HEARTS = int(e.get("max_hearts", 5))
 	START_COINS = int(e.get("start_coins", 250))
 	START_INVENTORY = Data.int_dict(e.get("start_inventory", {}))
-	RARITY_PRICE = e.get("rarity_price", RARITY_PRICE)
+	STAR_PRICE = e.get("star_price", STAR_PRICE)
 
 
 func reset() -> void:
@@ -159,6 +167,7 @@ func reset() -> void:
 	sweaters = []
 	sweater_designs = []
 	sweater_fibres = []
+	sweater_tiers = []
 	wardrobe = {}
 	sync_sweaters()
 	day = 1
@@ -220,19 +229,19 @@ func knit_quality() -> int:
 	return clampi(2 + knit_xp / 3, 2, 5)
 
 
-## Records a finished sweater of this rarity (the knitting game's result; 0 = by skill alone) and adds
-## it to her sweaters, in a design of its stars, so it hangs in her wardrobe until she sells it.
-## Returns its rarity. She puts it on if it's warmer than what she's wearing.
-func knit_sweater(rarity := 0) -> int:
-	var q := clampi(rarity, 1, 5) if rarity > 0 else knit_quality()
+## Records a finished sweater of these stars (0 = by skill alone) and this rarity (a tier id, from its
+## yarn) and adds it to her sweaters, in a design of its tier, so it hangs in her wardrobe until she
+## sells it. Returns its stars. She puts it on if it's warmer than what she's wearing.
+func knit_sweater(stars := 0, tier := "common") -> int:
+	var q := clampi(stars, 1, 5) if stars > 0 else knit_quality()
 	knit_xp += 1
-	var design := Sweaters.design_for(q, randi())
+	var design := Sweaters.design_for(tier, randi())
 	var mine := Patterns.chosen() # a pattern of her own on the needles (patterns.gd)
 	if mine != "":
 		design = mine
 		Patterns.note_knitted(mine)
 		Patterns.choose("") # used up: it was for this knit alone (Alex, 2026-12-01); the next is the town's again
-	add_sweater(q, design)
+	add_sweater(q, design, tier)
 	if not Patterns.is_custom(design): # the Lookbook counts the town's fifty designs
 		wardrobe[design] = maxi(q, int(wardrobe.get(design, 0)))
 	if q > worn_quality:
@@ -255,7 +264,7 @@ func wear(design: String) -> bool:
 	return true
 
 
-## What hangs in her wardrobe: the sweaters she has now, by design (design id -> the best rarity of
+## What hangs in her wardrobe: the sweaters she has now, by design (design id -> the most stars of
 ## those she has in it). Selling, posting or giving one away takes it out (Alex, 2026-11-28). Gran's
 ## old sweater (Sweaters.KEEPSAKE) is always among them (Alex, 2026-11-30), in old saves too.
 func stored() -> Dictionary:
@@ -369,33 +378,40 @@ func add_item(id: String, n: int = 1) -> void:
 		sync_sweaters()
 
 
-## A sweater she has knitted, of this rarity and design (one of its stars if not given).
-func add_sweater(rarity: int, design := "") -> void:
+## A sweater she has knitted, of these stars, design (one of its tier if not given) and tier.
+func add_sweater(stars: int, design := "", tier := "common") -> void:
 	_sync_designs()
-	sweaters.append(clampi(rarity, 1, 5))
-	sweater_designs.append(design if design != "" else Sweaters.design_for(rarity, randi()))
+	sweaters.append(clampi(stars, 1, 5))
+	sweater_designs.append(design if design != "" else Sweaters.design_for(tier, randi()))
 	sweater_fibres.append("")
+	sweater_tiers.append(Tiers.norm(tier))
 	inv["sweater"] = sweaters.size()
 
 
-## Takes the i-th sweater out of what she carries: {rarity, design}.
+## Takes the i-th sweater out of what she carries: {stars, tier, design, fibre}.
 func remove_sweater(i: int) -> Dictionary:
 	_sync_designs()
 	if i < 0 or i >= sweaters.size():
 		return {}
-	var out := {"rarity": int(sweaters[i]), "design": str(sweater_designs[i]), "fibre": str(sweater_fibres[i])}
+	var out := {"stars": int(sweaters[i]), "tier": str(sweater_tiers[i]), "design": str(sweater_designs[i]), "fibre": str(sweater_fibres[i])}
 	sweaters.remove_at(i)
 	sweater_designs.remove_at(i)
 	sweater_fibres.remove_at(i)
+	sweater_tiers.remove_at(i)
 	inv["sweater"] = sweaters.size()
 	_check_worn()
 	return out
 
 
-## The designs list as long as the rarities list (code that sets `sweaters` directly, old saves).
+## The designs, fibres and tiers lists as long as the stars list (code that sets `sweaters`
+## directly, old saves): a sweater with no tier is Common.
 func _sync_designs() -> void:
+	while sweater_tiers.size() < sweaters.size():
+		sweater_tiers.append("common")
+	if sweater_tiers.size() > sweaters.size():
+		sweater_tiers = sweater_tiers.slice(0, sweaters.size())
 	while sweater_designs.size() < sweaters.size():
-		sweater_designs.append(Sweaters.design_for(int(sweaters[sweater_designs.size()]), knit_xp + sweater_designs.size()))
+		sweater_designs.append(Sweaters.design_for(str(sweater_tiers[sweater_designs.size()]), knit_xp + sweater_designs.size()))
 	if sweater_designs.size() > sweaters.size():
 		sweater_designs = sweater_designs.slice(0, sweaters.size())
 	while sweater_fibres.size() < sweaters.size():
@@ -404,32 +420,57 @@ func _sync_designs() -> void:
 		sweater_fibres = sweater_fibres.slice(0, sweaters.size())
 
 
-## Keeps the list of sweater rarities as long as the sweater count: any the list doesn't know about
-## are ordinary ones (BASE_RARITY), and if there are too many, the lowest rarities go first.
+## Keeps the list of sweaters as long as the sweater count: any the list doesn't know about are
+## ordinary ones (Common, BASE_STARS), and if there are too many, the plainest go first.
 func sync_sweaters() -> void:
 	_sync_designs()
 	var n := int(inv.get("sweater", 0))
 	while sweaters.size() < n:
-		sweaters.append(BASE_RARITY)
+		sweaters.append(BASE_STARS)
 	_sync_designs()
 	if sweaters.size() > n:
 		var order := range(sweaters.size())
-		order.sort_custom(func(a, b): return int(sweaters[a]) < int(sweaters[b]) or (int(sweaters[a]) == int(sweaters[b]) and a < b))
+		order.sort_custom(func(a, b): return plainness(a) < plainness(b) or (plainness(a) == plainness(b) and a < b))
 		order = order.slice(order.size() - n)
 		sweaters = order.map(func(i): return sweaters[i])
 		sweater_designs = order.map(func(i): return sweater_designs[i])
 		sweater_fibres = order.map(func(i): return sweater_fibres[i])
+		sweater_tiers = order.map(func(i): return sweater_tiers[i])
 
 
-## What all her sweaters would sell for, if a Rare one sells for `unit`.
+## How plain her i-th sweater is, to pick the plainest first: its tier, then its stars.
+func plainness(i: int) -> int:
+	if i < 0 or i >= sweaters.size():
+		return 0
+	return Tiers.rank(str(sweater_tiers[i]) if i < sweater_tiers.size() else "common") * 10 + int(sweaters[i])
+
+
+## Her i-th sweater's tier ("common" if it has none).
+func tier_of(i: int) -> String:
+	return str(sweater_tiers[i]) if i >= 0 and i < sweater_tiers.size() else "common"
+
+
+## Her i-th sweater as players read it: "Rare ★★★".
+func sweater_label(i: int) -> String:
+	if i < 0 or i >= sweaters.size():
+		return ""
+	return Tiers.label(tier_of(i), int(sweaters[i]))
+
+
+## What all her sweaters would sell for by their stars alone, if a three-star one sells for `unit`.
 func sweater_worth(unit: int) -> int:
 	var total := 0
 	for r in sweaters:
-		total += int(round(float(unit) * float(RARITY_PRICE[clampi(int(r), 1, 5) - 1])))
+		total += star_price(unit, int(r))
 	return total
 
 
-## The rarity of the best sweater she carries (0 if none).
+## A sweater of these stars at `unit` for three stars (STAR_PRICE).
+func star_price(unit: int, stars: int) -> int:
+	return int(round(float(unit) * float(STAR_PRICE[clampi(stars, 1, 5) - 1])))
+
+
+## The most stars of any sweater she carries (0 if none).
 func best_sweater() -> int:
 	var b := 0
 	for r in sweaters:
@@ -686,7 +727,7 @@ func to_dict() -> Dictionary:
 		"coins": coins, "inv": inv, "slots": slots, "energy": energy, "fullness": fullness,
 		"happiness": happiness, "love": love, "warmth": warmth, "fitness": fitness,
 		"knit_xp": knit_xp, "worn_quality": worn_quality, "worn_design": worn_design, "sweaters": sweaters,
-		"sweater_designs": sweater_designs, "sweater_fibres": sweater_fibres, "wardrobe": wardrobe,
+		"sweater_designs": sweater_designs, "sweater_fibres": sweater_fibres, "sweater_tiers": sweater_tiers, "wardrobe": wardrobe,
 		"day": day, "hour": hour, "house_level": house_level,
 		"friends": friends, "owns_cottage": owns_cottage, "sheep_count": sheep_count,
 	}
@@ -739,8 +780,42 @@ static func migrate(d: Dictionary) -> Dictionary:
 	if v < 9:
 		d["act"] = 1 # the acts came in (Alex, 2026-11-24): every game before them is in Act 1
 		v = 9
+	if v < 10:
+		_split_rarity(d) # a sweater's rarity is its yarn's tier, its old grade its stars (2026-12-03)
+		v = 10
 	d["version"] = v
 	return d
+
+
+## v10: every sweater she carries keeps its old grade (1..5) as its stars and takes its tier from the
+## fibre it was tagged with (sheep's wool, or none: Common). The dog's scarves the same: their old
+## "q" becomes "stars", their tier comes from their fibre, and "q" is the tier's rank + 1 (scarves.gd).
+## A local's request asked for a grade: it now asks for that many stars.
+static func _split_rarity(d: Dictionary) -> void:
+	var fib: Array = d.get("sweater_fibres", [])
+	var tiers: Array = []
+	for i in (d.get("sweaters", []) as Array).size():
+		tiers.append(Tiers.of_fibre(str(fib[i]) if i < fib.size() else ""))
+	d["sweater_tiers"] = tiers
+	var f: Dictionary = d.get("flags", {})
+	var fix_scarf := func(sc: Variant) -> void:
+		if sc is Dictionary and (sc as Dictionary).has("q") and not (sc as Dictionary).has("stars"):
+			var t := Tiers.of_fibre(str(sc.get("fibre", "")))
+			sc["stars"] = clampi(int(sc["q"]), 1, 5)
+			sc["tier"] = t
+			sc["q"] = Tiers.rank(t) + 1
+	if f.get("dog_scarves") is Array:
+		for sc in f["dog_scarves"]:
+			fix_scarf.call(sc)
+	fix_scarf.call(f.get("dog_scarf"))
+	if f.get("dogs") is Array:
+		for row in f["dogs"]:
+			if row is Dictionary:
+				fix_scarf.call(row.get("scarf"))
+	var req: Variant = f.get("request")
+	if req is Dictionary and (req as Dictionary).has("rarity"):
+		req["stars"] = clampi(int(req["rarity"]), 1, 5)
+		req.erase("rarity")
 
 
 ## Saves from before Nora's ex was renamed keep their place in his story: his flags, his letter (so
@@ -804,7 +879,7 @@ func from_dict(d: Dictionary) -> void:
 	worn_quality = clampi(int(d.get("worn_quality", 1)), 1, 5)
 	worn_design = str(d.get("worn_design", ""))
 	if worn_quality > 1 and not Patterns.is_custom(worn_design) and Sweaters.design(worn_design).is_empty(): # a save from before the designs
-		worn_design = Sweaters.design_for(worn_quality, knit_xp)
+		worn_design = Sweaters.design_for("common", knit_xp)
 	sweaters = []
 	for r in d.get("sweaters", []):
 		sweaters.append(clampi(int(r), 1, 5))
@@ -814,6 +889,9 @@ func from_dict(d: Dictionary) -> void:
 	sweater_fibres = []
 	for x in d.get("sweater_fibres", []):
 		sweater_fibres.append(str(x))
+	sweater_tiers = []
+	for x in d.get("sweater_tiers", []):
+		sweater_tiers.append(Tiers.norm(str(x)))
 	wardrobe = {}
 	var wd = d.get("wardrobe", {})
 	if wd is Dictionary:

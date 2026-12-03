@@ -2,17 +2,21 @@ extends Control
 ## The knitting game: a rhythm game played to a song. Balls of yarn roll down four lanes towards four
 ## knitting needles; press the lane's key (D F G H, or the arrow keys) as one reaches its needle, and
 ## hold the key down along a strand of yarn until it ends. Every stitch you make is knitted into a
-## swatch beside the playfield, and how well you do decides how rare the sweater is.
+## swatch beside the playfield, and how well you do decides the knit's stars (Alex, 2026-12-03: "the
+## knit game doesn't influence the rarity of the sweater, it influences the star quality based on how
+## well you play the game"). The rarity comes from the yarn (knit_craft.gd).
 ##
-## Rarity (Common, Uncommon, Rare, Epic, Legendary) comes from your accuracy, but each song can only
-## give up to its own highest rarity: the easy song tops out at Rare, the harder ones go higher (CAPS).
-## Songs are charts in data/songs/*.json made by tools/make_chart.py from the audio.
+## Stars (1..5) come from your accuracy (THRESHOLDS by the song's difficulty). How hard it is comes from
+## the yarn: main.gd opens it with the knit's level (knit_craft.gd level(), data/knit.json
+## "difficulty"), which picks the song's difficulty and scales the timing windows and how fast the
+## yarn falls; better needles take the level down. Songs are charts in data/songs/*.json made by
+## tools/make_chart.py from the audio.
 ##
 ## The game is optional (Alex, 2026-12-01): opened with opts "ask", it first asks whether to play
-## for a chance at better or "Skip the game and settle for <settle> quality?", the least the knit
-## would be anyway (main.knit_settle()). Skipped, she just knits: a bar fills over opts
-## "skip_seconds" real seconds (longer for a rarer knit, never over SKIP_MAX) and `finished` carries
-## {"skipped": true, "rarity": settle}. Esc on either screen is a cancel.
+## for the stars or "Skip the game and settle for <settle> stars?", what the knit is on autopilot
+## (the yarn's average stars). Skipped, she just knits: a bar fills over opts "skip_seconds" real
+## seconds (longer for a rarer knit, never over SKIP_MAX) and `finished` carries
+## {"skipped": true, "stars": settle}. Esc on either screen is a cancel.
 ##
 ## Nora is in her chair behind it the whole time (Alex, 2026-12-01): everything is drawn on a dark
 ## panel down the left (PANEL_W) and a narrow readout on the right, the middle is left clear, and
@@ -21,7 +25,7 @@ extends Control
 ## main.gd opens it (open), and gets `finished` with the result. The tests play it by itself
 ## (opts "auto") and fast (opts "fast": the clock runs that many times quicker and there's no sound).
 
-signal finished(result: Dictionary) # {"song", "difficulty", "accuracy", "rarity", "score", "max_combo", "counts", "cancelled"}
+signal finished(result: Dictionary) # {"song", "difficulty", "accuracy", "stars", "score", "max_combo", "counts", "cancelled"}
 signal stitched(grade: int) # a stitch was made: 0 perfect, 1 great, 2 good
 signal skip_started # she skipped the game and knits by herself: her own needles click again
 
@@ -34,20 +38,12 @@ const LANE_COLORS := [Color("a12b26"), Color("596b8c"), Color("9eae8f"), Color("
 const CREAM := Color("edddbd")
 const CHARCOAL := Color("2b2826")
 const BRASS := Color("d9a84d")
-const RARITIES := [
-	{"id": "common", "name": "Common", "color": Color("c2b8a6")},
-	{"id": "uncommon", "name": "Uncommon", "color": Color("8cc07a")},
-	{"id": "rare", "name": "Rare", "color": Color("6f95d4")},
-	{"id": "epic", "name": "Epic", "color": Color("b07ad8")},
-	{"id": "legendary", "name": "Legendary", "color": Color("f2cc75")},
-]
+const Stars = preload("res://scripts/stars.gd")
 ## How close to the beat counts: perfect, great, good (seconds either side).
 const WINDOW := [0.05, 0.095, 0.14]
 const CREDIT := [1.0, 0.7, 0.4] # how much of a full hit each grade is worth to the accuracy
 const GRADE_NAMES := ["Perfect", "Great", "Good"]
-## The highest rarity each difficulty can reach: harder songs have more to give.
-const CAPS := {1: 3, 2: 4, 3: 5, 4: 5}
-## The accuracy needed for Common, Uncommon, Rare, Epic, Legendary on each difficulty.
+## The accuracy needed for one to five stars on each difficulty.
 const THRESHOLDS := {
 	1: [0.0, 0.60, 0.80, 0.90, 0.97],
 	2: [0.0, 0.60, 0.78, 0.90, 0.96],
@@ -74,18 +70,22 @@ var active := false
 var state := State.SELECT
 var songs: Array = []
 var sel := 0
-var best := {} # song id -> best rarity so far (set by main)
+var best := {} # song id -> best stars so far (set by main)
 var auto := false # plays itself perfectly (the tests)
 var fast := 1.0 # clock speed: the tests run it many times faster
 var silent := false # no song plays (the tests)
 var offset_ms := 0 # your timing offset, kept in settings.cfg
 var asked := false # opened with the "play or skip?" question first
 var ask_sel := 0 # 0 play the game, 1 skip it
-var settle := 0 # the least this knit will be whatever she plays (0: not told); the screens never show less
+var settle := 0 # the stars this knit has on autopilot (0: not told)
+var least := 1 # the fewest stars the game can give this knit (a star under the yarn's average): the screens never show less
+var level := 1 # how hard: 1 (Common yarn) .. 6 (Fabled), less her needles (knit_craft.gd level())
+var window_scale := 1.0 # the timing windows, scaled by the level
+var approach_scale := 1.0 # how long a ball takes to fall, scaled by the level
 var what := "sweater" # what's on the needles, for the words on screen
 var skip_len := 6.0 # how long the skip bar takes, real seconds
 var skip_t := 0.0
-var craft: Array = [] # from the knit menu (knit_craft.gd): the game's shift to the odds by grade; the grade itself is rolled after
+var tier_text := "" # the knit's rarity as she reads it, when it is already rolled or certain ("" if not)
 
 var song: Dictionary = {}
 var notes: Array = []
@@ -125,29 +125,31 @@ func _ready() -> void:
 		offset_ms = int(cfg.get_value("knit", "offset_ms", 0))
 
 
-# --- rarity ---------------------------------------------------------------------
+# --- stars ----------------------------------------------------------------------
 
-## 1..5 (Common..Legendary) for an accuracy (0..1) on a difficulty: the highest rarity whose bar
-## you cleared, but never above what that difficulty can give.
-static func rarity_for(accuracy: float, difficulty: int) -> int:
+## 1..5 stars for an accuracy (0..1) on a difficulty: the most stars whose bar you cleared.
+static func stars_for(accuracy: float, difficulty: int) -> int:
 	var th: Array = THRESHOLDS.get(difficulty, THRESHOLDS[1])
 	var r := 1
 	for i in th.size():
 		if accuracy >= float(th[i]):
 			r = i + 1
-	return mini(r, max_rarity(difficulty))
+	return clampi(r, 1, 5)
 
 
-static func max_rarity(difficulty: int) -> int:
-	return int(CAPS.get(difficulty, 3))
+## A colour for so many stars, dull to gold.
+## A knit's stars as text, for the checks' lines ("★★★"). Not a rarity: that is tiers.gd's.
+static func rarity_name(s: int) -> String:
+	return "★".repeat(clampi(s, 1, 5))
 
 
-static func rarity_name(r: int) -> String:
-	return str(RARITIES[clampi(r, 1, 5) - 1]["name"])
+static func star_color(s: int) -> Color:
+	return Color("c2b8a6").lerp(Color("f2cc75"), float(clampi(s, 1, 5) - 1) / 4.0)
 
 
-static func rarity_color(r: int) -> Color:
-	return RARITIES[clampi(r, 1, 5) - 1]["color"]
+## The timing window i (0 perfect, 1 great, 2 good), scaled for the level.
+func _win(i: int) -> float:
+	return float(WINDOW[i]) * window_scale
 
 
 ## Every song with a chart in data/songs, easiest first.
@@ -165,9 +167,11 @@ static func load_songs() -> Array:
 
 # --- opening and closing ----------------------------------------------------------
 
-## Shows the song list (or starts opts.song at once). opts: best {song id: rarity}, auto, fast, song;
-## ask (the "play or skip?" question first, unless a song is named), settle (the least the knit will
-## be, 1..5), what ("sweater", "scarf"), skip_seconds.
+## Shows the song list (or starts opts.song at once). opts: best {song id: stars}, auto, fast, song;
+## ask (the "play or skip?" question first, unless a song is named), settle (the stars on autopilot,
+## 1..5), least (the fewest the game can give), what ("sweater", "scarf"), skip_seconds, tier_text,
+## and the level's opts (knit_craft.gd level_opts(): level, song_difficulty, window_scale,
+## approach_scale): the song list holds the songs of that difficulty only.
 func open(opts: Dictionary = {}) -> void:
 	songs = load_songs()
 	best = opts.get("best", {})
@@ -175,12 +179,22 @@ func open(opts: Dictionary = {}) -> void:
 	fast = float(opts.get("fast", 1.0))
 	silent = bool(opts.get("silent", auto))
 	settle = clampi(int(opts.get("settle", 0)), 0, 5)
+	least = clampi(int(opts.get("least", 1)), 1, 5)
+	level = clampi(int(opts.get("level", 1)), 1, 6)
+	window_scale = clampf(float(opts.get("window_scale", 1.0)), 0.3, 3.0)
+	approach_scale = clampf(float(opts.get("approach_scale", 1.0)), 0.3, 3.0)
+	tier_text = str(opts.get("tier_text", ""))
+	if opts.has("song_difficulty") and not opts.has("song"): # the yarn picks how hard: the songs of that difficulty
+		var want := int(opts["song_difficulty"])
+		var near := 99
+		for sg in songs:
+			near = mini(near, absi(int(sg["difficulty"]) - want))
+		songs = songs.filter(func(sg): return absi(int(sg["difficulty"]) - want) == near)
 	what = str(opts.get("what", "sweater"))
 	skip_len = clampf(float(opts.get("skip_seconds", 6.0)), 0.5, SKIP_MAX)
 	skip_t = 0.0
-	craft = opts.get("craft", [])
 	asked = bool(opts.get("ask", false)) and not opts.has("song")
-	ask_sel = 1 if settle >= 5 else 0 # nothing left to play for: Skip is the one under her finger
+	ask_sel = 1 if least >= 5 else 0 # nothing left to play for: Skip is the one under her finger
 	active = true
 	visible = true
 	state = State.SELECT
@@ -191,7 +205,7 @@ func open(opts: Dictionary = {}) -> void:
 		return
 	if bool(opts.get("skip_now", false)): # the knit menu's autopilot: straight to the bar
 		state = State.SKIP
-		result = {"skipped": true, "rarity": maxi(settle, 1), "cancelled": false}
+		result = {"skipped": true, "stars": maxi(settle, 1), "cancelled": false}
 		skip_started.emit()
 		queue_redraw()
 		return
@@ -223,7 +237,7 @@ func answer(choice: int) -> void:
 	if choice == 1:
 		state = State.SKIP
 		skip_t = 0.0
-		result = {"skipped": true, "rarity": maxi(settle, 1), "cancelled": false}
+		result = {"skipped": true, "stars": maxi(settle, 1), "cancelled": false}
 		skip_started.emit()
 	elif songs.is_empty():
 		_finish(true)
@@ -391,9 +405,9 @@ func press(lane: int) -> void:
 		return
 	var n: Dictionary = notes[i]
 	var err := absf(float(n["t"]) - now)
-	if err > WINDOW[2]:
+	if err > _win(2):
 		return # too early to count: it's still on its way
-	var g := 0 if err <= WINDOW[0] else (1 if err <= WINDOW[1] else 2)
+	var g := 0 if err <= _win(0) else (1 if err <= _win(1) else 2)
 	ptr[lane] += 1
 	_make_stitch(lane, g)
 	if float(n["hold"]) > 0.0:
@@ -412,12 +426,12 @@ func release(lane: int) -> void:
 	var end := float(n["t"]) + float(n["hold"])
 	var err := absf(end - now)
 	holding[lane] = -1
-	if now < end and err > WINDOW[2] * 1.2:
+	if now < end and err > _win(2) * 1.2:
 		n["state"] = 4 # let go too soon: the strand breaks
 		_drop(lane)
 	else:
 		n["state"] = 1
-		_make_stitch(lane, 0 if err <= WINDOW[0] else (1 if err <= WINDOW[1] else 2))
+		_make_stitch(lane, 0 if err <= _win(0) else (1 if err <= _win(1) else 2))
 
 
 func _pending(lane: int) -> int:
@@ -498,7 +512,7 @@ func _judge_missed() -> void:
 		var list: Array = lane_notes[lane]
 		while ptr[lane] < list.size():
 			var n: Dictionary = notes[list[ptr[lane]]]
-			if float(n["t"]) + WINDOW[2] >= now:
+			if float(n["t"]) + _win(2) >= now:
 				break
 			ptr[lane] += 1
 			n["state"] = 4
@@ -513,7 +527,7 @@ func _judge_missed() -> void:
 				holding[lane] = -1
 				hn["state"] = 1
 				_make_stitch(lane, 0)
-			elif not down[lane] and now < end - WINDOW[2]:
+			elif not down[lane] and now < end - _win(2):
 				holding[lane] = -1 # the key is up before the end
 				hn["state"] = 4
 				_drop(lane)
@@ -531,10 +545,10 @@ func _autoplay() -> void:
 func _end_song() -> void:
 	var accuracy := credit / float(maxi(events, 1))
 	var diff := int(song["difficulty"])
-	var r := rarity_for(accuracy, diff)
+	var r := stars_for(accuracy, diff)
 	_new_best = r > int(best.get(str(song["id"]), 0))
 	result = {
-		"song": song["id"], "name": song["name"], "difficulty": diff, "accuracy": accuracy, "rarity": r, "score": score,
+		"song": song["id"], "name": song["name"], "difficulty": diff, "accuracy": accuracy, "stars": r, "score": score,
 		"max_combo": max_combo, "counts": counts.duplicate(), "cancelled": false, "new_best": _new_best,
 	}
 	_player.stop()
@@ -542,20 +556,20 @@ func _end_song() -> void:
 	_result_t = 0.0
 
 
-## What the screens show for a rarity the game gave: never less than the knit will be anyway.
+## What the screens show for the stars the game gave: never fewer than the knit can come out with.
 func shown(r: int) -> int:
-	return maxi(r, settle)
+	return maxi(r, least)
 
 
-## The rarity you're on course for right now (from your accuracy so far).
-func rarity_now() -> int:
+## The stars you're on course for right now (from your accuracy so far).
+func stars_now() -> int:
 	var played := 0
 	for n in notes:
 		if n["state"] != 0:
 			played += 2 if float(n["hold"]) > 0.0 else 1
 	if played == 0:
-		return max_rarity(int(song.get("difficulty", 1)))
-	return rarity_for(credit / float(played), int(song["difficulty"]))
+		return 5
+	return stars_for(credit / float(played), int(song["difficulty"]))
 
 
 # --- drawing -----------------------------------------------------------------------------
@@ -654,7 +668,7 @@ func _draw_play() -> void:
 	_text("%d BPM · difficulty %s" % [int(song.get("bpm", 0)), "●".repeat(diff) + "○".repeat(4 - diff)], Vector2(FIELD_X, 92), 16, Color(0.85, 0.8, 0.7))
 	var field := Rect2(FIELD_X - 20, TOP_Y - 10, LANE_W * LANES + 40, HIT_Y - TOP_Y + 90)
 	_felt(field, Color(0.2, 0.16, 0.14), Color("5c1717"))
-	var approach := float(song.get("approach", 1.6))
+	var approach := float(song.get("approach", 1.6)) * approach_scale
 	for l in LANES:
 		var cx := FIELD_X + LANE_W * (l + 0.5)
 		var lane_col: Color = LANE_COLORS[l]
@@ -721,12 +735,12 @@ func _draw_play() -> void:
 	var prog := clampf(now / maxf(float(song.get("length", 1.0)), 1.0), 0.0, 1.0)
 	draw_rect(Rect2(SIDE_X, 108, SIDE_R - SIDE_X, 12), Color(0.22, 0.18, 0.15))
 	draw_rect(Rect2(SIDE_X, 108, (SIDE_R - SIDE_X) * prog, 12), BRASS)
-	var rn := shown(rarity_now())
+	var rn := shown(stars_now())
 	# one line between the progress bar and the swatch, so nothing sits on the knitting
 	_text("Heading for", Vector2(SIDE_X, 148), 15, Color(0.85, 0.8, 0.7))
-	_text(rarity_name(rn), Vector2(SIDE_X + _font.get_string_size("Heading for", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0, 148), 20, rarity_color(rn))
+	_text(Stars.text(rn), Vector2(SIDE_X + _font.get_string_size("Heading for", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0, 148), 20, star_color(rn))
 	_draw_swatch()
-	_text("this pattern: up to %s" % rarity_name(max_rarity(diff)), Vector2(SIDE_R, SWATCH.end.y + 34), 13, Color(0.7, 0.66, 0.58), 2)
+	_text("level %d of 6 · %s" % [level, tier_text if tier_text != "" else "the yarn sets how hard"], Vector2(SIDE_R, SWATCH.end.y + 34), 13, Color(0.7, 0.66, 0.58), 2)
 
 
 func fast_div() -> float:
@@ -767,7 +781,7 @@ func _song_card(i: int) -> Rect2:
 func _draw_select() -> void:
 	var mid := PANEL_W * 0.5
 	_text("Choose a pattern", Vector2(mid, 90), 40, CREAM, 1)
-	_text("Harder patterns can knit a rarer %s" % what, Vector2(mid, 122), 16, Color(0.85, 0.8, 0.7), 1)
+	_text("Level %d of 6: the rarer the yarn, the harder the pattern" % level, Vector2(mid, 122), 16, Color(0.85, 0.8, 0.7), 1)
 	for i in songs.size():
 		var s: Dictionary = songs[i]
 		var r := _song_card(i)
@@ -777,26 +791,24 @@ func _draw_select() -> void:
 		_text("%d BPM · %d stitches" % [int(s["bpm"]), s["notes"].size()], Vector2(r.position.x + 22, r.position.y + 64), 13, Color(0.8, 0.75, 0.66))
 		for k in 4:
 			_yarn_ball(Vector2(r.position.x + 32 + k * 26, r.position.y + 82), 9.0, LANE_COLORS[k] if k < diff else Color(0.35, 0.3, 0.27), 1.0 if k < diff else 0.5)
-		var cap := max_rarity(diff)
-		_text("Up to %s" % rarity_name(cap), Vector2(r.end.x - 22, r.position.y + 42), 20, rarity_color(cap), 2)
 		var b := int(best.get(str(s["id"]), 0))
-		_text("Your best: %s" % (rarity_name(b) if b > 0 else "not yet"), Vector2(r.end.x - 22, r.position.y + 64), 13, rarity_color(b) if b > 0 else Color(0.7, 0.66, 0.58), 2)
+		_text("Your best: %s" % (Stars.text(b) if b > 0 else "not yet"), Vector2(r.end.x - 22, r.position.y + 64), 13, star_color(b) if b > 0 else Color(0.7, 0.66, 0.58), 2)
 	_text("↑ ↓ choose · Enter to knit · Esc to go back", Vector2(mid, 650), 16, Color(0.85, 0.8, 0.7), 1)
 	_text("Keys D F G H, or the arrows · timing %+d ms ( [ ] to change )" % offset_ms, Vector2(mid, 678), 13, Color(0.7, 0.66, 0.58), 1)
 
 
 ## "Play, or skip?" (Alex, 2026-12-01). Every line is a DRAFT until he approves it.
 func ask_lines() -> Array:
-	var q := rarity_name(maxi(settle, 1))
-	var play := "For a chance at better than %s." % q if settle < 5 else "It's %s already: just for the fun of it." % q
-	return [["Play the knitting game", play], ["Skip the game and settle for %s quality?" % q, "She knits it by herself: about %d seconds." % roundi(skip_len)]]
+	var q := Stars.text(maxi(settle, 1))
+	var play := "Play well for up to %s (never under %s)." % [Stars.text(5), Stars.text(least)]
+	return [["Play the knitting game", play], ["Skip the game and settle for %s?" % q, "She knits it by herself: about %d seconds." % roundi(skip_len)]]
 
 
 func _draw_ask() -> void:
 	var mid := PANEL_W * 0.5
 	_text("Knit a %s" % what, Vector2(mid, 130), 40, CREAM, 1)
-	_text("With this yarn and her needles it will be", Vector2(mid, 166), 16, Color(0.85, 0.8, 0.7), 1)
-	_text("%s at the least" % rarity_name(maxi(settle, 1)), Vector2(mid, 194), 22, rarity_color(maxi(settle, 1)), 1)
+	_text("On autopilot, with this yarn, it will be", Vector2(mid, 166), 16, Color(0.85, 0.8, 0.7), 1)
+	_text("%s%s" % [(tier_text + " ") if tier_text != "" else "", Stars.text(maxi(settle, 1))], Vector2(mid, 194), 22, star_color(maxi(settle, 1)), 1)
 	var lines := ask_lines()
 	for i in ASK_CARDS.size():
 		var r: Rect2 = ASK_CARDS[i]
@@ -811,10 +823,7 @@ func _draw_skip() -> void:
 	var q := maxi(settle, 1)
 	var mid := PANEL_W * 0.5
 	_text("Knitting…", Vector2(mid, 290), 40, CREAM, 1)
-	if craft.is_empty():
-		_text("%s %s" % [rarity_name(q), what], Vector2(mid, 330), 24, rarity_color(q), 1)
-	else: # on autopilot: the grade is rolled when the bar fills, not before
-		_text("A %s on autopilot" % what, Vector2(mid, 330), 22, CREAM, 1)
+	_text("A %s on autopilot: %s" % [what, Stars.text(q)], Vector2(mid, 330), 22, star_color(q), 1)
 	draw_rect(SKIP_BAR, Color(0.22, 0.18, 0.15))
 	draw_rect(Rect2(SKIP_BAR.position, Vector2(SKIP_BAR.size.x * clampf(skip_t / maxf(skip_len, 0.01), 0.0, 1.0), SKIP_BAR.size.y)), BRASS)
 	draw_rect(SKIP_BAR, Color("5c1717"), false, 2.0)
@@ -825,15 +834,10 @@ func _draw_result() -> void:
 	var mid := PANEL_W * 0.5
 	var r := Rect2(30, 130, PANEL_W - 60, 470)
 	_felt(r, Color(0.24, 0.19, 0.16), BRASS)
-	var got := int(result.get("rarity", 1))
-	var rar := shown(got) # what she really gets: never less than her yarn and needles make it
-	var col := rarity_color(rar)
-	if not craft.is_empty(): # the knit menu's: the game moves the odds; the grade is rolled after
-		var b := int(craft[clampi(got, 1, craft.size()) - 1]) if not craft.is_empty() else 0
-		_text("A %s game" % rarity_name(got), Vector2(mid, 215), 40, col, 1)
-		_text("%s%d points on every grade's chance" % ["+" if b >= 0 else "", b], Vector2(mid, 462), 17, col, 1)
-	else:
-		_text("%s %s" % [rarity_name(rar), what], Vector2(mid, 215), 44, col, 1)
+	var got := int(result.get("stars", 1))
+	var rar := shown(got) # what she really gets: never fewer than a star under her yarn's average
+	var col := star_color(rar)
+	_text("%s %s" % [Stars.text(rar), what], Vector2(mid, 215), 44, col, 1)
 	if rar == 5:
 		for k in 9: # a little shine for a Legendary
 			var a := TAU * k / 9.0 + _result_t
@@ -843,13 +847,8 @@ func _draw_result() -> void:
 	var c: Array = result.get("counts", [0, 0, 0, 0])
 	_text("Perfect %d   Great %d   Good %d   Dropped %d" % [c[0], c[1], c[2], c[3]], Vector2(mid, 368), 18, Color(0.9, 0.85, 0.76), 1)
 	_text("Score %d   ·   Longest run %d" % [int(result.get("score", 0)), int(result.get("max_combo", 0))], Vector2(mid, 404), 18, Color(0.9, 0.85, 0.76), 1)
-	var cap := max_rarity(int(result.get("difficulty", 1)))
-	if not craft.is_empty():
-		pass
-	elif rar > got:
-		_text("Her yarn and needles make it %s all the same." % rarity_name(rar), Vector2(mid, 462), 15, col, 1)
-	elif rar >= cap and cap < 5:
-		_text("That's the most this pattern can give. Try a harder one!", Vector2(mid, 462), 15, col, 1)
+	if rar > got:
+		_text("Her yarn's own stars make it %s all the same." % Stars.text(rar), Vector2(mid, 462), 15, col, 1)
 	elif bool(result.get("new_best", false)):
 		_text("A new best on this pattern", Vector2(mid, 462), 16, col, 1)
 	_text("Press Enter", Vector2(mid, 560), 24, BRASS, 1)

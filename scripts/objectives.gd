@@ -452,7 +452,7 @@ func _request_items(out: Array, used: Dictionary) -> void:
 		if made > 0:
 			text = "Take %s %s  (+%dc)" % [who, what.replace(" or better", ""), e.payout()]
 			t = v
-		elif r.has("rarity"):
+		elif not r.has("fibre"):
 			text = "Knit %s for %s  (+%dc)" % [what, who, int(r.get("pay", 0))]
 			t = sweater_target()
 		else:

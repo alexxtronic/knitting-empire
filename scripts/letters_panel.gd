@@ -130,7 +130,7 @@ func _order_line(oid: String) -> String:
 	var o: Dictionary = mail.orders().get(oid, {})
 	if o.is_empty():
 		return ""
-	var want: String = mail.RARITY[clampi(int(o["stars"]), 1, 5) - 1]
+	var want: String = "★".repeat(clampi(int(o["stars"]), 1, 5))
 	match str(o["state"]):
 		"open":
 			return "Wants one sweater, %s or better, for %dc. Put it in your mailbox and Barbara takes it on her round." % [want, int(o["pay"])]

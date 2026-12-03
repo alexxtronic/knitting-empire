@@ -1,5 +1,5 @@
 {
-  "_about": "The post (scripts/mail.gd). Every word here is a DRAFT for Alex. Barbara brings the post on her nine o'clock round (main.gd _update_post); what's due goes into Nora's mailbox by the porch, she takes it out and reads it in the letters panel (scripts/letters_panel.gd). 'letters': one-off letters, each with an 'id', 'from', 'place' (where it's posted from), 'subject' and 'body' ({name} is the player's name, \\n\\n a new paragraph). When it comes: 'day' (the earliest day), 'needs' (a story flag; a flag starting 'act1' counts as set on a farm that isn't the story farm), 'after' + 'days' (that many days after the letter 'after' was delivered); 'until' (a story flag that, once set, means it never comes: Gran's Florida letters stop when she has passed, scripts/acts.gd). Enclosed, given when she first reads it: 'coins', 'item' + 'item_n'. 'orders': sweater orders by post. From 'start_day' (and 'needs'), one comes every 'every' days while fewer than 'max_open' are waiting; the customers take turns. Each wants one sweater of 'stars' (1 Common .. 5 Legendary) or better and pays 'pay', plus 'tip_per_star' for each star above. She puts the sweater in the mailbox, Barbara takes it on her next round, and the payment comes with the customer's 'thanks' in the post the morning after.",
+  "_about": "The post (scripts/mail.gd). Every word here is a DRAFT for Alex. Barbara brings the post on her nine o'clock round (main.gd _update_post); what's due goes into Nora's mailbox by the porch, she takes it out and reads it in the letters panel (scripts/letters_panel.gd). 'letters': one-off letters, each with an 'id', 'from', 'place' (where it's posted from), 'subject' and 'body' ({name} is the player's name, \\n\\n a new paragraph). When it comes: 'day' (the earliest day), 'needs' (a story flag; a flag starting 'act1' counts as set on a farm that isn't the story farm), 'after' + 'days' (that many days after the letter 'after' was delivered); 'until' (a story flag that, once set, means it never comes: Gran's Florida letters stop when she has passed, scripts/acts.gd). Enclosed, given when she first reads it: 'coins', 'item' + 'item_n'. 'orders': sweater orders by post. From 'start_day' (and 'needs'), one comes every 'every' days while fewer than 'max_open' are waiting; the customers take turns. Each wants one sweater of at least 'stars' stars (the knit's quality, 1..5, any rarity; 2026-12-03) and pays 'pay', plus 'tip_per_star' for each star above. She puts the sweater in the mailbox, Barbara takes it on her next round, and the payment comes with the customer's 'thanks' in the post the morning after.",
   "letters": [
     {
       "id": "gran_florida_1",
@@ -64,7 +64,7 @@
         "stars": 2,
         "pay": 140,
         "subject": "A sweater for a long winter",
-        "body": "Hello,\n\nI drove through Maple Grove in the summer and stopped at the Yarn Barn for directions. Rosa had one of your sweaters in the window and talked about you for twenty minutes. I left without the directions but with your name.\n\nOur winters go on until about May. I'd like a good warm sweater, Uncommon or better if you have one. I can pay {pay} coins.\n\nTom Beckett",
+        "body": "Hello,\n\nI drove through Maple Grove in the summer and stopped at the Yarn Barn for directions. Rosa had one of your sweaters in the window and talked about you for twenty minutes. I left without the directions but with your name.\n\nOur winters go on until about May. I'd like a good warm sweater, two stars or better if you have one. I can pay {pay} coins.\n\nTom Beckett",
         "thanks": "Hello again,\n\nThe sweater arrived the same day as the first snow. Good timing. I wore it to shovel the drive and didn't come in for an hour.\n\nPayment enclosed, with my thanks.\n\nTom"
       },
       {
@@ -73,7 +73,7 @@
         "stars": 3,
         "pay": 180,
         "subject": "For my father's eightieth",
-        "body": "Dear Ms. Nora,\n\nMy father turns eighty next month. He has everything, and what he doesn't have he says he doesn't want. But he grew up on a sheep farm and he still talks about his mother's knitting.\n\nBarbara, your postwoman, is my cousin's friend, and she says you're the real thing. Would you knit him one? A Rare one if you can. I'll pay {pay} coins and gladly.\n\nRuth Hollis",
+        "body": "Dear Ms. Nora,\n\nMy father turns eighty next month. He has everything, and what he doesn't have he says he doesn't want. But he grew up on a sheep farm and he still talks about his mother's knitting.\n\nBarbara, your postwoman, is my cousin's friend, and she says you're the real thing. Would you knit him one? A three-star one if you can. I'll pay {pay} coins and gladly.\n\nRuth Hollis",
         "thanks": "Dear Nora,\n\nHe put it on and didn't say anything for a long time. Then he said it smelled like home. That's the most he's said about anything in years.\n\nThank you. Payment enclosed.\n\nRuth"
       },
       {
@@ -82,7 +82,7 @@
         "stars": 4,
         "pay": 280,
         "subject": "A window piece",
-        "body": "Dear Nora,\n\nI run a small knitwear shop on Charles Street. One of my customers came in wearing your work and I've been trying to find you for weeks.\n\nI'd like one exceptional sweater for the window: Epic or better. Something people stop for. I'll pay {pay} coins, and if it does what I think it will, I'll write again.\n\nWarmly,\nPriya Nair",
+        "body": "Dear Nora,\n\nI run a small knitwear shop on Charles Street. One of my customers came in wearing your work and I've been trying to find you for weeks.\n\nI'd like one exceptional sweater for the window: four stars or better. Something people stop for. I'll pay {pay} coins, and if it does what I think it will, I'll write again.\n\nWarmly,\nPriya Nair",
         "thanks": "Dear Nora,\n\nThree people stopped in the first hour. One of them cried a little, which I'm taking as a review.\n\nPayment enclosed. I meant it about writing again.\n\nPriya"
       }
     ]

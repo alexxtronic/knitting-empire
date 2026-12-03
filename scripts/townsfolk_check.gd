@@ -225,7 +225,7 @@ func run(main: Node) -> void:
 	m.sale.close()
 	m.hud.hide_dialogue()
 	for h in held: # hers back, as she had them
-		Game.add_sweater(int(h["rarity"]), str(h["design"]))
+		Game.add_sweater(int(h["stars"]), str(h["design"]), str(h.get("tier", "common")))
 		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = str(h["fibre"])
 
 	# a local with a request for her wears the gold star and the pin, the pin above

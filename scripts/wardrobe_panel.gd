@@ -7,8 +7,7 @@ extends PanelContainer
 const Sweaters = preload("res://scripts/sweaters.gd")
 const GOLD := Color(0.95, 0.80, 0.46) # hud.gd's colours
 const TEXT := Color(0.97, 0.93, 0.85)
-const TIER := ["Common", "Rare", "Ultra rare", "Legendary"]
-const TIER_COLOUR := [Color(0.85, 0.82, 0.76), Color(0.55, 0.78, 1.0), Color(0.82, 0.6, 1.0), Color(1.0, 0.8, 0.35)]
+const Tiers = preload("res://scripts/tiers.gd")
 
 var hud: Node # hud.gd, for its labels, buttons and sounds
 var _list: VBoxContainer
@@ -54,14 +53,19 @@ func close() -> void:
 	visible = false
 
 
-## Her wardrobe's designs (the sweaters she has now), best stars first, then by name.
+## How good her best sweater in design `d` is, to sort by: its rarity, then the most stars she has in it.
+static func rank_of(d: Dictionary) -> int:
+	return Tiers.rank(Sweaters.tier_of(d)) * 10 + int(Game.stored().get(str(d.get("id", "")), 1))
+
+
+## Her wardrobe's designs (the sweaters she has now), rarest and best first, then by name.
 static func entries() -> Array:
 	var out := []
 	for id in Game.stored():
 		var d := Sweaters.design(str(id))
 		if not d.is_empty():
 			out.append(d)
-	out.sort_custom(func(a, b): return int(a["stars"]) > int(b["stars"]) or (int(a["stars"]) == int(b["stars"]) and str(a["name"]) < str(b["name"])))
+	out.sort_custom(func(a, b): return rank_of(a) > rank_of(b) or (rank_of(a) == rank_of(b) and str(a["name"]) < str(b["name"])))
 	return out
 
 
@@ -73,7 +77,7 @@ func pick(design: String) -> void:
 
 func refresh() -> void:
 	var worn := Sweaters.design(Game.worn_design)
-	_wearing.text = "Wearing: %s" % ("no sweater" if worn.is_empty() else "%s  %s" % [worn["name"], "★".repeat(int(worn["stars"]))])
+	_wearing.text = "Wearing: %s" % ("no sweater" if worn.is_empty() else "%s  %s" % [worn["name"], "★".repeat(Game.worn_quality)])
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
@@ -81,12 +85,13 @@ func refresh() -> void:
 	_empty.visible = es.is_empty()
 	_list.add_child(_row("No sweater", "just her own clothes" if Game.worn_design == "" else "take it off and hang it back up", Color(0.6, 0.6, 0.62), Game.worn_design == "", ""))
 	for d in es:
-		var s := clampi(int(d["stars"]), 1, 4)
+		var s := clampi(int(Game.stored().get(str(d["id"]), 1)), 1, 5)
+		var t := Sweaters.tier_of(d)
 		var n := Game.sweater_designs.count(str(d["id"]))
-		var sub := "%s  %s%s" % ["★".repeat(s), TIER[s - 1], ("  ×%d" % n) if n > 1 else ""]
+		var sub := "%s  %s%s" % [Tiers.name_of(t), "★".repeat(s), ("  ×%d" % n) if n > 1 else ""]
 		if d.get("keepsake", false):
 			sub = "Gran's, a keepsake: always here, not for sale" # a DRAFT line
-		_list.add_child(_row(str(d["name"]), sub, Color(str(d["colours"][0])), Game.worn_design == str(d["id"]), str(d["id"]), TIER_COLOUR[s - 1], d["colours"]))
+		_list.add_child(_row(str(d["name"]), sub, Color(str(d["colours"][0])), Game.worn_design == str(d["id"]), str(d["id"]), Tiers.color_of(t).lightened(0.2), d["colours"]))
 
 
 func _row(title: String, sub: String, swatch: Color, on: bool, design: String, sub_colour := Color(TEXT, 0.7), colours: Array = []) -> Control:

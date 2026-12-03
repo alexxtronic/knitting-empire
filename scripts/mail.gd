@@ -9,7 +9,7 @@
 ##   "box"    letters waiting in the mailbox (each a whole letter Dictionary, see letter())
 ##   "got"    letters she has taken out, oldest first, each with "read"
 ##   "orders" order id -> {"state": "open" | "posted" | "sent" | "paid", "stars", "pay", "from",
-##            "place", "thanks", "rarity" (the sweater posted), "sent" (the day Barbara took it)}
+##            "place", "thanks", "rarity" (the stars of the sweater posted), "sent" (the day Barbara took it)}
 ##   "sent"   letter id -> the day it was delivered (for "after")
 ##   "n_orders", "next_order"   how many orders have come, and the day the next one may
 extends Node
@@ -18,7 +18,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Data = preload("res://scripts/data.gd")
 
-const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+const Stars = preload("res://scripts/stars.gd")
 const STOP_AHEAD := 0.75 # m in front of the box: where Barbara stands to post
 const MODEL := "res://assets/props/mailbox.glb"
 const SIZE := Vector2(0.72, 0.58) # its footprint, width (x) by depth (z), over the feet
@@ -258,7 +258,7 @@ func sweater_for(o: Dictionary) -> int:
 	var best := -1
 	for i in Game.sweaters.size():
 		var r := int(Game.sweaters[i])
-		if r >= int(o["stars"]) and (best < 0 or r < int(Game.sweaters[best])):
+		if r >= int(o["stars"]) and (best < 0 or Game.plainness(i) < Game.plainness(best)):
 			best = i
 	return best
 
@@ -271,7 +271,7 @@ func post_sweater(oid: String) -> bool:
 	var i := sweater_for(o)
 	if i < 0:
 		return false
-	o["rarity"] = int(Game.remove_sweater(i).get("rarity", 0))
+	o["rarity"] = int(Game.remove_sweater(i).get("stars", 0))
 	o["state"] = "posted"
 	update_flag()
 	return true
@@ -292,10 +292,10 @@ func actions() -> Array:
 		acts.append({"id": "take", "label": "Take the post  (%d %s)" % [n, "letter" if n == 1 else "letters"], "enabled": true})
 	for e in open_orders():
 		var o: Dictionary = e[1]
-		var a := {"id": "post:" + str(e[0]), "label": "Post a sweater to %s  (%s or better, %dc)" % [o["from"], RARITY[clampi(int(o["stars"]), 1, 5) - 1], int(o["pay"])],
+		var a := {"id": "post:" + str(e[0]), "label": "Post a sweater to %s  (%s or better, %dc)" % [o["from"], Stars.text(int(o["stars"])), int(o["pay"])],
 			"enabled": sweater_for(o) >= 0}
 		if not a["enabled"]:
-			a["hint"] = "%s or better, %dc: none in your bag" % [RARITY[clampi(int(o["stars"]), 1, 5) - 1], int(o["pay"])]
+			a["hint"] = "%s or better, %dc: none in your bag" % [Stars.text(int(o["stars"])), int(o["pay"])]
 		acts.append(a)
 	for id in orders():
 		if str(orders()[id]["state"]) == "posted":

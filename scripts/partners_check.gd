@@ -5,7 +5,7 @@ extends RefCounted
 ## threshold; asking Rowan makes him her boyfriend, on his menu's heading; Lars climbing past him by
 ## the margin gets the row (and only the man with the most romance does); turning Lars down keeps
 ## Rowan; saying yes makes Lars her partner and Rowan sore, his romance down; the argument; a sharp
-## line; the morning's roll pulling a prank; each prank applied (needles: a knit a grade lower; itch:
+## line; the morning's roll pulling a prank; each prank applied (needles: a knit a star lower; itch:
 ## that villager not buying today; a pastry gone; the front of the house garish; a sheep out of the
 ## pen) and undone or expiring; a save and load keeping it all; herding the sheep back; a gift ending
 ## his sulk and putting the pastry and paint right; two days of talk ending it; no pranks in Act 1's
@@ -183,14 +183,18 @@ func run(main: Node) -> void:
 	m._check("the morning's roll: Rowan hides her needles (%s, until day %d), no second argument this spell (%s)" % [str(n_prank), int(n_prank.get("until", -1)), str(Game.flags.get("argue_due"))],
 		str(n_prank.get("by", "")) == "rowan" and int(n_prank.get("until", -1)) == Game.day + 1 and pt.knit_penalty() == 1 and Game.flags.get("argue_due", null) == null
 		and int(Game.flag("prank_last", -1)) == Game.day)
-	# needles: the knit comes out a grade lower
+	# needles: the knit comes out a star lower
 	Game.add_item("wool", 3 - mini(3, Game.count("wool")))
 	var sw0: int = Game.sweaters.size()
-	m._finish_knit(3)
+	m._knit_units = m._auto_units("", 3)
+	m._knit_fibre = ""
+	m._knit_scarf = false
+	m._knit_wear = ""
+	m._finish_knit(preload("res://scripts/knit_craft.gd").final_stars(m._knit_units, 3, m.knit_penalty_for(false))) # the game gave ★★★
 	var knit_q: int = int(Game.sweaters[-1]) if Game.sweaters.size() > sw0 else -1
 	await m._wait(1.0)
 	await _until_free(5.0)
-	m._check("with her needles hidden a Fine knit comes out a grade lower (rated 3, got %d)" % knit_q, Game.sweaters.size() == sw0 + 1 and knit_q == 2)
+	m._check("with her needles hidden a ★★★ knit comes out a star lower (played 3, got %d)" % knit_q, Game.sweaters.size() == sw0 + 1 and knit_q == 2)
 	if Game.sweaters.size() > sw0:
 		Game.remove_sweater(Game.sweaters.size() - 1)
 	# itch

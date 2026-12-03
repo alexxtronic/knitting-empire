@@ -240,7 +240,7 @@ func run(m: Node) -> void:
 	var made: String = str(Game.sweater_designs[-1]) if not Game.sweater_designs.is_empty() else ""
 	var d := Sweaters.design(made)
 	m._check("pattern: the next sweater is knitted in it (%s, \"%s\", %d stars for a %s knit), hangs in her wardrobe, stays out of the Lookbook's count (%d to %d) and sets the pattern (editable %s)" % [made, str(d.get("name", "")), int(d.get("stars", 0)), Game.stars(q), looks0, Game.wardrobe.size(), Patterns.editable(pid)],
-		made == pid and str(d.get("name", "")) == "Check diamond" and int(d.get("stars", 0)) == Sweaters.stars_for(q) and Game.stored().has(pid)
+		made == pid and str(d.get("name", "")) == "Check diamond" and int(d.get("stars", 0)) >= 1 and Game.stored().has(pid)
 		and WardrobePanel.entries().any(func(e): return str(e["id"]) == pid) and Game.wardrobe.size() == looks0 and not Patterns.editable(pid))
 	# used up by that one knit: the chair's row is plain again and the knit after is one of the town's
 	var used: bool = Patterns.chosen() == ""

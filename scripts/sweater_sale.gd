@@ -11,7 +11,7 @@ const Sweaters = preload("res://scripts/sweaters.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const GOLD := Color(0.95, 0.80, 0.46) # hud.gd's colours
 const TEXT := Color(0.97, 0.93, 0.85)
-const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+const Tiers = preload("res://scripts/tiers.gd")
 const GROUP := "Sell a sweater"
 const NO := ["Not today, thanks. I'm all set.", "Oh, I've got one on the go already. Another time?", "I'll pass today, love. Money's tight this week.", "Not just now. Ask me again some other day."]
 const YES := ["Actually, I could use one. What have you got?", "Ooh, go on then. Let's see them.", "You know, I might. Show me."]
@@ -150,42 +150,42 @@ static func itchy(vid: String) -> bool:
 	return false
 
 
-## The fair price of a sweater: Rosa's price for its rarity, times its fibre's tier "value" in
-## data/economy.json "wants" ("wool", sheep's wool, is 1). A fibre of a tier buyers don't ask for
-## yet (open_tiers(): the act's, and one more once she has combed an animal of it) is valued at the
-## top tier that is open (2026-12-01 balance pass: a cashmere or mythic sweater sold in Act 1
+## The fair price of a sweater (2026-12-03): Rosa's price for its stars (Game.STAR_PRICE, the knit's
+## quality), times its tier's "value" in data/economy.json "wants" (Common is 1). A tier buyers don't
+## ask for yet (open_tiers(): the act's, and one more once she has sheared an animal of it) is valued
+## at the top tier that is open (2026-12-01 balance pass: a cashmere or mythic sweater sold in Act 1
 ## mustn't jump the acts' pacing).
-func fair(rarity: int, fibre: String = "wool") -> int:
-	var f := float(main._wear_price(rarity))
-	if fibre_on and fibre != "wool" and fibre != "":
-		f *= value_of(fibre)
+func fair(stars: int, tier: String = "common") -> int:
+	var t := tier if Tiers.IDS.has(tier) else Tiers.of_fibre(tier) # a fibre's id reads as its tier
+	var f := float(main._wear_price(stars))
+	if fibre_on and Tiers.rank(t) > 0:
+		f *= tier_value(t)
 	return int(round(f))
 
 
-## The "value" multiplier a sweater of `fibre` is priced at now, capped at the top open tier.
-static func value_of(fibre: String) -> float:
-	var t := fibre_tier(fibre)
-	var open := open_tiers()
-	if not open.has(t):
-		var rank := TIERS.find(t)
-		t = str(open.back()) if not open.is_empty() and TIERS.find(str(open.back())) < rank else t
+## The "value" multiplier a sweater of this tier is priced at now, capped at the top open tier.
+static func tier_value(tier: String) -> float:
+	var t := Tiers.norm(tier)
+	var open := open_tiers().map(func(x): return Tiers.norm(str(x)))
+	if not open.has(t) and not open.is_empty() and Tiers.rank(str(open.back())) < Tiers.rank(t):
+		t = str(open.back())
 	return float((_wants().get("value", {}) as Dictionary).get(t, 1.0))
 
 
 ## What Rosa or the mailbox pays for all the sweaters in her bag (2026-12-01 balance pass): each at
-## the old price by rarity (`unit` times its rarity's share), or `share` of its fair face-to-face
-## price for its fibre, whichever is more, so a wild-fibre sweater no longer goes for a plain one's
-## price, and a plain one goes for what it always did. Shares: data/economy.json "haggle"
-## "rosa_share" and "ship_share".
+## the plain price by its stars (`unit` times its stars' share), or `share` of its fair face-to-face
+## price for its tier, whichever is more, so a rare sweater no longer goes for a plain one's price,
+## and a Common one goes for what it always did. Shares: data/economy.json "haggle" "rosa_share"
+## and "ship_share".
 func bulk_worth(unit: int, share_key: String) -> int:
 	var share := cfg(share_key, 0.6)
 	var total := 0
 	for i in Game.sweaters.size():
 		var r := clampi(int(Game.sweaters[i]), 1, 5)
-		var plain := int(round(float(unit) * float(Game.RARITY_PRICE[r - 1])))
-		var fib := str(Game.sweater_fibres[i]) if i < Game.sweater_fibres.size() else ""
-		var by_fibre := int(round(share * float(fair(r, fib)))) if fib != "" else 0
-		total += maxi(plain, by_fibre)
+		var plain := Game.star_price(unit, r)
+		var t := Game.tier_of(i)
+		var by_tier := int(round(share * float(fair(r, t)))) if Tiers.rank(t) > 0 else 0
+		total += maxi(plain, by_tier)
 	return total
 
 
@@ -289,8 +289,11 @@ static func wanted_text(vid: String) -> String:
 	return "a sweater" if want == "" else "a %s sweater" % fibre_name(want)
 
 
-## The most they'd happily pay today for a sweater of `rarity`: at it the chance is even.
-func reserve(vid: String, rarity: int, fibre: String = "wool") -> int:
+## The most they'd happily pay today for a sweater of `rarity` stars and this tier and fibre: at it
+## the chance is even.
+func reserve(vid: String, rarity: int, fibre: String = "wool", tier: String = "") -> int:
+	if tier == "":
+		tier = Tiers.of_fibre(fibre) # a sweater of that fibre, at its own tier
 	if guided != "" and vid == guided:
 		return guided_range(rarity).y
 	var m := lerpf(cfg("res_min", 0.95), cfg("res_max", 1.35), _day_roll(vid, "reserve")) + cfg("res_per_heart", 0.04) * Game.hearts(vid)
@@ -298,18 +301,20 @@ func reserve(vid: String, rarity: int, fibre: String = "wool") -> int:
 		m *= cfg("casual_mult", 0.82) # not what they're after today: they'll take it for less
 	elif themed.has(vid): # a hamlet's keeper pays more for their own fibres (data/hamlets.json "mult")
 		m *= float((themed[vid] as Dictionary).get("mult", 1.0))
-	return int(round(fair(rarity, fibre) * m))
+	return int(round(fair(rarity, tier) * m))
 
 
 ## How likely they are to say yes to `p` coins for a sweater of `rarity` (what the meter shows).
-func chance(vid: String, rarity: int, p: int, fibre: String = "wool") -> float:
+func chance(vid: String, rarity: int, p: int, fibre: String = "wool", tier: String = "") -> float:
+	if tier == "":
+		tier = Tiers.of_fibre(fibre)
 	if guided != "" and vid == guided: # inside her range she's all but certain; above it, less and less
 		var r := guided_range(rarity)
 		if p <= r.y:
 			return lerpf(0.99, 0.9, clampf(inverse_lerp(float(r.x), float(r.y), float(p)), 0.0, 1.0))
 		return 1.8 / (1.0 + exp((float(p) - float(r.y)) / maxf(1.0, 0.05 * fair(rarity))))
-	var spread := maxf(1.0, cfg("spread", 0.12) * fair(rarity, fibre))
-	return 1.0 / (1.0 + exp((float(p) - float(reserve(vid, rarity, fibre))) / spread))
+	var spread := maxf(1.0, cfg("spread", 0.12) * fair(rarity, tier))
+	return 1.0 / (1.0 + exp((float(p) - float(reserve(vid, rarity, fibre, tier))) / spread))
 
 
 ## Wren's range for Act 1's first sale: [low, high] coins, in steps of 5.
@@ -385,8 +390,8 @@ func ask(villager) -> bool:
 	return true
 
 
-## The sweaters she can show: one of each design, rarity and fibre, best first, only those of the
-## fibre `want` ("" for any). [index, rarity, design, fibre]
+## The sweaters she can show: one of each design, tier, stars and fibre, best first, only those of the
+## fibre `want` ("" for any). [index, stars, design, fibre]
 static func choices(want: String = "") -> Array:
 	Game.sync_sweaters()
 	var seen := {}
@@ -395,11 +400,11 @@ static func choices(want: String = "") -> Array:
 		var fib := fibre_of(i)
 		if want != "" and fib != want:
 			continue
-		var key := "%s/%d/%s" % [str(Game.sweater_designs[i]), int(Game.sweaters[i]), fib]
+		var key := "%s/%d/%s/%s" % [str(Game.sweater_designs[i]), int(Game.sweaters[i]), fib, Game.tier_of(i)]
 		if not seen.has(key):
 			seen[key] = true
 			out.append([i, int(Game.sweaters[i]), str(Game.sweater_designs[i]), fib])
-	out.sort_custom(func(x, y): return int(x[1]) > int(y[1]))
+	out.sort_custom(func(x, y): return Game.plainness(int(x[0])) > Game.plainness(int(y[0])))
 	return out
 
 
@@ -428,13 +433,13 @@ func offer() -> String:
 		_refresh()
 		return "counter"
 	var roll := force_roll if force_roll >= 0.0 else rng.randf()
-	if roll < chance(vid, rarity, price, fib):
+	if roll < chance(vid, rarity, price, fib, Game.tier_of(choice)):
 		_sell(price)
 		return "sold"
 	var a := asked(vid)
 	a["tries"] = int(a.get("tries", 0)) + 1
 	_note(vid, a)
-	var res := reserve(vid, rarity, fib)
+	var res := reserve(vid, rarity, fib, Game.tier_of(choice))
 	if int(a["tries"]) >= int(cfg("tries", 3)):
 		_say(WALK[int(a["tries"]) % WALK.size()])
 		counter = 0
@@ -601,7 +606,7 @@ func _shown() -> Array:
 ## Where the price starts for her i-th sweater: its fair price; a hamlet keeper's own fibre at their
 ## premium; a sweater they aren't after at the lower price they'd think about.
 func _start_price(i: int) -> int:
-	var f := fair(int(Game.sweaters[i]), fibre_of(i))
+	var f := fair(int(Game.sweaters[i]), Game.tier_of(i))
 	if v == null or (guided != "" and str(v.vid) == guided):
 		return f
 	var vid := str(v.vid)
@@ -632,7 +637,7 @@ func pick(i: int) -> void:
 func set_price(p: int) -> void:
 	if choice < 0 or choice >= Game.sweaters.size():
 		return
-	var f := fair(int(Game.sweaters[choice]), fibre_of(choice))
+	var f := fair(int(Game.sweaters[choice]), Game.tier_of(choice))
 	price = clampi(p, maxi(5, f / 4), f * 4)
 	_refresh()
 
@@ -649,7 +654,7 @@ func _refresh() -> void:
 		var d := Sweaters.design(str(e[2]))
 		var dname := str(d.get("name", "Sweater"))
 		var wanted: bool = after and not is_guided and keen(str(v.vid), str(e[3]))
-		var b: Button = hud._button("%s%s\n%s · %s" % ["★ " if wanted else "", dname, RARITY[clampi(int(e[1]), 1, 5) - 1], fibre_name(str(e[3]))], pick.bind(int(e[0])))
+		var b: Button = hud._button("%s%s\n%s · %s" % ["★ " if wanted else "", dname, Game.sweater_label(int(e[0])), fibre_name(str(e[3]))], pick.bind(int(e[0])))
 		b.custom_minimum_size = Vector2(118, 56)
 		b.add_theme_font_size_override("font_size", 12)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -660,9 +665,10 @@ func _refresh() -> void:
 		return
 	var rarity := int(Game.sweaters[choice])
 	var fib := fibre_of(choice)
-	var p := chance(v.vid, rarity, price, fib)
+	var tier := Game.tier_of(choice)
+	var p := chance(v.vid, rarity, price, fib, tier)
 	_price_label.text = "%dc" % price
-	_fair_label.text = ("Rosa would give you %dc for it today." % fair(rarity)) if fibre_tier(fib) == "plain" or not fibre_on else ("A fair price for %s: about %dc." % [fibre_name(fib), fair(rarity, fib)])
+	_fair_label.text = ("Rosa would give you %dc for it today." % fair(rarity)) if Tiers.rank(tier) == 0 or not fibre_on else ("A fair price for a %s sweater: about %dc." % [Tiers.label(tier, rarity), fair(rarity, tier)])
 	if not is_guided:
 		# which kind of buyer this is today, so the price makes sense
 		if keen(str(v.vid), fib):

@@ -98,7 +98,7 @@ func _chest_checks(ex, beach_chest, farm: Vector3) -> void:
 	ex.open_chest(five)
 	await m._wait(0.3)
 	var led: Array = (Game.flags.get("yarn_stars", {}) as Dictionary).get("wool", [0, 0, 0, 0])
-	m._check("a five-star chest glows (%s) and gives 1,000c on top of its own 100c (%d), two ★★★★★ wool (best %d, ledger %s) and the golden needles: every knit %s now (floor %d -> %d)" % [str(glow), Game.coins - coins0, Game.best_stars("wool"), str(led), KnitGame.rarity_name(m.empire.needle_floor()), floor1, m.empire.needle_floor()],
+	m._check("a five-star chest glows (%s) and gives 1,000c on top of its own 100c (%d), two ★★★★★ wool (best %d, ledger %s) and the golden needles: the knitting game at its easiest (needle step %d -> %d)" % [str(glow), Game.coins - coins0, Game.best_stars("wool"), str(led), floor1, m.empire.needle_floor()],
 		glow and Game.coins == coins0 + 1100 and Game.count("wool") == wool0 + 4 and Game.best_stars("wool") == 5 and int(led[3]) == 2 and int(led[1]) == 2
 		and Game.has_item("golden_needles") and m.empire.needle_floor() == 5 and five.opened.visible and five.get_node_or_null("StarBadge") == null)
 	await m._shot("75_explore_chest_open.png")

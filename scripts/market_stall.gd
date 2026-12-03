@@ -31,7 +31,6 @@ const CUSTOMER := Vector3(0.0, 0.0, 1.05) # in front of it
 const STEP_OUT := Vector3(-0.6, 0.0, 2.2) # where she stands once she packs up (the nearest open ground to it)
 const EYE := 1.55
 const LOOK := 0.0025 # radians a pixel of mouse, as in first_person.gd
-const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
 const GOLD := Color(0.95, 0.80, 0.46)
 const TEXT := Color(0.97, 0.93, 0.85)
 const WAIT_SECS := 45.0 # a customer who hasn't reached the stall by then is given up on
@@ -230,7 +229,7 @@ func rows() -> Array:
 func offer_for(vid: String, i: int) -> int:
 	var rarity := int(Game.sweaters[i])
 	var fib := SweaterSale.fibre_of(i)
-	var res: int = main.sale.reserve(vid, rarity, fib)
+	var res: int = main.sale.reserve(vid, rarity, fib, Game.tier_of(i))
 	var step := maxi(1, int(SweaterSale.cfg("step", 5)))
 	var p := int(ceil(float(res) * float(cfg("premium", 1.12)) / step)) * step
 	return maxi(p, res + step)
@@ -713,7 +712,7 @@ func _refresh() -> void:
 	_item.visible = on
 	if on:
 		var d := Sweaters.design(str(o[2]))
-		_item.text = "%s  ·  %s  ·  %s%s" % [str(d.get("name", "Sweater")), RARITY[clampi(int(o[1]), 1, 5) - 1], SweaterSale.fibre_name(str(o[3])),
+		_item.text = "%s  ·  %s  ·  %s%s" % [str(d.get("name", "Sweater")), Game.sweater_label(int(o[0])), SweaterSale.fibre_name(str(o[3])),
 			"   (%d of %d)" % [pick + 1, offers.size()] if offers.size() > 1 else ""]
 		_offer.text = "They offer %dc" % int(o[4])
 		_accept.text = "Take %dc  [E]" % int(o[4])

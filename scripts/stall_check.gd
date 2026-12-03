@@ -151,6 +151,7 @@ func run(main: Node) -> void:
 	Game.add_sweater(1, "")
 	Game.add_sweater(3, "")
 	Game.sweater_fibres[3] = "fox_fibre"
+	Game.sweater_tiers[3] = "rare" # fox fluff's tier
 	Game.coins = 5
 	var poor: Dictionary = st.rows()[0]
 	Game.coins = 500

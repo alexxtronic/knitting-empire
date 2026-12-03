@@ -3,16 +3,18 @@ extends Node
 ## he can run faster and stay more warm in cold areas and catch rarer animals").
 ##
 ## Once Act 1 is done the rocking chair (the shop's Knitting Chair) has "Knit a scarf for the dog" rows: plain
-## wool, or a little wool and a wild fibre. The knitting game decides its quality like a sweater's,
-## lifted to her needles' floor and the fibre's own (main._finish_knit hands it to knitted()). A
-## scarf isn't a sweater: it never goes in her bag, to a request or to Rosa.
+## wool, or a little wool and a wild fibre. Like a sweater (2026-12-03) it has a rarity from its yarn
+## (one of the six animal tiers, knit_craft.gd's rule) and stars from the knit (the yarn's average on
+## autopilot, the knitting game's otherwise); main._finish_knit hands them to knitted(). A scarf isn't
+## a sweater: it never goes in her bag, to a request or to Rosa.
 ##
-## Her scarves are Game.flags["dog_scarves"] ([{"q": rarity, "fibre": id or "", "n": how many}]),
-## the one he wears Game.flags["dog_scarf"] ({"q", "fibre"}, or none for his red one). Clicking the
+## Her scarves are Game.flags["dog_scarves"] ([{"q": its tier's rank + 1 (1 Common .. 6 Fabled),
+## "tier", "stars", "fibre": id or "", "n": how many}]), the one he wears Game.flags["dog_scarf"]
+## ({"q", "tier", "stars", "fibre"}, or none for his red one). Clicking the
 ## dog (once she has one) lists them to put on, and takes his off. update() keeps him dressed from
 ## the flags, so a loaded game, a new one or a check that sets the flags all dress him.
 ##
-## What a scarf does is data/scarves.json "tiers" by quality: a faster trot and gallop, more fright
+## What a scarf does is data/scarves.json "tiers" by its rarity (q): a faster trot and gallop, more fright
 ## in every bark (dog.bark_power(), wildlife.barked), and warmth kept for cold lands (dog.warmth()).
 ##
 ## The pack (kennel.gd, from Act 2): any of her scarves goes on any of her dogs, one dog for each
@@ -21,6 +23,7 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 
 var main: Node # main.gd
 var data := {}
@@ -39,12 +42,16 @@ func fibre_wool() -> int:
 	return int(data.get("fibre_wool", 1))
 
 
-## The row of data/scarves.json "tiers" for a quality (1..5).
+## The row of data/scarves.json "tiers" for a scarf's rarity (q: 1 Common .. 6 Fabled); the highest
+## row there is for anything above it.
 func tier(q: int) -> Dictionary:
+	var best := {}
 	for t in data.get("tiers", []):
 		if int(t.get("rarity", 0)) == q:
 			return t
-	return {}
+		if int(t.get("rarity", 0)) < q and int(t.get("rarity", 0)) > int(best.get("rarity", 0)):
+			best = t
+	return best
 
 
 func owned() -> Array:
@@ -64,7 +71,12 @@ func worn(dog: Node = null) -> Dictionary:
 
 
 func _same(a: Dictionary, b: Dictionary) -> bool:
-	return int(a.get("q", 0)) == int(b.get("q", 0)) and str(a.get("fibre", "")) == str(b.get("fibre", ""))
+	return int(a.get("q", 0)) == int(b.get("q", 0)) and int(a.get("stars", 1)) == int(b.get("stars", 1)) and str(a.get("fibre", "")) == str(b.get("fibre", ""))
+
+
+## Which of two scarves is better: its rarity, then its stars.
+static func rank_of(sc: Dictionary) -> int:
+	return int(sc.get("q", 0)) * 10 + int(sc.get("stars", 1))
 
 
 ## How many of her dogs other than `dog` wear a scarf like `s`.
@@ -82,7 +94,7 @@ func _worn_by_others(s: Dictionary, dog: Node) -> int:
 func name_of(s: Dictionary) -> String:
 	var f := str(s.get("fibre", ""))
 	var what: String = "wool" if f == "" or main == null else main.wildlife.item_name(f).to_lower()
-	return "%s %s scarf" % [KnitGame.rarity_name(int(s.get("q", 1))), what]
+	return "%s %s scarf" % [Tiers.label(Tiers.at(int(s.get("q", 1)) - 1), int(s.get("stars", 1))), what]
 
 
 ## The chair's rows: a plain scarf, and one for each wild fibre in her bag. Not before Act 1 is
@@ -94,8 +106,7 @@ func knit_rows() -> Array:
 	for id in main.wildlife.fibres():
 		if Game.count(id) <= 0:
 			continue
-		var fl: int = main.wildlife.knit_floor(id)
-		rows.append(main._act("knit_scarf:" + id, "Knit the dog a %s scarf…  (%d wool + 1 · %s or better)" % [main.wildlife.item_name(id).to_lower(), fibre_wool(), KnitGame.rarity_name(fl)], Game.has_item("wool", fibre_wool())))
+		rows.append(main._act("knit_scarf:" + id, "Knit the dog a %s scarf…  (%d wool + 1 · likely %s)" % [main.wildlife.item_name(id).to_lower(), fibre_wool(), Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", fibre_wool())))
 	return rows
 
 
@@ -106,36 +117,36 @@ func can_knit(fibre: String) -> bool:
 	return Game.has_item("wool", fibre_wool()) and Game.has_item(fibre)
 
 
-## The knitting game is done: take the wool (and fibre) and keep the scarf. Returns its quality, or
-## 0 if she no longer had what it takes. `paid`: the knit menu spent the yarn and rolled the grade.
-func knitted(rarity: int, fibre: String, paid := false) -> int:
+## The knit is done: keep the scarf, of this rarity (a tier id) and stars. Returns its q (the tier's
+## rank + 1), or 0 if she no longer had what it takes. `paid`: the yarn is spent already (main.gd);
+## otherwise it takes plain wool, or a little wool and the fibre.
+func knitted(tier_id: String, stars: int, fibre: String, paid := false) -> int:
 	if not paid and fibre != "" and not can_knit(fibre):
 		fibre = ""
 	if not paid and not can_knit(fibre):
 		main.hud.show_toast("You need %d wool for a scarf." % wool())
 		return 0
-	var q := clampi(rarity, 1, 5)
-	if paid:
-		pass
-	elif fibre != "":
-		Game.take_item("wool", fibre_wool())
-		Game.take_item(fibre)
-		q = maxi(q, main.wildlife.knit_floor(fibre))
-	else:
-		Game.take_item("wool", wool())
+	if not paid:
+		if fibre != "":
+			Game.take_item("wool", fibre_wool())
+			Game.take_item(fibre)
+		else:
+			Game.take_item("wool", wool())
+	var q := Tiers.rank(tier_id) + 1
+	var st := clampi(stars, 1, 5)
 	var list: Array = owned().duplicate(true)
 	var found := false
 	for s in list:
-		if int(s.get("q", 0)) == q and str(s.get("fibre", "")) == fibre:
+		if int(s.get("q", 0)) == q and int(s.get("stars", 1)) == st and str(s.get("fibre", "")) == fibre:
 			s["n"] = int(s.get("n", 1)) + 1
 			found = true
 	if not found:
-		list.append({"q": q, "fibre": fibre, "n": 1})
-	list.sort_custom(func(a, b): return int(a["q"]) > int(b["q"]))
+		list.append({"q": q, "tier": Tiers.norm(tier_id), "stars": st, "fibre": fibre, "n": 1})
+	list.sort_custom(func(a, b): return rank_of(a) > rank_of(b))
 	Game.set_flag("dog_scarves", list)
 	Game.add_need("happiness", 8.0)
-	var s := {"q": q, "fibre": fibre}
-	var better := q > int(worn().get("q", 0))
+	var s := {"q": q, "tier": Tiers.norm(tier_id), "stars": st, "fibre": fibre}
+	var better := rank_of(s) > rank_of(worn())
 	if better:
 		wear(s)
 	main.hud.show_toast("A %s for the dog!%s" % [name_of(s), " She ties it on him: he's quicker on his paws, and his bark carries." if better else " Click him to change his scarf."])
@@ -145,7 +156,7 @@ func knitted(rarity: int, fibre: String, paid := false) -> int:
 ## Puts a scarf she has on him (`dog` a pack dog, or null for her first); an empty one gives him
 ## his red scarf back.
 func wear(s: Dictionary, dog: Node = null) -> void:
-	var on := {} if s.is_empty() else {"q": int(s.get("q", 1)), "fibre": str(s.get("fibre", ""))}
+	var on := {} if s.is_empty() else {"q": int(s.get("q", 1)), "tier": Tiers.at(int(s.get("q", 1)) - 1), "stars": int(s.get("stars", 1)), "fibre": str(s.get("fibre", ""))}
 	if dog != null and int(dog.get("pack_index")) >= 0 and main and main.kennel:
 		var list: Array = main.kennel.bought().duplicate(true)
 		var i := int(dog.get("pack_index"))

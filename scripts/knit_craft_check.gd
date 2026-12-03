@@ -8,11 +8,13 @@ extends RefCounted
 const KnitCraft = preload("res://scripts/knit_craft.gd")
 const Stars = preload("res://scripts/stars.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Data = preload("res://scripts/data.gd")
+const SweaterSale = preload("res://scripts/sweater_sale.gd")
 
 
 func run(m: Node) -> void:
 	var keep := {"flags": Game.flags.duplicate(true), "inv": Game.inv.duplicate(true), "s": Game.sweaters.duplicate(), "d": Game.sweater_designs.duplicate(),
-		"f": Game.sweater_fibres.duplicate(), "w": Game.wardrobe.duplicate(), "wd": Game.worn_design, "wq": Game.worn_quality, "xp": Game.knit_xp,
+		"f": Game.sweater_fibres.duplicate(), "t": Game.sweater_tiers.duplicate(), "w": Game.wardrobe.duplicate(), "wd": Game.worn_design, "wq": Game.worn_quality, "xp": Game.knit_xp,
 		"energy": Game.energy, "clock": Game.time_running, "stars": Stars.on}
 	m.hud.hide_dialogue()
 	var chair = null
@@ -29,25 +31,61 @@ func run(m: Node) -> void:
 	# --- four rows
 	var ids: Array = m._actions_for(chair).map(func(a): return str(a["id"]))
 	m._check("knit menu: the rocking chair has four rows, Rest, Knit, Read, Design (%s)" % str(ids), ids == ["rest", "knit", "read_book", "design_pattern"])
-	# --- Alex's numbers
+	# --- the rarity from the yarn (Alex, 2026-12-03): the rarest tier in the slots and how many hold it
 	var w := {"id": "wool", "stars": 1}
 	var fx := {"id": "fox_fibre", "stars": 1}
+	var cm := {"id": "cashmere", "stars": 1}
 	var a: Array = m.knit_odds([w, w, w], false)
 	var b: Array = m.knit_odds([w, w, fx], false)
 	var c: Array = m.knit_odds([w, fx, fx], false)
-	m._check("knit menu: Alex's mixes (chance of at least Common / Rare / Ultra rare): 3 wool %s, 2 wool + 1 fox %s, 1 wool + 2 fox %s" % [[a[0], a[2], a[3]], [b[0], b[2], b[3]], [c[0], c[2], c[3]]],
-		[a[0], a[2], a[3]] == [100.0, 40.0, 10.0] and [b[0], b[2], b[3]] == [100.0, 80.0, 70.0] and [c[0], c[2], c[3]] == [100.0, 90.0, 85.0])
-	var mono := true
-	for o in [a, b, c]:
-		for g in range(1, 5):
-			mono = mono and float(o[g]) <= float(o[g - 1])
-	m._check("knit menu: the chances never rise with the grade (%s)" % str([a, b, c]), mono)
+	var d3: Array = m.knit_odds([fx, fx, fx], false)
+	var top: Array = m.knit_odds([cm, cm, cm], false)
+	m._check("knit menu: the odds by tier (Common, Rare, Ultra Rare ...): 3 wool %s, 1 fox %s, 2 fox %s, 3 fox %s, 3 cashmere %s" % [a.slice(0, 3), b.slice(0, 3), c.slice(0, 3), d3.slice(0, 3), top.slice(4, 6)],
+		a.slice(0, 3) == [75.0, 25.0, 0.0] and b.slice(0, 3) == [30.0, 70.0, 0.0] and c.slice(0, 3) == [0.0, 100.0, 0.0] and d3.slice(0, 3) == [0.0, 75.0, 25.0] and top[5] == 100.0)
+	var rolls := []
+	for case in [[[w, w, fx], 20.0], [[w, w, fx], 50.0], [[w, fx, fx], 99.0], [[fx, fx, fx], 50.0], [[fx, fx, fx], 80.0], [[w, w, w], 80.0], [[cm, cm, cm], 99.0]]:
+		KnitCraft.force_roll = float(case[1])
+		rolls.append(KnitCraft.roll_tier(m.knit_odds(case[0], false), "x"))
+	KnitCraft.force_roll = 50.0
+	m._check("knit menu: forced rolls land where the odds say (%s)" % str(rolls),
+		rolls == ["common", "rare", "rare", "rare", "ultra_rare", "rare", "fabled"])
 	var s224 := KnitCraft.stars_of([{"stars": 2}, {"stars": 2}, {"stars": 4}])
-	m._check("knit menu: 2★, 2★ and 4★ make a %d★ knit (1,2,2 -> %d; 2,3 -> %d)" % [s224, KnitCraft.stars_of([{"stars": 1}, {"stars": 2}, {"stars": 2}]), KnitCraft.stars_of([{"stars": 2}, {"stars": 3}])],
-		s224 == 3 and KnitCraft.stars_of([{"stars": 1}, {"stars": 2}, {"stars": 2}]) == 2 and KnitCraft.stars_of([{"stars": 2}, {"stars": 3}]) == 3)
-	var bonus: Array = m.knit_odds([w, w, fx], false, 5)
-	var poor: Array = m.knit_odds([w, w, fx], false, 1)
-	m._check("knit menu: a Legendary game raises the odds (Rare %d -> %d) and a Common one lowers them a little (%d)" % [b[2], bonus[2], poor[2]], bonus[2] > b[2] and poor[2] < b[2] and bonus[0] == 100.0)
+	m._check("knit menu: on autopilot 2★, 2★ and 4★ make exactly a %d★ knit (1,2,2 -> %d; 2,3 -> %d)" % [s224, KnitCraft.stars_of([{"stars": 1}, {"stars": 2}, {"stars": 2}]), KnitCraft.stars_of([{"stars": 2}, {"stars": 3}])],
+		s224 == 3 and KnitCraft.final_stars([{"stars": 2}, {"stars": 2}, {"stars": 4}]) == 3 and KnitCraft.stars_of([{"stars": 1}, {"stars": 2}, {"stars": 2}]) == 2 and KnitCraft.stars_of([{"stars": 2}, {"stars": 3}]) == 3)
+	var u4 := [{"stars": 4}, {"stars": 4}, {"stars": 4}]
+	var played := [KnitCraft.final_stars(u4, 1), KnitCraft.final_stars(u4, 2), KnitCraft.final_stars(u4, 5), KnitCraft.final_stars([w, w, w], 1)]
+	m._check("knit menu: played, the game sets the stars but never under the average less one (4★ yarn: a failed game %d, a poor one %d, a perfect one %d; plain wool failed %d)" % played, played == [3, 3, 5, 1])
+	var lv := []
+	for unit in [w, fx, {"id": "beaver_fibre", "stars": 1}, {"id": "lynx_fibre", "stars": 1}, {"id": "chinchilla_fibre", "stars": 1}, cm]:
+		lv.append(KnitCraft.level([unit], 1))
+	var eased := [KnitCraft.level([cm], 2), KnitCraft.level([cm], 3), KnitCraft.level([w], 5)]
+	var o1: Dictionary = KnitCraft.level_opts(1)
+	var o6: Dictionary = KnitCraft.level_opts(6)
+	m._check("knit menu: the game is harder the rarer the yarn (levels %s; windows %.2f -> %.2f, notes %.2f -> %.2f) and better needles ease it (cashmere with steel %d, silver %d; wool never under 1: %d)" % [str(lv), float(o1["window_scale"]), float(o6["window_scale"]), float(o1["approach_scale"]), float(o6["approach_scale"]), eased[0], eased[1], eased[2]],
+		lv == [1, 2, 3, 4, 5, 6] and float(o6["window_scale"]) < float(o1["window_scale"]) and float(o6["approach_scale"]) < float(o1["approach_scale"]) and eased == [5, 4, 1])
+	# --- price: the tier's value times the stars' price
+	var act0 := Game.act
+	var fon := SweaterSale.fibre_on
+	Game.act = 4
+	SweaterSale.fibre_on = true
+	var vals: Dictionary = (Data.load_json("economy").get("wants", {}) as Dictionary).get("value", {})
+	var prices := []
+	var want_p := []
+	for pair in [[1, "common"], [3, "common"], [5, "common"], [1, "rare"], [3, "legendary"], [5, "rare"]]:
+		prices.append(m.sale.fair(int(pair[0]), str(pair[1])))
+		want_p.append(int(round(float(m._wear_price(int(pair[0]))) * (float(vals.get(str(pair[1]), 1.0)) if str(pair[1]) != "common" else 1.0))))
+	Game.act = act0
+	SweaterSale.fibre_on = fon
+	m._check("knit menu: a sweater's price is its tier's value times its stars' price (1/3/5★ Common, 1★ Rare, 3★ Legendary, 5★ Rare: %s, by the data %s)" % [str(prices), str(want_p)],
+		prices == want_p and prices[0] < prices[1] and prices[1] < prices[2] and prices[3] > prices[0])
+	# --- an old save's sweater and scarf (v9: one grade for both)
+	var old := {"version": 9, "sweaters": [3, 5], "sweater_designs": ["", ""], "sweater_fibres": ["", "fox_fibre"],
+		"flags": {"dog_scarves": [{"q": 4, "fibre": "lynx_fibre", "n": 1}], "dog_scarf": {"q": 2, "fibre": ""}, "request": {"who": "wren", "rarity": 3}}}
+	var mig: Dictionary = Game.migrate(old)
+	var sc: Dictionary = (mig["flags"]["dog_scarves"] as Array)[0]
+	m._check("knit menu: an old save splits each grade: sweaters %s with tiers %s, a lynx scarf %s, the plain scarf %s, a request %s (version %d)" % [str(mig["sweaters"]), str(mig.get("sweater_tiers", [])), str(sc), str(mig["flags"]["dog_scarf"]), str(mig["flags"]["request"]), int(mig["version"])],
+		mig["sweaters"] == [3, 5] and mig.get("sweater_tiers", []) == ["common", "rare"] and int(sc["stars"]) == 4 and str(sc["tier"]) == "legendary" and int(sc["q"]) == 4
+		and int(mig["flags"]["dog_scarf"]["stars"]) == 2 and int(mig["flags"]["dog_scarf"]["q"]) == 1 and int(mig["flags"]["request"].get("stars", 0)) == 3 and not mig["flags"]["request"].has("rarity") and int(mig["version"]) >= 10)
 	# --- the page, with stars on
 	Stars.on = true
 	Game.inv.erase("wool")
@@ -90,7 +128,8 @@ func run(m: Node) -> void:
 	var flags0: Dictionary = Game.flags.duplicate(true)
 	var inv0: Dictionary = Game.inv.duplicate(true)
 	var sw0 := Game.sweaters.size()
-	var expect: int = m.knit_roll(m.knit_odds(units, false))
+	KnitCraft.force_roll = -1.0 # a real roll from here to the same-save check
+	var expect: String = m.knit_roll(m.knit_odds(units, false))
 	Game.energy = 80.0
 	menu.confirm(false)
 	var t := 0.0
@@ -100,19 +139,22 @@ func run(m: Node) -> void:
 		await m._wait(0.1)
 		t += 0.1
 	await m._wait(0.3)
-	var got1: int = int(Game.sweaters[-1]) if Game.sweaters.size() == sw0 + 1 else 0
+	var made := Game.sweaters.size() == sw0 + 1
+	var got1: String = str(Game.sweater_tiers[-1]) if made else ""
+	var st1: int = int(Game.sweaters[-1]) if made else 0
 	var left: Array = Game.star_counts("wool")
-	m._check("knit menu: autopilot goes straight to the bar (%s) and spends exactly the chosen wool ★2, ★4, ★1 (left %s, of [3,1,0,2,0]), fox untouched (%d): a %s sweater, the roll's %s" % [on_bar, str(left), Game.count("fox_fibre"), KnitGame.rarity_name(got1), KnitGame.rarity_name(expect)],
-		on_bar and left == [2, 0, 0, 1, 0] and Game.count("fox_fibre") == 2 and got1 == expect and got1 >= 2 and int(Game.flags.get("knit_rolls", 0)) == int(flags0.get("knit_rolls", 0)) + 1)
+	m._check("knit menu: autopilot goes straight to the bar (%s) and spends exactly the chosen wool ★2, ★4, ★1 (left %s, of [3,1,0,2,0]), fox untouched (%d): a %s sweater of %d★ (the average), the roll's %s" % [on_bar, str(left), Game.count("fox_fibre"), got1, st1, expect],
+		on_bar and left == [2, 0, 0, 1, 0] and Game.count("fox_fibre") == 2 and got1 == expect and st1 == 2 and int(Game.flags.get("knit_rolls", 0)) == int(flags0.get("knit_rolls", 0)) + 1)
 	# the same save again: the same sweater
 	Game.flags = flags0.duplicate(true)
 	Game.inv = inv0.duplicate(true)
 	m._knit_units = units.duplicate(true)
 	m._knit_scarf = false
 	m._knit_fibre = ""
-	var again: int = m.knit_roll(m.knit_odds(units, false))
+	var again: String = m.knit_roll(m.knit_odds(units, false))
+	KnitCraft.force_roll = 50.0
 	m._knit_units = []
-	m._check("knit menu: the same save rolls the same (%s and %s), the next knit rolls afresh (counter %d)" % [KnitGame.rarity_name(again), KnitGame.rarity_name(got1), int(Game.flags.get("knit_rolls", 0))], again == got1)
+	m._check("knit menu: the same save rolls the same (%s and %s), the next knit rolls afresh (counter %d)" % [again, got1, int(Game.flags.get("knit_rolls", 0))], again == got1)
 	# --- playing the game: a fox sweater tagged with its fibre
 	m._perform(chair, "knit")
 	await m._wait(0.2)
@@ -127,9 +169,11 @@ func run(m: Node) -> void:
 		await m._wait(0.2)
 		t += 0.2
 	await m._wait(0.3)
-	var got2: int = int(Game.sweaters[-1]) if Game.sweaters.size() == sw0 + 1 else 0
-	m._check("knit menu: playing the game (auto) knits from the chosen yarn: a %s sweater tagged %s, fox spent (%d left)" % [KnitGame.rarity_name(got2), str(Game.sweater_fibres[-1]) if not Game.sweater_fibres.is_empty() else "", Game.count("fox_fibre")],
-		got2 >= 3 and str(Game.sweater_fibres[-1]) == "fox_fibre" and Game.count("fox_fibre") == 0)
+	var made2 := Game.sweaters.size() == sw0 + 1
+	var got2: int = int(Game.sweaters[-1]) if made2 else 0
+	var tier2: String = str(Game.sweater_tiers[-1]) if made2 else ""
+	m._check("knit menu: playing the game (auto, perfectly) knits from the chosen yarn: a %s sweater of %d★ (the game's, over the yarn's 2★) tagged %s, fox spent (%d left)" % [tier2, got2, str(Game.sweater_fibres[-1]) if not Game.sweater_fibres.is_empty() else "", Game.count("fox_fibre")],
+		got2 == 5 and tier2 == "rare" and str(Game.sweater_fibres[-1]) == "fox_fibre" and Game.count("fox_fibre") == 0)
 	# --- a scarf from the menu
 	Game.flags.erase("dog_scarves")
 	Game.inv.erase("wool")
@@ -177,6 +221,7 @@ func run(m: Node) -> void:
 	Game.sweaters = keep["s"]
 	Game.sweater_designs = keep["d"]
 	Game.sweater_fibres = keep["f"]
+	Game.sweater_tiers = keep["t"]
 	Game.wardrobe = keep["w"]
 	Game.worn_design = keep["wd"]
 	Game.worn_quality = keep["wq"]

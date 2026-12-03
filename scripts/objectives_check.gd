@@ -139,7 +139,7 @@ func run(m: Node) -> void:
 	# a local's request as a side quest
 	var who := "barbara"
 	var v = m._villager(who)
-	Game.flags["request"] = {"id": "check_req", "who": who, "pay": 120, "made": 0, "design": "", "rarity": 1}
+	Game.flags["request"] = {"id": "check_req", "who": who, "pay": 120, "made": 0, "design": "", "stars": 1}
 	Game.add_sweater(1, "")
 	await m._wait(0.7)
 	var req: Dictionary = ob._item("request")

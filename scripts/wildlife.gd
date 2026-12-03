@@ -38,6 +38,7 @@ const Bird = preload("res://scripts/bird.gd")
 const Crabs = preload("res://scripts/crabs.gd")
 const Hud = preload("res://scripts/hud.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Stars = preload("res://scripts/stars.gd")
 const CULL := 60.0
@@ -680,16 +681,15 @@ func watch_line(a: Node3D) -> String:
 	return "You watch it for a while."
 
 
-## The chair's extra rows: knit with two wool and one wild fibre, a sweater of at least that fibre's
-## floor. Only fibres she has show.
+## The chair's old extra rows (the autotest's): knit with two wool and one wild fibre, a sweater
+## likely of that fibre's tier (knit_craft.gd). Only fibres she has show.
 func knit_rows() -> Array:
 	var rows: Array = []
 	for id in fibres():
 		if Game.count(id) <= 0:
 			continue
-		var st := Game.best_stars(id) # her best-starred unit goes in, and sets the least it can be (stars.gd)
-		var fl := maxi(knit_floor(id), st)
-		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 wool + 1%s · %s or better)" % [item_name(id), (" " + Stars.text(st)) if st >= 2 else "", KnitGame.rarity_name(fl)], Game.has_item("wool", 2)))
+		var st := Game.best_stars(id) # her best-starred unit goes in (stars.gd)
+		rows.append(main._act("knit_fibre:" + id, "Knit with %s…  (2 wool + 1%s · likely %s)" % [item_name(id), (" " + Stars.text(st)) if st >= 2 else "", Tiers.name_of(Tiers.of_fibre(id))], Game.has_item("wool", 2)))
 	return rows
 
 

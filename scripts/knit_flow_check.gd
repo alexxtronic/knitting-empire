@@ -10,43 +10,49 @@ extends RefCounted
 ## found it. (The star part of the settle is in --only=stars: stars are off in every other check.)
 
 const KnitGame = preload("res://scripts/knit_game.gd")
+const KnitCraft = preload("res://scripts/knit_craft.gd")
+const Stars = preload("res://scripts/stars.gd")
 
 
 func run(m: Node) -> void:
 	var keep := {"flags": Game.flags.duplicate(true), "inv": Game.inv.duplicate(true), "s": Game.sweaters.duplicate(), "d": Game.sweater_designs.duplicate(),
-		"f": Game.sweater_fibres.duplicate(), "w": Game.wardrobe.duplicate(), "wd": Game.worn_design, "wq": Game.worn_quality, "xp": Game.knit_xp,
+		"f": Game.sweater_fibres.duplicate(), "t": Game.sweater_tiers.duplicate(), "w": Game.wardrobe.duplicate(), "wd": Game.worn_design, "wq": Game.worn_quality, "xp": Game.knit_xp,
 		"energy": Game.energy, "happy": Game.happiness, "clock": Game.time_running, "pos": m.player.position, "cd": m.cam_dist, "yaw": m.cam_yaw_goal}
 	m.hud.hide_dialogue()
 	m.hud.tip_panel.visible = false
 	var knit: KnitGame = m.knit
-	# --- the bar: seconds for each rarity
+	# --- the bar: seconds for each rarity (2026-12-03: the six animal tiers)
 	var secs := []
-	for r in range(1, 6):
+	for r in range(0, 6):
 		secs.append(m.knit_skip_seconds(r))
 	var rising := true
 	for i in range(1, secs.size()):
 		rising = rising and float(secs[i]) >= float(secs[i - 1])
-	m._check("knit skip: the bar takes %s seconds for Common to Legendary: longer for rarer, never over %d" % [secs, int(KnitGame.SKIP_MAX)],
-		rising and float(secs[4]) > float(secs[0]) and secs.all(func(v): return float(v) > 0.0 and float(v) <= KnitGame.SKIP_MAX) and KnitGame.SKIP_MAX <= 20.0)
+	m._check("knit skip: the bar takes %s seconds for Common to Fabled: longer for rarer, never over %d" % [secs, int(KnitGame.SKIP_MAX)],
+		rising and float(secs[5]) > float(secs[0]) and secs.all(func(v): return float(v) > 0.0 and float(v) <= KnitGame.SKIP_MAX) and KnitGame.SKIP_MAX <= 20.0)
 	knit.open({"ask": true, "settle": 5, "skip_seconds": 500.0, "silent": true})
 	var clamped: float = knit.skip_len
 	knit.finished.disconnect(m._on_knit_finished)
 	knit._finish(true)
 	knit.finished.connect(m._on_knit_finished)
 	m._check("knit skip: a bar asked to take 500 seconds takes %.0f" % clamped, clamped <= 20.0)
-	# --- what she settles for is what a failed knitting game gives
+	# --- what she settles for (2026-12-03): the yarn's average stars; a failed game never under one less
 	Game.flags.erase("needles")
 	Game.flags.erase("pranks")
 	var plain := _settle_and_fail(m, "", false)
 	Game.set_flag("needles", "steel")
-	var steel_floor: int = m.empire.needle_floor()
 	var steel := _settle_and_fail(m, "", false)
 	var lynx := _settle_and_fail(m, "lynx_fibre", false)
 	var scarf := _settle_and_fail(m, "lynx_fibre", true)
 	Game.flags.erase("needles")
-	m._check("knit skip: she settles for what a failed knitting game gives: Gran's needles %s, steel ones %s, lynx fluff %s, a lynx scarf %s (settle, failed game, skipped)" % [plain, steel, lynx, scarf],
-		plain[0] == 1 and plain[0] == plain[1] and plain[1] == plain[2] and steel_floor > 1 and steel[0] == steel_floor and steel[0] == steel[1] and steel[1] == steel[2]
-		and lynx[0] == maxi(m.wildlife.knit_floor("lynx_fibre"), steel[0]) and lynx[0] == lynx[1] and lynx[1] == lynx[2] and scarf[0] == scarf[1] and scarf[1] == scarf[2] and scarf[0] >= 1)
+	m._check("knit skip: plain wool settles for one star whatever the needles (Gran's %s, steel %s), lynx fluff %s, a lynx scarf %s (settle, failed game, skipped)" % [plain, steel, lynx, scarf],
+		plain == [1, 1, 1] and steel == [1, 1, 1] and lynx == [1, 1, 1] and scarf == [1, 1, 1])
+	var stars_was: bool = Stars.on
+	Stars.on = true
+	var starred := _settle_and_fail(m, "", false, 3)
+	Stars.on = stars_was
+	Game.flags.erase("yarn_stars")
+	m._check("knit skip: three ★★★ wool settle for exactly ★★★, and a failed game gives one star less, never under (%s)" % [starred], starred == [3, 2, 3])
 	# --- at the chair: the question, with Nora knitting behind it
 	var chair = null
 	for f in m.furniture:
@@ -68,7 +74,7 @@ func run(m: Node) -> void:
 	var seen := _nora(m)
 	await m._shot("95_knit_ask.png")
 	m._check("knit skip: a knit at the chair asks first (\"%s\" / \"%s\"), the day waits, she sits knitting (%s) with her head at %s on a %s screen: in the clear part, between the panel and the readout" % [str(lines[0][0]), str(lines[1][0]), m.player.body.current(), seen["at"], seen["size"]],
-		knit.active and knit.state == KnitGame.State.ASK and knit.settle == 1 and str(lines[1][0]) == "Skip the game and settle for Common quality?" and not Game.time_running
+		knit.active and knit.state == KnitGame.State.ASK and knit.settle == 1 and str(lines[1][0]) == "Skip the game and settle for ★?" and not Game.time_running
 		and m.player.body.current() == "SitKnit" and bool(seen["clear"]))
 	await m._key_tap(KEY_ESCAPE)
 	await m._wait(0.4)
@@ -137,33 +143,85 @@ func run(m: Node) -> void:
 	await m._wait(0.4)
 	m._check("knit skip: Enter plays instead: the song list (%s, her head at %s), Esc back to the question (%s), then the lanes with her still knitting behind them (%s, %s, her head at %s); Esc twice puts it down with the wool kept (%d)" % [listed, seen_list["at"], back, playing, loop, seen_play["at"], Game.count("wool")],
 		listed and bool(seen_list["clear"]) and back and playing and loop == "SitKnit" and bool(seen_play["clear"]) and not knit.active and Game.count("wool") == 3)
+	# --- a clear view of her wherever the chair stands (Alex, 2026-12-02: "often obstructed")
+	var fire = null
+	for f in m.furniture:
+		if is_instance_valid(f) and f.item_id == "fireplace":
+			fire = f
+	var xf0: Transform3D = chair.global_transform
+	if fire != null:
+		var fwd: Vector3 = fire.global_transform.basis.z.normalized() # the fireplace's front
+		var at: Vector3 = fire.global_position + fwd * 1.6
+		# the chair faces away from the hearth, so the camera in front of her looks through it
+		await _blocked_case(m, chair, at, atan2(fwd.x, fwd.z), "behind the fireplace", "95_knit_fireplace.png")
+	var hb := AABB()
+	var first := true
+	for mi in m.house_root.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi.global_transform * mi.get_aabb()).abs()
+		hb = b if first else hb.merge(b)
+		first = false
+	if not first:
+		var corner := Vector3(hb.position.x + 0.9, 0.0, hb.position.z + 0.9)
+		await _blocked_case(m, chair, corner, atan2(1.0, 1.0) + PI, "in the house's corner facing the walls", "95_knit_corner.png")
+	chair.global_transform = xf0
 	m.knit_ask_in_tests = false
 	_restore(m, keep)
 
 
-## [what she'd settle for, what a failed knitting game gives, what the skipped knit gives] for a
-## sweater of plain wool or a fibre, or a scarf.
-func _settle_and_fail(m: Node, fibre: String, scarf: bool) -> Array:
+## Stands the chair at `at` turned to `yaw`, sits her in it for a knit and checks that nothing lies
+## between the camera and her head and chest; then puts the needles down.
+func _blocked_case(m: Node, chair, at: Vector3, yaw: float, what: String, shot: String) -> void:
+	chair.global_position = at
+	chair.rotation.y = yaw
+	Game.inv.erase("wool")
+	Game.add_item("wool", 3)
+	m.player.position = at
+	m._begin_knit(chair)
+	await m._wait(3.0)
+	var hidden: int = m._knit_hidden.size()
+	var left: Array = m.knit_view_blockers()
+	var seen := _nora(m)
+	await m._shot(shot)
+	m._check("knit view: her chair %s, the camera finds her (head at %s, %d in the way hidden) and nothing lies between it and her head and chest (%s)" % [what, seen["at"], hidden, left.map(func(x): return str(x.get_path()))],
+		left.is_empty() and bool(seen["clear"]))
+	await m._key_tap(KEY_ESCAPE)
+	await m._wait(0.4)
+	if m.knit.active:
+		await m._key_tap(KEY_ESCAPE)
+		await m._wait(0.3)
+	m._check("knit view: put down, everything hidden for the view is back (%d hidden)" % m._knit_hidden.size(), m._knit_hidden.is_empty() and not m.knit.active)
+
+
+## [what she'd settle for, what a failed knitting game gives, what the skipped knit gives], in
+## stars, for a sweater of plain wool (every ball `wool_stars`) or a fibre, or a scarf.
+func _settle_and_fail(m: Node, fibre: String, scarf: bool, wool_stars := 1) -> Array:
 	var out := []
 	for pass_n in 2:
 		Game.inv.erase("wool")
-		Game.add_item("wool", 3)
+		Game.flags.erase("yarn_stars")
+		if wool_stars > 1:
+			Game.add_starred("wool", 3, wool_stars)
+		else:
+			Game.add_item("wool", 3)
 		if fibre != "":
 			Game.inv.erase(fibre)
 			Game.add_item(fibre)
 		Game.flags.erase("dog_scarf")
 		Game.flags.erase("dog_scarves")
+		var n: int = (m.scarves.fibre_wool() if fibre != "" else m.scarves.wool()) if scarf else (2 if fibre != "" else 3)
+		m._knit_units = m._auto_units(fibre, n)
 		m._knit_fibre = fibre
 		m._knit_scarf = scarf
 		m._knit_wear = ""
 		var settle: int = m.knit_settle()
+		var failed: int = KnitCraft.final_stars(m._knit_units, 1, 0)
 		if pass_n == 0:
 			out.append(settle)
 		var n0 := Game.sweaters.size()
-		m._finish_knit(1 if pass_n == 0 else settle)
+		m._finish_knit(failed if pass_n == 0 else settle)
 		if scarf:
 			var owned: Array = m.scarves.owned()
-			out.append(int(owned[0].get("q", 0)) if not owned.is_empty() else 0)
+			out.append(int(owned[0].get("stars", 0)) if not owned.is_empty() else 0)
 		else:
 			out.append(int(Game.sweaters[-1]) if Game.sweaters.size() == n0 + 1 else 0)
 	m.hud.hide_dialogue()
@@ -189,6 +247,7 @@ func _restore(m: Node, keep: Dictionary) -> void:
 	Game.sweaters = keep["s"]
 	Game.sweater_designs = keep["d"]
 	Game.sweater_fibres = keep["f"]
+	Game.sweater_tiers = keep["t"]
 	Game.wardrobe = keep["w"]
 	Game.worn_design = keep["wd"]
 	Game.worn_quality = keep["wq"]

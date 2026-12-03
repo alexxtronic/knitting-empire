@@ -35,7 +35,7 @@ const TURN := 68.0 # degrees the sweaters either side turn toward the middle
 const SQUASH := 0.55 # a hung sweater is flatter front to back than one on her
 const FOV := 72.0
 const PITCH := 0.0
-const TIER := ["Common", "Rare", "Ultra rare", "Legendary"]
+const Tiers = preload("res://scripts/tiers.gd")
 
 var main: Node
 var active := false
@@ -204,7 +204,7 @@ func _finish() -> void:
 
 # --- the hangers ---------------------------------------------------------------------------------
 
-## The designs on the rail, in the order of the list (best stars first).
+## The designs on the rail, in the order of the list (rarest and best first).
 static func designs() -> Array:
 	return WardrobePanel.entries().map(func(d): return str(d["id"]))
 
@@ -512,10 +512,10 @@ func _refresh_text() -> void:
 		_hint.text = "Esc  close"
 		return
 	var d := Sweaters.design(str(hangers[focus]["design"]))
-	var s := clampi(int(d.get("stars", 1)), 1, 4)
+	var s := clampi(int(Game.stored().get(str(d.get("id", "")), 1)), 1, 5)
 	_title.text = "%s  %s" % [str(d.get("name", "")), "★".repeat(s)]
 	var wearing: bool = str(d.get("id", "")) == Game.worn_design
-	var kind: String = "Gran's, a keepsake" if d.get("keepsake", false) else TIER[s - 1]
+	var kind: String = "Gran's, a keepsake" if d.get("keepsake", false) else Tiers.name_of(Sweaters.tier_of(d))
 	_sub.text = "%s%s     %d of %d" % [kind, "  ·  you're wearing it" if wearing else "", focus + 1, hangers.size()]
 	_hint.text = "←  →  browse     %s     %sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
 		"" if Game.worn_design == "" else "X  take off what you're wearing     "]

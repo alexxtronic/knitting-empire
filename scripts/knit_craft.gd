@@ -1,26 +1,33 @@
 class_name KnitCraft
 extends Control
-## The knit menu (Alex, 2026-12-02): "Knit…" on the rocking chair opens it. She picks what to knit
-## (a sweater, or a scarf for the dog once Act 1 is done), then fills the slots from her yarn, shown
-## as cards by kind and by star (a click adds one unit, a click on a slot empties it). A meter along
-## the bottom shows, live, the chance of each grade and the stars the knit will have. Then she
-## chooses: "Knit on autopilot" (rolled from those odds behind the skip bar) or "Play the knitting
-## game" (the game's grade shifts the odds, up for a good game, a little down for a poor one; then
-## rolled). main.gd does the knitting (_begin_craft, _finish_craft); this is the page and the maths.
+## The knit menu (Alex, 2026-12-02; rarity and stars apart since 2026-12-03): "Knit…" on the rocking
+## chair opens it. She picks what to knit (a sweater, or a scarf for the dog once Act 1 is done), then
+## fills the slots from her yarn, shown as cards by kind and by star (a click adds one unit, a click on
+## a slot empties it). A meter along the bottom shows, live, the chance of each rarity (the six animal
+## tiers, from the yarn alone) and the stars the knit will have (its quality). Then she chooses:
+## "Knit on autopilot" (the stars are the yarn's average) or "Play the knitting game" (the stars are
+## how well she plays, never more than a star under the average; the game is harder the rarer the
+## yarn and easier with better needles). main.gd does the knitting (_begin_craft, _finish_knit); this
+## is the page and the maths.
 ##
-## The odds are data (data/knit.json "craft", its _about says how they're read). Every chance is
-## the chance of at least that grade. odds() is the one function both the meter and the roll use.
+## The numbers are data (data/knit.json "craft" and "difficulty"; their _about says how they're
+## read). tier_odds() is the one function both the meter and the roll use.
 ## Every line here is a DRAFT until Alex approves it.
 
 const Data = preload("res://scripts/data.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
 const Stars = preload("res://scripts/stars.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 
 signal chosen(chair: Node, units: Array, scarf: bool, play: bool)
 
 const GOLD := Color(0.95, 0.80, 0.46)
 const TEXT := Color(0.97, 0.93, 0.85)
 const DIM := Color(0.78, 0.72, 0.62)
+
+## Tests: the draw (0..100) every tier roll takes; below 0, the seeded one. The autotest sets 50 (the
+## yarn's own tier, whatever the mix) for every check but the knit menu's own.
+static var force_roll := -1.0
 
 var main: Node
 var scarf := false
@@ -46,27 +53,47 @@ static func cfg() -> Dictionary:
 	return Data.load_json("knit").get("craft", {})
 
 
-## The grade a unit of yarn is on its own: 1 for wool, a wild fibre's knit_floor.
-static func unit_grade(id: String) -> int:
-	if id == "wool":
-		return 1
-	var f: Dictionary = (Data.load_json("wildlife").get("fibres", {}) as Dictionary).get(id, {})
-	return clampi(int(f.get("knit_floor", 1)), 1, 5)
+static func difficulty_cfg() -> Dictionary:
+	return Data.load_json("knit").get("difficulty", {})
+
+
+## The tier of a unit of yarn, 0 (Common: sheep's wool, angora) .. 5 (Fabled).
+static func unit_rank(id: String) -> int:
+	return Tiers.rank(Tiers.of_fibre(id))
+
+
+## The rarest tier among the units, 0..5.
+static func top_rank(units: Array) -> int:
+	var r := 0
+	for u in units:
+		r = maxi(r, unit_rank(str(u.get("id", "wool"))))
+	return r
+
+
+## How many of the units are of the rarest tier there.
+static func top_count(units: Array) -> int:
+	var top := top_rank(units)
+	var n := 0
+	for u in units:
+		if unit_rank(str(u.get("id", "wool"))) == top:
+			n += 1
+	return n
 
 
 ## The rarest fibre in the slots ("" for plain wool): the sweater is tagged with it.
 static func top_fibre(units: Array) -> String:
 	var best := ""
-	var g := 1
+	var g := -1
 	for u in units:
 		var id := str(u.get("id", ""))
-		if id != "wool" and id != "" and (best == "" or unit_grade(id) > g):
+		if id != "wool" and id != "" and unit_rank(id) > g:
 			best = id
-			g = unit_grade(id)
+			g = unit_rank(id)
 	return best
 
 
-## The stars the knit will have: the units' average, to the nearest, a half going up (2,2,4 -> 3).
+## The stars the knit will have on autopilot: the units' average, to the nearest, a half going up
+## (2,2,4 -> 3).
 static func stars_of(units: Array) -> int:
 	if units.is_empty():
 		return 1
@@ -76,72 +103,94 @@ static func stars_of(units: Array) -> int:
 	return clampi(int(floor((2.0 * s + units.size()) / (2.0 * units.size()))), 1, 5)
 
 
-## The chance (0..100) of at least each grade, Common to Legendary, for these units in a knit of
-## `n_slots`: the data's rows, the game's shift (game_rarity 1..5, 0 for autopilot), her needles'
-## floor, a sore man's penalty and (for a sweater) the stars' floor.
-static func odds(units: Array, n_slots: int, needle_floor := 1, penalty := 0, use_stars := true, game_rarity := 0) -> Array:
-	var c := cfg()
-	var plain: Array = c.get("plain", [100, 70, 40, 10, 2])
-	var cum: Array = []
-	for g in 5:
-		cum.append(float(plain[g]))
-	var fib := top_fibre(units)
-	if fib != "":
-		var top := unit_grade(fib)
-		var n := 0
-		for u in units:
-			if str(u.get("id", "")) != "wool" and unit_grade(str(u.get("id", ""))) == top:
-				n += 1
-		var key := str(clampi(roundi(float(n) * 3.0 / float(maxi(n_slots, 1))), 1, 3))
-		var row: Array = (c.get("with_fibre", {}) as Dictionary).get(key, [90, 80, 70, 15])
-		for g in range(1, 6):
-			var off := g - top
-			var v := 0.0
-			if off <= -1:
-				v = float(row[0])
-			elif off <= 2:
-				v = float(row[off + 1])
-			cum[g - 1] = maxf(cum[g - 1], v)
-	if game_rarity > 0:
-		var bonus: Array = c.get("game_bonus", [-5, 0, 5, 12, 20])
-		var b := float(bonus[clampi(game_rarity, 1, bonus.size()) - 1])
-		for g in range(1, 5):
-			cum[g] = clampf(cum[g] + b, 0.0, 100.0)
-	for g in clampi(needle_floor, 1, 5):
-		cum[g] = 100.0
+## The least the knitting game can make of these units: a star (game_floor) under the average.
+static func game_floor(units: Array) -> int:
+	return clampi(stars_of(units) - int(cfg().get("game_floor", 1)), 1, 5)
+
+
+## The stars a knit comes out with: on autopilot (game_stars 0) the average; played, what the game
+## gave, never under game_floor(). A sore man's hidden needles (penalty) take a star off after.
+static func final_stars(units: Array, game_stars := 0, penalty := 0) -> int:
+	var s := stars_of(units) if game_stars <= 0 else maxi(clampi(game_stars, 1, 5), game_floor(units))
 	if penalty > 0:
-		var shifted: Array = []
-		for g in 5:
-			shifted.append(cum[g + penalty] if g + penalty < 5 else 0.0)
-		cum = shifted
-	if use_stars:
-		for g in stars_of(units):
-			cum[g] = 100.0
-	cum[0] = 100.0
-	for g in range(1, 5): # never more likely to be better
-		cum[g] = minf(cum[g], cum[g - 1])
-	return cum
+		s -= int(cfg().get("penalty_stars", 1)) * penalty
+	return clampi(s, 1, 5)
 
 
-## One draw from the odds: the highest grade whose chance the draw is under.
-static func roll(cum: Array, seed_text: String) -> int:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(seed_text)
-	var u := rng.randf() * 100.0
-	var r := 1
-	for g in range(1, 5):
-		if u < float(cum[g]):
-			r = g + 1
+## The chance (0..100) of each of the six tiers, Common first, for these units: the rarest tier
+## there and how many slots hold it (data "by_count").
+static func tier_odds(units: Array) -> Array:
+	var out: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	if units.is_empty():
+		out[0] = 100.0
+		return out
+	var top := top_rank(units)
+	var row: Dictionary = (cfg().get("by_count", {}) as Dictionary).get(str(clampi(top_count(units), 1, 3)), {"at": 100})
+	for k in [["below", -1], ["at", 0], ["above", 1]]:
+		var r := clampi(top + int(k[1]), 0, 5)
+		out[r] += float(row.get(k[0], 0.0))
+	var total := 0.0
+	for v in out:
+		total += float(v)
+	if total <= 0.0:
+		out[top] = 100.0
+	elif absf(total - 100.0) > 0.01:
+		for i in 6:
+			out[i] = float(out[i]) * 100.0 / total
+	return out
+
+
+## One draw from the odds: a tier id.
+static func roll_tier(odds: Array, seed_text: String) -> String:
+	var u := force_roll
+	if u < 0.0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(seed_text)
+		u = rng.randf() * 100.0
+	var acc := 0.0
+	for i in 6:
+		acc += float(odds[i])
+		if u < acc:
+			return Tiers.at(i)
+	for i in range(5, -1, -1):
+		if float(odds[i]) > 0.0:
+			return Tiers.at(i)
+	return "common"
+
+
+## The likeliest tier, its rank (0..5).
+static func likely(odds: Array) -> int:
+	var r := 0
+	for i in 6:
+		if float(odds[i]) > float(odds[r]):
+			r = i
 	return r
 
 
-## The grade the odds make likeliest: the highest at 50% or more.
-static func likely(cum: Array) -> int:
-	var r := 1
-	for g in 5:
-		if float(cum[g]) >= 50.0:
-			r = g + 1
-	return r
+## The knitting game's level for these units, 1 (Common yarn) .. 6 (Fabled), eased by her needles:
+## `needle_step` is her needles' "floor" (1 for Gran's), and each step above Gran's takes
+## needle_ease levels off.
+static func level(units: Array, needle_step := 1) -> int:
+	var ease := int(difficulty_cfg().get("needle_ease", 1)) * maxi(0, needle_step - 1)
+	return clampi(top_rank(units) + 1 - ease, 1, 6)
+
+
+## What the level means to the game: {"song_difficulty", "window_scale", "approach_scale"}.
+static func level_opts(lv: int) -> Dictionary:
+	var d := difficulty_cfg()
+	var i := clampi(lv, 1, 6) - 1
+	var pick := func(key: String, dflt: Array) -> Variant:
+		var a: Array = d.get(key, dflt)
+		return a[mini(i, a.size() - 1)] if not a.is_empty() else dflt[i]
+	return {"level": lv, "song_difficulty": int(pick.call("song_difficulty", [1, 2, 3, 4, 4, 4])),
+		"window_scale": float(pick.call("window_scale", [1.35, 1.15, 1.0, 1.0, 0.85, 0.72])),
+		"approach_scale": float(pick.call("approach_scale", [1.2, 1.08, 1.0, 1.0, 0.9, 0.82]))}
+
+
+## "a level easier", "2 levels easier": what needles of this step (their "floor") do to the game.
+static func ease_text(step: int) -> String:
+	var n := maxi(0, step - 1) * int(difficulty_cfg().get("needle_ease", 1))
+	return "as it is" if n <= 0 else ("a level easier" if n == 1 else "%d levels easier" % n)
 
 
 # --- the page ----------------------------------------------------------------------------------
@@ -318,9 +367,9 @@ func ready_to_knit() -> bool:
 	return units().size() == slots.size()
 
 
-## The odds for what's on the needles now (main.knit_odds: her needles and a sore man's penalty).
-func current_odds(game_rarity := 0) -> Array:
-	return main.knit_odds(units(), scarf, game_rarity)
+## The chance of each tier for what's on the needles now (main.knit_odds()).
+func current_odds() -> Array:
+	return main.knit_odds(units(), scarf)
 
 
 func refresh() -> void:
@@ -365,7 +414,12 @@ func refresh() -> void:
 	_auto_btn.disabled = not full
 	_play_btn.disabled = not full
 	var cum := current_odds()
-	_stars_lbl.text = ("Stars: %s" % Stars.text(stars_of(units()))) if (not scarf and full) else ("Scarves don't keep stars" if scarf else "")
+	_stars_lbl.text = ""
+	if full:
+		var pen: int = main.knit_penalty_for(scarf)
+		var auto := final_stars(units(), 0, pen)
+		var lo := final_stars(units(), 1, pen)
+		_stars_lbl.text = "Autopilot %s  ·  Knitting game %s to %s (level %d of 6)" % [Stars.text(auto), Stars.text(lo), Stars.text(final_stars(units(), 5, pen)), main.knit_level(units())]
 	var fib := top_fibre(units())
 	_note.text = ("%s %s" % [main.wildlife.item_name(fib), "scarf" if scarf else "sweater"]) if fib != "" else ""
 	if not full:
@@ -376,24 +430,24 @@ func refresh() -> void:
 
 
 func _draw_meter() -> void:
-	var cum: Array = _meter.get_meta("cum", [100, 0, 0, 0, 0])
+	var cum: Array = _meter.get_meta("cum", [100, 0, 0, 0, 0, 0])
 	var full: bool = _meter.get_meta("full", false)
 	var font := ThemeDB.fallback_font
-	var w := _meter.size.x / 5.0
-	for g in 5:
+	var w := _meter.size.x / 6.0
+	for g in 6:
 		var x := g * w
-		var col: Color = KnitGame.rarity_color(g + 1)
+		var col: Color = Tiers.color_of(Tiers.at(g))
 		var bar := Rect2(x + 10, 30, w - 20, 22)
 		_meter.draw_rect(bar, Color(0.18, 0.14, 0.12))
 		var p: float = float(cum[g]) if full else 0.0
 		_meter.draw_rect(Rect2(bar.position, Vector2(bar.size.x * p / 100.0, bar.size.y)), col)
 		_meter.draw_rect(bar, Color(0.45, 0.33, 0.22), false, 1.5)
-		_meter.draw_string(font, Vector2(x, 20), KnitGame.rarity_name(g + 1), HORIZONTAL_ALIGNMENT_CENTER, w, 15, col)
+		_meter.draw_string(font, Vector2(x, 20), Tiers.name_of(Tiers.at(g)), HORIZONTAL_ALIGNMENT_CENTER, w, 15, col)
 		_meter.draw_string(font, Vector2(x, 82), ("%d%%" % roundi(p)) if full else "–", HORIZONTAL_ALIGNMENT_CENTER, w, 22, TEXT)
-	_meter.draw_string(font, Vector2(0, 112), "The chance of at least each grade", HORIZONTAL_ALIGNMENT_CENTER, _meter.size.x, 13, DIM)
+	_meter.draw_string(font, Vector2(0, 112), "The chance of each rarity: it comes from the yarn alone", HORIZONTAL_ALIGNMENT_CENTER, _meter.size.x, 13, DIM)
 
 
-## Knit what's on the needles: on autopilot, or playing the game for better odds.
+## Knit what's on the needles: on autopilot (the yarn's stars), or playing the game for the stars.
 func confirm(play: bool) -> void:
 	if not ready_to_knit():
 		return

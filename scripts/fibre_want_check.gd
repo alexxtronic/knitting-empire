@@ -97,6 +97,7 @@ func run(main: Node) -> void:
 	Game.add_sweater(3, "")
 	Game.sync_sweaters()
 	Game.sweater_fibres[Game.sweaters.size() - 1] = "fox_fibre"
+	Game.sweater_tiers[Game.sweaters.size() - 1] = "rare" # fox fluff's tier
 	var fox_i := Game.sweaters.size() - 1
 	rows = m.sale.rows_for(wren)
 	m._check("fibre wants: with a fox sweater, Show them a sweater is open", rows.size() == 1 and bool(rows[0]["enabled"]) and str(rows[0]["id"]) == "sale_haggle")

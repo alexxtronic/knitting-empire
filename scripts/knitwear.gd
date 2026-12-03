@@ -25,6 +25,7 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const KnitGame = preload("res://scripts/knit_game.gd")
+const Stars = preload("res://scripts/stars.gd")
 const Patterns = preload("res://scripts/patterns.gd")
 const SHADER := preload("res://shaders/knitwear.gdshader")
 const TEX := "res://assets/sweaters/textures/"
@@ -84,7 +85,7 @@ func best(k: String) -> Dictionary:
 
 
 func name_of(k: String, it: Dictionary) -> String:
-	return "%s %s" % [KnitGame.rarity_name(int(it.get("q", 1))), str(kind(k).get("name", k))]
+	return "%s %s" % [Stars.text(int(it.get("q", 1))), str(kind(k).get("name", k))]
 
 
 # --- knitting ------------------------------------------------------------------------------------
@@ -139,7 +140,7 @@ func knitted(k: String, rarity: int) -> int:
 	return q
 
 
-## "A Rare hat", "An Epic hat", "Epic gloves".
+## "A ★★★ hat", "★★ gloves".
 func _a(k: String, it: Dictionary) -> String:
 	var what := name_of(k, it)
 	if k != "hat":

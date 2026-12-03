@@ -91,6 +91,7 @@ const HamletsCheck = preload("res://scripts/hamlets_check.gd")
 const LanternCheck = preload("res://scripts/lantern_check.gd")
 const Workers = preload("res://scripts/workers.gd")
 const Stars = preload("res://scripts/stars.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Weather = preload("res://scripts/weather.gd")
@@ -225,12 +226,13 @@ var _knit_wear := "" # ...or a hat or gloves for her ("hat", "gloves": knitwear.
 var _knit_clock_was := true
 var _knit_energy := 0.0 # what sitting down to this knit cost her: given back if she puts it down
 var _knit_view := {} # the camera as it was before it turned to her in the chair (_knit_frame)
-var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
-var audio: GameAudio
 var knit_menu: KnitCraft # the knit menu: yarn into the slots, the odds, autopilot or the game (knit_craft.gd)
 var knit_menu_in_tests := false # the autotest's "knit" knits Gran's way straight off; the knit menu's own checks set this
-var _knit_units: Array = [] # what the knit menu put on the needles ([{"id", "stars"}]); empty for a knit from the old rows
-var _knit_played := false # ...and whether she plays the game for better odds
+var _knit_units: Array = [] # what is on the needles ([{"id", "stars"}]): the knit menu's, or for the old rows her own yarn (_auto_units)
+var _knit_played := false # ...and whether she plays the game for the stars
+var _knit_from_menu := false # the knit menu chose (no "play or skip?" question then)
+var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
+var audio: GameAudio
 var story: StoryPlayer
 var villagers: Array = []
 var minimap: Minimap # the map under the coins (minimap.gd): click it to walk there
@@ -645,6 +647,7 @@ func _ready() -> void:
 	shepherd.main = self
 	add_child(shepherd)
 	SweaterSale.fibre_on = _autotest_dir == "" # buyers take any sweater in the autotest but in its own check (scripts/fibre_want_check.gd)
+	KnitCraft.force_roll = -1.0 if _autotest_dir == "" else 50.0 # the autotest's knits come out at their yarn's own tier (knit_craft_check.gd forces the rest)
 	Partners.on = _autotest_dir == "" # no pranks, sharp lines or arguments in the autotest but its own check
 	partners = Partners.new()
 	partners.main = self
@@ -2806,9 +2809,10 @@ func _update_sweater() -> void:
 				Sweaters.wear(v.body, w)
 
 
-## What a villager pays for one of her sweaters to wear: Rosa's price for it.
-func _wear_price(rarity: int) -> int:
-	return int(round(_rosa_price() * float(Game.RARITY_PRICE[clampi(rarity, 1, 5) - 1])))
+## What a villager pays for one of her sweaters to wear, by its stars: Rosa's price for it (its tier's
+## value goes on top in sweater_sale.gd fair()).
+func _wear_price(stars: int) -> int:
+	return int(round(_rosa_price() * float(Game.STAR_PRICE[clampi(stars, 1, 5) - 1])))
 
 
 ## She sells the villager her i-th sweater for `price` (agreed in sweater_sale.gd); they pay and
@@ -3301,6 +3305,8 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = ""
 			_knit_scarf = false
 			_knit_wear = kind
+			_knit_units = _auto_units("", 3)
+			_knit_from_menu = false
 			_begin_knit(t, 6.0)
 		return
 	if id == "knit_scarf" or id.begins_with("knit_scarf:"): # a scarf for the dog: less wool, or a little and a wild fibre
@@ -3312,6 +3318,8 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = sf
 			_knit_scarf = true
 			_knit_wear = ""
+			_knit_units = _auto_units(sf, scarves.fibre_wool() if sf != "" else scarves.wool())
+			_knit_from_menu = false
 			_begin_knit(t, 6.0)
 		return
 	if id.begins_with("knit_fibre:"): # two wool and one wild fibre: the sweater is at least that fibre's floor
@@ -3323,20 +3331,24 @@ func _perform(t, id: String) -> void:
 			_knit_fibre = fibre
 			_knit_scarf = false
 			_knit_wear = ""
+			_knit_units = _auto_units(fibre, 2)
+			_knit_from_menu = false
 			_begin_knit(t, 10.0)
 		return
 	match id:
 		"knit":
+			if knit_menu != null and (_autotest_dir == "" or knit_menu_in_tests): # the knit menu (knit_craft.gd)
+				knit_menu.open(t)
+				return
 			if not Game.has_item("wool", 3):
 				hud.show_toast("You need 3 wool to knit a sweater. Shear a sheep!")
 				return
 			if Game.use_energy(10.0):
 				_knit_fibre = ""
-			if knit_menu != null and (_autotest_dir == "" or knit_menu_in_tests): # the knit menu (knit_craft.gd)
-				knit_menu.open(t)
-				return
 				_knit_scarf = false
 				_knit_wear = ""
+				_knit_units = _auto_units("", 3)
+				_knit_from_menu = false
 				_begin_knit(t, 10.0)
 		"rest":
 			var seat = _seat_point(t) if t is Furniture else null
@@ -3492,9 +3504,11 @@ func _on_book_closed() -> void:
 	hud.show_toast(line)
 
 
-## Sits her in the chair and asks: play the knitting game for a chance at better, or skip it and
-## settle for what the knit would be anyway (Alex, 2026-12-01; knit_settle()). The day waits either
-## way, and the camera turns to her in the chair (_knit_frame). `energy` is what sitting down cost.
+## Sits her in the chair and knits what's on the needles (_knit_units). From the old rows it first
+## asks: play the knitting game for the stars, or skip it and settle for the yarn's average (Alex,
+## 2026-12-01); from the knit menu she has chosen already. The game's level comes from the yarn's
+## rarity, eased by her needles (knit_level()). The day waits either way, and the camera turns to her
+## in the chair (_knit_frame). `energy` is what sitting down cost.
 func _begin_knit(chair, energy := 10.0) -> void:
 	_knit_chair = chair
 	_knit_energy = energy * Game.ENERGY_DRAIN * Game.energy_cost_mult # what Game.use_energy() really took
@@ -3503,31 +3517,27 @@ func _begin_knit(chair, energy := 10.0) -> void:
 	player.quiet_needles = true # the game makes the clicks now
 	player.start_activity("Knitting", 100000.0, Callable(), _seat_point(chair), chair.rotation.y)
 	var testing := _autotest_dir != "" and not knit_ask_in_tests
-	var q := knit_settle()
+	var units := _knit_units
+	var pen := knit_penalty_for(_knit_scarf)
+	var odds := knit_odds(units, _knit_scarf)
+	var sure := KnitCraft.likely(odds)
 	var what := "scarf" if _knit_scarf else ("sweater" if _knit_wear == "" else ("hat" if _knit_wear == "hat" else "pair of gloves"))
 	var opts := {"best": Game.flag("knit_best", {}), "auto": testing, "fast": 11.0 if _autotest_dir != "" else 1.0, "silent": _autotest_dir != "",
-		"ask": true, "settle": q, "what": what, "skip_seconds": knit_skip_seconds(q)}
+		"ask": true, "settle": KnitCraft.final_stars(units, 0, pen), "least": KnitCraft.final_stars(units, 1, pen), "what": what,
+		"skip_seconds": knit_skip_seconds(sure), "tier_text": Tiers.name_of(Tiers.at(sure)) if float(odds[sure]) >= 99.9 else ""}
+	opts.merge(KnitCraft.level_opts(knit_level(units)), true)
+	if _knit_from_menu: # from the knit menu: she has chosen already
+		opts["ask"] = false
+		if not _knit_played:
+			opts["skip_now"] = true
+		testing = testing and _knit_played
+		opts["auto"] = testing
 	if testing:
 		opts["song"] = "cast_on" # the autotest plays a song straight off, without the question
 	_knit_frame(true)
 	knit.open(opts)
 
-	if not _knit_units.is_empty(): # from the knit menu: she has chosen already, and the grade is rolled at the end
-		var cum := knit_odds(_knit_units, _knit_scarf)
-		opts["ask"] = false
-		opts["settle"] = 0
-		opts["craft"] = (Data.load_json("knit").get("craft", {}) as Dictionary).get("game_bonus", [])
-		opts["skip_seconds"] = knit_skip_seconds(KnitCraft.likely(cum))
-		if not _knit_played:
-			opts["skip_now"] = true
-		testing = testing and _knit_played
-		opts["auto"] = testing
 
-## The least what's on the needles will be, the knitting game skipped or failed: what _finish_knit()
-## makes of a knit without the game's score, in its own order. Her needles' floor, a wild fibre's
-## own, less a sore man's hidden needles, and never under the best star of the yarn going in. A
-## scarf (and a hat or gloves) knows only the needles and the fibre. The game can only raise it.
-func knit_settle() -> int:
 ## The knit menu's choice: she sits down and knits it, on autopilot or playing the game.
 func _begin_craft(chair: Node, units: Array, scarf: bool, play: bool) -> void:
 	if chair == null or units.is_empty():
@@ -3537,41 +3547,78 @@ func _begin_craft(chair: Node, units: Array, scarf: bool, play: bool) -> void:
 		return
 	_knit_units = units.duplicate(true)
 	_knit_played = play
+	_knit_from_menu = true
 	_knit_scarf = scarf
 	_knit_wear = ""
 	_knit_fibre = KnitCraft.top_fibre(units)
 	_begin_knit(chair, cost)
 
 
-## The odds of each grade (at least, Common first) for these units: knit_craft.gd's maths with her
-## needles' floor and a sore man's penalty. The meter and the roll both read it.
-func knit_odds(units: Array, scarf: bool, game_rarity := 0) -> Array:
-	return KnitCraft.odds(units, scarves.wool() if scarf else 3, empire.needle_floor(), 0 if scarf else partners.knit_penalty(), not scarf, game_rarity)
+## Units from her own yarn for the old knit rows (and hats): the wild fibre at its best stars, then
+## `wool_n` wool, the best ball first when there's no fibre and the plainest after (as the old rows
+## spent them: the best unit set the floor, the rest went from the plainest).
+func _auto_units(fibre: String, wool_n: int) -> Array:
+	var out: Array = []
+	var first := fibre == ""
+	if fibre != "":
+		var fc: Array = Game.star_counts(fibre)
+		var fs := 1
+		for st in range(5, 0, -1):
+			if int(fc[st - 1]) > 0:
+				fs = st
+				break
+		out.append({"id": fibre, "stars": fs})
+	var wc: Array = Game.star_counts("wool").duplicate()
+	for k in wool_n:
+		var pick := -1
+		var order: Array = range(5, 0, -1) if first else range(1, 6)
+		for st in order:
+			if int(wc[st - 1]) > 0:
+				pick = st
+				break
+		first = false
+		if pick < 0:
+			pick = 1
+		else:
+			wc[pick - 1] = int(wc[pick - 1]) - 1
+		out.append({"id": "wool", "stars": pick})
+	return out
 
 
-## The knit menu's roll: one draw from the day, a counter in the save and the save's salt, so a
-## reload rolls the same; the counter moves on only when a knit is made.
-func knit_roll(cum: Array) -> int:
+## The chance (0..100) of each of the six tiers for these units (knit_craft.gd tier_odds()): the
+## rarity comes from the yarn alone. The meter and the roll both read it.
+func knit_odds(units: Array, _scarf := false) -> Array:
+	return KnitCraft.tier_odds(units)
+
+
+## How many stars a sore man's hidden needles take off today (partners.gd), none for a scarf.
+func knit_penalty_for(scarf: bool) -> int:
+	return 0 if scarf else int(partners.knit_penalty())
+
+
+## The knitting game's level for these units: their rarity, eased by her needles (knit_craft.gd).
+func knit_level(units: Array) -> int:
+	return KnitCraft.level(units, empire.needle_floor())
+
+
+## The knit's tier: one draw from the day, a counter in the save and the save's salt, so a reload
+## rolls the same; the counter moves on only when a knit is made.
+func knit_roll(odds: Array) -> String:
 	var n := int(Game.flags.get("knit_rolls", 0))
-	return KnitCraft.roll(cum, "knit:%d:%d:%d" % [int(Game.flags.get("star_salt", 0)), Game.day, n])
+	return KnitCraft.roll_tier(odds, "knit:%d:%d:%d" % [int(Game.flags.get("star_salt", 0)), Game.day, n])
 
 
-	var q: int = empire.needle_floor()
-	if _knit_wear != "":
-		return q
-	if _knit_fibre != "":
-		q = maxi(q, wildlife.knit_floor(_knit_fibre))
-	if _knit_scarf:
-		return clampi(q, 1, 5)
-	q = maxi(1, q - partners.knit_penalty())
-	return clampi(maxi(q, Game.best_stars(_knit_fibre if _knit_fibre != "" else "wool")), 1, 5)
+## The stars what's on the needles comes out with on autopilot (the yarn's average, less a sore
+## man's hidden needles): what the "play or skip?" question offers to settle for.
+func knit_settle() -> int:
+	return KnitCraft.final_stars(_knit_units, 0, knit_penalty_for(_knit_scarf))
 
 
-## How long she knits behind the bar when the game is skipped: longer for a rarer knit
-## (data/knit.json "skip_seconds", drafts), never over KnitGame.SKIP_MAX real seconds.
-func knit_skip_seconds(rarity: int) -> float:
-	var secs: Array = Data.load_json("knit").get("skip_seconds", [6, 9, 12, 16, 20])
-	var v := float(secs[clampi(rarity, 1, secs.size()) - 1]) if not secs.is_empty() else 6.0
+## How long she knits behind the bar on autopilot: longer for a rarer knit, by its likeliest tier
+## (rank 0..5; data/knit.json "skip_seconds", drafts), never over KnitGame.SKIP_MAX real seconds.
+func knit_skip_seconds(rank: int) -> float:
+	var secs: Array = Data.load_json("knit").get("skip_seconds", [6, 8, 11, 14, 17, 20])
+	var v := float(secs[clampi(rank, 0, secs.size() - 1)]) if not secs.is_empty() else 6.0
 	return clampf(v, 1.0, KnitGame.SKIP_MAX)
 
 
@@ -3742,81 +3789,69 @@ func _on_knit_finished(res: Dictionary) -> void:
 	player.cancel_activity()
 	_knit_frame(false)
 	if bool(res.get("cancelled", false)):
+		_knit_units = []
 		_knit_scarf = false
 		_knit_wear = ""
 		_knit_fibre = ""
 		Game.energy = minf(100.0, Game.energy + _knit_energy) # she didn't knit after all: nothing is spent
 		hud.show_toast("You put the needles down.")
-		_knit_units = []
 		return
-	if bool(res.get("skipped", false)): # the game skipped: the least it would have been anyway
-		_finish_knit(int(res["rarity"]))
-		return
-	var best: Dictionary = (Game.flag("knit_best", {}) as Dictionary).duplicate()
-	if int(res["rarity"]) > int(best.get(str(res["song"]), 0)):
-	if not _knit_units.is_empty(): # from the knit menu: roll the odds, shifted by the game if she played it
-		var cum := knit_odds(_knit_units, _knit_scarf, 0 if bool(res.get("skipped", false)) else int(res.get("rarity", 1)))
-		var r := knit_roll(cum)
-		Game.set_flag("knit_rolls", int(Game.flags.get("knit_rolls", 0)) + 1)
-		_finish_knit(r)
-		return
-		best[str(res["song"])] = int(res["rarity"])
-		Game.set_flag("knit_best", best)
-	_finish_knit(int(res["rarity"]))
+	var skipped := bool(res.get("skipped", false))
+	if not skipped:
+		var best: Dictionary = (Game.flag("knit_best", {}) as Dictionary).duplicate()
+		if int(res.get("stars", 0)) > int(best.get(str(res.get("song", "")), 0)):
+			best[str(res["song"])] = int(res["stars"])
+			Game.set_flag("knit_best", best)
+	# the rarity from the yarn (rolled), the stars from the game or, on autopilot, the yarn's average
+	var tier := knit_roll(knit_odds(_knit_units, _knit_scarf))
+	Game.set_flag("knit_rolls", int(Game.flags.get("knit_rolls", 0)) + 1)
+	var stars := KnitCraft.final_stars(_knit_units, 0 if skipped else int(res.get("stars", 1)), knit_penalty_for(_knit_scarf))
+	_finish_knit(stars, tier)
 
 
-func _finish_knit(rarity := 0) -> void:
+## The knit is done: `stars` its quality, `tier` its rarity (Tiers ids). The units on the needles
+## are spent, and the sweater (or the dog's scarf, or her hat) is hers. Called with no units on the
+## needles (a check), it takes them from her bag as the old rows did, and "" for `tier` is the
+## yarn's own.
+func _finish_knit(stars := 1, tier := "") -> void:
 	var fibre := _knit_fibre
 	_knit_fibre = ""
-	if _knit_wear != "": # a hat or gloves for her: rated by the game and her needles, kept by knitwear.gd
-		var kind := _knit_wear
-		_knit_wear = ""
-		knitwear.knitted(kind, maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor()))
-		return
-	if _knit_scarf: # a scarf for the dog: rated like a sweater (the game, her needles, the fibre), kept by scarves.gd
-		_knit_scarf = false
-		scarves.knitted(maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor()), fibre)
-		return
-	if units.is_empty() and fibre != "" and not (Game.has_item("wool", 2) and Game.has_item(fibre)):
 	var units := _knit_units
 	_knit_units = []
-	if not units.is_empty(): # the knit menu's: `rarity` is the rolled grade, every floor in it; the chosen units are spent
-		if not Game.spend_units(units):
-			_knit_scarf = false
-			hud.show_toast("That yarn isn't in your bag any more.")
-			return
-		if _knit_scarf:
-			_knit_scarf = false
-			scarves.knitted(rarity, fibre, true)
-			return
-		fibre = ""
-	var paid := not units.is_empty()
-	# better needles set the least any sweater can be (empire.gd); a wild fibre lifts it to its own floor
-	if units.is_empty():
-		rarity = maxi(rarity if rarity > 0 else Game.knit_quality(), empire.needle_floor())
-		var star_floor := Game.spend_star_yarn(fibre, 1) if fibre != "" else Game.spend_star_yarn("wool", 3) # the animal's own stars, on its yarn (stars.gd)
-		if fibre != "":
-			paid = Game.take_item("wool", 2) and Game.take_item(fibre)
-			rarity = maxi(rarity, wildlife.knit_floor(fibre))
-		else:
-			paid = Game.take_item("wool", 3)
-		rarity = maxi(1, rarity - partners.knit_penalty()) # a sore man hid her needles today (partners.gd)
-		rarity = maxi(rarity, star_floor) # never less than the stars of the animal it came from, whatever else (Alex, 2026-12-01)
-	if paid:
-		var worn0 := Game.worn_quality
-		var q := Game.knit_sweater(rarity)
-		if fibre != "": # what it was knitted with: the online store's orders ask for a fibre
-			Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
-			EmpireGoals.note("fibre_knits")
-		Game.add_need("happiness", 14.0)
-		if fibre != "" and empire.knitted(fibre, q): # the one a local asked for: put by for them
-			var who = _villager(str(empire.request().get("who", "")))
-			hud.show_toast("A %s %s sweater, just as %s asked. Take it to them for %dc." % [KnitGame.rarity_name(q), wildlife.item_name(fibre).to_lower(), who.title if who else "they", empire.payout()])
-		elif q > worn0:
-			hud.show_toast("A %s sweater! Warmer than anything she owns. She'll wear one like it." % KnitGame.rarity_name(q))
-		else:
-			hud.show_toast("You knitted a %s sweater! Ship it for %dc." % [KnitGame.rarity_name(q), Game.sweater_worth(Game.SELL_PRICES["sweater"]) if Game.count("sweater") == 1 else int(round(Game.SELL_PRICES["sweater"] * float(Game.RARITY_PRICE[q - 1])))])
-		get_tree().create_timer(0.8).timeout.connect(func(): story.trigger("event", "knit_done"))
+	if units.is_empty() and _knit_wear == "":
+		var n := (scarves.fibre_wool() if fibre != "" else scarves.wool()) if _knit_scarf else (2 if fibre != "" else 3)
+		units = _auto_units(fibre, n)
+	if tier == "":
+		tier = Tiers.at(KnitCraft.top_rank(units))
+	_knit_from_menu = false
+	if _knit_wear != "": # a hat or gloves for her: rated by its stars, kept by knitwear.gd (which takes its wool)
+		var kind := _knit_wear
+		_knit_wear = ""
+		knitwear.knitted(kind, stars)
+		return
+	if units.is_empty() or not Game.spend_units(units):
+		_knit_scarf = false
+		hud.show_toast("That yarn isn't in your bag any more.")
+		return
+	if _knit_scarf: # a scarf for the dog: its tier and stars by the same rule, kept by scarves.gd
+		_knit_scarf = false
+		scarves.knitted(tier, stars, fibre, true)
+		return
+	var worn0 := Game.worn_quality
+	var q := Game.knit_sweater(stars, tier)
+	if fibre != "": # what it was knitted with: buyers and the online store's orders ask for a fibre
+		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
+		EmpireGoals.note("fibre_knits")
+	Game.add_need("happiness", 14.0)
+	var label := Tiers.label(tier, q)
+	if fibre != "" and empire.knitted(fibre, q): # the one a local asked for: put by for them
+		var who = _villager(str(empire.request().get("who", "")))
+		hud.show_toast("A %s %s sweater, just as %s asked. Take it to them for %dc." % [label, wildlife.item_name(fibre).to_lower(), who.title if who else "they", empire.payout()])
+	elif q > worn0:
+		hud.show_toast("A %s sweater! Warmer than anything she owns. She'll wear one like it." % label)
+	else:
+		hud.show_toast("You knitted a %s sweater! Worth about %dc in town." % [label, sale.fair(q, tier)])
+	get_tree().create_timer(0.8).timeout.connect(func(): story.trigger("event", "knit_done"))
 
 
 func _finish_rest() -> void:
@@ -6533,7 +6568,7 @@ func _mail_checks() -> void:
 	var order_pay := int(order_def["customers"][0]["pay"])
 	var order_tip := int(order_def.get("tip_per_star", 0))
 	_check("the order letter says what it wants and pays ('%s')" % hud.letters._note.text,
-		hud.letters._note.text.contains("Common or better") and hud.letters._body.text.contains("%d coins" % order_pay) and mail.unread() == 0)
+		hud.letters._note.text.contains("★ or better") and hud.letters._body.text.contains("%d coins" % order_pay) and mail.unread() == 0)
 	await _shot("53_mail_order.png")
 	hud.letters.close()
 	# she knits two sweaters; the order takes the plainest that will do
@@ -6544,7 +6579,7 @@ func _mail_checks() -> void:
 	while str(mail.orders()["order_1"]["state"]) != "posted" and t < 10.0:
 		await _wait(0.1)
 		t += 0.1
-	_check("she posts a sweater for the order: the Uncommon one goes, the Epic stays, flag up (%s, carrying %s)" % [mail.orders()["order_1"]["state"], str(Game.sweaters)],
+	_check("she posts a sweater for the order: the two-star one goes, the four-star one stays, flag up (%s, carrying %s)" % [mail.orders()["order_1"]["state"], str(Game.sweaters)],
 		str(mail.orders()["order_1"]["state"]) == "posted" and int(mail.orders()["order_1"]["rarity"]) == 2 and Game.sweaters == [4] and Game.count("sweater") == 1 and mail.flag_up())
 	await _cast_frame(box.global_position, MAILBOX_YAW + 0.9, 2.6, CAM_PITCH_LOW)
 	await _shot("53_mailbox_flag.png")
@@ -9687,8 +9722,8 @@ func _character_checks() -> void:
 ## The knitting game: rarity from accuracy and how hard the song is, taps and holds, dropped stitches,
 ## a whole song played through, and what a sweater of each rarity sells for.
 func _knit_checks() -> void:
-	var rar := [KnitGame.rarity_for(0.5, 1), KnitGame.rarity_for(0.85, 1), KnitGame.rarity_for(1.0, 1), KnitGame.rarity_for(1.0, 2), KnitGame.rarity_for(1.0, 3), KnitGame.rarity_for(0.96, 2), KnitGame.rarity_for(0.96, 3)]
-	_check("rarity comes from accuracy, and harder songs can go higher (%s)" % [rar], rar == [1, 3, 3, 4, 5, 4, 5])
+	var rar := [KnitGame.stars_for(0.5, 1), KnitGame.stars_for(0.85, 1), KnitGame.stars_for(1.0, 1), KnitGame.stars_for(1.0, 2), KnitGame.stars_for(1.0, 3), KnitGame.stars_for(0.96, 2), KnitGame.stars_for(0.93, 4)]
+	_check("the game's stars come from accuracy, and every song can give five (%s)" % [rar], rar == [1, 3, 5, 5, 5, 5, 5])
 	var songs := KnitGame.load_songs()
 	var diffs := songs.map(func(s): return int(s["difficulty"]))
 	_check("there are songs from easy to expert, each with notes (%s)" % [diffs], songs.size() >= 4 and diffs[0] == 1 and diffs[-1] == 4 and songs.all(func(s): return s["notes"].size() > 20))
@@ -9746,15 +9781,15 @@ func _knit_checks() -> void:
 	knit.finished.disconnect(catcher)
 	knit.finished.connect(_on_knit_finished)
 	var res: Dictionary = results[0] if not results.is_empty() else {}
-	_check("a whole expert song played perfectly gives a Legendary sweater (accuracy %.3f, rarity %s, run %d)" % [float(res.get("accuracy", 0.0)), res.get("rarity"), int(res.get("max_combo", 0))],
-		float(res.get("accuracy", 0.0)) > 0.99 and int(res.get("rarity", 0)) == 5 and int(res.get("max_combo", 0)) > 50)
+	_check("a whole expert song played perfectly gives five stars (accuracy %.3f, stars %s, run %d)" % [float(res.get("accuracy", 0.0)), res.get("stars"), int(res.get("max_combo", 0))],
+		float(res.get("accuracy", 0.0)) > 0.99 and int(res.get("stars", 0)) == 5 and int(res.get("max_combo", 0)) > 50)
 	var sw0 := Game.sweaters.duplicate()
 	var inv0 := Game.count("sweater")
 	Game.add_sweater(5)
 	Game.add_sweater(1)
 	var worth := Game.sweater_worth(100)
 	Game.take_item("sweater", 2) # the lowest go first
-	_check("a sweater sells by rarity: Legendary 240, Common 60 on a base of 100 (worth %d; carrying %d, rarities %s)" % [worth, Game.count("sweater"), Game.sweaters],
+	_check("a sweater's stars set its price: five stars 240, one star 60 on a base of 100 (worth %d; carrying %d, stars %s)" % [worth, Game.count("sweater"), Game.sweaters],
 		worth == Game.sweater_worth(100) + 240 + 60 and Game.count("sweater") == inv0 and Game.sweaters == sw0 and Game.sweaters.size() == inv0)
 
 
@@ -9946,7 +9981,7 @@ func _scarf_checks() -> void:
 	Game.flags.erase("act1_done")
 	var rows_act1: Array = scarves.knit_rows() # the scarf rows are the knit menu's now (knit_craft.gd), not the chair's ring
 	Game.set_flag("act1_done")
-	var rows: Array = _actions_for(chair).filter(func(a): return str(a["id"]).begins_with("knit_scarf"))
+	var rows: Array = scarves.knit_rows()
 	var plain_row: Array = rows.filter(func(a): return a["id"] == "knit_scarf" and a["enabled"])
 	var sweater_row: Array = [] if Game.has_item("wool", 3) else [true]
 	_check("the rocking chair has 'Knit a scarf for the dog' once Act 1 is done (%d rows in Act 1, then '%s'), and a scarf takes less wool than a sweater (%d of 3: sweater row off %s)" % [rows_act1.size(), str(plain_row[0]["label"]) if not plain_row.is_empty() else "none", scarves.wool(), not sweater_row.is_empty()],
@@ -9960,12 +9995,12 @@ func _scarf_checks() -> void:
 	await _wait(0.3)
 	var first: Dictionary = scarves.owned()[0] if not scarves.owned().is_empty() else {}
 	var q1 := int(first.get("q", 0))
-	_check("she knits the dog a scarf from %d wool: a %s one (rated by the knitting game, at least her needles' floor %d), no sweater (%d -> %d), and he wears it at once (scarf %d, warmth %.0f)" % [scarves.wool(), KnitGame.rarity_name(q1), empire.needle_floor(), sw0, Game.sweaters.size(), dog.scarf_q, dog.warmth()],
-		q1 >= empire.needle_floor() and Game.count("wool") == 0 and Game.sweaters.size() == sw0 and dog.scarf_q == q1 and dog.warmth() > 0.0 and not knit.active)
+	_check("she knits the dog a scarf from %d wool: a %s one (Common from plain wool, its stars from the knitting game), no sweater (%d -> %d), and he wears it at once (scarf %d, warmth %.0f)" % [scarves.wool(), scarves.name_of(first), sw0, Game.sweaters.size(), dog.scarf_q, dog.warmth()],
+		q1 == 1 and int(first.get("stars", 0)) == 5 and Game.count("wool") == 0 and Game.sweaters.size() == sw0 and dog.scarf_q == q1 and dog.warmth() > 0.0 and not knit.active)
 	# from a wild fibre: a little wool and the fluff, lifted to the fibre's floor
 	Game.add_item("wool", scarves.fibre_wool())
 	Game.add_item("lynx_fibre")
-	var fl: int = wildlife.knit_floor("lynx_fibre")
+	var fl: int = Tiers.rank(Tiers.of_fibre("lynx_fibre")) + 1
 	var fib_row: Array = scarves.knit_rows().filter(func(a): return a["id"] == "knit_scarf:lynx_fibre" and a["enabled"])
 	var n0 := scarves.owned().size()
 	_do_action(chair, "knit_scarf:lynx_fibre")
@@ -9976,8 +10011,8 @@ func _scarf_checks() -> void:
 	await _wait(0.3)
 	var lynx: Array = scarves.owned().filter(func(sc): return str(sc.get("fibre", "")) == "lynx_fibre")
 	var q2 := int(lynx[0]["q"]) if not lynx.is_empty() else 0
-	_check("knitted from lynx fluff ('%s') the scarf is at least the fibre's floor (%s, floor %s), took %d wool and the fluff (left %d wool, %d fluff), and no sweater (%d)" % [str(fib_row[0]["label"]) if not fib_row.is_empty() else "no row", KnitGame.rarity_name(q2), KnitGame.rarity_name(fl), scarves.fibre_wool(), Game.count("wool"), Game.count("lynx_fibre"), Game.sweaters.size() - sw0],
-		not fib_row.is_empty() and q2 >= fl and Game.count("wool") == 0 and Game.count("lynx_fibre") == 0 and Game.sweaters.size() == sw0)
+	_check("knitted from lynx fluff ('%s') the scarf takes the fibre's tier (%s, rarity %d of %d), took %d wool and the fluff (left %d wool, %d fluff), and no sweater (%d)" % [str(fib_row[0]["label"]) if not fib_row.is_empty() else "no row", scarves.name_of(lynx[0]) if not lynx.is_empty() else "none", q2, fl, scarves.fibre_wool(), Game.count("wool"), Game.count("lynx_fibre"), Game.sweaters.size() - sw0],
+		not fib_row.is_empty() and q2 == fl and Game.count("wool") == 0 and Game.count("lynx_fibre") == 0 and Game.sweaters.size() == sw0)
 	# his menu: put one on, take it off
 	player.walk([])
 	player.position = Vector3(9.0, 0, 8.0)
@@ -10008,7 +10043,7 @@ func _scarf_checks() -> void:
 	await _wait(1.0)
 	hud.toast_panel.visible = false
 	await _shot("64_scarf_red.png")
-	for q in range(1, 6):
+	for q in range(1, 7):
 		scarves.wear({"q": q, "fibre": ""})
 		await _wait(0.4)
 		hud.toast_panel.visible = false
@@ -10388,9 +10423,9 @@ func _wildlife_checks() -> void:
 	_knit_fibre = "lynx_fibre"
 	var s0 := Game.sweaters.size()
 	_finish_knit(1)
-	var got: int = Game.sweaters[-1] if Game.sweaters.size() > s0 else 0
-	_check("knitting with lynx fluff, a Common knit comes out at least %s (%s), from 2 wool and the fluff" % [KnitGame.rarity_name(wildlife.knit_floor("lynx_fibre")), KnitGame.rarity_name(got)],
-		got >= wildlife.knit_floor("lynx_fibre") and Game.count("wool") == keep["wool"] and Game.count("lynx_fibre") == 0)
+	var got: String = Game.tier_of(Game.sweaters.size() - 1) if Game.sweaters.size() > s0 else ""
+	_check("knitting with lynx fluff, the sweater takes the fibre's tier (%s), from 2 wool and the fluff" % got,
+		got == "legendary" and Game.count("wool") == keep["wool"] and Game.count("lynx_fibre") == 0)
 	Game.add_item("fox_fibre", 2)
 	var c0 := Game.coins
 	var ship_ids: Array = ship_rows().map(func(a): return str(a["id"]))
@@ -10716,15 +10751,13 @@ func _empire_checks() -> void:
 	var floor0: int = empire.needle_floor()
 	var nrow: Array = _villager_actions(rosa).filter(func(a): return a["id"] == "buy_needles")
 	var c0 := Game.coins
+	var lv0: int = knit_level([{"id": "fox_fibre", "stars": 1}])
 	_villager_action(rosa, "buy_needles")
 	hud.hide_dialogue()
-	Game.add_item("wool", 3)
+	var lv1: int = knit_level([{"id": "fox_fibre", "stars": 1}])
 	var s0 := Game.sweaters.size()
-	_knit_fibre = ""
-	_finish_knit(1)
-	var got: int = Game.sweaters[-1] if Game.sweaters.size() > s0 else 0
-	_check("Rosa sells better needles a step at a time (%s): with Gran's a knit can be Common (floor %d), with steel a Common knit comes out %s (-%dc)" % [str(nrow[0]["label"]) if not nrow.is_empty() else "no row", floor0, KnitGame.rarity_name(got), c0 - Game.coins],
-		not nrow.is_empty() and floor0 == 1 and str(Game.flag("needles", "")) == "steel" and got == 2 and c0 - Game.coins == 150)
+	_check("Rosa sells better needles a step at a time (%s): with steel the knitting game is easier (fox fluff's level %d -> %d) (-%dc)" % [str(nrow[0]["label"]) if not nrow.is_empty() else "no row", lv0, lv1, c0 - Game.coins],
+		not nrow.is_empty() and floor0 == 1 and str(Game.flag("needles", "")) == "steel" and lv1 == lv0 - 1 and c0 - Game.coins == 150)
 	# catching: play the dog and bark; a frightened animal follows him home to a pen
 	Game.flags.erase("penned")
 	Game.flags.erase("wild_gone")
@@ -10950,7 +10983,7 @@ func _empire_checks() -> void:
 	var pay1: int = empire.payout()
 	_villager_action(stv, "request_give")
 	hud.hide_dialogue()
-	_check("nobody asks for a sweater until they like her (%s); at a heart Steve asks for an Uncommon or better ('%s', row '%s'), and the plainest in her bag that will do pays %dc (+%d, bag %d -> %d, Common kept %s)" % [str(cold.get("id", "none")), str(warm.get("id", "")), str(want_row[0]["label"]) if not want_row.is_empty() else "?", pay1, Game.coins - c0, n_sw, Game.sweaters.size(), Game.sweaters.has(1)],
+	_check("nobody asks for a sweater until they like her (%s); at a heart Steve asks for two stars or better ('%s', row '%s'), and the plainest in her bag that will do pays %dc (+%d, bag %d -> %d, Common kept %s)" % [str(cold.get("id", "none")), str(warm.get("id", "")), str(want_row[0]["label"]) if not want_row.is_empty() else "?", pay1, Game.coins - c0, n_sw, Game.sweaters.size(), Game.sweaters.has(1)],
 		cold.is_empty() and str(warm.get("id", "")) == "steve_warm" and not give1.is_empty() and pay1 >= 140 and Game.coins - c0 == pay1 and Game.sweaters.size() == n_sw - 1 and Game.sweaters.has(1) and empire.filled() == ["steve_warm"])
 	Game.remove_sweater(Game.sweaters.find(1))
 	# Sabrina wants angora, once she likes her (the plain-wool ones before it filled)
@@ -10977,8 +11010,8 @@ func _empire_checks() -> void:
 	var pay: int = empire.payout()
 	_villager_action(sab, "request_give")
 	hud.hide_dialogue()
-	_check("Sabrina asks for an angora sweater (due %s/%s, she glows %s, row %d): the goal sends her for a rabbit ('%s'), the one she knits with angora is put by (grade %d, bag %d -> %d, '%s'), and handing it over pays %dc (+%d)" % [str(due.get("who", "")), str(due.get("fibre", "")), not ask_rows.is_empty(), ask_rows.size(), goal1, made, s0, Game.sweaters.size(), goal2, pay, Game.coins - c0],
-		str(due.get("who", "")) == "sabrina" and not ask_rows.is_empty() and goal1.contains("rabbit") and made >= 2 and Game.sweaters.size() == s0 and goal2.contains("Sabrina")
+	_check("Sabrina asks for an angora sweater (due %s/%s, she glows %s, row %d): the goal sends her for a rabbit ('%s'), the one she knits with angora is put by (%d★, bag %d -> %d, '%s'), and handing it over pays %dc (+%d)" % [str(due.get("who", "")), str(due.get("fibre", "")), not ask_rows.is_empty(), ask_rows.size(), goal1, made, s0, Game.sweaters.size(), goal2, pay, Game.coins - c0],
+		str(due.get("who", "")) == "sabrina" and not ask_rows.is_empty() and goal1.contains("rabbit") and made >= 1 and Game.sweaters.size() == s0 and goal2.contains("Sabrina")
 		and not give_rows.is_empty() and pay >= 180 and Game.coins - c0 == pay and empire.request().is_empty() and empire.filled().has("sabrina_angora"))
 	var soon: Dictionary = empire.due()
 	Game.day += 2
@@ -11070,10 +11103,10 @@ func _sweater_checks() -> void:
 	_check("with no sweater on she wears nothing over her own clothes (coat %s)" % Sweaters.coat_on(player.body), Sweaters.worn(player.body) == "" and not Sweaters.coat_on(player.body))
 	var xp0 := Game.knit_xp
 	_hang_sweaters({}) # her own come back at the end
-	var q := Game.knit_sweater(4)
+	var q := Game.knit_sweater(4, "rare")
 	var knitted: String = str(Game.sweater_designs[-1])
-	_check("a sweater she knits has a design of its stars, hangs in her wardrobe and she puts it on (%s, %s)" % [knitted, Game.worn_design],
-		Sweaters.stars_for(q) == int(Sweaters.design(knitted).get("stars", 0)) and Game.stored().has(knitted) and Game.wardrobe.has(knitted) and Game.worn_design == knitted)
+	_check("a sweater she knits has a design of its rarity, hangs in her wardrobe and she puts it on (%s, %s, %d★)" % [knitted, Game.worn_design, q],
+		Sweaters.tier_of(Sweaters.design(knitted)) == "rare" and Game.stored().has(knitted) and Game.wardrobe.has(knitted) and Game.worn_design == knitted)
 	Game.remove_sweater(Game.sweater_designs.rfind(knitted))
 	_check("sold, it's gone from her wardrobe and off her back (wearing '%s')" % Game.worn_design, not Game.stored().has(knitted) and Game.worn_design == "" and Game.wardrobe.has(knitted))
 	Game.knit_xp = xp0
@@ -14869,7 +14902,7 @@ func _store_checks() -> void:
 	var sane := true
 	for o in first:
 		sane = sane and wildlife.is_fibre(str(o["fibre"])) and int(o["pay"]) > 0 \
-			and int(o["stars"]) >= Sweaters.stars_for(wildlife.knit_floor(str(o["fibre"])))
+			and int(o["stars"]) >= 1
 	_check("once it stands in her house, orders come in, each for a wild fibre's sweater (%s, rating %.1f)" % [str(first.map(func(o): return "%s %d★ %dc" % [o["fibre"], o["stars"], o["pay"]])), store.rating()],
 		store.started() and first.size() == maxi(int(store.data.get("seed_orders", 2)), store.min_open()) and sane and is_equal_approx(store.rating(), float(store.data.get("start_rating", 3.0))))
 	var acts := _actions_for(comp)
@@ -14919,7 +14952,7 @@ func _store_checks() -> void:
 	store.select(store.orders().find(lynx))
 	_check("she can't send the lynx order without a lynx sweater", not store.send_selected() and store.orders().find(lynx) >= 0)
 	# a late one scores less
-	Game.add_sweater(3, "")
+	Game.add_sweater(3, "", "rare")
 	Game.sweater_fibres[Game.sweater_fibres.size() - 1] = "fox_fibre"
 	var late := store.place_order(-1.0, "fox_fibre", 2)
 	late["placed"] = float(late["placed"]) - store.expire_hours(late) * 0.8

@@ -517,7 +517,7 @@ func give(f: Array, coins_if_owned := 60) -> String:
 				return "+%dc" % coins_if_owned
 			Game.add_item(id, 1)
 			var d: Dictionary = needle_defs().get(id, {})
-			return "a pair of %s! (every knit %s or better while they're the best you have)" % [str(d.get("name", id)).to_lower(), KnitGame.rarity_name(int(d.get("floor", 1)))]
+			return "a pair of %s! (the knitting game %s while they're the best you have)" % [str(d.get("name", id)).to_lower(), KnitCraft.ease_text(int(d.get("floor", 1)))]
 	return ""
 
 

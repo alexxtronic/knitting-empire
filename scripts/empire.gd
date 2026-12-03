@@ -24,6 +24,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Explore = preload("res://scripts/explore.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
+const Stars = preload("res://scripts/stars.gd")
 const LANTERN_MODEL := "res://assets/props/lantern.glb" # art/world_assets/lantern/build.py; its origin is the ring's top
 const GLOBE_DROP := 0.175 # metres from the ring's top down to the flame
 const LIGHT_OUT := 0.14 # how far out from her side the light sits, so it doesn't burn a patch on her sweater
@@ -75,7 +76,9 @@ func needle_name() -> String:
 	return str(needle_defs()[r].get("name", "")) if r >= 0 else str(_gear.get("first_needles", "Gran's bamboo needles"))
 
 
-## The least a sweater she knits can be (1..5) with the needles she has.
+## Her needles' step (1 Gran's .. 5 the golden ones): each step above Gran's makes the knitting game
+## a level easier (knit_craft.gd level(), data/knit.json "difficulty"; Alex, 2026-12-03). It no longer
+## sets any grade: the "floor" in the data is this step.
 func needle_floor() -> int:
 	var r := needle_rank()
 	var bought := clampi(int(needle_defs()[r].get("floor", 1)), 1, 5) if r >= 0 else 1
@@ -90,7 +93,7 @@ func needle_rows() -> Array:
 		return [main._act("noop", "%s  (the best there are)" % needle_name(), false)]
 	var d: Dictionary = defs[next]
 	var price := int(d.get("price", 0))
-	return [main._act("buy_needles", "Buy %s  (%dc · every knit %s or better)" % [str(d.get("name", "needles")).to_lower(), price, KnitGame.rarity_name(int(d.get("floor", 1)))], Game.coins >= price)]
+	return [main._act("buy_needles", "Buy %s  (%dc · the knitting game %s)" % [str(d.get("name", "needles")).to_lower(), price, KnitCraft.ease_text(int(d.get("floor", 1)))], Game.coins >= price)]
 
 
 func buy_needles(v) -> bool:
@@ -103,7 +106,7 @@ func buy_needles(v) -> bool:
 		return false
 	Game.set_flag("needles", str(d["id"]))
 	main._say(v, str(d.get("line", "Good needles make good knitting, love.")))
-	main.hud.show_toast("New needles: %s. Every sweater you knit is %s or better now." % [str(d["name"]), KnitGame.rarity_name(needle_floor())])
+	main.hud.show_toast("New needles: %s. The knitting game is %s now." % [str(d["name"]), KnitCraft.ease_text(needle_floor())])
 	return true
 
 
@@ -252,24 +255,20 @@ func filled() -> Array:
 	return out
 
 
-const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
-
-
-## The plainest sweater in her bag at least `rarity` good (its index in Game.sweaters), or -1.
-func sweater_for(rarity: int) -> int:
+## The plainest sweater in her bag with at least `stars` stars (its index in Game.sweaters), or -1.
+func sweater_for(stars: int) -> int:
 	var best := -1
 	for i in Game.sweaters.size():
-		var q := int(Game.sweaters[i])
-		if q >= rarity and (best < 0 or q < int(Game.sweaters[best])):
+		if int(Game.sweaters[i]) >= stars and (best < 0 or Game.plainness(i) < Game.plainness(best)):
 			best = i
 	return best
 
 
-## How good the sweater she'd hand over is (0: none yet): the one put by for a fibre request, or
-## the plainest in her bag that will do for a rarity one.
+## The stars of the sweater she'd hand over (0: none yet): the one put by for a fibre request, or
+## the plainest in her bag that will do for a stars one.
 func _made(r: Dictionary) -> int:
-	if r.has("rarity"):
-		var i := sweater_for(int(r["rarity"]))
+	if not r.has("fibre"):
+		var i := sweater_for(int(r.get("stars", 1)))
 		return int(Game.sweaters[i]) if i >= 0 else 0
 	return int(r.get("made", 0))
 
@@ -326,8 +325,8 @@ func rows_for(v) -> Array:
 	elif str(r.get("who", "")) == v.vid:
 		if _made(r) > 0:
 			rows.append(_row("request_give", "Give %s the sweater  (+%dc)" % [v.title, payout()]))
-		elif r.has("rarity"):
-			rows.append(_row("noop", "A %s sweater or better  (+%dc)" % [RARITY[clampi(int(r["rarity"]), 1, 5) - 1], int(r["pay"])], false))
+		elif not r.has("fibre"):
+			rows.append(_row("noop", "A %s sweater or better  (+%dc)" % [Stars.text(int(r.get("stars", 1))), int(r["pay"])], false))
 		else:
 			rows.append(_row("noop", "A sweater of %s  (find a %s, shear it, knit with its fibre)" % [_fibre_name(str(r["fibre"])).to_lower(), _animal_of(str(r["fibre"]))], false))
 	return rows
@@ -343,9 +342,8 @@ func ask(v) -> void:
 	if str(d.get("who", "")) != v.vid:
 		return
 	var r := {"id": str(d.get("id", "")), "who": v.vid, "pay": int(d.get("pay", 200)), "made": 0, "design": ""}
-	if d.has("rarity"):
-		r["rarity"] = clampi(int(d["rarity"]), 1, 5)
-	else:
+	r["stars"] = clampi(int(d.get("stars", 1)), 1, 5)
+	if d.has("fibre"):
 		r["fibre"] = str(d["fibre"])
 	Game.set_flag("request", r)
 	main._say(v, str(d.get("ask", "Could you knit me something special?")))
@@ -353,20 +351,20 @@ func ask(v) -> void:
 	main.hud.show_toast("New request: %s for %s.  (%dc)" % [_what(r), v.title, int(d.get("pay", 200))])
 
 
-## What a request asks for, in words: "a fox fluff sweater", "a Rare sweater or better".
+## What a request asks for, in words: "a fox fluff sweater", "a ★★★ sweater or better".
 func _what(r: Dictionary) -> String:
-	if r.has("rarity"):
-		return "a %s sweater or better" % RARITY[clampi(int(r["rarity"]), 1, 5) - 1]
+	if not r.has("fibre"):
+		return "a %s sweater or better" % Stars.text(int(r.get("stars", 1)))
 	return "a %s sweater" % _fibre_name(str(r["fibre"])).to_lower()
 
 
-## What handing it over pays: the price agreed, and a tenth more for each grade above what the
-## fibre alone gives.
+## What handing it over pays: the price agreed, and a tenth more for each star above the least
+## asked for.
 func payout() -> int:
 	var r := request()
 	if r.is_empty():
 		return 0
-	var least := int(r["rarity"]) if r.has("rarity") else int(main.wildlife.knit_floor(str(r["fibre"])))
+	var least := int(r.get("stars", 1))
 	var extra := maxi(0, _made(r) - least)
 	return int(round(int(r["pay"]) * (1.0 + 0.1 * extra)))
 
@@ -375,7 +373,7 @@ func payout() -> int:
 ## her bag and put by for them. True if it was.
 func knitted(fibre: String, rarity: int) -> bool:
 	var r := request()
-	if r.is_empty() or r.has("rarity") or str(r.get("fibre", "")) != fibre or int(r.get("made", 0)) > 0 or Game.sweaters.is_empty():
+	if r.is_empty() or not r.has("fibre") or str(r.get("fibre", "")) != fibre or int(r.get("made", 0)) > 0 or Game.sweaters.is_empty() or rarity < int(r.get("stars", 1)):
 		return false
 	var sw: Dictionary = Game.remove_sweater(Game.sweaters.size() - 1)
 	r = r.duplicate()
@@ -393,8 +391,8 @@ func give(v) -> bool:
 		return false
 	var coins := payout()
 	var design := str(r.get("design", ""))
-	if r.has("rarity"): # the plainest sweater in her bag that will do
-		design = str(Game.remove_sweater(sweater_for(int(r["rarity"]))).get("design", ""))
+	if not r.has("fibre"): # the plainest sweater in her bag that will do
+		design = str(Game.remove_sweater(sweater_for(int(r.get("stars", 1)))).get("design", ""))
 	Game.coins += coins
 	EmpireGoals.took("request", coins)
 	if Sweaters.fits(v.vid) and not Sweaters.design(design).is_empty():
@@ -431,7 +429,7 @@ func _show_goal() -> void:
 	var who: String = v.title if v else str(r["who"]).capitalize()
 	if _made(r) > 0:
 		main.set_goal("Take %s %s" % [who, _what(r).replace(" or better", "")], Vector2(v.position.x, v.position.z) if v else null)
-	elif r.has("rarity"):
+	elif not r.has("fibre"):
 		main.set_goal("Knit %s %s" % [who, _what(r)])
 	else:
 		main.set_goal("Find a %s and knit %s a sweater with its %s" % [_animal_of(str(r["fibre"])), who, _fibre_name(str(r["fibre"])).to_lower()])

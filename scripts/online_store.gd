@@ -33,8 +33,9 @@ const FirstPerson = preload("res://scripts/first_person.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
+const Tiers = preload("res://scripts/tiers.gd")
 
-const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+const Stars = preload("res://scripts/stars.gd")
 const STAND := 0.28 # how far in front of the desk she stands
 const STEP_BACK := 0.8 # where she stands when she leaves it: clear of the desk on the walking grid
 const FOV := 50.0 # narrower than first person's own, so the screen fills most of the view
@@ -191,27 +192,27 @@ func score_for(o: Dictionary) -> float:
 	return 5.0 - 4.0 * clampf((a - g) / maxf(0.01, exp_h - g), 0.0, 1.0)
 
 
-## The least rarity (1..5) a sweater needs for this order: the fibre's own floor, or what its stars ask.
-func least_rarity(o: Dictionary) -> int:
-	var by_stars: int = [1, 3, 4, 5][clampi(int(o.get("stars", 1)), 1, 4) - 1]
-	return maxi(main.wildlife.knit_floor(str(o["fibre"])), by_stars)
+## The fewest stars (the knit's quality, 1..5) a sweater needs for this order (2026-12-03: an order
+## wants a fibre, and sometimes more stars).
+func least_stars(o: Dictionary) -> int:
+	return clampi(int(o.get("stars", 1)), 1, 5)
 
 
-## The plainest sweater in her bag that will do for `o` (its index in Game.sweaters), or -1.
+## The plainest sweater in her bag that will do for `o` (its index in Game.sweaters), or -1: knitted
+## with the order's fibre, with at least its stars.
 func sweater_for(o: Dictionary) -> int:
 	var best := -1
 	var n := mini(Game.sweaters.size(), Game.sweater_fibres.size())
 	for i in n:
-		var q := int(Game.sweaters[i])
-		if str(Game.sweater_fibres[i]) == str(o["fibre"]) and Sweaters.stars_for(q) >= int(o.get("stars", 1)):
-			if best < 0 or q < int(Game.sweaters[best]):
+		if str(Game.sweater_fibres[i]) == str(o["fibre"]) and int(Game.sweaters[i]) >= least_stars(o):
+			if best < 0 or Game.plainness(i) < Game.plainness(best):
 				best = i
 	return best
 
 
-## What sending a sweater of `rarity` for `o` pays: its price, and a tenth more a grade above the least.
-func pay_for(o: Dictionary, rarity: int) -> int:
-	var extra := maxi(0, rarity - least_rarity(o))
+## What sending a sweater of `stars` for `o` pays: its price, and a tenth more a star above the least.
+func pay_for(o: Dictionary, stars: int) -> int:
+	var extra := maxi(0, stars - least_stars(o))
 	return int(round(float(o["pay"]) * (1.0 + float(data.get("bonus_per_grade", 0.1)) * extra)))
 
 
@@ -300,14 +301,15 @@ func place_order(at := -1.0, fibre := "", stars := 0) -> Dictionary:
 		pool.sort()
 		fibre = str(pool[_rng.randi() % pool.size()])
 	tier = str(fibres[fibre].get("tier", "common"))
-	var own := Sweaters.stars_for(main.wildlife.knit_floor(fibre))
+	var own := clampi(int(data.get("base_stars", 1)), 1, 5)
 	var roll := _rng.randf()
+	var more := 1 + (_rng.randi() % maxi(1, int(data.get("stars_more", 2))))
 	if stars <= 0:
-		stars = own + 1 if own < 4 and roll < float(data.get("stars_chance", 0.3)) else own
-	stars = clampi(maxi(stars, own), 1, 4)
+		stars = own + more if roll < float(data.get("stars_chance", 0.3)) else own
+	stars = clampi(maxi(stars, own), 1, 5)
 	var pay := float((data.get("pay", {}) as Dictionary).get(tier, 120))
 	if stars > own:
-		pay *= 1.0 + float(data.get("stars_extra_pay", 0.2))
+		pay *= 1.0 + float(data.get("stars_extra_pay", 0.2)) * float(stars - own)
 	var names: Array = data.get("customers", ["A customer"])
 	var notes: Array = data.get("notes", [""])
 	var o := {"id": seq, "fibre": fibre, "tier": tier, "stars": stars, "pay": int(round(pay / 5.0) * 5.0),
@@ -366,7 +368,7 @@ func fill(k: int) -> bool:
 		return false
 	var score := score_for(o)
 	var sw := Game.remove_sweater(i)
-	var coins := pay_for(o, int(sw.get("rarity", 1)))
+	var coins := pay_for(o, int(sw.get("stars", 1)))
 	var s := state()
 	_add_score(score)
 	s["last_score"] = score
@@ -379,7 +381,7 @@ func fill(k: int) -> bool:
 	s["orders"] = keep
 	selected = clampi(selected, 0, maxi(0, keep.size() - 1))
 	main.hud.click("ui_open")
-	main.hud.show_toast("Packed for %s: a %s %s sweater. %dc comes with the morning post. (%s)" % [o["who"], RARITY[clampi(int(sw.get("rarity", 1)), 1, 5) - 1], main.wildlife.item_name(str(o["fibre"])).to_lower(), coins, _stars_text(score)])
+	main.hud.show_toast("Packed for %s: a %s %s sweater. %dc comes with the morning post. (%s)" % [o["who"], Tiers.label(str(sw.get("tier", "common")), int(sw.get("stars", 1))), main.wildlife.item_name(str(o["fibre"])).to_lower(), coins, _stars_text(score)])
 	_sig = ""
 	return true
 
@@ -710,9 +712,9 @@ func _row(k: int, o: Dictionary) -> Control:
 	var i := sweater_for(o)
 	var have := _label(col, 13, GOOD if i >= 0 else SOFT)
 	if i >= 0:
-		have.text = "In your bag: a %s %s sweater  ·  sending it now scores %s" % [RARITY[clampi(int(Game.sweaters[i]), 1, 5) - 1], fname.to_lower(), _stars_text(score_for(o))]
+		have.text = "In your bag: a %s %s sweater  ·  sending it now scores %s" % [Game.sweater_label(i), fname.to_lower(), _stars_text(score_for(o))]
 	else:
-		have.text = "Knit one with %s first (%s or better)." % [fname.to_lower(), RARITY[least_rarity(o) - 1]]
+		have.text = "Knit one with %s first (%s or better)." % [fname.to_lower(), Stars.text(least_stars(o))]
 	var right := VBoxContainer.new()
 	h.add_child(right)
 	var price := _label(right, 18, ACCENT)

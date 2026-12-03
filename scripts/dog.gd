@@ -66,7 +66,7 @@ var _anim: AnimationPlayer
 var _repath := 0.0
 var _look_t := 0.0
 var _giving_way := false # walking round to Nora's far side to make room in a scene
-var scarf_q := 0 # the knitted scarf he wears (1 Common .. 5 Legendary), 0 for his red one
+var scarf_q := 0 # the knitted scarf he wears (its rarity: 1 Common .. 6 Fabled), 0 for his red one
 var _trot_mult := 1.0
 var _run_mult := 1.0
 var _bark_mult := 1.0

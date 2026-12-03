@@ -145,9 +145,9 @@ func give(p = null) -> bool:
 		return false
 	var best := 0
 	for i in Game.sweaters.size():
-		if int(Game.sweaters[i]) < int(Game.sweaters[best]):
+		if Game.plainness(i) < Game.plainness(best):
 			best = i
-	var pay: int = main.sale.fair(int(Game.sweaters[best])) if main and main.sale else 90
+	var pay: int = main.sale.fair(int(Game.sweaters[best]), Game.tier_of(best)) if main and main.sale else 90
 	if p != null and main:
 		main.sell_sweater_to(p, best, pay)
 	else:
