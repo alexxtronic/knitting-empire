@@ -57,5 +57,23 @@
 			0.9,
 			0.82
 		]
+	},
+	"reveal": {
+		"_about": "The finished-knit reveal (knit_reveal.gd, Alex 2026-12-03): after Nora knits a sweater, a chime by its tier plays (sound) and a panel shows the sweater turning, its name, tier, stars, yarn and price. Wear it puts it on, storage (Esc) keeps it in her wardrobe. The clock waits while it's open. Every line and number is a DRAFT.",
+		"on": true,
+		"sound": {"common": "knit_done_common", "rare": "knit_done_rare", "ultra_rare": "knit_done_ultra_rare", "legendary": "knit_done_legendary", "mythic": "knit_done_mythic", "fabled": "knit_done_fabled"},
+		"sound_db": {"common": -4.0, "rare": -3.0, "ultra_rare": -2.0, "legendary": -1.0, "mythic": 0.0, "fabled": 0.0},
+		"title": "Freshly knitted!",
+		"sells_for": "Sells for about %dc",
+		"yarn": "Knitted from %s",
+		"plain_yarn": "sheep's wool",
+		"put_by": "Put by for %s: take it to them for %dc.",
+		"wear": "Wear it",
+		"store": "Put it in storage",
+		"close": "Close",
+		"hint": "Drag to turn it · wheel to look closer",
+		"turn_speed": 0.35,
+		"sparkle_from": "ultra_rare",
+		"glow_from": "rare"
 	}
 }

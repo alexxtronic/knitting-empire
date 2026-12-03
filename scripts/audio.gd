@@ -71,6 +71,9 @@ func setup(m: Node, mute := false) -> void:
 	for one in ["ui_click", "ui_open", "journal", "coins", "flutter", "bark", "howl", "rooster", "shear", "munch", "wood_chop"]:
 		if ResourceLoader.exists(DIR + one + ".wav"):
 			_sfx[one] = [load(DIR + one + ".wav")]
+	for t in ["common", "rare", "ultra_rare", "legendary", "mythic", "fabled"]: # a finished knit's chime by its tier (knit_reveal.gd)
+		if ResourceLoader.exists(DIR + "knit_done_%s.wav" % t):
+			_sfx["knit_done_" + t] = [load(DIR + "knit_done_%s.wav" % t)]
 	for i in range(1, 9):
 		var vp := DIR + "voice/mumble_%d.wav" % i
 		if ResourceLoader.exists(vp):

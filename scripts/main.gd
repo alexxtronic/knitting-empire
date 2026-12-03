@@ -232,6 +232,8 @@ var _knit_units: Array = [] # what is on the needles ([{"id", "stars"}]): the kn
 var _knit_played := false # ...and whether she plays the game for the stars
 var _knit_from_menu := false # the knit menu chose (no "play or skip?" question then)
 var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
+var reveal: Control # the finished-knit reveal: the chime and the sweater turning on a panel (knit_reveal.gd)
+var reveal_in_tests := false # the autotest knits without it; its own check (reveal_check.gd) sets this
 var audio: GameAudio
 var story: StoryPlayer
 var villagers: Array = []
@@ -513,6 +515,9 @@ func _ready() -> void:
 	hud.root.add_child(knit_menu)
 	knit_menu.setup(self)
 	knit_menu.chosen.connect(_begin_craft)
+	reveal = preload("res://scripts/knit_reveal.gd").new()
+	hud.root.add_child(reveal)
+	reveal.setup(self)
 	story = StoryPlayer.new()
 	story.main = self
 	add_child(story)
@@ -3838,7 +3843,14 @@ func _finish_knit(stars := 1, tier := "") -> void:
 		scarves.knitted(tier, stars, fibre, true)
 		return
 	var worn0 := Game.worn_quality
+	var worn_d0 := Game.worn_design
 	var q := Game.knit_sweater(stars, tier)
+	var show := reveal_shows()
+	var made := Game.sweaters.size() - 1
+	var made_design := str(Game.sweater_designs[made]) if made < Game.sweater_designs.size() else ""
+	if show and made_design != worn_d0: # the reveal's buttons choose whether she wears it (knit_reveal.gd), not the knit
+		Game.worn_design = worn_d0 # (a better copy of the design she has on already warms her as before)
+		Game.worn_quality = worn0
 	if fibre != "": # what it was knitted with: buyers and the online store's orders ask for a fibre
 		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
 		EmpireGoals.note("fibre_knits")
@@ -3846,12 +3858,28 @@ func _finish_knit(stars := 1, tier := "") -> void:
 	var label := Tiers.label(tier, q)
 	if fibre != "" and empire.knitted(fibre, q): # the one a local asked for: put by for them
 		var who = _villager(str(empire.request().get("who", "")))
-		hud.show_toast("A %s %s sweater, just as %s asked. Take it to them for %dc." % [label, wildlife.item_name(fibre).to_lower(), who.title if who else "they", empire.payout()])
+		if show:
+			reveal.show_parts(made_design, tier, q, fibre, who.title if who else "them", empire.payout())
+		else:
+			hud.show_toast("A %s %s sweater, just as %s asked. Take it to them for %dc." % [label, wildlife.item_name(fibre).to_lower(), who.title if who else "they", empire.payout()])
+	elif show:
+		reveal.show_sweater(made, fibre)
 	elif q > worn0:
 		hud.show_toast("A %s sweater! Warmer than anything she owns. She'll wear one like it." % label)
 	else:
 		hud.show_toast("You knitted a %s sweater! Worth about %dc in town." % [label, sale.fair(q, tier)])
-	get_tree().create_timer(0.8).timeout.connect(func(): story.trigger("event", "knit_done"))
+	if show: # the story's next step (Act 1's first knit) waits until the reveal is closed
+		reveal.closed.connect(func(_w): get_tree().create_timer(0.4).timeout.connect(func(): story.trigger("event", "knit_done")), CONNECT_ONE_SHOT)
+	else:
+		if reveal != null: # the chime by its tier, even without the panel
+			reveal.chime(tier)
+		get_tree().create_timer(0.8).timeout.connect(func(): story.trigger("event", "knit_done"))
+
+
+## Whether a sweater Nora has just knitted gets the reveal (knit_reveal.gd): on in the game, off in the
+## autotest but for its own check, and off by data/knit.json "reveal" "on".
+func reveal_shows() -> bool:
+	return reveal != null and bool(reveal.cfg().get("on", true)) and (_autotest_dir == "" or reveal_in_tests)
 
 
 func _finish_rest() -> void:
@@ -7269,7 +7297,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)
