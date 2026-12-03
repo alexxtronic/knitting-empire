@@ -7238,6 +7238,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=gateclose" in OS.get_cmdline_user_args(): # just a gate she closes and opens from its menu (gate_close_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/gate_close_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=pengates" in OS.get_cmdline_user_args(): # just pens side by side and their gates (pens_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/pens_check.gd").new().run(self)
@@ -12834,6 +12840,9 @@ func _update_flock(delta: float) -> void:
 				s.place(st["stall"], true, st["yaw"])
 				continue
 			var way_in: Array = _find_path(s.position, st["aisle"])
+			if Game.flag("gates_shut", {}) is Dictionary and not (Game.flag("gates_shut", {}) as Dictionary).is_empty() \
+				and (way_in.is_empty() or (way_in.back() as Vector3).distance_to(st["aisle"]) > 1.0):
+				continue # she shut the pen's gate: the flock stays in until she opens it (homestead.gd)
 			way_in.append(st["stall"])
 			s.walk_route(way_in, true, st["yaw"])
 		elif s.housed or s.heading_in:

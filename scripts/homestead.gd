@@ -333,6 +333,45 @@ func undo() -> bool:
 	return true
 
 
+## A gate she closed from its menu (Alex, 2026-12-03: "When hovering over a gate, add option to close
+## it"): Game.flags["gates_shut"] (edge key -> 1). Shut, it doesn't swing for anyone, the walking grid
+## takes it as fence and a stray can't slip through it, until she opens it again from the same menu.
+## Open is the gate as it always was: it swings for her, the dogs and what follows him, and shuts
+## behind them (penned animals never pass a gate, wild_animal.gd), so there is no "latched open".
+func gate_shut(key: String) -> bool:
+	var shut = Game.flag("gates_shut", {})
+	return fences.get(key, "") == "gate" and shut is Dictionary and (shut as Dictionary).has(key)
+
+
+func set_gate_shut(key: String, shut: bool) -> void:
+	if fences.get(key, "") != "gate" or gate_shut(key) == shut:
+		return
+	var d: Dictionary = (Game.flag("gates_shut", {}) as Dictionary).duplicate() if Game.flag("gates_shut", {}) is Dictionary else {}
+	if shut:
+		d[key] = 1
+	else:
+		d.erase(key)
+	Game.set_flag("gates_shut", d)
+	_rebuild_fences()
+	if main.hud != null:
+		main.hud.show_toast(gate_line("closed" if shut else "opened"))
+
+
+func gate_line(id: String) -> String:
+	var lines = _econ.get("gate_lines", {})
+	return str((lines as Dictionary).get(id, id)) if lines is Dictionary else id
+
+
+## The rect a fence edge blocks on the walking grid: a panel's is short of its posts (the grid grows
+## it by 0.2 m, which meets the next panel), a shut gate's runs post to post so no cell is left open.
+static func _edge_block(a: Vector2, b: Vector2, full := false) -> Rect2:
+	var along := (b - a).abs()
+	var inset := 0.0 if full else 0.25
+	var len_share := 1.0 if full else 0.5
+	return Rect2(minf(a.x, b.x) + along.x * inset - 0.08 * along.y, minf(a.y, b.y) + along.y * inset - 0.08 * along.x,
+		along.x * len_share + 0.16 * along.y, along.y * len_share + 0.16 * along.x)
+
+
 func _changed() -> void:
 	Game.set_flag("fences", fences.duplicate())
 	_rebuild_fences()
@@ -351,6 +390,18 @@ func _rebuild_fences() -> void:
 		main.grid_blockers.erase(r)
 		main.place_blockers.erase(r)
 	_blocks.clear()
+	# a gate taken up (the builder, its undo, a kit's undo, a new game) forgets that it was shut
+	var shut_now = Game.flag("gates_shut", {})
+	if shut_now is Dictionary and not (shut_now as Dictionary).is_empty():
+		var keep := {}
+		for k in shut_now:
+			if fences.get(str(k), "") == "gate":
+				keep[str(k)] = 1
+		if keep.size() != (shut_now as Dictionary).size():
+			if keep.is_empty():
+				Game.flags.erase("gates_shut")
+			else:
+				Game.set_flag("gates_shut", keep)
 	var posts := {}
 	for key in fences:
 		var ends := edge_ends(key)
@@ -368,7 +419,22 @@ func _rebuild_fences() -> void:
 				else:
 					Catalog.box(_fence_root, Vector3(0.12, 0.9, 0.12), Vector3(p.x, 0.45, p.y), Color(0.5, 0.38, 0.25))
 		if fences[key] == "gate":
-			_fence_root.add_child(_gate(a, yaw))
+			var hinge := _gate(a, yaw)
+			hinge.set_meta("key", key)
+			_fence_root.add_child(hinge)
+			var spot := _Pickable.new() # its own click box, still while the gate swings
+			spot.home = self
+			spot.kind = "gate"
+			spot.key = key
+			spot.position = Vector3((a.x + b.x) * 0.5, 0, (a.y + b.y) * 0.5)
+			spot.rotation.y = yaw
+			_fence_root.add_child(spot)
+			spot.add_hitbox(Vector3(0.9, 0.85, 0.22))
+			if gate_shut(key):
+				var g := _edge_block(a, b, true)
+				_blocks.append(g)
+				main.grid_blockers.append(g)
+				main.place_blockers.append(g)
 			continue
 		var rails := Catalog.model(World.PEN_RAILS, _fence_root)
 		if rails:
@@ -792,7 +858,10 @@ func _swing_gates(delta: float) -> void:
 		if g.has_meta("mid"):
 			var open_for: bool = not strays.is_empty() or (main.partners != null and main.partners.loose_out()) # a stray, or a sheep a sore man let out
 			var mid: Vector3 = g.get_meta("mid", g.position)
-			for w in walkers:
+			var shut := gate_shut(str(g.get_meta("key", ""))) # she closed it: shut for everyone
+			if shut:
+				open_for = false
+			for w in ([] if shut else walkers):
 				if w != null and is_instance_valid(w) and (w as Node3D).visible and Vector2(w.position.x - mid.x, w.position.z - mid.z).length() < GATE_REACH:
 					open_for = true
 					break
@@ -869,7 +938,7 @@ func _gate_walkers() -> Array:
 
 func _crosses_fence(a: Vector3, b: Vector3) -> bool:
 	for key in fences:
-		if fences[key] == "gate":
+		if fences[key] == "gate" and not gate_shut(key): # a gate she closed is fence to a stray too
 			continue
 		var ends := edge_ends(key)
 		if Geometry2D.segment_intersects_segment(Vector2(a.x, a.z), Vector2(b.x, b.z), ends[0], ends[1]) != null:
@@ -1089,6 +1158,7 @@ func take_note() -> void:
 class _Pickable extends Node3D:
 	var home
 	var kind := ""
+	var key := "" # a gate's edge (kind "gate")
 
 	func add_hitbox(size: Vector3) -> void:
 		var body := StaticBody3D.new()
@@ -1104,10 +1174,25 @@ class _Pickable extends Node3D:
 		add_child(body)
 
 	func display_name() -> String:
+		if kind == "gate":
+			return home.gate_line("name")
 		return "Gran's seed tin" if kind == "seeds" else "Gran's tin"
+
+	## A gate: she stands a metre off it on her own side, never on the gate's own (blocked) cells.
+	func stand_point() -> Vector3:
+		var n := global_transform.basis.z
+		n.y = 0.0
+		n = n.normalized()
+		var side := 1.0 if (home.main.player.position - global_position).dot(n) >= 0.0 else -1.0
+		return global_position + n * side * 1.0
 
 	func ke_actions() -> Array:
 		var acts := []
+		if kind == "gate":
+			if home.building: # the pen builder's clicks are its own
+				return []
+			return [{"id": "gate_open", "label": home.gate_line("open"), "enabled": true}] if home.gate_shut(key) \
+				else [{"id": "gate_close", "label": home.gate_line("close"), "enabled": true}]
 		if kind == "seeds":
 			return [{"id": "open_seeds", "label": "Open the seed tin", "enabled": true}]
 		var owed: int = home.rent_owed()
@@ -1122,6 +1207,10 @@ class _Pickable extends Node3D:
 
 	func ke_action(id: String) -> void:
 		match id:
+			"gate_close":
+				home.set_gate_shut(key, true)
+			"gate_open":
+				home.set_gate_shut(key, false)
 			"open_seeds":
 				home.open_seed_tin()
 			"pay_rent":

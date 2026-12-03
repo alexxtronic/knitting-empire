@@ -40,6 +40,8 @@
     "wood_pack_price": 30,
     "fence_wood": 1,
     "gate_wood": 2,
+    "_about_gate_lines": "A gate's own menu (homestead.gd, a _Pickable of kind gate; Alex, 2026-12-03: 'When hovering over a gate, add option to close it'): her rows and toasts. A gate she closes stays shut for everyone until she opens it again (Game.flags['gates_shut']). DRAFTS.",
+    "gate_lines": {"name": "Gate", "close": "Close the gate", "open": "Open the gate", "closed": "Gate closed. It stays shut until you open it again.", "opened": "Gate open. It swings for you, the dog and what follows him."},
     "_about_wood_bag": "How much wood her bag holds (Alex, 2026-12-03: 'a limit to how much wood you can carry in your bag until you upgrade it with coin from Steve ... up to five times ... In the beginning, you can only hold 20 wood maximum'). 'caps' is what each level holds (level 0 first, then the five upgrades); 'prices' what Steve charges for each upgrade, in order. Buying wood, felling a tree and wood from a chest stop at the cap; wood she gets back (taking a panel or wall down, undo, a wood-built piece taken apart) is hers whatever the cap. Game.wood_cap(), wood_room(), add_wood(). Every number is a DRAFT.",
     "wood_bag": {"caps": [20, 35, 50, 75, 100, 150], "prices": [120, 300, 600, 1200, 2400]},
     "max_visit_hours": 4,
