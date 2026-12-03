@@ -96,7 +96,9 @@ func fell_row(el) -> Dictionary:
 	var why := fell_problem(el)
 	if why != "":
 		return {"label": "Fell it for wood  ·  %s" % why, "enabled": false}
-	return {"label": "Fell it for wood  (+%d wood)" % wood, "enabled": true}
+	if Game.wood_room() <= 0: # her bag holds no more (Game.wood_cap(); Steve sells a bigger one)
+		return {"label": "Fell it for wood  ·  Your bag is full of wood (%d): Steve sells a bigger bag" % Game.wood_cap(), "enabled": false}
+	return {"label": "Fell it for wood  (+%d wood)" % mini(wood, Game.wood_room()), "enabled": true}
 
 
 ## She fells the tree: it's gone until it grows back, and she gets its wood. Returns the wood.
@@ -105,9 +107,7 @@ func fell(el) -> int:
 	_set_cut(el, true)
 	sync_stumps() # its stump stands where it stood
 	main._rebuild_grid() # its trunk no longer stands in the way (its stump does)
-	var wood := int(econ("tree_wood", 5))
-	Game.add_item("wood", wood)
-	return wood
+	return Game.add_wood(int(econ("tree_wood", 5))) # only what her bag still holds
 
 
 ## How many leaves trimming this plant gives.

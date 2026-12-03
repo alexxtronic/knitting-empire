@@ -621,6 +621,7 @@ func _ready() -> void:
 	kennel.main = self
 	add_child(kennel)
 	TownGrowth.on = _autotest_dir == "" # no talk of growing the town, objectives or newcomers in the autotest but for its own check (town_check.gd)
+	Game.wood_cap_on = _autotest_dir == "" or "--only=woodbag" in OS.get_cmdline_user_args() # how much wood her bag holds: off in the autotest but for its own check (woodbag_check.gd)
 	Workers.on = _autotest_dir == "" # hired grannies and kids: off in the autotest but for its own check (workers_check.gd)
 	workers = Workers.new()
 	workers.main = self
@@ -7292,7 +7293,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"], ["woodbag", "res://scripts/woodbag_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)
@@ -13762,6 +13763,12 @@ func _buy_from_store(v, id: String) -> void:
 
 ## Marks a buying row for the shop panel (shop_menu.gd): its tab, the item its picture comes from,
 ## and its price (for "N more coins" when she's short). The ring shows these as one "Buy from" row.
+## What n wood costs at Steve's (a part pack at the same rate, rounded up), for a bag that's nearly full.
+func wood_price(n: int) -> int:
+	var pack := maxi(1, homestead.econ("wood_pack", 10))
+	return ceili(float(homestead.econ("wood_pack_price", 30)) * float(n) / float(pack))
+
+
 func _shop(row: Dictionary, tab: String, item := "", price := -1) -> Dictionary:
 	row["shop"] = tab
 	row["item"] = item
@@ -13802,9 +13809,20 @@ func _villager_actions(v) -> Array:
 			if Game.flag("max_report_open") == true and Game.flag("max_reported") != true and Game.flag("max_arrested") != true:
 				acts.append(_act("report_max", "Report Max"))
 		"steve": # Builder's Delight: wood, tools and seeds, anything for the house that isn't wool, food or coffee
-			var n := homestead.econ("wood_pack", 10)
-			var wp := homestead.econ("wood_pack_price", 30)
-			acts.append(_shop(_act("buy_wood", "Buy %d wood  (%dc)" % [n, wp], Game.coins >= wp), "Building", "wood", wp))
+			var n := mini(homestead.econ("wood_pack", 10), Game.wood_room()) # no more than her bag holds (Game.wood_cap())
+			var wp := wood_price(n)
+			if n <= 0:
+				acts.append(_shop(_act("buy_wood", "Buy wood  ·  Your bag is full (%d wood)" % Game.wood_cap(), false), "Building", "wood", 0))
+			else:
+				acts.append(_shop(_act("buy_wood", "Buy %d wood  (%dc)" % [n, wp], Game.coins >= wp), "Building", "wood", wp))
+			var lv := Game.wood_bag_level()
+			var prices: Array = Game.wood_bag().get("prices", [])
+			if lv < prices.size():
+				var caps: Array = Game.wood_bag().get("caps", [20])
+				var bp := int(prices[lv])
+				acts.append(_shop(_act("buy_wood_bag", "A bigger wood bag: holds %d  (%dc)" % [int(caps[mini(lv + 1, caps.size() - 1)]), bp], Game.coins >= bp), "Building", "wood", bp))
+			else:
+				acts.append(_shop(_act("noop", "Your wood bag is the biggest (%d)" % Game.wood_cap(), false), "Building", "wood"))
 			var store := _store()
 			var tools: Dictionary = store.get("tools", {})
 			for t in tools:
@@ -14025,13 +14043,22 @@ func _villager_action(v, id: String) -> void:
 				_say(v, "Three bundles, love, my best oatmeal. Enough for one sweater, if you don't drop stitches.")
 				_story_event_soon("yarn_bought")
 		"buy_wood":
-			if Game.spend(homestead.econ("wood_pack_price", 30)):
-				Game.add_item("wood", homestead.econ("wood_pack", 10))
+			var wn := mini(homestead.econ("wood_pack", 10), Game.wood_room()) # a part pack fills her bag (Game.wood_cap())
+			if wn > 0 and Game.spend(wood_price(wn)):
+				Game.add_wood(wn)
 				var said: Array = ["Straight lengths. Panel each. Two for a gate.", "Mind your thumbs.", "Sheep lean. Build it like you mean it."]
 				_say(v, said[(Game.day + int(f["n"])) % said.size()])
-				hud.show_toast("+%d wood" % homestead.econ("wood_pack", 10))
+				hud.show_toast("+%d wood  (%d of %d in your bag)" % [wn, Game.count("wood"), Game.wood_cap()])
 				homestead.ui.refresh()
 				_story_event_soon("wood_bought")
+		"buy_wood_bag": # a bigger bag holds more wood (Game.wood_cap(); data/economy.json "story" "wood_bag")
+			var bprices: Array = Game.wood_bag().get("prices", [])
+			var blv := Game.wood_bag_level()
+			if blv < bprices.size() and Game.spend(int(bprices[blv])):
+				Game.flags["wood_bag"] = blv + 1
+				_say(v, "Bigger sling, broader straps. Carry more, walk less.")
+				hud.show_toast("Your bag now holds %d wood" % Game.wood_cap())
+				homestead.ui.refresh()
 		"buy_sheep":
 			if Game.sheep_count < Game.MAX_SHEEP and Game.spend(_yarn_price(Game.SHEEP_PRICE)):
 				var sheep_name: String = Dialogue.NEW_SHEEP[(Game.sheep_count - Game.START_SHEEP) % Dialogue.NEW_SHEEP.size()]

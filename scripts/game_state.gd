@@ -370,6 +370,39 @@ func spend(amount: int) -> bool:
 	return true
 
 
+## The wood her bag holds (data/economy.json "story" "wood_bag"; Alex, 2026-12-03): 20 to start, more
+## with each of Steve's five bigger bags (flags "wood_bag", the level). Off (no limit) in the autotest
+## but for its own check (woodbag_check.gd), so the other checks' wood is as before.
+var wood_cap_on := true
+
+
+func wood_bag() -> Dictionary:
+	return ((Data.economy().get("story", {}) as Dictionary).get("wood_bag", {}) as Dictionary)
+
+
+func wood_bag_level() -> int:
+	return int(flags.get("wood_bag", 0))
+
+
+func wood_cap() -> int:
+	if not wood_cap_on:
+		return 1000000
+	var caps: Array = wood_bag().get("caps", [20])
+	return int(caps[clampi(wood_bag_level(), 0, caps.size() - 1)])
+
+
+func wood_room() -> int:
+	return maxi(0, wood_cap() - count("wood"))
+
+
+## Adds wood she has gathered or bought, only as much as her bag still holds. Returns how much went in.
+func add_wood(n: int) -> int:
+	var k := mini(n, wood_room())
+	if k > 0:
+		add_item("wood", k)
+	return k
+
+
 func add_item(id: String, n: int = 1) -> void:
 	if flags.has("yarn_stars"): # these come in plain: the starred ones are only those still in the stack (stars.gd)
 		Stars.clamp_to(flags["yarn_stars"], id, count(id))

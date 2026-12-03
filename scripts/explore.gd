@@ -499,6 +499,9 @@ func give(f: Array, coins_if_owned := 60) -> String:
 			Game.coins += n # found money: not a sweater's, so the ledger leaves it out (empire_goals.gd)
 			return "+%dc" % n
 		"item":
+			if str(f[1]) == "wood": # her bag holds only so much wood (Game.wood_cap())
+				var got := Game.add_wood(int(f[2]))
+				return ("+%d wood" % got) if got >= int(f[2]) else ("+%d wood (your bag is full)" % got)
 			Game.add_item(str(f[1]), int(f[2]))
 			return "+%d %s" % [int(f[2]), Hud.Slot.item_name(str(f[1]))]
 		"starred": # yarn that carries stars: [.., id, how many, stars]
