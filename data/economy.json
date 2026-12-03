@@ -232,7 +232,7 @@
       {"id": "silver", "name": "Silver needles", "price": 1500, "floor": 4, "line": "Silver. I've had these in the case eleven years waiting for someone good enough. Go on, they're yours."}
     ]
   },
-  "_about_forage": "Her axe and shears out in the world (scripts/forage.gd): a felled tree gives 'tree_wood' and grows back after 'tree_regrow_days'; a trimmed plant gives 'leaves' by kind (the start of its model name) and grows back after 'plant_regrow_days'. 'mulch_leaves' leaves mulch a growing bed, bringing it on by 'mulch_growth' of its whole growing time. Trees in Maple Grove itself aren't hers to fell.",
+  "_about_forage": "Her axe and shears out in the world (scripts/forage.gd): a felled tree gives 'tree_wood' and grows back after 'tree_regrow_days'; a trimmed plant gives 'leaves' by kind (the start of its model name) and grows back after 'plant_regrow_days'. 'mulch_leaves' leaves mulch a growing bed, bringing it on by 'mulch_growth' of its whole growing time. Trees in Maple Grove itself aren't hers to fell. Felling takes 'chop_secs' with 'chop_swings' one-handed swings of the axe and a chop sound at each blow (scripts/chop_pose.gd; Alex, 2026-12-03: 3 chops, faster; drafts).",
   "bonfire": {
     "_about": "Bonfires (scripts/bonfire.gd, Alex 2026-11-17): she lights one on open ground from dusk (from_hour) to dawn for half a tree's wood (forage tree_wood 8 / 2). It burns until the next dawn. While one burns, midnight doesn't put her to sleep: the night goes on until morning. Within warm_radius metres her warmth heads for at least `warmth`; light_range is how far its light reaches; warm_up is what 'Warm up by the fire' gives. 'Sleep by the fire' sleeps her there till 6:00 like bed but gives back only sleep_rest energy (half a night's rest), so she needn't walk home to bed. Numbers are drafts.",
     "wood": 4,
@@ -309,8 +309,8 @@
   },
   "forage": {
     "tree_wood": 8,
-    "chop_secs": 3.6,
-    "chop_swings": 2,
+    "chop_secs": 2.4,
+    "chop_swings": 3,
     "mulch_leaves": 3,
     "mulch_growth": 0.25,
     "tree_regrow_days": 1,

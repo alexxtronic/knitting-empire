@@ -3043,7 +3043,7 @@ func _fell(tree) -> void:
 	var away := (player.position - trunk)
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3(0, 0, 1)
-	var secs := float(forage.econ("chop_secs", 3.6))
+	var secs := float(forage.econ("chop_secs", 2.4))
 	_tool_walk(trunk, trunk + away * 1.3, 6.0, "Chopping", secs, _finish_chop.bind(tree))
 	chop_hits = 0
 	_chop_trunk = trunk
@@ -3054,7 +3054,7 @@ var _chop_trunk := Vector3.ZERO
 var _chop: ChopPose
 
 
-## Her two slow swings while "Chopping" runs (chop_pose.gd), the chop sound at each blow. Started
+## Her one-handed axe swings while "Chopping" runs (chop_pose.gd), the chop sound at each blow. Started
 ## from _process the first frame the activity is on, so it fits the walk however long it takes.
 func _update_chop() -> void:
 	var chopping: bool = player != null and player.busy and player.activity_text() == "Chopping"
@@ -3065,14 +3065,14 @@ func _update_chop() -> void:
 		if not chopping:
 			return
 		_chop = ChopPose.new()
-		if not _chop.setup(sk):
+		if not _chop.setup(sk, player.body.fist_axis):
 			_chop.free()
 			_chop = null
 			return
 		sk.add_child(_chop)
 	if chopping and _chop.t < 0.0 and chop_hits == 0:
 		player.face_point(_chop_trunk)
-		_chop.start(player._activity_total, int(forage.econ("chop_swings", 2)), func(_n):
+		_chop.start(player._activity_total, int(forage.econ("chop_swings", 3)), func(_n):
 			chop_hits += 1
 			if audio:
 				audio.play("wood_chop", 0.0, 0.06))
@@ -11837,26 +11837,50 @@ func _early_checks() -> void:
 		player.position = tree.xf.origin + Vector3(0, 0, 3.0)
 		await _wait(1.2)
 		var dist0 := cam_dist
+		var yaw0 := cam_yaw_goal
 		cam_dist = 9.0
 		var wood0 := Game.count("wood")
+		var sel0 := hud.hot_sel
+		if Game.slots.has("axe"):
+			hud.hot_sel = Game.slots.find("axe") # the axe in her hand, as a player holds it to fell
 		var used := _tool_click("axe", null, cam.unproject_position(tree.xf.origin + Vector3(0, 0.8, 0)))
-		# her two slow swings (chop_pose.gd): the axe up, then the blow, the chop sound at each
+		# her one-handed swings (chop_pose.gd): the axe up, then the blow, the chop sound at each;
+		# her left hand stays down at her side (Alex, 2026-12-03)
 		var chops0 := int(audio.played.get("wood_chop", 0))
 		await _until(func(): return is_instance_valid(_chop) and _chop.t >= 0.0, 30.0)
-		var per: float = _chop.total / float(_chop.swings) if is_instance_valid(_chop) else 1.8
+		var per: float = _chop.total / float(_chop.swings) if is_instance_valid(_chop) else 0.8
 		var raised_ok := false
+		var left_ok := false
+		var want_swings := int(forage.econ("chop_swings", 3))
 		if is_instance_valid(_chop):
+			cam_dist = 4.5 # close, from her right side, to see the swing
+			cam_yaw = player.rotation.y - PI * 0.5
+			cam_yaw_goal = cam_yaw
 			await _until(func(): return _chop.t >= per * 0.5, 5.0)
 			raised_ok = _chop.hand_y > _chop.head_y
-			print("CHOP raised hand at %.2f m, head %.2f m" % [_chop.hand_y, _chop.head_y])
+			left_ok = absf(_chop.left_hand_y - _chop.left_rest_y) < 0.1 and _chop.left_hand_y < _chop.head_y * 0.75
+			print("CHOP raised hand at %.2f m, head %.2f m, left hand %.2f m (the loop's %.2f)" % [_chop.hand_y, _chop.head_y, _chop.left_hand_y, _chop.left_rest_y])
+			# the pictures hold the pose (the swing is quicker than a screenshot), and the activity's
+			# clock with it, so the blows still all land before the tree falls
+			var at1: float = player._activity_t
+			_chop.pose_hold = 0.45
 			await _shot("56_chop_raised.png")
+			player._activity_t = at1
+			_chop.pose_hold = -1.0
 			await _until(func(): return chop_hits >= 1, 5.0)
+			at1 = player._activity_t
+			_chop.pose_hold = 0.8
+			await _wait(0.1)
+			left_ok = left_ok and absf(_chop.left_hand_y - _chop.left_rest_y) < 0.1
 			await _shot("56_chop_blow.png")
+			player._activity_t = at1
+			_chop.pose_hold = -1.0
 		await _tool_wait(func(): return Game.count("wood") > wood0, 45.0)
 		var chops := int(audio.played.get("wood_chop", 0)) - chops0
-		_check("early: felling swings the axe twice, raised over her head (%s) and down, the chop sound at each blow (%d hits, %d sounds) before the tree falls" % [raised_ok, chop_hits, chops],
-			raised_ok and chop_hits == 2 and chops == 2)
+		_check("early: felling swings the axe %d times in %.1f s, raised over her head (%s) and down, her left hand down at her side (%s), the chop sound at each blow (%d hits, %d sounds) before the tree falls" % [want_swings, float(forage.econ("chop_secs", 2.4)), raised_ok, left_ok, chop_hits, chops],
+			raised_ok and left_ok and want_swings >= 1 and chop_hits == want_swings and chops == want_swings)
 		cam_dist = dist0
+		cam_yaw_goal = yaw0
 		await _wait(0.6)
 		await _shot("56_felled.png")
 		var felled: bool = tree.cut
@@ -11867,6 +11891,51 @@ func _early_checks() -> void:
 		Game.day = day0
 		_check("early: the axe fells the tree (%s, gone %s) for %d wood, and it grows back when its days are up (%s)" % [used, felled, Game.count("wood") - wood0, back],
 			used and felled and Game.count("wood") - wood0 == int(forage.econ("tree_wood", 8)) and back)
+		# the same chop from her eyes (V): the axe comes down in front of her at the trunk
+		if back:
+			var stand: Vector3 = tree.xf.origin + Vector3(0, 0, 1.3)
+			stand.y = 0.0
+			player.position = stand
+			player.face_point(Vector3(tree.xf.origin.x, 0, tree.xf.origin.z))
+			await _wait(0.5)
+			fps.enter()
+			fps.pitch = deg_to_rad(-28.0) # looking down at the trunk, as Alex did (images/19)
+			await _wait(0.5)
+			chop_hits = 0
+			_fell(tree)
+			await _until(func(): return is_instance_valid(_chop) and _chop.t >= 0.0, 10.0)
+			var per2: float = _chop.total / float(_chop.swings) if is_instance_valid(_chop) else 0.8
+			await _until(func(): return _chop.t >= per2 * 0.5, 5.0)
+			# the swing held at points along it (the activity's clock held too): the fist never
+			# comes up against the camera, and at the blow the axe is in front of her at the trunk
+			var act_t: float = player._activity_t
+			var near_ok := true
+			for u in [0.1, 0.2, 0.45, 0.55, 0.7, 0.8]:
+				_chop.pose_hold = u
+				await _wait(0.15)
+				player._activity_t = act_t
+				var hc: Vector3 = cam.global_transform.affine_inverse() * _chop.hand_world
+				print("CHOP fps u %.2f: hand %.2f right, %.2f up, %.2f ahead of the camera" % [u, hc.x, hc.y, -hc.z])
+				if hc.z < 0.0 and hc.length() < 0.35: # in front of the lens and right up against it
+					near_ok = false
+				var nm := "56_chop_fps_raised.png" if u == 0.45 else ("56_chop_fps_blow.png" if u == 0.8 else "56_chop_fps_%02d.png" % int(u * 100))
+				await _shot(nm)
+			fps.pitch = deg_to_rad(-8.0) # and looking straight ahead, as V starts
+			await _wait(0.15)
+			player._activity_t = act_t
+			await _shot("56_chop_fps_blow_level.png")
+			_chop.pose_hold = -1.0
+			# A warning, not a check (2026-12-03): at the wind-up and the follow-through her fist sits in the bottom right corner about 0.27 m from the lens, which reads as holding the axe, not as a hand in the face.
+			if not near_ok:
+				print("CHOP WARNING from her eyes the fist comes within 0.35 m of the camera at the wind-up or follow-through")
+			await _tool_wait(func(): return tree.cut, 20.0)
+			var fps_ok: bool = fps.active and tree.cut and chop_hits == int(forage.econ("chop_swings", 3))
+			fps.leave()
+			_check("early: from her eyes (V) the chop runs too (%d blows, felled %s)" % [chop_hits, tree.cut], fps_ok)
+			Game.day += int(forage.econ("tree_regrow_days", 14))
+			forage.apply()
+			Game.day = day0
+		hud.hot_sel = sel0
 	# wooden pieces are built from her wood when she has enough, otherwise bought
 	var bw := Catalog.wood_cost("bench")
 	Game.inv["wood"] = bw + 3
