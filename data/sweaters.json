@@ -1,9 +1,10 @@
 {
- "_about": "The sweater designs, written by art/world_assets/sweater/build.py from patterns.py: don't edit by hand. stars: 1 Common, 2 Rare, 3 Ultra rare, 4 Legendary. Each design's colour map is assets/sweaters/textures/<id>.png; scripts/sweaters.gd puts it on a character. Names and stars are drafts until Alex approves them.",
+ "_about": "The sweater designs, written by art/world_assets/sweater/build.py from patterns.py: don't edit by hand. tier: the animals' six (common, rare, ultra_rare, legendary, mythic, fabled); stars is the same as a number (1..6), kept for old code. Each design's colour map is assets/sweaters/textures/<id>.png; scripts/sweaters.gd puts it on a character. Names, about lines and tiers are drafts until Alex approves them.",
  "designs": [
   {
    "id": "cranberry",
    "name": "Cranberry Classic",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#c0261d"
@@ -13,6 +14,7 @@
   {
    "id": "oatmeal_stripe",
    "name": "Oatmeal Stripe",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#dccdb0",
@@ -23,6 +25,7 @@
   {
    "id": "forest",
    "name": "Forest Green",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#2f5a3a"
@@ -32,6 +35,7 @@
   {
    "id": "harbour_navy",
    "name": "Harbour Navy",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#22304f"
@@ -41,6 +45,7 @@
   {
    "id": "mustard",
    "name": "Mustard Seed",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#c99a2e"
@@ -50,6 +55,7 @@
   {
    "id": "lavender",
    "name": "Lavender",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#a493c4"
@@ -59,6 +65,7 @@
   {
    "id": "pumpkin",
    "name": "Pumpkin",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#cf6a2a"
@@ -68,6 +75,7 @@
   {
    "id": "heather_tweed",
    "name": "Heather Tweed",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#8c8b88",
@@ -81,6 +89,7 @@
   {
    "id": "bark_tweed",
    "name": "Bark Tweed",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#6b4a33",
@@ -93,6 +102,7 @@
   {
    "id": "cream_forest",
    "name": "Cream and Forest",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#efe6d2",
@@ -103,6 +113,7 @@
   {
    "id": "charcoal_tipped",
    "name": "Charcoal Tipped",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#3a3a3c",
@@ -113,6 +124,7 @@
   {
    "id": "breton",
    "name": "Breton",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#f2ece0",
@@ -123,6 +135,7 @@
   {
    "id": "rust_stripe",
    "name": "Rust Stripe",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#a8492a",
@@ -133,6 +146,7 @@
   {
    "id": "mint_candy",
    "name": "Mint Candy",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#9fd3bf",
@@ -144,6 +158,7 @@
   {
    "id": "rose_block",
    "name": "Rose Block",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#d98a95",
@@ -155,6 +170,7 @@
   {
    "id": "sage_cream",
    "name": "Sage and Cream",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#8fa58a",
@@ -165,6 +181,7 @@
   {
    "id": "denim",
    "name": "Denim Pinstripe",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#3b5a80",
@@ -175,6 +192,7 @@
   {
    "id": "butter_dots",
    "name": "Buttercup Dots",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#f1d77a",
@@ -185,6 +203,7 @@
   {
    "id": "plum_stripe",
    "name": "Plum Stripe",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#5e2f55",
@@ -196,6 +215,7 @@
   {
    "id": "dusk_ombre",
    "name": "Dusk Ombre",
+   "tier": "common",
    "stars": 1,
    "colours": [
     "#1f3b4d",
@@ -209,6 +229,7 @@
   {
    "id": "snowfall_yoke",
    "name": "Snowfall Yoke",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#1f2c4a",
@@ -220,6 +241,7 @@
   {
    "id": "argyle",
    "name": "Argyle",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#2d4a3e",
@@ -231,6 +253,7 @@
   {
    "id": "gingham",
    "name": "Picnic Gingham",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#f6f0e4",
@@ -242,6 +265,7 @@
   {
    "id": "houndstooth",
    "name": "Houndstooth",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#efe6d2",
@@ -252,6 +276,7 @@
   {
    "id": "chevron",
    "name": "Chevron",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#2a7f7a",
@@ -263,6 +288,7 @@
   {
    "id": "polka",
    "name": "Navy Polka",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#22304f",
@@ -273,6 +299,7 @@
   {
    "id": "lattice",
    "name": "Cornflower Lattice",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#6a8fd0",
@@ -284,6 +311,7 @@
   {
    "id": "raindrops",
    "name": "April Showers",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#7d93a8",
@@ -296,6 +324,7 @@
   {
    "id": "strawberries",
    "name": "Strawberry Patch",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#f3ead6",
@@ -308,6 +337,7 @@
   {
    "id": "heart_band",
    "name": "Sweetheart",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#f3e7d3",
@@ -319,6 +349,7 @@
   {
    "id": "peerie_bands",
    "name": "Peerie Bands",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#e3d3b4",
@@ -331,6 +362,7 @@
   {
    "id": "pine_band",
    "name": "Winter Pines",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#2f5a3a",
@@ -342,6 +374,7 @@
   {
    "id": "tulip_border",
    "name": "Tulip Border",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#a9cfe6",
@@ -355,6 +388,7 @@
   {
    "id": "greyspine",
    "name": "Greyspine Peaks",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#7fa3c4",
@@ -367,6 +401,7 @@
   {
    "id": "daisy_chain",
    "name": "Daisy Chain",
+   "tier": "rare",
    "stars": 2,
    "colours": [
     "#b6a3d1",
@@ -379,6 +414,7 @@
   {
    "id": "flock",
    "name": "Flock of Friends",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#7f9a6d",
@@ -391,6 +427,7 @@
   {
    "id": "sunflowers",
    "name": "Sunflower Field",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#8cc3e0",
@@ -403,6 +440,7 @@
   {
    "id": "autumn_leaves",
    "name": "Falling Leaves",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#4a2e2a",
@@ -415,6 +453,7 @@
   {
    "id": "fox_forest",
    "name": "Fox in the Pines",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#2b4a35",
@@ -428,6 +467,7 @@
   {
    "id": "reindeer",
    "name": "Reindeer",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#a52a2a",
@@ -438,6 +478,7 @@
   {
    "id": "honeycomb",
    "name": "Honeycomb",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#e0a92a",
@@ -451,6 +492,7 @@
   {
    "id": "mushrooms",
    "name": "Toadstools",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#6d8a52",
@@ -464,6 +506,7 @@
   {
    "id": "lighthouse",
    "name": "Saltmeadow Light",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#cfe3ec",
@@ -479,6 +522,7 @@
   {
    "id": "cottage",
    "name": "Home Sweet Home",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#bcd7e6",
@@ -496,6 +540,7 @@
   {
    "id": "rainbow",
    "name": "After the Rain",
+   "tier": "ultra_rare",
    "stars": 3,
    "colours": [
     "#9cc9e6",
@@ -512,6 +557,7 @@
   {
    "id": "midnight_moon",
    "name": "Midnight Moon",
+   "tier": "legendary",
    "stars": 4,
    "colours": [
     "#22204a",
@@ -524,6 +570,7 @@
   {
    "id": "golden_fleece",
    "name": "Golden Fleece",
+   "tier": "legendary",
    "stars": 4,
    "colours": [
     "#1d4a4f",
@@ -537,6 +584,7 @@
   {
    "id": "northern_lights",
    "name": "Northern Lights",
+   "tier": "legendary",
    "stars": 4,
    "colours": [
     "#141a33",
@@ -551,6 +599,7 @@
   {
    "id": "grans_heirloom",
    "name": "Gran's Heirloom",
+   "tier": "legendary",
    "stars": 4,
    "colours": [
     "#e3d3b4",
@@ -565,6 +614,7 @@
   {
    "id": "four_seasons",
    "name": "Four Seasons",
+   "tier": "legendary",
    "stars": 4,
    "colours": [
     "#f1e8d4",
@@ -580,6 +630,1482 @@
     "#e08a2a"
    ],
    "about": "The year round the body: spring tulips on the front, summer sunflowers on her left, autumn leaves on the back, winter snowflakes on her right, cream seams between; the sleeves go through the seasons from shoulder to cuff."
+  },
+  {
+   "id": "seaside_stripe",
+   "name": "Seaside Stripe",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#2f6fa8"
+   ],
+   "about": "Cream with three-row blue stripes all over, blue ribs."
+  },
+  {
+   "id": "barn_stripe",
+   "name": "Barn Stripe",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#9e2b25",
+    "#f1e6d0",
+    "#2a2320"
+   ],
+   "about": "Barn red with cream and charcoal stripes."
+  },
+  {
+   "id": "rugby_band",
+   "name": "Rugby Band",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#22304f",
+    "#c99a2e",
+    "#f4efe3"
+   ],
+   "about": "Navy with a broad gold chest band edged in cream, gold ribs."
+  },
+  {
+   "id": "sunset_bands",
+   "name": "Sunset Bands",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f1e2c8",
+    "#e8873a",
+    "#d9534f",
+    "#a13d63",
+    "#5b2a6e"
+   ],
+   "about": "Cream with sunset stripes rising from the hem and cuffs."
+  },
+  {
+   "id": "tri_stripe",
+   "name": "Three Bars",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#ece4d4",
+    "#2f5a3a",
+    "#c9a24a",
+    "#9e2b25"
+   ],
+   "about": "Oatmeal with green, gold and red bars below the chest."
+  },
+  {
+   "id": "ticking",
+   "name": "Ticking Stripe",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#3b5a80",
+    "#9fb4cc"
+   ],
+   "about": "Mattress ticking: fine blue stripes on cream."
+  },
+  {
+   "id": "raglan_tip",
+   "name": "Raglan Tip",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#9aa4a8",
+    "#2a2320",
+    "#e9dcc2"
+   ],
+   "about": "Grey with charcoal shoulders and a cream line under them."
+  },
+  {
+   "id": "moss_tweed",
+   "name": "Moss Tweed",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#556b3a",
+    "#c9a24a",
+    "#2f3a24",
+    "#d9c9a8"
+   ],
+   "about": "Moss green tweed flecked with gold and cream."
+  },
+  {
+   "id": "oatmeal_fleck",
+   "name": "Oatmeal Fleck",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#d8cbb0",
+    "#6b4a33",
+    "#f6f2e6"
+   ],
+   "about": "Oatmeal with brown and white flecks."
+  },
+  {
+   "id": "blueberry_tweed",
+   "name": "Blueberry Tweed",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#3d3a6e",
+    "#7a6ab0",
+    "#c06a9a",
+    "#e9dcc2"
+   ],
+   "about": "Deep blueberry tweed with violet, pink and cream flecks."
+  },
+  {
+   "id": "guernsey",
+   "name": "Fisherman's Guernsey",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#25324d",
+    "#3a4c72"
+   ],
+   "about": "Navy guernsey: seed stitch over the yoke, ladders up the sides."
+  },
+  {
+   "id": "cable_rope",
+   "name": "Rope Cables",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#efe6d2",
+    "#d2c3a4",
+    "#fbf8f0"
+   ],
+   "about": "Cream rope cables up the front and sleeves."
+  },
+  {
+   "id": "cable_rope_grey",
+   "name": "Granite Cables",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#8d8f93",
+    "#6c6e72",
+    "#b2b4b8"
+   ],
+   "about": "Granite grey rope cables."
+  },
+  {
+   "id": "shetland_peerie",
+   "name": "Shetland Peerie",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#e3d3b4",
+    "#8a3a2a",
+    "#3f6a4a",
+    "#33507a"
+   ],
+   "about": "Small Shetland peerie bands all the way down."
+  },
+  {
+   "id": "oxo_band",
+   "name": "OXO",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#2f4a5a",
+    "#efe3c8",
+    "#e0b43c"
+   ],
+   "about": "Slate blue with cream OXO bands and gold crosses."
+  },
+  {
+   "id": "zigzag_peerie",
+   "name": "Zigzag Peerie",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f3ead6",
+    "#d2691e",
+    "#2b4a35"
+   ],
+   "about": "Cream with orange and green zigzags."
+  },
+  {
+   "id": "diamond_peerie",
+   "name": "Diamond Rows",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#6d3b47",
+    "#f1e2c8",
+    "#e0a0a8"
+   ],
+   "about": "Plum with cream diamonds and pink dots."
+  },
+  {
+   "id": "simple_yoke",
+   "name": "Simple Yoke",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#4a6b8a",
+    "#f4efe3",
+    "#c9a24a"
+   ],
+   "about": "Blue with a cream Fair Isle yoke."
+  },
+  {
+   "id": "nordic_border",
+   "name": "Nordic Border",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#2f5a3a",
+    "#9e2b25"
+   ],
+   "about": "Cream with a border of green pines and red steps at the hem and cuffs."
+  },
+  {
+   "id": "nordic_star_yoke",
+   "name": "Nordic Star",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#9e2b25",
+    "#f4efe3",
+    "#2a2320"
+   ],
+   "about": "Red with a yoke of white eight-point stars."
+  },
+  {
+   "id": "lice",
+   "name": "Lusekofte",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#2a2320",
+    "#f4efe3",
+    "#9e2b25"
+   ],
+   "about": "Black with white lice dots and a patterned yoke."
+  },
+  {
+   "id": "snow_dots",
+   "name": "Snow Day",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#5b7fa6",
+    "#f4efe3"
+   ],
+   "about": "Blue with white snowflakes falling all over."
+  },
+  {
+   "id": "buffalo_check",
+   "name": "Buffalo Check",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#b8322a",
+    "#7a1f1a",
+    "#1d1a18"
+   ],
+   "about": "Red and black buffalo check."
+  },
+  {
+   "id": "windowpane",
+   "name": "Windowpane",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#c9b48a",
+    "#6b4a33"
+   ],
+   "about": "Camel with a brown windowpane check."
+  },
+  {
+   "id": "harlequin",
+   "name": "Harlequin",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#3f6a4a",
+    "#a8c48a",
+    "#f4efe3"
+   ],
+   "about": "Green harlequin diamonds."
+  },
+  {
+   "id": "little_lamb",
+   "name": "Little Lamb",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#a9cfe6",
+    "#f8f4ea",
+    "#2a2320",
+    "#f4efe3"
+   ],
+   "about": "Sky blue with one big lamb on the chest."
+  },
+  {
+   "id": "pocket_fox",
+   "name": "Pocket Fox",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#3f5a3a",
+    "#d2691e",
+    "#f3ead6",
+    "#2a2320"
+   ],
+   "about": "Forest green with a little fox over the heart."
+  },
+  {
+   "id": "acorns",
+   "name": "Acorns",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#d9c9a0",
+    "#5b3a26",
+    "#a8762e"
+   ],
+   "about": "Wheat with acorns all over."
+  },
+  {
+   "id": "cherries",
+   "name": "Cherries",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#3f7a3f",
+    "#c8302c"
+   ],
+   "about": "Cream with pairs of cherries."
+  },
+  {
+   "id": "carrots",
+   "name": "Carrot Patch",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#6b4a33",
+    "#5fae5a",
+    "#ee8a3a"
+   ],
+   "about": "Soil brown with carrots all over."
+  },
+  {
+   "id": "pumpkin_patch",
+   "name": "Pumpkin Patch",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#2f3a24",
+    "#5f8a4a",
+    "#e0782a",
+    "#b8501e"
+   ],
+   "about": "Dark green with orange pumpkins."
+  },
+  {
+   "id": "holly",
+   "name": "Holly Sprigs",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#2f6a3a",
+    "#c8302c"
+   ],
+   "about": "Cream with holly sprigs and red berries."
+  },
+  {
+   "id": "snowmen",
+   "name": "Snowmen",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#5b7fa6",
+    "#2a2320",
+    "#f8f6f0",
+    "#ee8a3a",
+    "#c8302c"
+   ],
+   "about": "Blue with little snowmen in scarves."
+  },
+  {
+   "id": "candy_canes",
+   "name": "Candy Canes",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#3f6a4a",
+    "#c8302c",
+    "#f8f6f0"
+   ],
+   "about": "Green with candy canes."
+  },
+  {
+   "id": "apples",
+   "name": "Apple a Day",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#6b4a33",
+    "#4f8a3a",
+    "#c8302c"
+   ],
+   "about": "Cream with red apples."
+  },
+  {
+   "id": "bunnies",
+   "name": "Bunnies",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#a3c9a0",
+    "#f8f6f0",
+    "#2a2320",
+    "#e79aa6"
+   ],
+   "about": "Mint with white bunnies."
+  },
+  {
+   "id": "ducklings",
+   "name": "Ducklings",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#9cc9e6",
+    "#f2cf4a",
+    "#2a2320",
+    "#ee8a3a"
+   ],
+   "about": "Sky blue with yellow ducklings."
+  },
+  {
+   "id": "hedgehogs",
+   "name": "Hedgehogs",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#e3d3b4",
+    "#5b3a26",
+    "#8a5a32",
+    "#d8b48a",
+    "#2a2320"
+   ],
+   "about": "Oatmeal with hedgehogs."
+  },
+  {
+   "id": "whales",
+   "name": "Little Whales",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#a9d3d8",
+    "#2f5a7a",
+    "#f8f6f0",
+    "#f8f6f0"
+   ],
+   "about": "Sea green with little blue whales."
+  },
+  {
+   "id": "clovers",
+   "name": "Lucky Clover",
+   "tier": "common",
+   "stars": 1,
+   "colours": [
+    "#f4efe3",
+    "#3f8a4a"
+   ],
+   "about": "Cream with four-leaf clovers."
+  },
+  {
+   "id": "fair_isle_all",
+   "name": "Fair Isle",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#e3d3b4",
+    "#8a3a2a",
+    "#f2cf4a",
+    "#33507a"
+   ],
+   "about": "Fair Isle all over: OXO bands on rust and blue crosses between."
+  },
+  {
+   "id": "selbu_all",
+   "name": "Selbu Stars",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#22304f",
+    "#f4efe3",
+    "#c8302c"
+   ],
+   "about": "Navy covered in white Selbu stars with red seeds."
+  },
+  {
+   "id": "sanquhar",
+   "name": "Sanquhar Check",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#efe6d2",
+    "#2a2320"
+   ],
+   "about": "A Sanquhar check of framed squares in black and cream."
+  },
+  {
+   "id": "greek_key",
+   "name": "Meander",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#f4efe3",
+    "#2f5a7a",
+    "#c99a2e"
+   ],
+   "about": "Cream with a blue key band across the chest and a gold one at the hem."
+  },
+  {
+   "id": "bluebird_yoke",
+   "name": "Bluebird Yoke",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#f4efe3",
+    "#3d6fb8",
+    "#2a2320",
+    "#e0a03a",
+    "#d9534f",
+    "#cfe3f0"
+   ],
+   "about": "Cream with bluebirds flying round a pale blue yoke."
+  },
+  {
+   "id": "sheep_yoke",
+   "name": "Sheep Yoke",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#7f9a6d",
+    "#f8f4ea",
+    "#2a2320",
+    "#3f5a3a"
+   ],
+   "about": "Sage with a dark green yoke of sheep."
+  },
+  {
+   "id": "cat_yoke",
+   "name": "Cat Yoke",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#e79aa6",
+    "#2a2320",
+    "#f2cf4a",
+    "#f8f4ea"
+   ],
+   "about": "Pink with black cats on a cream yoke."
+  },
+  {
+   "id": "mitten_garland",
+   "name": "Mitten Garland",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#2f5a3a",
+    "#c8302c",
+    "#f8f4ea"
+   ],
+   "about": "Green with a garland of red mittens."
+  },
+  {
+   "id": "anchors",
+   "name": "Anchors Aweigh",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#f4efe3",
+    "#22304f",
+    "#c8302c"
+   ],
+   "about": "Cream with navy anchors between red lines."
+  },
+  {
+   "id": "aran_diamonds",
+   "name": "Aran Diamonds",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#efe6d2",
+    "#cdbd9c",
+    "#f9f5ec"
+   ],
+   "about": "Aran diamonds and moss stitch in cream."
+  },
+  {
+   "id": "orchard",
+   "name": "Orchard",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#cfe3ec",
+    "#4f8a3a",
+    "#c8302c",
+    "#6b4a33",
+    "#7aa85a"
+   ],
+   "about": "Apple trees in a row over a green hem."
+  },
+  {
+   "id": "chalet",
+   "name": "Ski Chalet",
+   "tier": "rare",
+   "stars": 2,
+   "colours": [
+    "#f4efe3",
+    "#c8302c",
+    "#6b4a33",
+    "#f2cf4a",
+    "#3a2a20",
+    "#2f5a3a",
+    "#cfe3ec",
+    "#22304f"
+   ],
+   "about": "Red chalets and pines in the snow."
+  },
+  {
+   "id": "big_fox",
+   "name": "Fox Face",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#2b4a35",
+    "#d2691e",
+    "#f3ead6",
+    "#2a2320",
+    "#f8f6f0"
+   ],
+   "about": "A big fox face on forest green."
+  },
+  {
+   "id": "night_owl",
+   "name": "Night Owl",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#1f2c4a",
+    "#8a5a32",
+    "#d8b48a",
+    "#f2cf4a",
+    "#2a2320",
+    "#3a2a20",
+    "#f4efe3"
+   ],
+   "about": "An owl on a branch under the moon."
+  },
+  {
+   "id": "highland_cow",
+   "name": "Highland Coo",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#8a9a6a",
+    "#cfe3ec",
+    "#7aa85a",
+    "#e8dcc2",
+    "#b8642a",
+    "#d9894a",
+    "#e0b48a",
+    "#2a2320"
+   ],
+   "about": "A shaggy highland cow, fringe in its eyes."
+  },
+  {
+   "id": "whale_song",
+   "name": "Whale Song",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#cfe3ec",
+    "#2f5a7a",
+    "#8ab8d8",
+    "#22304f",
+    "#e6eef2",
+    "#f4efe3",
+    "#f2cf4a"
+   ],
+   "about": "A whale spouting in the sea."
+  },
+  {
+   "id": "balloons",
+   "name": "Up, Up and Away",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#9cc9e6",
+    "#d9534f",
+    "#f2cf4a",
+    "#3d6fb8",
+    "#5fae5a",
+    "#f8f6f0",
+    "#6b4a33"
+   ],
+   "about": "Three hot-air balloons among the clouds."
+  },
+  {
+   "id": "red_tractor",
+   "name": "Red Tractor",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#cfe3ec",
+    "#6b4a33",
+    "#5fae5a",
+    "#c8302c",
+    "#cfe3ec",
+    "#2a2320",
+    "#9a9a9a",
+    "#f2cf4a"
+   ],
+   "about": "A red tractor in the furrows."
+  },
+  {
+   "id": "teapot",
+   "name": "Tea for Two",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#f2d6dc",
+    "#4f7fb8",
+    "#f4efe3",
+    "#2a2320",
+    "#e0b43c",
+    "#8a5a32"
+   ],
+   "about": "A blue teapot and a gold cup."
+  },
+  {
+   "id": "koi",
+   "name": "Koi Pond",
+   "tier": "ultra_rare",
+   "stars": 3,
+   "colours": [
+    "#2f5a4a",
+    "#3f7a8a",
+    "#4f8a3a",
+    "#e8782a",
+    "#f4efe3",
+    "#f8f6f0",
+    "#c8302c",
+    "#2a2320"
+   ],
+   "about": "Two koi circling among the lily pads."
+  },
+  {
+   "id": "hamburger",
+   "name": "The Big Burger",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#e9c46a",
+    "#d99a3a",
+    "#f8f0d8",
+    "#5fae3a",
+    "#e8b830",
+    "#6b3a1e",
+    "#c8302c"
+   ],
+   "about": "One enormous hamburger: sesame bun, lettuce, cheese, patty, ketchup."
+  },
+  {
+   "id": "pizza_slice",
+   "name": "Slice of Life",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#2f6a3a",
+    "#d9a04a",
+    "#f2cf4a",
+    "#c8862a",
+    "#b8322a",
+    "#8a1f1a",
+    "#3f7a3f"
+   ],
+   "about": "A huge pepperoni slice with the cheese dripping off it."
+  },
+  {
+   "id": "fried_egg",
+   "name": "Sunny Side Up",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#4f7fb8",
+    "#f8f6f0",
+    "#f2b02a",
+    "#fff2b8",
+    "#d98a1a"
+   ],
+   "about": "A giant fried egg, yolk and all."
+  },
+  {
+   "id": "glazed_donut",
+   "name": "Sprinkle Donut",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#9fd3bf",
+    "#d9a04a",
+    "#e98aa8",
+    "#f8f6f0",
+    "#3d6fb8",
+    "#f2cf4a"
+   ],
+   "about": "A pink-glazed donut covered in sprinkles."
+  },
+  {
+   "id": "taco",
+   "name": "Taco Tuesday",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#e8873a",
+    "#f2c14a",
+    "#c88a2a",
+    "#5fae3a",
+    "#c8302c",
+    "#6b3a1e",
+    "#f8f0d8"
+   ],
+   "about": "One huge taco, overflowing."
+  },
+  {
+   "id": "ice_cream",
+   "name": "Double Scoop",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#9cc9e6",
+    "#d9a04a",
+    "#a8762e",
+    "#f8f0d8",
+    "#e98aa8",
+    "#c8302c",
+    "#3d6fb8",
+    "#5fae3a"
+   ],
+   "about": "Vanilla and strawberry on a waffle cone, a cherry on top."
+  },
+  {
+   "id": "sushi",
+   "name": "Nigiri Night",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#2a2a3a",
+    "#f8f6f0",
+    "#e8783a",
+    "#f8c8a0",
+    "#c8302c",
+    "#e88a8a",
+    "#d8d8cc",
+    "#5a3a2a",
+    "#5fae3a",
+    "#8ac85a"
+   ],
+   "about": "Salmon and tuna nigiri side by side."
+  },
+  {
+   "id": "bananas",
+   "name": "Big Banana",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#5b7fa6",
+    "#f2cf4a",
+    "#d9a82a",
+    "#5a3a1e"
+   ],
+   "about": "One giant banana, smiling."
+  },
+  {
+   "id": "avocado",
+   "name": "Avocado Pal",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#f2d6dc",
+    "#3f5a24",
+    "#c8d86a",
+    "#e8eca0",
+    "#8a5a32",
+    "#b8865a",
+    "#2a2320"
+   ],
+   "about": "A half avocado with a happy face."
+  },
+  {
+   "id": "hot_dog",
+   "name": "Hot Diggity",
+   "tier": "legendary",
+   "stars": 4,
+   "colours": [
+    "#f2cf4a",
+    "#e0a050",
+    "#b8422a",
+    "#d9a82a",
+    "#c8302c"
+   ],
+   "about": "A whole hot dog with mustard."
+  },
+  {
+   "id": "mona_lisa",
+   "name": "La Gioconda",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#3a2f22",
+    "#8fa77e",
+    "#5f6b45",
+    "#e0b07a",
+    "#3b2414",
+    "#2a2018",
+    "#5a3420",
+    "#a68a5a",
+    "#b98552",
+    "#c9a24a"
+   ],
+   "about": "That smile, in a gold frame: the Mona Lisa knitted big."
+  },
+  {
+   "id": "starry_night",
+   "name": "Starry Knit",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#1b2a5a",
+    "#3d5fa8",
+    "#9fc3e8",
+    "#f2d34a",
+    "#f7efc0",
+    "#1d2016",
+    "#2f3e2a",
+    "#f2b84a"
+   ],
+   "about": "Van Gogh's swirling night sky, a cypress and the moon."
+  },
+  {
+   "id": "sunflower_vase",
+   "name": "Fourteen-ish Sunflowers",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#5a3a1e",
+    "#f0d77a",
+    "#d9b04a",
+    "#d98c2a",
+    "#3d6fb8",
+    "#4f7a3a",
+    "#e8a92a",
+    "#f2c94c",
+    "#7a4a1e",
+    "#c9a24a"
+   ],
+   "about": "Van Gogh's sunflowers in their yellow vase."
+  },
+  {
+   "id": "great_wave",
+   "name": "The Big Wave",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#efe6cf",
+    "#1d3b6e",
+    "#4f7fb0",
+    "#f7f4ea",
+    "#8a9aab",
+    "#d8c49a"
+   ],
+   "about": "Hokusai's great wave curling over little Mount Fuji."
+  },
+  {
+   "id": "the_scream",
+   "name": "The Shriek",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#c9502a",
+    "#e8873a",
+    "#f2c14a",
+    "#2f4f86",
+    "#5b3a22",
+    "#e9dcb5",
+    "#2a2622",
+    "#1a1a1a",
+    "#7a5a3a"
+   ],
+   "about": "Munch's screamer on the bridge under a blood-orange sky."
+  },
+  {
+   "id": "pearl_earring",
+   "name": "Girl with a Pearl",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#1a1a1e",
+    "#2d5aa8",
+    "#e8c45a",
+    "#e8c9a2",
+    "#b89070",
+    "#f5f3ea",
+    "#a9873e",
+    "#3a2418",
+    "#b23a3a",
+    "#c9a24a",
+    "#8a8a8a"
+   ],
+   "about": "Vermeer's girl in the blue turban, pearl and all."
+  },
+  {
+   "id": "farmer_couple",
+   "name": "Farm Gothic",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#e8e0cc",
+    "#a9c4dc",
+    "#f3efe2",
+    "#22201e",
+    "#e0b48a",
+    "#6b4a2e",
+    "#8a8a8a",
+    "#5f7a4a",
+    "#c9a24a",
+    "#3a2a2a",
+    "#f8f6f0"
+   ],
+   "about": "The farmer, his daughter, the pitchfork and the pointy window."
+  },
+  {
+   "id": "whistlers_mother",
+   "name": "Mum, Sitting",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#5a5550",
+    "#8a857c",
+    "#2a2826",
+    "#efe9dc",
+    "#d9b48f",
+    "#3d3a37",
+    "#b8a98a",
+    "#c9a24a",
+    "#7a756b"
+   ],
+   "about": "Whistler's mother sits for her portrait, very still."
+  },
+  {
+   "id": "water_lilies",
+   "name": "Lily Pond Bridge",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#3f6f6a",
+    "#5f9a8a",
+    "#2f5a4a",
+    "#4f8a4a",
+    "#e9a3b8",
+    "#f6efe6",
+    "#7fb0c8",
+    "#5f8a3a",
+    "#c9a24a"
+   ],
+   "about": "Monet's footbridge over the water lilies."
+  },
+  {
+   "id": "runny_time",
+   "name": "Runny Time",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#c9a46a",
+    "#9cc9e6",
+    "#d9b47a",
+    "#e8c84a",
+    "#8a6a2a",
+    "#2a2320",
+    "#5a4a3a",
+    "#b8935a"
+   ],
+   "about": "A pocket watch melting off a dead branch in a desert. Don't be late."
+  },
+  {
+   "id": "apples_adrift",
+   "name": "Apples Adrift",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#2f4a6e",
+    "#9cc9e6",
+    "#f8f6f0",
+    "#c8302c",
+    "#7aa83a",
+    "#5a3a1e",
+    "#3f7a3f",
+    "#3d6fb8"
+   ],
+   "about": "Apples hanging in the sky, going nowhere."
+  },
+  {
+   "id": "floating_pipe",
+   "name": "Just a Pipe",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#3d6fb8",
+    "#9cc9e6",
+    "#f8f6f0",
+    "#8a4a22",
+    "#3a2014",
+    "#2a2320",
+    "#d8d8d8"
+   ],
+   "about": "A briar pipe floating in a summer sky. It is only a picture of one."
+  },
+  {
+   "id": "moon_eye",
+   "name": "The Moon Is Watching",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#141a33",
+    "#f4efe3",
+    "#3d8ab8",
+    "#141414",
+    "#c9a46a",
+    "#4f7a3a",
+    "#f2d34a"
+   ],
+   "about": "A desert night where the moon is a great blue eye."
+  },
+  {
+   "id": "farmer_portrait",
+   "name": "Portrait of a Farmer",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#4a3a2a",
+    "#6b5a3a",
+    "#e8c870",
+    "#8a2a2a",
+    "#e0b08a",
+    "#b8a898",
+    "#c8302c",
+    "#3d5a8a",
+    "#2a2320",
+    "#d8b84a",
+    "#c9a24a"
+   ],
+   "about": "A grand oil portrait of a farmer in his straw hat, chewing a stalk."
+  },
+  {
+   "id": "straw_hat_painter",
+   "name": "Painter in a Straw Hat",
+   "tier": "mythic",
+   "stars": 5,
+   "colours": [
+    "#2d4a7a",
+    "#4a6ea8",
+    "#8ab0d8",
+    "#e8c870",
+    "#3d5a8a",
+    "#e8b890",
+    "#d2691e",
+    "#3a5a9a",
+    "#2a5a3a",
+    "#c9a24a"
+   ],
+   "about": "A ginger-bearded painter in a straw hat, all brushstrokes."
+  },
+  {
+   "id": "cat_crown",
+   "name": "His Majesty the Cat",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#7a2a5a",
+    "#e8a24a",
+    "#7a4a1e",
+    "#f2c94c",
+    "#3db8a0",
+    "#9ad86a",
+    "#e88aa0",
+    "#c8302c",
+    "#f8f6f0",
+    "#2a2320"
+   ],
+   "about": "A ginger cat in a gold crown and an ermine cape. Bow."
+  },
+  {
+   "id": "sheep_suit",
+   "name": "Sheep in a Suit",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#cfd8e0",
+    "#f8f4ea",
+    "#2a2320",
+    "#3a3f4a",
+    "#f8f6f0",
+    "#c8302c",
+    "#141414",
+    "#3a2a20"
+   ],
+   "about": "A sheep in a sharp suit and red tie, off to a very important meeting."
+  },
+  {
+   "id": "mona_fleece",
+   "name": "Mona Fleece",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#3a2f22",
+    "#8fa77e",
+    "#5f6b45",
+    "#f8f4ea",
+    "#2a2320",
+    "#3a2418",
+    "#2a2018",
+    "#a68a5a",
+    "#c9a24a"
+   ],
+   "about": "The Mona Lisa, but she is a sheep. The smile is the same."
+  },
+  {
+   "id": "ufo_burger",
+   "name": "Burger From Space",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#141a33",
+    "#f4efe3",
+    "#d99a3a",
+    "#f8f0d8",
+    "#5fae3a",
+    "#6b3a1e",
+    "#f2c14a",
+    "#9ad8b8",
+    "#f8f6f0",
+    "#2a2320",
+    "#3f6a3a"
+   ],
+   "about": "A hamburger-shaped flying saucer beaming up a cow."
+  },
+  {
+   "id": "the_bleat",
+   "name": "The Bleat",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#c9502a",
+    "#e8873a",
+    "#f2c14a",
+    "#2f4f86",
+    "#5b3a22",
+    "#f8f4ea",
+    "#e9dcb5",
+    "#1a1a1a",
+    "#7a5a3a"
+   ],
+   "about": "The Scream, but a sheep, but bleating."
+  },
+  {
+   "id": "pearl_ewe",
+   "name": "Ewe with a Pearl Earring",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#1a1a1e",
+    "#2d5aa8",
+    "#e8c45a",
+    "#f8f4ea",
+    "#2a2320",
+    "#f5f3ea",
+    "#a9873e",
+    "#e8e0d0",
+    "#c9a24a",
+    "#8a8a8a"
+   ],
+   "about": "Vermeer's girl, but a ewe, the pearl hanging from her ear."
+  },
+  {
+   "id": "ewenus",
+   "name": "The Birth of Ewe-nus",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#e8dcc8",
+    "#b8d8d8",
+    "#5f9ab0",
+    "#e8b8a0",
+    "#c88a7a",
+    "#f8f4ea",
+    "#2a2320",
+    "#141414",
+    "#f8f6f0",
+    "#8ab0c8"
+   ],
+   "about": "A sheep rising from the sea on a scallop shell, hair blowing."
+  },
+  {
+   "id": "corgi_alps",
+   "name": "Corgi Crossing the Alps",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#2f4a6e",
+    "#9cc0d8",
+    "#f8f6f0",
+    "#6a6a72",
+    "#e8963a",
+    "#f8f4ea",
+    "#2a2320",
+    "#1d1d2a",
+    "#c8302c",
+    "#e8c84a"
+   ],
+   "about": "A corgi in a bicorne hat and a red cape, crossing the mountains."
+  },
+  {
+   "id": "toast_ascends",
+   "name": "Toast Ascending",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#7ab0d8",
+    "#a8c8e8",
+    "#b8742a",
+    "#f0d090",
+    "#2a2320",
+    "#c8302c",
+    "#f8f6f0",
+    "#f8f6f0",
+    "#f8e8a0"
+   ],
+   "about": "A slice of toast with a happy face, rising to heaven on little wings."
+  },
+  {
+   "id": "spaghetti_wave",
+   "name": "The Great Spaghetti Wave",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#efe6cf",
+    "#c8302c",
+    "#f2d27a",
+    "#6b3a1e",
+    "#3f8a3a",
+    "#f8f6f0"
+   ],
+   "about": "Hokusai's wave in tomato sauce and noodles, a meatball for Mount Fuji."
+  },
+  {
+   "id": "disco_llama",
+   "name": "Disco Llama",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#2a1a3a",
+    "#e84a9a",
+    "#4ab8e8",
+    "#d8d8e0",
+    "#8a8a9a",
+    "#f8f4ea",
+    "#e8dcc8",
+    "#2a2320",
+    "#f2e86a",
+    "#141414"
+   ],
+   "about": "A llama in sunglasses busting moves under a mirror ball."
+  },
+  {
+   "id": "teacup_whale",
+   "name": "Whale in a Teacup",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#f2d6dc",
+    "#cfe3f0",
+    "#f8f6f0",
+    "#e8c870",
+    "#a9c4dc",
+    "#b8742a",
+    "#3d6fb8",
+    "#cfe3ec",
+    "#9cc9e6",
+    "#141414"
+   ],
+   "about": "A blue whale having a soak in a teacup."
+  },
+  {
+   "id": "pizza_cat_space",
+   "name": "Pizza Cat in Space",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#141433",
+    "#f4efe3",
+    "#c8862a",
+    "#f2cf4a",
+    "#c8302c",
+    "#8a8a8a",
+    "#2a2320",
+    "#5fd86a",
+    "#e8873a",
+    "#d8b8f0"
+   ],
+   "about": "A cat surfing through space on a pepperoni slice."
+  },
+  {
+   "id": "goose_wizard",
+   "name": "The Goose Wizard",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#1d1a4a",
+    "#f4efe3",
+    "#5a3aa8",
+    "#f2d34a",
+    "#f8f6f0",
+    "#e8963a",
+    "#141414",
+    "#f2e86a",
+    "#8a5a32"
+   ],
+   "about": "A goose in a starry wizard's hat, casting something it shouldn't."
+  },
+  {
+   "id": "octopus_knits",
+   "name": "Eight Needles",
+   "tier": "fabled",
+   "stars": 6,
+   "colours": [
+    "#1f4a6e",
+    "#e8784a",
+    "#c8502a",
+    "#f8f6f0",
+    "#d8c8a0",
+    "#c8302c",
+    "#f2cf4a",
+    "#5fae5a",
+    "#cfe3ec"
+   ],
+   "about": "An octopus knitting four things at once, as one does."
   }
  ]
 }

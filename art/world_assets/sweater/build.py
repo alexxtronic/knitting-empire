@@ -1109,16 +1109,35 @@ def game_export(cid, sw_ob, rig, body, tex):
 
 
 def write_catalogue():
-    """data/sweaters.json: the fifty designs as the game sees them (patterns.py is the source)."""
-    designs = [{"id": sw["id"], "name": sw["name"], "stars": sw["stars"], "colours": sw["colours"],
-                "about": " ".join((sw["draw"].__doc__ or "").split())} for sw in PT.SWEATERS]
+    """data/sweaters.json: every design as the game sees them (patterns.py is the source)."""
+    designs = [{"id": sw["id"], "name": sw["name"], "tier": sw["tier"], "stars": sw["stars"], "colours": sw["colours"],
+                "about": sw.get("about") or " ".join((sw["draw"].__doc__ or "").split())} for sw in PT.SWEATERS]
     with open(os.path.join(ROOT, "data", "sweaters.json"), "w", encoding="utf-8") as f:
         json.dump({"_about": "The sweater designs, written by art/world_assets/sweater/build.py from patterns.py: "
-                             "don't edit by hand. stars: 1 Common, 2 Rare, 3 Ultra rare, 4 Legendary. Each design's "
+                             "don't edit by hand. tier: the animals' six (common, rare, ultra_rare, legendary, mythic, "
+                             "fabled); stars is the same as a number (1..6), kept for old code. Each design's "
                              "colour map is assets/sweaters/textures/<id>.png; scripts/sweaters.gd puts it on a "
-                             "character. Names and stars are drafts until Alex approves them.",
+                             "character. Names, about lines and tiers are drafts until Alex approves them.",
                    "designs": designs}, f, indent=1, ensure_ascii=False)
         f.write("\n")
+
+
+def maps_only():
+    """Just the colour maps and data/sweaters.json, from layout.json, with no character fitted: the maps
+    are the same for everyone (-- --maps). Writes only maps that are new or changed."""
+    with open(os.path.join(HERE, "layout.json"), encoding="utf-8") as f:
+        L = json.load(f)
+    tex = os.path.join(HERE, "out", "textures")
+    os.makedirs(os.path.join(GAME, "textures"), exist_ok=True)
+    n = 0
+    for sw in PT.SWEATERS:
+        save_png(sw["id"], design_map(sw, L["regions"], L["marks"]), tex)
+        src, dst = os.path.join(tex, sw["id"] + ".png"), os.path.join(GAME, "textures", sw["id"] + ".png")
+        if not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read():
+            shutil.copyfile(src, dst)
+            n += 1
+    write_catalogue()
+    print("[sweater] maps: %d designs, %d maps written" % (len(PT.SWEATERS), n))
 
 
 def main(cid, render):
@@ -1260,5 +1279,8 @@ def main(cid, render):
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     who = [a for a in argv if not a.startswith("--")] or ["nora"]
+    if "--maps" in argv:
+        maps_only()
+        who = []
     for c in who:
         main(c, "--render" in argv)

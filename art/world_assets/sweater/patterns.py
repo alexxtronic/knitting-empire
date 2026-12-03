@@ -8,7 +8,9 @@ Plain numpy, so it runs in Blender (build.py) and outside it:
 
 writes a flat swatch of each design. Names and the rarity of each are drafts until Alex approves them.
 
-Stars: 1 Common, 2 Rare, 3 Ultra Rare, 4 Legendary (Alex, 2026-11-13).
+Stars: 1 Common, 2 Rare, 3 Ultra Rare, 4 Legendary (Alex, 2026-11-13); since 2026-12-03 each design also has
+its `tier`, the animals' six (Common, Rare, Ultra Rare, Legendary, Mythic, Fabled; stars 5 and 6 are the last
+two), and patterns_more.py adds a hundred more.
 """
 import math
 
@@ -1154,8 +1156,11 @@ def four_seasons(parts, marks):
     return g
 
 
+TIERS = ["common", "rare", "ultra_rare", "legendary", "mythic", "fabled"]   # the animals' six, by `stars` 1..6
+
+
 def _sw(id, name, stars, draw, *colours):
-    return dict(id=id, name=name, stars=stars, draw=draw, colours=list(colours))
+    return dict(id=id, name=name, stars=stars, tier=TIERS[stars - 1], draw=draw, colours=list(colours))
 
 
 SWEATERS = [
@@ -1217,6 +1222,14 @@ SWEATERS = [
         "#e07a95", "#f0c43a", "#5a3a22", "#3f7a3f", "#fafafa", "#e08a2a"),
 ]
 assert [sum(1 for s in SWEATERS if s["stars"] == k) for k in (1, 2, 3, 4)] == [20, 15, 10, 5]
+
+# the hundred of 2026-12-03 (patterns_more.py): 150 in all, 60 / 27 / 18 / 15 / 15 / 15 by tier
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+import patterns_more as _more  # noqa: E402
+SWEATERS += _more.designs(_sys.modules[__name__])
+assert [sum(1 for s in SWEATERS if s["tier"] == t) for t in TIERS] == [60, 27, 18, 15, 15, 15]
+assert len({s["id"] for s in SWEATERS}) == len(SWEATERS)
 
 
 # --- drawing the stitches ------------------------------------------------------------------------

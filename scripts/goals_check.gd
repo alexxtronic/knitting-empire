@@ -118,7 +118,7 @@ func run(main: Node) -> void:
 	m.hud.lookbook.call("open")
 	await m._wait(0.6)
 	var lb_text: String = m.hud.lookbook._count.text
-	m._check("the Lookbook shows the %d designs and counts '%s'" % [ds.size(), lb_text], ds.size() == 50 and Lookbook.knitted() == 4 and lb_text == "Knitted 4 of 50 designs")
+	m._check("the Lookbook shows the %d designs and counts '%s'" % [ds.size(), lb_text], ds.size() >= 150 and Lookbook.knitted() == 4 and lb_text == "Knitted 4 of %d designs" % ds.size())
 	await m._shot("70_lookbook.png")
 	m.hud.lookbook.call("close")
 	# --- the ledger: takings by channel, rolled over at a new day

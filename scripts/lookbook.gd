@@ -9,7 +9,7 @@ const GOLD := Color(0.95, 0.80, 0.46) # hud.gd's colours
 const TEXT := Color(0.97, 0.93, 0.85)
 const DIM := Color(0.55, 0.5, 0.45)
 const STAR_NAMES := ["", "Common", "Rare", "Ultra rare", "Legendary"] # the designs' stars (sweaters.json)
-const CROP := Rect2(40, 40, 220, 220) # a square of the front panel of the colour map (1024 x 512)
+const CROP := Rect2(176, 44, 204, 204) # the front of the torso in the colour map (1024 x 512): columns 42 to 92, rows 9 to 59, where the pictures are
 
 var hud: Node
 var _count: Label

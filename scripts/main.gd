@@ -11045,17 +11045,21 @@ func _screen_brightness(middle := false) -> float:
 	if middle: # the middle third, round her: a light she carries, not the whole view
 		var w := img.get_width(); var h := img.get_height()
 		img = img.get_region(Rect2i(w / 3, h / 3, w / 3, h / 3))
-## The knitted sweaters: fifty designs; Nora's wardrobe (what she knits hangs there, she picks what
+const SILLY_SHOTS := ["mona_lisa", "hamburger", "starry_night", "cat_crown", "ufo_burger", "the_bleat"] # the silliest, photographed on her too (55_sweater_<id>.png)
+## The knitted sweaters: 150 designs (2026-12-03); Nora's wardrobe (what she knits hangs there, she picks what
 ## she wears, or her city coat); villagers wear a sweater only once they buy one from her.
 func _sweater_checks() -> void:
 	hud.tip_panel.visible = false
 	hud.hide_dialogue()
 	Game.hour = 11.0
 	var ds := Sweaters.designs()
-	var by := [0, 0, 0, 0]
+	var by := [0, 0, 0, 0, 0, 0]
+	var tiers := ["common", "rare", "ultra_rare", "legendary", "mythic", "fabled"]
 	for d in ds:
-		by[clampi(int(d["stars"]), 1, 4) - 1] += 1
-	_check("fifty sweater designs, 20 common, 15 rare, 10 ultra rare and 5 legendary (%s)" % str(by), ds.size() == 50 and by == [20, 15, 10, 5])
+		var ti := tiers.find(str(d.get("tier", "")))
+		if ti >= 0:
+			by[ti] += 1
+	_check("150 sweater designs by tier: 60 common, 27 rare, 18 ultra rare, 15 legendary, 15 mythic, 15 fabled (%s)" % str(by), ds.size() == 150 and by == [60, 27, 18, 15, 15, 15])
 	_check("every design has its colour map", ds.all(func(d): return ResourceLoader.exists(Sweaters.TEX + str(d["id"]) + ".png")))
 	var keep := {"q": Game.worn_quality, "d": Game.worn_design, "w": Game.wardrobe.duplicate(), "s": Game.sweaters.duplicate(),
 		"sd": Game.sweater_designs.duplicate(), "n": Game.count("sweater"), "c": Game.coins,
@@ -11128,6 +11132,27 @@ func _sweater_checks() -> void:
 		Game.wear(id)
 		await _wait(0.3)
 		await _shot("55_sweater_%s.png" % id)
+	# the silliest designs on her, to look at (2026-12-03: the hundred new ones)
+	var silly := {"flock": 4, "cranberry": 2, "northern_lights": 5, "snowfall_yoke": 3}
+	for id in SILLY_SHOTS:
+		if not Sweaters.design(id).is_empty():
+			silly[id] = 5
+	_hang_sweaters(silly)
+	var at0 := player.global_position
+	player.global_position = Vector3(13.0, 0.0, 9.0) # out in the yard, clear of the wardrobe
+	var f2: Vector3 = player.body.global_transform.basis.z.normalized()
+	var m2 := player.global_position + Vector3(0, 1.1, 0)
+	cam2.global_position = m2 + f2.rotated(Vector3.UP, 0.2) * 2.6 + Vector3(0, 0.15, 0)
+	cam2.look_at(m2, Vector3.UP)
+	for id in SILLY_SHOTS:
+		if silly.has(id):
+			Game.wear(id)
+			await _wait(0.3)
+			await _shot("55_sweater_%s.png" % id)
+	player.global_position = at0
+	cam2.global_position = mid + fwd.rotated(Vector3.UP, 0.35) * 3.4 + Vector3(0, 0.25, 0)
+	cam2.look_at(mid, Vector3.UP)
+	Game.wear("northern_lights")
 	cam2.global_position = mid - fwd.rotated(Vector3.UP, 0.35) * 3.4 + Vector3(0, 0.25, 0)
 	cam2.look_at(mid, Vector3.UP)
 	await _wait(0.2)

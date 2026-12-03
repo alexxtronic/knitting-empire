@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import patterns as PT  # noqa: E402
 
-TIERS = {1: "Common", 2: "Rare", 3: "Ultra rare", 4: "Legendary"}
+TIERS = {1: "Common", 2: "Rare", 3: "Ultra Rare", 4: "Legendary", 5: "Mythic", 6: "Fabled"}
 W, H = 350, 450
 
 
@@ -61,7 +61,7 @@ def catalogue(cid):
     rv = os.path.join(HERE, "review")
     cw, ch, cols, head, lab = 190, 245, 5, 46, 30      # one view; a design is a front and a back
     rows = []
-    for stars in (1, 2, 3, 4):
+    for stars in (1, 2, 3, 4, 5, 6):
         tier = [sw for sw in PT.SWEATERS if sw["stars"] == stars]
         rows.append(("head", stars, len(tier)))
         for i in range(0, len(tier), cols):
