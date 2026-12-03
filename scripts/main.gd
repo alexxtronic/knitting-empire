@@ -7554,7 +7554,7 @@ func _autotest() -> void:
 	var chair = furniture.filter(func(f): return f.item_id == "rocking_chair")[0]
 	_live_click(cam.unproject_position(chair.global_position + Vector3(0, 0.6, 0)))
 	await _wait(0.4)
-	_check("action menu opens on rocking chair as a ring (%s)" % str(hud.pie.labels()), hud.is_menu_open() and hud.pie.labels().size() == 3 and str(hud.pie.labels()[2]).begins_with("Read a book"))
+	_check("action menu opens on rocking chair as a ring (%s)" % str(hud.pie.labels()), hud.is_menu_open() and hud.pie.labels().size() >= 1 and str(hud.pie.labels()[0]).begins_with("Knit") and not str(hud.pie.labels()).contains("Read a book") and not str(hud.pie.labels()).contains("Rest"))
 	await _shot("02_menu.png")
 	hud.hide_menu()
 	_check("the needs panel shows six needs", hud.needs_meters.size() == 6)
