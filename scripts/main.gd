@@ -200,7 +200,7 @@ var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Gui
 var scarves: Scarves # the dog's knitted scarves (scarves.gd)
 var weather: Weather # rain and snow spells, winter's snow on the world (weather.gd)
 var knitwear: Knitwear # her knitted hats and gloves and what they do (knitwear.gd)
-var events: TownEvents # a party in the town square every fifth day (town_events.gd)
+var events: TownEvents # a party in the town square every tenth day (town_events.gd)
 var designer: PatternDesigner # the pattern book: she draws her own sweater charts (pattern_designer.gd)
 var workers: Workers # the grannies and kids she hires: knitting shelters, wardrobes, the pens (workers.gd)
 var kennel: Kennel # the dogs she buys from Lars in Act 2, and the pack following the one she plays (kennel.gd)
@@ -234,6 +234,7 @@ var _knit_played := false # ...and whether she plays the game for the stars
 var _knit_from_menu := false # the knit menu chose (no "play or skip?" question then)
 var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
 var reveal: Control # the finished-knit reveal: the chime and the sweater turning on a panel (knit_reveal.gd)
+var sleep_eyes_in_tests := false # the autotest sleeps at once; the face check sets this to see her eyes shut first
 var reveal_in_tests := false # the autotest knits without it; its own check (reveal_check.gd) sets this
 var audio: GameAudio
 var story: StoryPlayer
@@ -2719,8 +2720,6 @@ func _ground_action(id: String, g: Vector3, at: Vector3) -> void:
 		dig_bed(at)
 	elif id == "bonfire":
 		bonfire.start(g)
-	elif id == "dance" or id == "dance_stop":
-		events.dance(id == "dance") # at a town party (town_events.gd)
 	elif id.begins_with("ex_"):
 		explore.ground_action(id, g) # pitching the tent (explore.gd)
 	else:
@@ -2735,8 +2734,6 @@ func ground_actions(g: Vector3) -> Array:
 		acts.append(_act("dig", "Dig bed"))
 	if bonfire != null:
 		acts.append_array(bonfire.rows_for(g)) # from dusk: "Start a bonfire" (bonfire.gd)
-	if events != null:
-		acts.append_array(events.rows_for(g)) # at a town party: "Dance" (town_events.gd)
 	if explore != null:
 		acts.append_array(explore.rows_for(g)) # "Pitch your tent here" (explore.gd)
 	return acts
@@ -2885,7 +2882,7 @@ func _update_held_tool() -> void:
 			if m:
 				m.transform = _tool_in_fist(sk, id)
 	if _tool_hand:
-		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying() and not player.dancing \
+		_tool_hand.visible = _held_id != "" and mode == Mode.LIVE and not story.is_playing() and not player.is_sitting() and not player.is_lying() \
 			and not (eat_anim and eat_anim.active()) # the hand is busy with a cup or a bite (eat_anim.gd)
 		for mi in _grip_meshes:
 			mi.set_blend_shape_value(mi.find_blend_shape_by_name("grip_R"), 1.0 if _tool_hand.visible else 0.0)
@@ -3379,9 +3376,10 @@ func _perform(t, id: String) -> void:
 				player.lie_in_bed(t, "Napping", 5.0, _finish_nap)
 			else:
 				player.start_activity("Napping", 5.0, _finish_nap, _seat_point(t), t.rotation.y)
+				player.nap_eyes(true) # nodding off in a chair: eyes shut till she wakes
 		"sleep":
 			if t is Furniture and t.item_id == "bed":
-				player.lie_in_bed(t, "Zzz", 1.8, func(): pass)
+				player.lie_in_bed(t, "Zzz", 1.8 + _sleep_eyes_secs(), func(): pass)
 			else:
 				player.start_activity("Zzz", 1.8, func(): pass, _seat_point(t), t.rotation.y)
 			_go_to_sleep(false)
@@ -4015,15 +4013,27 @@ func _ship(kind: String) -> void:
 		_first_sale_elsewhere()
 
 
+## How long her eyes stay shut before the screen fades as she goes to sleep. The autotest skips it
+## (its sleeps are timed) unless `sleep_eyes_in_tests` is set, which face's check does.
+func _sleep_eyes_secs() -> float:
+	if _autotest_dir != "" and not sleep_eyes_in_tests:
+		return 0.0
+	return float(Data.economy().get("sleep", {}).get("eyes_closed_secs", 2.0))
+
+
 func _go_to_sleep(passed_out: bool, rest := -1.0) -> void: # rest >= 0: only that much energy back (a bonfire)
 	if sleeping:
 		return
 	sleeping = true
 	player.stay_asleep = true
-	player.dancing = false
 	if player.body:
 		player.body.set_eyes_closed(true)
 	hud.hide_menu()
+	var shut_for := _sleep_eyes_secs()
+	if shut_for > 0.0: # her eyes close first, and are seen to, before the screen goes (data/economy.json "sleep")
+		if passed_out:
+			player.walk([])
+		await get_tree().create_timer(shut_for).timeout
 	hud.fade_sleep()
 	await get_tree().create_timer(0.9).timeout
 	var tired := Game.energy
@@ -7203,6 +7213,7 @@ func _autotest() -> void:
 	if "--only=face" in OS.get_cmdline_user_args(): # just the eyes: blink, moods, sleep, where they look
 		await _wait(1.5)
 		await _face_checks()
+		await preload("res://scripts/sleep_eyes_check.gd").new().run(self) # her eyes shut before she sleeps
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -7314,7 +7325,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"], ["woodbag", "res://scripts/woodbag_check.gd"], ["buyback", "res://scripts/buyback_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"], ["woodbag", "res://scripts/woodbag_check.gd"], ["buyback", "res://scripts/buyback_check.gd"], ["sleepeyes", "res://scripts/sleep_eyes_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)

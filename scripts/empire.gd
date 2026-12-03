@@ -159,7 +159,7 @@ func lantern_in_hand() -> bool:
 func update(delta: float) -> void:
 	var level := lantern_level()
 	var pl = main.player
-	var out: bool = level > 0.01 and int(main.mode) == 0 and not main.story.is_playing() and not pl.is_sitting() and not pl.is_lying() and not pl.dancing
+	var out: bool = level > 0.01 and int(main.mode) == 0 and not main.story.is_playing() and not pl.is_sitting() and not pl.is_lying()
 	if pl.body:
 		pl.body.hold_left = out
 	if not out:

@@ -1,7 +1,7 @@
 extends RefCounted
 ## --only=party: the town's events (town_events.gd, data/town_events.json; Alex, 2026-11-30). An
-## event every fifth day and no other, the same one for the same day, birthdays in turn with silly
-## holidays between; none during Act 1's guided part, none on day 4. On day 5 the square is dressed
+## event every tenth day and no other, the same one for the same day, birthdays in turn with silly
+## holidays between; none during Act 1's guided part, none the day before. On day 10 the square is dressed
 ## from the morning (the "Celebration!" banner with the event's name under it, the mirror ball, the
 ## bonfires laid but unlit, on open ground, on the walking grid) with nobody gathered; at five the
 ## fires are lit, confetti falls and the cast and the townsfolk walk over, each to a spot of their
@@ -11,9 +11,9 @@ extends RefCounted
 ## her happier once; a story scene sends everyone back as they were and they come again after; a
 ## save and a load keep it; at eleven the fires are out and everyone is as they were before, so
 ## Bretton Oaks takes them home from their own spots; next morning the square and the grid are as
-## they were. Nora can dance at the party (the ground ring's "Dance", her Dance loop until she walks
-## off; 2026-12-01). Saves 89_party_dressed.png, 89_party_evening.png, 89_party_night.png,
-## 89_party_ball.png, 89_party_dance.png, 89_party_dance_2.png and 89_party_holiday.png, and prints the frame time with and without it.
+## they were. No dancing (2026-12-03): the guests under the ball talk in random pairs, facing each
+## other and taking turns. Saves 89_party_dressed.png, 89_party_evening.png, 89_party_night.png,
+## 89_party_ball.png, 89_party_pairs.png, 89_party_pairs_2.png and 89_party_holiday.png, and prints the frame time with and without it.
 
 const TownEvents = preload("res://scripts/town_events.gd")
 const Town = preload("res://scripts/town.gd")
@@ -58,6 +58,26 @@ func _as_was(m: Node, was: Dictionary) -> Array:
 	return wrong
 
 
+## The guests standing in pairs under the ball: [[id, id], ...], two of one station both there.
+func _pairs(ev) -> Array:
+	var by := {}
+	for id in ev.guests:
+		var rec: Dictionary = ev.guests[id]
+		if str(rec["state"]) == "there" and bool(rec["spot"].get("dance", false)):
+			var k: int = int(rec["spot"]["station"])
+			by[k] = by.get(k, [])
+			(by[k] as Array).append(id)
+	var out := []
+	for k in by:
+		if (by[k] as Array).size() == 2:
+			out.append(by[k])
+	return out
+
+
+func _mates(pairs: Array) -> Array:
+	return pairs.map(func(pr): return "%s+%s" % [pr[0], pr[1]])
+
+
 func run(m: Node) -> void:
 	var ev = m.events
 	var tf = m.townsfolk
@@ -70,29 +90,30 @@ func run(m: Node) -> void:
 	TownEvents.on = true
 	Game.flags["act1_done"] = true
 
-	# --- the calendar
+	# --- the calendar (every tenth day since 2026-12-03)
+	var E: int = int(ev.cfg("every", 10))
 	var days := []
-	for d in range(1, 31):
+	for d in range(1, 4 * E + 1):
 		if not ev.event_for(d).is_empty():
 			days.append(d)
-	var e5: Dictionary = ev.event_for(5)
-	var e10: Dictionary = ev.event_for(10)
-	var e15: Dictionary = ev.event_for(15)
-	var e105: Dictionary = ev.event_for(105)
-	m._check("party: an event every fifth day and no other (%s); day 5 is %s for %s, day 10 %s, day 15 %s for %s; the same day gives the same event (%s); day 105 comes round to %s for %s again" % [str(days), e5.get("id"), e5.get("who"), e10.get("id"), e15.get("id"), e15.get("who"), ev.event_for(10) == e10, e105.get("id"), e105.get("who")],
-		days == [5, 10, 15, 20, 25, 30] and e5.get("id") == "birthday" and e5.get("who") == "rosa" and str(e5.get("title")) == "Happy Birthday, Rosa!" and e10.get("id") == "odd_socks"
-		and e15.get("id") == "birthday" and e15.get("who") == "wren" and ev.event_for(10) == e10 and e105.get("who") == "rosa")
-	Game.day = 5
+	var e5: Dictionary = ev.event_for(E)
+	var e10: Dictionary = ev.event_for(2 * E)
+	var e15: Dictionary = ev.event_for(3 * E)
+	var e105: Dictionary = ev.event_for(21 * E)
+	m._check("party: an event every tenth day and no other (%s); day 10 is %s for %s, day 20 %s, day 30 %s for %s; the same day gives the same event (%s); day 210 comes round to %s for %s again" % [str(days), e5.get("id"), e5.get("who"), e10.get("id"), e15.get("id"), e15.get("who"), ev.event_for(2 * E) == e10, e105.get("id"), e105.get("who")],
+		E == 10 and days == [10, 20, 30, 40] and e5.get("id") == "birthday" and e5.get("who") == "rosa" and str(e5.get("title")) == "Happy Birthday, Rosa!" and e10.get("id") == "odd_socks"
+		and e15.get("id") == "birthday" and e15.get("who") == "wren" and ev.event_for(2 * E) == e10 and e105.get("who") == "rosa")
+	Game.day = E
 	Game.flags.erase("act1_done")
 	var guided: bool = ev.today().is_empty()
 	Game.flags["act1_done"] = true
-	Game.day = 4
+	Game.day = E - 1
 	Game.hour = 18.0
 	ev._last_now = -1.0
 	ev.update()
-	m._check("party: none during Act 1's guided part (%s), and on day 4 the square is as it always is (%s)" % [guided, ev.root == null], guided and ev.root == null and not ev.party)
+	m._check("party: none during Act 1's guided part (%s), and on day %d the square is as it always is (%s)" % [guided, E - 1, ev.root == null], guided and ev.root == null and not ev.party)
 
-	# --- day 5, the morning: the square is dressed
+	# --- the first event day, the morning: the square is dressed
 	Game.hour = 11.0
 	m.player.position = Vector3(Town.TOWN_ARRIVE)
 	tf.build()
@@ -103,7 +124,7 @@ func run(m: Node) -> void:
 		was[str(v.vid)] = {"home": v.home, "roam": v.roam, "route": v.route.duplicate(), "rest": v.rest_yaw, "talk": v.talk_spot}
 	var fires0: int = m.bonfire.fires.size()
 	var saved0: bool = Game.flags.has("bonfires")
-	Game.day = 5
+	Game.day = E
 	ev._last_now = -1.0
 	ev.update()
 	await m._wait(0.6)
@@ -111,7 +132,7 @@ func run(m: Node) -> void:
 	var title = ev.root.get_node_or_null("Title/Text") if ev.root else null
 	var ball = ev.root.get_node_or_null("MirrorBall/Ball") if ev.root else null
 	var in_town: bool = Town.TOWN.has_point(Vector2(ev.centre.x, ev.centre.z)) and m._walkable(m._cell(ev.centre))
-	m._check("party: on day 5 the square is dressed from the morning: a banner reading '%s' with '%s' under it, a mirror ball (%s), on open ground in town (%s, %.1f m clear each way)" % [banner.text if banner else "", title.text if title else "", ball != null, in_town, ev.half],
+	m._check("party: on day %d the square is dressed from the morning: a banner reading '%s' with '%s' under it, a mirror ball (%s), on open ground in town (%s, %.1f m clear each way)" % [E, banner.text if banner else "", title.text if title else "", ball != null, in_town, ev.half],
 		banner != null and banner.text == "Celebration!" and title != null and title.text == "Happy Birthday, Rosa!" and ball != null and in_town and ev.half >= TownEvents.MIN_CLEAR)
 	var unlit: bool = ev.fires.all(func(f): return f.light != null and not f.light.visible)
 	var blocked: bool = ev.fires.all(func(f): return not m._walkable(m._cell(f.position)))
@@ -124,7 +145,7 @@ func run(m: Node) -> void:
 		ev.fires.size() >= 3 and ev.fires.size() <= int(ev.cfg("fires", 5)) and unlit and apart and blocked and not ev.party and ev.guests.is_empty() and not ev._confetti.emitting)
 	var ob: Dictionary = ev.objective()
 	m._check("party: the day's toast is given once and the Objectives list would point at it ('%s')" % str(ob.get("text", "")),
-		int(Game.flag("party_told", 0)) == 5 and str(ob.get("text", "")).contains("starts at 5:00 PM") and ob.get("target") == ev.centre)
+		int(Game.flag("party_told", 0)) == E and str(ob.get("text", "")).contains("starts at 5:00 PM") and ob.get("target") == ev.centre)
 	_look(m, ev.centre, 24.0)
 	await m._wait(0.8)
 	await m._shot("89_party_dressed.png")
@@ -165,8 +186,8 @@ func run(m: Node) -> void:
 		seen[to] = true
 	var rosa = m._villager("rosa")
 	var host_ok: bool = ev.guests.has("rosa") and bool(ev.guests["rosa"]["spot"]["host"])
-	var dancers: int = ev.guests.values().filter(func(r): return bool(r["spot"]["dance"]) and r["v"].anim_override == "Talk").size()
-	m._check("party: the town walks over (%d invited, %d on the way a moment later) and gathers: %d of the cast and %d townsfolk, each at a spot of their own on open ground (%s), Rosa under the banner (%s), %d dancing" % [invited, walking, cast_n, tf_n, placed, host_ok, dancers],
+	var dancers: int = _pairs(ev).size() * 2
+	m._check("party: the town walks over (%d invited, %d on the way a moment later) and gathers: %d of the cast and %d townsfolk, each at a spot of their own on open ground (%s), Rosa under the banner (%s), %d of them standing in pairs" % [invited, walking, cast_n, tf_n, placed, host_ok, dancers],
 		invited >= 12 and walking >= 6 and cast_n >= 8 and tf_n == tf.people.size() and placed and host_ok and dancers >= 4)
 	var a_guest := "wren" if ev.guests.has("wren") else str(ev.guests.keys()[0])
 	var pool_ids: Array = m.stall.pool().map(func(v): return str(v.vid)) if m.stall != null else []
@@ -188,9 +209,9 @@ func run(m: Node) -> void:
 	var gained: int = Game.stat("rosa", "familiarity")
 	var plain_gift := 25 if rosa.loves == "turnip" else (16 if "turnip" in rosa.likes else 10)
 	m.hud.hide_dialogue()
-	Game.day = 6
+	Game.day = E + 1
 	var plain_day: int = ev.gift_mult("rosa")
-	Game.day = 5
+	Game.day = E
 	print("PARTY a guest's line: '%s'; a table: %s" % [a_line, ev.root.get_node_or_null("Table") != null])
 	m._check("party: Rosa says something of her own (%s), a guest something about the day (%s), and a present on her birthday counts double (a turnip %d, x%d on another day)" % [host_line in (e5["host_lines"] as Array), a_line in lines, gained, plain_day],
 		host_line in (e5["host_lines"] as Array) and a_line in lines and gained == plain_gift * 2 and plain_day == 1 and ev.gift_mult("wren") == 1)
@@ -202,39 +223,57 @@ func run(m: Node) -> void:
 	ev.update()
 	m._check("party: joining in makes her happier once (40 to %.0f, then %.0f)" % [joined, Game.happiness], is_equal_approx(joined, 40.0 + float(ev.cfg("happiness", 12))) and is_equal_approx(Game.happiness, joined))
 
-	# --- Nora dances (Alex, 2026-12-01): the ground ring's "Dance" at the party, her own Dance loop
-	# until she walks off; nothing on the ring away from it
-	var at_party: Vector3 = m.player.position
-	m.player.position = ev.centre + Vector3(60, 0, 0)
-	var far_rows: Array = ev.rows_for(m.player.position)
-	m.player.position = at_party
+	# --- no dancing (Alex, 2026-12-03): no "Dance" row at the party and no dancing state on her; the
+	# guests under the ball stand in random pairs facing each other and take turns talking
 	var rows: Array = m.ground_actions(m.player.position)
-	var offered: bool = rows.any(func(a): return a["id"] == "dance")
-	var hz0: float = Game.happiness
-	m._ground_action("dance", m.player.position, m.player.position)
-	await m._wait(1.0)
-	var dancing_now: bool = m.player.dancing and m.player.body.current() == "Dance"
-	var has_loop: bool = m.player.body.anim.has_animation("Dance")
-	var stop_row: bool = m.ground_actions(m.player.position).any(func(a): return a["id"] == "dance_stop")
-	var cam3 := Camera3D.new()
-	m.add_child(cam3)
-	cam3.fov = 45.0
-	var fwd: Vector3 = m.player.global_transform.basis.z.normalized()
-	cam3.global_position = m.player.global_position + fwd * 3.4 + Vector3(0, 1.6, 0)
-	cam3.look_at(m.player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
-	cam3.current = true
-	await m._wait(0.6)
-	await m._shot("89_party_dance.png")
-	await m._wait(0.9)
-	await m._shot("89_party_dance_2.png")
-	cam3.queue_free()
-	m.cam.current = true
-	var lifted: float = Game.happiness - hz0
-	m.player.walk(m._find_path(m.player.position, m.player.position + Vector3(2.0, 0, 0)))
-	await m._wait(0.6)
-	var stopped: bool = not m.player.dancing and m.player.body.current() != "Dance"
-	m._check("party: 'Dance' on the ground ring at the party (%s, none away: %s), her Dance loop plays (%s, the model has it %s), 'Stop dancing' while she does (%s), a little happier (+%.0f), and walking off stops it (%s)" % [offered, far_rows.is_empty(), dancing_now, has_loop, stop_row, lifted, stopped],
-		offered and far_rows.is_empty() and dancing_now and has_loop and stop_row and lifted > 0.0 and stopped)
+	var no_dance: bool = not rows.any(func(a): return str(a["id"]).begins_with("dance")) and not ("dancing" in m.player)
+	m._check("party: Nora has no 'Dance' row at the party and no dancing state (%s)" % no_dance, no_dance)
+	var pairs: Array = _pairs(ev)
+	var sw := {}
+	var faced := 0
+	var talking_one := true
+	var apart_ok := true
+	var shot_pair: Array = []
+	for i in 70: # about 6 s: they take turns
+		await m._wait(0.09)
+		for pr in pairs:
+			var a = ev.guests[pr[0]]["v"]
+			var b = ev.guests[pr[1]]["v"]
+			var ta: bool = a.anim_override == "Talk"
+			var tb: bool = b.anim_override == "Talk"
+			if ta == tb:
+				talking_one = false
+			sw[pr[0]] = sw.get(pr[0], {})
+			sw[pr[0]][ta] = true
+			if i == 69:
+				var da := Vector3(b.position.x - a.position.x, 0, b.position.z - a.position.z)
+				if absf(angle_difference(a.rotation.y, atan2(da.x, da.z))) < 0.6 and absf(angle_difference(b.rotation.y, atan2(-da.x, -da.z))) < 0.6:
+					faced += 1
+				if da.length() < 0.8 or da.length() > 1.5:
+					apart_ok = false
+		if i == 5 and not pairs.is_empty():
+			shot_pair = pairs[0]
+	var swapped: int = pairs.filter(func(pr): return sw.get(pr[0], {}).size() == 2).size()
+	m._check("party: %d pairs stand under the ball, 1.1 m apart (%s), facing each other (%d of them), one talking while the other listens (%s) and taking turns (%d of them swapped in 6 s)" % [pairs.size(), apart_ok, faced, talking_one, swapped],
+		pairs.size() >= 2 and apart_ok and faced >= pairs.size() - 1 and talking_one and swapped >= maxi(1, pairs.size() - 1))
+	var mates_now := _mates(pairs)
+	if not pairs.is_empty():
+		var pa = ev.guests[pairs[0][0]]["v"]
+		var pb = ev.guests[pairs[0][1]]["v"]
+		var mid: Vector3 = (pa.global_position + pb.global_position) * 0.5
+		var side: Vector3 = (pb.global_position - pa.global_position).cross(Vector3.UP).normalized()
+		var cam3 := Camera3D.new()
+		m.add_child(cam3)
+		cam3.fov = 45.0
+		cam3.global_position = mid + side * 3.4 + Vector3(0, 3.2, 0)
+		cam3.look_at(mid + Vector3(0, 1.0, 0), Vector3.UP)
+		cam3.current = true
+		await m._wait(0.5)
+		await m._shot("89_party_pairs.png")
+		await m._wait(2.6)
+		await m._shot("89_party_pairs_2.png")
+		cam3.queue_free()
+		m.cam.current = true
 	m.player.position = ev.centre + Vector3(1.2, 0, ev.half + 1.5)
 	m.player.walk([])
 
@@ -259,22 +298,6 @@ func run(m: Node) -> void:
 	await m._shot("89_party_ball.png")
 	cam2.queue_free()
 	await m._wait(0.2)
-
-	# --- dancing: the dancers bob and turn (stills can't show it)
-	var dancer = null
-	for id in ev.guests:
-		if bool(ev.guests[id]["spot"]["dance"]) and str(ev.guests[id]["state"]) == "there":
-			dancer = ev.guests[id]["v"]
-			break
-	var ys := []
-	var yaws := []
-	for i in 40:
-		await m.get_tree().process_frame
-		if dancer:
-			ys.append(float(dancer._model.position.y))
-			yaws.append(float(dancer.rotation.y))
-	m._check("party: a dancer bobs (%.3f to %.3f m) and turns (%.2f rad) in time" % [ys.min() if dancer else 0.0, ys.max() if dancer else 0.0, (yaws.max() - yaws.min()) if dancer else 0.0],
-		dancer != null and ys.max() - ys.min() > 0.01 and ys.max() <= 0.08 and yaws.max() - yaws.min() > 0.01)
 
 	# --- a story scene somewhere else: everyone is back at their own spot for it, and comes again after
 	var wired: bool = m.story.scene_started.get_connections().any(func(c): return (c["callable"] as Callable).get_object() == ev)
@@ -306,8 +329,9 @@ func run(m: Node) -> void:
 	tf._last_now = tf.now_h()
 	ev.update()
 	ev.update()
-	var again: int = ev.guests.values().filter(func(r): return bool(r["spot"]["dance"]) and r["v"].anim_override == "Talk").size()
-	m._check("party: a scene started at the party leaves it as it is: all %d guests where they stood (%s), the dancing stopped for it (%s), the fires lit (%s); after it %d dance again" % [ev.guests.size(), stayed, still, lit_still, again],
+	await m._wait(0.6)
+	var again: int = _pairs(ev).size() * 2
+	m._check("party: a scene started at the party leaves it as it is: all %d guests where they stood (%s), the talking stopped for it (%s), the fires lit (%s); after it %d stand in pairs again" % [ev.guests.size(), stayed, still, lit_still, again],
 		ev.guests.size() == n0 and stayed and still and lit_still and again >= 4)
 	# --- someone a scene walks off: their own post is still what they go back to
 	var taken := "rebecca" if ev.guests.has("rebecca") else str(ev.guests.keys().filter(func(i): return not bool(ev.guests[i]["tf"]))[0])
@@ -344,21 +368,25 @@ func run(m: Node) -> void:
 
 	# --- the next morning, and a holiday
 	var cells: Array = ev._marked.duplicate()
-	Game.day = 6
+	Game.day = E + 1
 	Game.hour = 8.0
 	ev.update()
 	await m._wait(0.3)
 	var open_again: bool = cells.all(func(c): return m._walkable(c))
 	m._check("party: next morning the square is as it was: nothing of the party's left (%s) and its %d cells walkable again (%s)" % [ev.root == null and m.get_node_or_null("Party") == null, cells.size(), open_again],
 		ev.root == null and ev.fires.is_empty() and cells.size() > 0 and open_again)
-	Game.day = 10
+	Game.day = 2 * E
 	Game.hour = 19.2
 	ev._last_now = -1.0
 	ev.update()
 	ev.gather_now()
 	var t10 = ev.root.get_node_or_null("Title/Text") if ev.root else null
-	m._check("party: day 10 is a holiday, '%s', come to after dark with everyone already there (%d guests)" % [t10.text if t10 else "", ev.guests.size()],
+	m._check("party: day %d is a holiday, '%s', come to after dark with everyone already there (%d guests)" % [2 * E, t10.text if t10 else "", ev.guests.size()],
 		t10 != null and t10.text == "Odd Sock Day" and ev.party and ev.guests.size() >= 12)
+	await m._wait(0.3)
+	var mates_holiday := _mates(_pairs(ev))
+	m._check("party: the pairs under the ball are shuffled again on another event day (day %d: %s; day %d: %s)" % [E, str(mates_now), 2 * E, str(mates_holiday)],
+		not mates_holiday.is_empty() and mates_holiday != mates_now)
 	_look(m, ev.centre, 17.0)
 	await m._wait(1.5)
 	await m._shot("89_party_holiday.png")

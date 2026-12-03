@@ -5,7 +5,7 @@ extends Node
 ## and things like that to make it feel like a party a lot of bonfires and stuff"). Every name, line
 ## and number is in data/town_events.json, all drafts.
 ##
-## When: every "every"th day (5, 10, 15...), once Act 1's guided part is done. Which event comes from
+## When: every "every"th day (10, 20, 30...; Alex, 2026-12-03: "more like once every 10 days"), once Act 1's guided part is done. Which event comes from
 ## the day's number alone (event_for()), like the weather, so a save and a load agree and nothing
 ## about the schedule is saved. Birthdays take the cast in turn; the holidays between them are silly.
 ##
@@ -13,8 +13,8 @@ extends Node
 ## bunting, string lights and balloons, the "Celebration!" banner with the event's name under it,
 ## a mirror ball over the middle, a table with a cake, the bonfires laid but unlit). From "from" to
 ## "to" it is a party: the fires are lit, confetti falls, the mirror ball's lights turn, and the
-## town's cast and the townsfolk walk over and stay, dancing under the ball or standing round a
-## fire. After "to" the fires are out and everyone goes back; the square stays dressed till morning.
+## town's cast and the townsfolk walk over and stay, talking in random pairs under the ball (a
+## new shuffle each event day) or standing round a fire. After "to" the fires are out and everyone goes back; the square stays dressed till morning.
 ##
 ## Where: the clearest open ground in Town.TOWN, the nearer the fountain the better (_site()), so it
 ## follows whatever the world editor has done to the square. Fires, hay bales and the table block
@@ -25,7 +25,8 @@ extends Node
 ## story scene starts or the clock jumps. holds(id) tells the other routines (bed in Bretton Oaks,
 ## the café's regulars, the barista's and the market stall's customers) to leave a guest alone.
 ## The townsfolk get the state "party", which townsfolk.gd's own day leaves alone, like "stall".
-## There is no dance loop yet: dancers play Talk and bounce and sway in time.
+## No dancing (Alex, 2026-12-03): the pairs under the ball face each other and take turns playing Talk,
+## with a little sway of their own, the listener standing in Idle.
 ##
 ## For Nora: being there makes her happy (once a party, then a little an hour), the fires warm her
 ## (bonfire.extra), guests say something about the day when talked to (talk_line()), and a gift to
@@ -59,7 +60,9 @@ var centre := Vector3.ZERO
 var half := 4.0 # half the side of the square of poles
 var party := false # the party's hours: fires lit, guests gathered
 var fires: Array = [] # the party's bonfires (Bonfire.Fire nodes, never in bonfire.fires)
-var spots: Array = [] # where guests stand: {"pos", "face", "dance", "host", "taken"}
+var spots: Array = [] # where guests stand: {"pos", "face", "dance", "host", "taken", "station", "slot"}
+var _rng := RandomNumberGenerator.new() # seeded by the day: the same event day shuffles the same way
+var _turns := {} # station -> {"who": slot talking, "next": when they swap}
 var guests := {} # id -> {"v", "tf", "spot", "state": "walking" | "there", "saved", "phase"}
 var banner_text := ""
 var title_text := ""
@@ -91,12 +94,10 @@ func _ready() -> void:
 
 
 ## A story scene is starting. If Nora is at the party it is most likely one she started by talking
-## to a guest (the gold star): the party stays as it is round them, and only the dancing stops so
+## to a guest (the gold star): the party stays as it is round them, and only the pairs's talking stops so
 ## the scene can walk people about. If she is somewhere else, everyone goes back to their own spot
 ## at once, as they'd be on any other day, and the square is out of sight till it ends.
 func _on_scene_started(_id: String) -> void:
-	if main and main.player:
-		main.player.dancing = false
 	_scene_kept = keeps_scene()
 	if not _scene_kept:
 		release_all(true)
@@ -135,7 +136,7 @@ static func now_h() -> float:
 ## The event on `day`, or {}: its "id" ("birthday" or a holiday's), "title", "about", "colours",
 ## "lines", and for a birthday "who" (a villager id) and "name". From the day's number alone.
 func event_for(day: int) -> Dictionary:
-	var every := maxi(1, int(cfg("every", 5)))
+	var every := maxi(1, int(cfg("every", 10)))
 	var order: Array = cfg("order", ["birthday"])
 	if day < every or day % every != 0 or order.is_empty():
 		return {}
@@ -181,7 +182,7 @@ func today() -> Dictionary:
 
 ## The next day with an event, from `day` on.
 func next_day(day: int) -> int:
-	var every := maxi(1, int(cfg("every", 5)))
+	var every := maxi(1, int(cfg("every", 10)))
 	return maxi(every, int(ceil(float(day) / float(every))) * every)
 
 
@@ -272,8 +273,6 @@ func update() -> void:
 	if party:
 		_tend_guests()
 		_nora(now)
-	elif main.player and main.player.dancing:
-		main.player.dancing = false # the party's over
 	_glow()
 	_announce(hrs)
 
@@ -291,41 +290,10 @@ func _announce(hrs: Vector2) -> void:
 		main.hud.show_toast("%s The square's dressed for it, and the party starts at %s." % [str(event.get("about", title_text)), _clock(hrs.x)])
 
 
-## The ground ring's rows at a party (main.ground_actions): "Dance" while she's at it, "Stop dancing"
-## while she dances. Nothing on any other day, or away from the square.
-func rows_for(_g: Vector3) -> Array:
-	if not party or root == null or not keeps_scene() or main.story.is_playing():
-		return []
-	if main.player.dancing:
-		return [main._act("dance_stop", "Stop dancing")]
-	return [main._act("dance", "Dance  (until you walk off)")]
-
-
-## She dances where she stands (Alex, 2026-12-01: "would like to be able to make her dance during
-## town celebrations"): Nora's Dance loop, his own clip on her Hyper3D model, until she walks, works or
-## a scene starts (player.gd). The first dance at a party lifts her a little more (once a party).
-func dance(on: bool) -> bool:
-	var pl = main.player
-	if not on:
-		pl.dancing = false
-		return true
-	if not party or not keeps_scene() or pl.busy or pl.riding or main.story.is_playing():
-		return false
-	if not (pl.path as Array).is_empty():
-		pl.walk([]) # she stops where she is
-	pl.dancing = true
-	if int(Game.flag("party_danced", 0)) != Game.day:
-		Game.set_flag("party_danced", Game.day)
-		Game.add_need("happiness", float(cfg("dance_happiness", 4)))
-	return true
-
-
 ## Being there: happier once for coming, then a little for every hour she stays.
 func _nora(now: float) -> void:
 	var p: Vector3 = main.player.position
 	var near := Vector2(p.x - centre.x, p.z - centre.z).length() < float(cfg("reach", 15.0))
-	if main.player.dancing and (not near or not party):
-		main.player.dancing = false # the party's over, or she's away from it
 	if not near:
 		_at_h = -1.0
 		return
@@ -379,17 +347,46 @@ func _animate(delta: float) -> void:
 		_wash.light_color = Color.from_hsv(fmod(_t * 0.07, 1.0), 0.75, 1.0)
 	if not party:
 		return
+	_talk_pairs(delta)
+
+
+## The pairs under the ball (Alex, 2026-12-03: "just have them talking to one another under the disco
+## ball in random pairs"): each faces its partner, one plays Talk while the other stands listening, and
+## they swap every few seconds (`talk_turn` in the data), each with a sway of its own. A guest whose
+## partner hasn't come stands facing where they'd be, then turns to the middle.
+func _talk_pairs(delta: float) -> void:
+	var by_station := {}
 	for id in guests:
 		var rec: Dictionary = guests[id]
 		var v = rec["v"]
 		if str(rec["state"]) != "there" or not bool(rec["spot"].get("dance", false)) or not is_instance_valid(v) or v.hold_time > 0.0:
 			continue
-		var ph := float(rec["phase"])
-		if v._model:
-			v._model.position.y = absf(sin(_t * 3.3 + ph)) * 0.07
-		var face: Vector3 = rec["spot"]["face"]
-		var yaw := atan2(face.x - v.position.x, face.z - v.position.z) + 0.5 * sin(_t * 1.5 + ph)
-		v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 6.0))
+		var k: int = int(rec["spot"].get("station", -1))
+		if not by_station.has(k):
+			by_station[k] = []
+		(by_station[k] as Array).append(id)
+	var span: Vector2 = Vector2(float(cfg("talk_turn_min", 2.2)), float(cfg("talk_turn_max", 5.5)))
+	for k in by_station:
+		var ids: Array = by_station[k]
+		var st: Dictionary = _turns.get(k, {})
+		if st.is_empty() or _t >= float(st["next"]):
+			st = {"who": _rng.randi() % 2, "next": _t + _rng.randf_range(span.x, span.y)}
+			_turns[k] = st
+		for id in ids:
+			var rec: Dictionary = guests[id]
+			var v = rec["v"]
+			var mate = null
+			for o in ids:
+				if o != id:
+					mate = guests[o]["v"]
+			var slot: int = int(rec["spot"].get("slot", 0))
+			var talking: bool = mate == null or int(st["who"]) == slot
+			v.anim_override = "Talk" if talking else ""
+			rec["ours"] = true
+			var ph := float(rec["phase"])
+			var at: Vector3 = mate.position if mate != null else centre
+			var yaw := atan2(at.x - v.position.x, at.z - v.position.z) + (0.16 if talking else 0.08) * sin(_t * 1.3 + ph)
+			v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 5.0))
 
 
 # --- where --------------------------------------------------------------------------------------
@@ -1000,20 +997,26 @@ func _bales(fire: Vector3, dist: Dictionary) -> void:
 		_blocks.append(Rect2(p.x - 0.55, p.z - 0.55, 1.1, 1.1))
 
 
-## Where guests stand: the birthday person under the banner, dancers in rings under the ball, three
-## at each fire on the side toward the dancing, two by the table.
+## Where guests stand: the birthday person under the banner, pairs facing each other under the ball
+## (stations round the floor, two places a station, 1.1 m apart), three at each fire on the side
+## toward the ball, two by the table.
 func _spots(fire_at: Array, table_at: Variant) -> void:
 	spots.clear()
+	_turns.clear()
+	_rng.seed = int(Game.day) * 7919 + 13
 	var has_host := str(event.get("who", "")) != ""
-	_add_spot(centre + Vector3(0, 0, -(half - 1.3)), centre + Vector3(0, 0, half), not has_host, has_host)
-	var rd := clampf(half - 1.2, 1.5, 2.9)
-	for i in 8:
-		var a := TAU * (float(i) + 0.5) / 8.0
-		_add_spot(centre + Vector3(cos(a) * rd, 0, sin(a) * rd), centre, true, false)
-	if rd > 2.2:
-		for i in 3:
-			var a := TAU * float(i) / 3.0 + 0.4
-			_add_spot(centre + Vector3(cos(a) * rd * 0.42, 0, sin(a) * rd * 0.42), centre, true, false)
+	_add_spot(centre + Vector3(0, 0, -(half - 1.3)), centre + Vector3(0, 0, half), false, has_host)
+	var rd := clampf(half - 1.4, 1.2, 2.6)
+	var stations := 6 if rd >= 2.4 else 4
+	var gap := float(cfg("pair_gap", 1.1)) * 0.5
+	for i in stations:
+		var a := TAU * (float(i) + 0.5) / float(stations)
+		var c := centre + Vector3(cos(a) * rd, 0, sin(a) * rd)
+		var tang := Vector3(-sin(a), 0, cos(a))
+		var p0 := c - tang * gap
+		var p1 := c + tang * gap
+		_add_spot(p0, p1, true, false, i, 0)
+		_add_spot(p1, p0, true, false, i, 1)
 	for f in fire_at:
 		var inward := (centre - (f as Vector3))
 		inward.y = 0.0
@@ -1026,7 +1029,7 @@ func _spots(fire_at: Array, table_at: Variant) -> void:
 			_add_spot((table_at as Vector3) + to_c.rotated(Vector3.UP, a) * 1.5, table_at, false, false)
 
 
-func _add_spot(p: Vector3, face: Vector3, dance: bool, host: bool) -> void:
+func _add_spot(p: Vector3, face: Vector3, dance: bool, host: bool, station := -1, slot := 0) -> void:
 	if not main._walkable(main._cell(p)) or Interiors.inside_of(p) != "":
 		return
 	for b in _blocks:
@@ -1035,7 +1038,7 @@ func _add_spot(p: Vector3, face: Vector3, dance: bool, host: bool) -> void:
 	for s in spots:
 		if (s["pos"] as Vector3).distance_to(p) < 0.85:
 			return
-	spots.append({"pos": p, "face": face, "dance": dance, "host": host, "taken": ""})
+	spots.append({"pos": p, "face": face, "dance": dance, "host": host, "taken": "", "station": station, "slot": slot})
 
 
 # --- the walking grid -----------------------------------------------------------------------------
@@ -1146,11 +1149,13 @@ func _free_spot(host: bool) -> Dictionary:
 	var open: Array = spots.filter(func(s): return str(s["taken"]) == "" and bool(s["host"]) == host)
 	if open.is_empty() and host:
 		return _free_spot(false)
-	# the dancing is the heart of it: most take a place under the ball while there is one
+	# the pairs under the ball are the heart of it: most take a place there while there is one, and
+	# a station with one person in it fills before a new one starts
 	var floor_spots: Array = open.filter(func(s): return bool(s["dance"]))
-	if not floor_spots.is_empty() and (floor_spots.size() == open.size() or randf() < 0.6):
-		open = floor_spots
-	return {} if open.is_empty() else open[randi() % open.size()]
+	if not floor_spots.is_empty() and (floor_spots.size() == open.size() or _rng.randf() < 0.6):
+		var half_full: Array = floor_spots.filter(func(s): return spots.any(func(o): return int(o["station"]) == int(s["station"]) and str(o["taken"]) != ""))
+		open = half_full if not half_full.is_empty() and _rng.randf() < 0.85 else floor_spots
+	return {} if open.is_empty() else open[_rng.randi() % open.size()]
 
 
 func _tend_guests() -> void:
@@ -1235,8 +1240,7 @@ func _step_guest(id: String) -> void:
 			var face: Vector3 = rec["spot"]["face"]
 			var yaw := atan2(face.x - to.x, face.z - to.z)
 			if bool(rec["spot"]["dance"]):
-				v.anim_override = "Talk"
-				rec["ours"] = true
+				rec["ours"] = true # _talk_pairs takes it from here
 			else:
 				v.rest_yaw = yaw
 	elif not bool(rec["spot"]["dance"]) and randf() < 0.07:

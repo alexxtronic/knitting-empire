@@ -45,7 +45,6 @@ var _model: Node3D
 var _arms: Array[MeshInstance3D] = []
 var body: Body
 var anim_override := "" # a story scene can hold her in a loop ("Work", "SitIdle"...)
-var dancing := false # dancing at a town party (town_events.gd) until she walks, works or a scene starts
 var riding := false # on her horse (horse.gd): sat in the saddle whether it walks or not
 var ride_mult := 1.0 # her speeds times this while she rides
 var wade_mult := 1.0 # ... and this while she wades the swamp's water (hazards.gd)
@@ -58,6 +57,7 @@ var in_scene := false # a story scene is playing (main.gd sets it): the ring hid
 const ACCEL := 9.0
 const BRAKE := 9.0
 const TURN := 11.0
+var _nap_eyes := false # eyes shut by a nap in a seat (main.gd), opened again when the activity ends
 var stay_asleep := false # main.gd sets it for the night's sleep, so getting up doesn't open her eyes
 var walked := 0.0 # metres walked since main.gd last counted them (for fitness)
 signal footstep # a foot lands (from the Walk loop's timing)
@@ -359,8 +359,19 @@ func cancel_activity() -> void:
 	_end_activity()
 
 
+## Eyes shut for a nap in a chair; they open again when the activity ends.
+func nap_eyes(on: bool) -> void:
+	_nap_eyes = on
+	if body:
+		body.set_eyes_closed(on)
+
+
 func _end_activity() -> void:
 	busy = false
+	if _nap_eyes:
+		_nap_eyes = false
+		if body and not stay_asleep:
+			body.set_eyes_closed(false)
 	_sitting = false
 	if _lying:
 		_lying = false
@@ -506,8 +517,6 @@ func _steer_step(delta: float) -> bool:
 func _animate(delta: float, walking: bool) -> void:
 	_talk_t = maxf(0.0, _talk_t - delta)
 	var want := "Idle"
-	if dancing and (walking or busy or riding or anim_override != ""):
-		dancing = false # she stops to walk off, sit, work or play a scene
 	if riding:
 		want = "SitIdle" # in the saddle: the horse does the walking (horse.gd)
 	elif anim_override != "" and not walking:
@@ -523,8 +532,6 @@ func _animate(delta: float, walking: bool) -> void:
 			want = "Work"
 	elif walking:
 		want = "Run" if running else "Walk"
-	elif dancing:
-		want = "Dance"
 	elif _talk_t > 0.0:
 		want = "Talk"
 	body.play(want, 0.0 if riding else speed)
