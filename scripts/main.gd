@@ -2341,11 +2341,11 @@ func _input(e: InputEvent) -> void:
 
 ## A panel that wants the mouse is open (a book, the bag, a letter...): first person lets the mouse
 ## go while it is, and gives Esc to it (first_person.gd).
-func panel_open() -> bool:
-	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 ## Every panel that wants the mouse. First person (first_person.gd) frees the pointer while one is
 ## open and takes it back for looking round once they're all shut: a panel opened from her eyes must
 ## be listed here, or it opens with no pointer (Alex, 2026-12-03: the knit menu had none).
+func panel_open() -> bool:
+	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible \
 		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) \
