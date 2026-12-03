@@ -267,7 +267,8 @@ func _pen_ground() -> Rect2:
 	return lot
 
 
-## Puts a fence panel (1 wood) or a gate (a crafted gate) on an edge. Returns what went wrong, or "".
+## Puts a fence panel (1 wood) or a gate (2 wood, `gate_wood`; Alex, 2026-12-03: no crafting) on an edge.
+## A gate crafted in an older save is used first. Returns what went wrong, or "".
 func place(key: String, kind: String, record := true) -> String:
 	if fences.has(key):
 		return "There's already a %s there." % fences[key]
@@ -275,8 +276,8 @@ func place(key: String, kind: String, record := true) -> String:
 	if why != "":
 		return why
 	if kind == "gate":
-		if not Game.take_item("gate"):
-			return "You need a gate. Craft one (G): it takes 2 wood."
+		if not Game.take_item("gate") and not Game.take_item("wood", econ("gate_wood", 2)):
+			return "A gate takes %d wood. Steve sells wood, or fell a tree with an axe." % econ("gate_wood", 2)
 	elif not Game.take_item("wood", econ("fence_wood", 1)):
 		return "You need wood. Steve at Builder's Delight sells it."
 	fences[key] = kind
@@ -292,7 +293,7 @@ func remove(key: String, record := true, toast := true) -> bool:
 	if not fences.has(key):
 		return false
 	var kind := str(fences[key])
-	Game.add_item("gate" if kind == "gate" else "wood", 1 if kind == "gate" else econ("fence_wood", 1))
+	Game.add_item("wood", econ("gate_wood", 2) if kind == "gate" else econ("fence_wood", 1))
 	fences.erase(key)
 	if record:
 		_push_undo({"op": "remove", "key": key, "kind": kind})
@@ -595,9 +596,7 @@ func set_builder(on: bool) -> void:
 	_ghost.visible = false
 	_hover = null
 	if on:
-		main.hud.show_toast("Pen builder.  Click: a panel (1 wood)  ·  Right click: take one up  ·  Ctrl/Cmd+Z: undo  ·  F: done")
-		if tool == "gate" and Game.count("gate") == 0:
-			tool = "fence"
+		main.hud.show_toast("Pen builder.  Click: a panel (1 wood)  ·  T: a gate (2 wood)  ·  Right click: take one up  ·  Ctrl/Cmd+Z: undo  ·  F: done")
 	ui.refresh()
 
 
@@ -646,11 +645,6 @@ func _unhandled_input(e: InputEvent) -> void:
 				# fences are laid only from Build & Buy (Alex, 2026-12-01): F there, or its Fences button
 				if building or main.mode == main.Mode.BUILD:
 					toggle_builder()
-					get_viewport().set_input_as_handled()
-			KEY_G:
-				# G is the horse's key once she owns one (horse.gd): the craft panel keeps its button
-				if story_farm() and not (main.horse != null and main.horse.owned):
-					ui.toggle_craft()
 					get_viewport().set_input_as_handled()
 			KEY_Z:
 				if building and (e as InputEventKey).is_command_or_control_pressed():

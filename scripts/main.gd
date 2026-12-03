@@ -5351,12 +5351,7 @@ func _act1_checks() -> void:
 	_villager_action(steve, "buy_wood")
 	hud.hide_dialogue()
 	_check("three packs of wood: ten each at 30c (%d wood, coins %d→%d)" % [Game.count("wood"), coins1, Game.coins], Game.count("wood") == 30 and Game.coins == coins1 - 90)
-	# craft the gate, then build a 3 by 3 pen near the strays
-	homestead.ui.toggle_craft()
-	await _wait(0.3)
-	await _shot("26_act1_crafting.png")
-	_check("crafting a gate takes 2 wood", homestead.craft("gate") and Game.count("gate") == 1 and Game.count("wood") == 28)
-	homestead.ui.close_all()
+	# build a 3 by 3 pen near the strays; the gate is laid from the builder for 2 wood (no crafting, 2026-12-03)
 	# fences only from Build & Buy (Alex, 2026-12-01): F does nothing out of it, F or the Fences button in it
 	await _key_tap(KEY_F)
 	var f_live: bool = homestead.building
@@ -5440,7 +5435,7 @@ func _act1_checks() -> void:
 	while story.playing != "act1_pen" and t < 5.0:
 		await _wait(0.1)
 		t += 0.1
-	_check("the gate closes the pen: 'pen_built' (%s), a 3 by 3 pen (%s), the sheep's pen moved there, the builder off" % [story.playing, str(homestead.pen_inner)],
+	_check("the gate closes the pen: 'pen_built' (%s), a 3 by 3 pen (%s), the sheep's pen moved there, the builder off, the gate 2 wood (wood %d)" % [story.playing, str(homestead.pen_inner), Game.count("wood")],
 		story.playing == "act1_pen" and homestead.has_pen() and homestead.pen_cells.size() == 9 and not homestead.building
 		and pen_rect.has_point(Vector2(o.x + 1.5, o.y + 1.5)) and Game.count("wood") == 17 and Game.count("gate") == 0)
 	_check("the gate lets her through", _walkable(_cell(Vector3(o.x, 0, o.y + 1.5))))

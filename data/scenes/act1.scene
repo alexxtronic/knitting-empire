@@ -17,7 +17,7 @@
 #   ("seeds_bought") → act1_planted ("planted") → act1_yarn ("yarn_bought") → knit again →
 #   act1_knit2 → act1_market (Rosa buys the second; bleating from the farm) → act1_strays (meet
 #   Rowan the shepherd: herd your own wool and stop buying it; his four tasks, one at a time) →
-#   1. act1_wood (wood, then the pen builder, F, and gate crafting, G) → act1_pen ("pen_built") →
+#   1. act1_wood (wood, then the pen builder, F, a gate with T) → act1_pen ("pen_built") →
 #   2. herd the two strays in, playing the dog (or on foot) → act1_flock ("sheep_penned") →
 #   3. act1_sheared ("sheared") → act1_knit3 ("knit_done": a Common sweater from their wool) →
 #   4. act1_rowan_done ("sweater_sold": sold to anyone in town, Rosa included) →
@@ -413,7 +413,7 @@ Rowan (warm): I'll talk you through it. It's your pen, though. That matters, wit
 @goal
 Nora (neutral): Right. A pen. Panels, posts and a gate. How hard can it be.
 @set act1_wood
-@toast Build the pen: open Build (B), press F (or Fences) and click to lay fence panels round a patch of grass, 1 wood each. Then craft a gate (G) from 2 wood and set it in the fence. A closed fence with a gate is a pen.
+@toast Build the pen: open Build (B), press F (or Fences) and click to lay fence panels round a patch of grass, 1 wood each. Press T for a gate (2 wood) and set it in the fence. A closed fence with a gate is a pen.
 @goal Rowan 1/4. Build a pen near the strays: open Build (B), press F and fence in a patch, then set a gate in it (G). Your animals will live in it | 13.5 -14
 
 == act1_pen

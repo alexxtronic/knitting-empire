@@ -100,9 +100,6 @@ func _ready() -> void:
 
 
 func _pick(kind: String) -> void:
-	if kind == "gate" and Game.count("gate") == 0:
-		home.main.hud.show_toast("No gate yet. Craft one (G): it takes 2 wood.")
-		return
 	home.tool = kind
 	home.takeup = false
 	refresh()
@@ -135,7 +132,7 @@ func refresh() -> void:
 		return
 	var hud = home.main.hud
 	_bar.visible = home.building
-	_bar_text.text = "Wood: %d   Gates: %d   (T: fence, gate, take up)" % [Game.count("wood"), Game.count("gate")]
+	_bar_text.text = "Wood: %d   (a panel %d, a gate %d · T: fence, gate, take up)" % [Game.count("wood"), home.econ("fence_wood", 1), home.econ("gate_wood", 2)]
 	_takeup_btn.modulate = Color.WHITE if home.takeup else Color(1, 1, 1, 0.55)
 	_fence_btn.modulate = Color.WHITE if home.tool == "fence" and not home.takeup else Color(1, 1, 1, 0.55)
 	_gate_btn.modulate = Color.WHITE if home.tool == "gate" and not home.takeup else Color(1, 1, 1, 0.55)
@@ -161,5 +158,4 @@ func refresh() -> void:
 	for c in _hints.get_children():
 		c.queue_free()
 	if home.story_farm() and not home.main.story.is_playing():
-		if Game.count("wood") > 0 or Game.count("gate") > 0:
-			_hints.add_child(hud._button("Craft" if home.main.horse != null and home.main.horse.owned else "Craft (G)", func(): toggle_craft()))
+		pass # no crafting button: gates are laid straight from the pen builder (Alex, 2026-12-03)
