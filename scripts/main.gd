@@ -56,6 +56,7 @@ const Sweaters = preload("res://scripts/sweaters.gd")
 const WardrobePanel = preload("res://scripts/wardrobe_panel.gd")
 const WardrobeView = preload("res://scripts/wardrobe_view.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
+const Buyback = preload("res://scripts/buyback.gd")
 const Keys = preload("res://scripts/keybinds.gd")
 const SeeThrough = preload("res://scripts/see_through.gd")
 const Wildlife = preload("res://scripts/wildlife.gd")
@@ -2834,6 +2835,7 @@ func sell_sweater_to(v, i: int, price: int, channel := "face") -> bool: # "stall
 		return false
 	var sw := Game.remove_sweater(i)
 	var d := Sweaters.design(str(sw.get("design", "")))
+	Buyback.note(v.vid, sw, price) # what she can buy it back for (buyback.gd)
 	Game.coins += price
 	EmpireGoals.took(channel, price)
 	if Sweaters.fits(v.vid) and not d.is_empty():
@@ -3152,6 +3154,8 @@ func _act(id: String, label: String, enabled := true) -> Dictionary:
 
 func _actions_for(t) -> Array:
 	if t is Node and t.has_method("ke_actions"): # small things that list their own (Gran's tin)
+		if t is Villager: # townsfolk, keepers and newcomers: her own sweater back, while they wear it (buyback.gd)
+			return t.ke_actions() + Buyback.rows_for(t, self)
 		return t.ke_actions()
 	if t is Furniture:
 		match t.item_id:
@@ -3288,6 +3292,10 @@ func _do_action(t, id: String) -> void:
 
 func _perform(t, id: String) -> void:
 	player.face_point(t.global_position)
+	if id == "buyback" and t is Villager: # buyback.gd: any villager, townsperson, keeper or newcomer
+		t.face_point(player.position, 10.0)
+		Buyback.buy(t, self)
+		return
 	if t is Furniture and workers and workers.sitter(t) != null: # a granny's chair answers for her
 		workers.action(workers.sitter(t), id)
 		return
@@ -7306,7 +7314,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"], ["woodbag", "res://scripts/woodbag_check.gd"]]:
+	for own in [["pattern", "res://scripts/pattern_check.gd"], ["weather", "res://scripts/weather_check.gd"], ["knitwear", "res://scripts/knitwear_check.gd"], ["party", "res://scripts/party_check.gd"], ["shopmenu", "res://scripts/shopmenu_check.gd"], ["reveal", "res://scripts/reveal_check.gd"], ["woodbag", "res://scripts/woodbag_check.gd"], ["buyback", "res://scripts/buyback_check.gd"]]:
 		if ("--only=" + str(own[0])) in OS.get_cmdline_user_args(): # her own patterns, the weather and winter, hats and gloves
 			await _wait(1.5)
 			await load(str(own[1])).new().run(self)
@@ -13916,6 +13924,7 @@ func _villager_actions(v) -> Array:
 	acts.append_array(empire.rows_for(v)) # a request for a rare knit: ask, or hand it over
 	acts.append_array(food.rows_for(v)) # food from her storage crate: they come and get it (food.gd)
 	acts.append_array(sale.rows_for(v)) # ask if they want a sweater, and haggle (sweater_sale.gd)
+	acts.append_array(Buyback.rows_for(v, self)) # her own sweater back, while they wear it (buyback.gd)
 	if int(Game.friend(v.vid)["gift"]) == Game.day:
 		acts.append(_act("noop", "Already gave a gift today", false))
 	else:

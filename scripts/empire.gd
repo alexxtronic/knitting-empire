@@ -25,6 +25,8 @@ const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Explore = preload("res://scripts/explore.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Stars = preload("res://scripts/stars.gd")
+const Tiers = preload("res://scripts/tiers.gd")
+const Buyback = preload("res://scripts/buyback.gd")
 const LANTERN_MODEL := "res://assets/props/lantern.glb" # art/world_assets/lantern/build.py; its origin is the ring's top
 const GLOBE_DROP := 0.175 # metres from the ring's top down to the flame
 const LIGHT_OUT := 0.14 # how far out from her side the light sits, so it doesn't burn a patch on her sweater
@@ -391,8 +393,11 @@ func give(v) -> bool:
 		return false
 	var coins := payout()
 	var design := str(r.get("design", ""))
+	var held := {"design": design, "stars": _made(r), "tier": Tiers.of_fibre(str(r.get("fibre", ""))), "fibre": str(r.get("fibre", ""))} # for buying it back (buyback.gd)
 	if not r.has("fibre"): # the plainest sweater in her bag that will do
-		design = str(Game.remove_sweater(sweater_for(int(r.get("stars", 1)))).get("design", ""))
+		held = Game.remove_sweater(sweater_for(int(r.get("stars", 1))))
+		design = str(held.get("design", ""))
+	Buyback.note(v.vid, held, coins)
 	Game.coins += coins
 	EmpireGoals.took("request", coins)
 	if Sweaters.fits(v.vid) and not Sweaters.design(design).is_empty():
