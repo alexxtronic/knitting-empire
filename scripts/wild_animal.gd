@@ -147,6 +147,14 @@ func display_name() -> String:
 	return "%s  · %s%s" % [str(info.get("name", species.capitalize())), wl.tier_name(tier()), ("  " + Stars.text(stars)) if Stars.on else ""]
 
 
+## The coat's regrowth meter under its stars while it lives in a pen (gold when it can be sheared).
+func _update_coat_meter() -> void:
+	if penned:
+		Stars.coat_meter(self, float(info.get("click", 0.5)) + 0.14, regrow())
+	else:
+		Stars.remove_coat_meter(self)
+
+
 ## Its stars over its head, under where the fright meter shows, and the glow of a five-star one.
 func _badge() -> void:
 	var s := float(info.get("click", 0.5))
@@ -297,6 +305,10 @@ func ke_actions() -> Array:
 	var fname: String = wl.item_name(fibre())
 	if Stars.on and stars >= 2:
 		fname = "%s %s" % [Stars.text(stars), fname]
+	if not penned: # Alex, 2026-12-05: no shearing in the wild: catch it and pen it first
+		var w: Dictionary = main._act("noop", "Bring it home to a pen to shear it", false)
+		w["hint"] = "catch it with the dog first"
+		return [w, main._act("watch", "Watch it a while")]
 	var verb := "Shear  (+1 %s)" % fname # one word for every animal (Alex, 2026-12-02: "remove the word 'comb' from the game, only sheer")
 	var a: Dictionary = main._act("comb", verb, has_fur())
 	if not has_fur():
@@ -313,6 +325,9 @@ func ke_actions() -> Array:
 func ke_action(id: String) -> void:
 	match id:
 		"comb":
+			if not penned:
+				main.hud.show_toast("Bring it home to a pen to shear it.")
+				return
 			if not has_fur():
 				main.hud.show_toast("Its coat hasn't grown back yet.")
 				return
@@ -343,6 +358,7 @@ func _process(delta: float) -> void:
 	if _coat_t <= 0.0 and _shorn != null:
 		_coat_t = randf_range(1.5, 2.5)
 		_show_coat()
+		_update_coat_meter()
 	if penned and not habitats.is_empty():
 		_stay_t -= delta
 		if _stay_t <= 0.0: # a penned animal always stays in: if it ever finds itself outside its pen, it is put back (Alex, 2026-12-05)
@@ -550,6 +566,7 @@ func make_penned(pen_key: String, pen: Rect2) -> void:
 	_show_coat() # a new key: its coat in the pen
 	caught = false
 	penned = true
+	_update_coat_meter()
 	fleeing = 0.0
 	fright = 0.0
 	_show_meter()

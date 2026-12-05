@@ -175,9 +175,14 @@ func _pick_target() -> void:
 	_target = Vector3(randf_range(pen.position.x, pen.end.x), 0, randf_range(pen.position.y, pen.end.y))
 
 
+var _meter_wool := -1.0 # the fleece level the meter last showed
+
 func _update_look() -> void:
 	if _woolly == null:
 		return
+	if is_inside_tree() and (absf(wool - _meter_wool) >= 0.02 or (wool >= 1.0) != (_meter_wool >= 1.0)):
+		_meter_wool = wool
+		Stars.coat_meter(self, 1.08, wool) # her fleece growing back, under her stars (gold when full)
 	var coated := wool >= COAT_BACK or _sheared == null
 	_woolly.visible = coated
 	if _sheared:

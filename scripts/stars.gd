@@ -24,6 +24,9 @@ const MAX := 5
 const GOLD := Color(1.0, 0.82, 0.3)
 const LABEL_RANGE := 34.0 # metres from the camera the stars over a head still show
 const GLOW_RANGE := 70.0
+const METER_RANGE := 25.0 # metres from the camera the coat meter still shows (the frame rate)
+const METER_W := 0.62
+const METER_H := 0.075
 
 static var on := true
 static var labels := true # false in a story scene, on the title and in the photo camera (show_labels)
@@ -234,6 +237,59 @@ static func badge(animal: Node3D, stars: int, height: float, size: float) -> voi
 	var tw := glow.create_tween().set_loops() # it breathes; stopped with the animal when it's culled
 	tw.tween_property(glow, "scale", Vector3.ONE * 1.12, 1.4).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(glow, "scale", Vector3.ONE, 1.4).set_trans(Tween.TRANS_SINE)
+
+
+## The coat's regrowth meter under an animal's stars (Alex, 2026-12-05): a small flat bar over a dark
+## back, filling as the coat grows back and turning gold when it is full (shearable). `frac` is 0..1,
+## `height` the metres up. One billboard each for the back and the fill, depth-tested, no shadow,
+## shown only within METER_RANGE and hidden with the star labels (story scenes, title, photo camera).
+## Called again to update; `remove_coat_meter` takes it away.
+static func coat_meter(animal: Node3D, height: float, frac: float) -> void:
+	frac = clampf(frac, 0.0, 1.0)
+	var root := animal.get_node_or_null("CoatMeter") as Node3D
+	if root == null:
+		root = Node3D.new()
+		root.name = "CoatMeter"
+		root.visible = labels
+		root.add_to_group("star_label")
+		root.position.y = height
+		animal.add_child(root)
+		for part in ["Back", "Fill"]:
+			var mi := MeshInstance3D.new()
+			mi.name = part
+			var q := QuadMesh.new()
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.billboard_keep_scale = true
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.render_priority = 1 if part == "Fill" else 0
+			q.material = m
+			mi.mesh = q
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = METER_RANGE
+			mi.visibility_range_end_margin = 3.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			root.add_child(mi)
+			if part == "Back":
+				q.size = Vector2(METER_W + 0.04, METER_H + 0.04)
+				m.albedo_color = Color(0.1, 0.07, 0.04, 0.75)
+	root.position.y = height
+	var fill := root.get_node("Fill") as MeshInstance3D
+	var fq := fill.mesh as QuadMesh
+	var w := maxf(0.001, METER_W * frac)
+	fq.size = Vector2(w, METER_H)
+	fq.center_offset = Vector3(-METER_W * 0.5 + w * 0.5, 0, 0)
+	var fm := fq.material as StandardMaterial3D
+	fm.albedo_color = Color(1.0, 0.82, 0.2, 1.0) if frac >= 1.0 else Color(0.78, 0.86, 0.95, 0.95)
+	root.set_meta("frac", frac)
+
+
+static func remove_coat_meter(animal: Node3D) -> void:
+	var old := animal.get_node_or_null("CoatMeter")
+	if old:
+		animal.remove_child(old)
+		old.queue_free()
 
 
 ## A soft round blob, bright in the middle and gone by the edge.

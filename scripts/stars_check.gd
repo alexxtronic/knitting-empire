@@ -151,6 +151,35 @@ func run(main: Node) -> void:
 	wl.combed(pet)
 	m._check("combed, a four-star rabbit gives four-star angora ('%s'; bag: %d, %s)" % [str(comb_row["label"]), Game.count("angora"), Game.star_summary("angora")],
 		Game.count("angora") == 1 and Game.best_stars("angora") == 4 and str(comb_row["label"]).contains(Stars.text(4)))
+	# --- note 11 and 27 (2026-12-05): no shearing in the wild; penned animals and the sheep show a coat meter
+	await m._wait(2.8) # the coat is looked at every couple of seconds
+	var meter := pet.get_node_or_null("CoatMeter") as Node3D
+	var pf: float = float(meter.get_meta("frac", -1.0)) if meter else -1.0
+	m._check("a just-combed penned rabbit shows a coat meter, empty-ish and not gold (frac %.2f)" % pf, meter != null and pf < 1.0 and not pet.has_fur())
+	var wild_one: Node3D = null
+	for a in wl.animals:
+		if is_instance_valid(a) and not a.penned and not a.caught:
+			wild_one = a
+			break
+	if wild_one != null:
+		var wrows: Array = wild_one.ke_actions()
+		m._check("a wild animal's menu has no shear row, only a greyed 'bring it home' (%s), and no coat meter" % str(wrows.map(func(r): return r["label"])),
+			not wrows.any(func(r): return r["id"] == "comb") and not wrows[0]["enabled"] and wild_one.get_node_or_null("CoatMeter") == null)
+		var wild0 := Game.count(wild_one.fibre())
+		wl.combed(wild_one)
+		m._check("combing a wild animal does nothing", Game.count(wild_one.fibre()) == wild0)
+	var wild_flags: Dictionary = (Game.flag("wild", {}) as Dictionary).duplicate()
+	wild_flags[pet.key] = Game.day - 5
+	Game.set_flag("wild", wild_flags)
+	await m._wait(2.8)
+	meter = pet.get_node_or_null("CoatMeter") as Node3D
+	m._check("once its coat is back the meter is full (gold)", pet.has_fur() and meter != null and float(meter.get_meta("frac", 0.0)) >= 1.0)
+	var ewe_m := m.sheep_list[0].get_node_or_null("CoatMeter") as Node3D
+	m._check("the farm's sheep show the coat meter too", ewe_m != null)
+	m.cam_target = pet.global_position
+	m.cam_dist = 6.0
+	await m._wait(0.5)
+	await m._shot("97_coat_meters.png")
 	Game.add_item("wool", 2)
 	var rows: Array = wl.knit_rows().filter(func(x): return x["id"] == "knit_fibre:angora")
 	var sw0 := Game.sweaters.size()

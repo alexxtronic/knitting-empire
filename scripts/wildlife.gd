@@ -750,7 +750,7 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 ## The comb is done: a fibre for her bag, and its coat starts growing back.
 func combed(a: Node3D) -> void:
-	if not a.has_fur():
+	if not a.penned or not a.has_fur(): # Alex, 2026-12-05: only a penned animal is shorn, never one in the wild
 		return
 	a.comb()
 	a.hold(1.5)

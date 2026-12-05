@@ -83,8 +83,9 @@ func run(main: Node) -> void:
 	m._check("a %s 6 m from her is seen (%s), animals far off aren't (%d)" % [near.species, str(EmpireGoals.guide_entry(near.species)), far],
 		EmpireGoals.guide_entry(near.species).has("seen") and far > 0)
 	var fur: bool = near.has_fur()
-	m.wildlife.combed(near)
 	m.wildlife.frightened(near)
+	m.wildlife.pen_it(near) # shorn only in a pen (2026-12-05)
+	m.wildlife.combed(near)
 	var e: Dictionary = EmpireGoals.guide_entry(near.species)
 	m._check("combing (fur %s) and catching mark it combed %s and caught %s" % [str(fur), str(e.get("combed")), str(e.get("caught"))],
 		(int(e.get("combed", 0)) >= 1 or not fur) and int(e.get("caught", 0)) >= 1)
