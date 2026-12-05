@@ -34,7 +34,11 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(albedo_tex, UV);
 	vec3 leaf = c.rgb * COLOR.rgb * tint * (1.0 - wet * 0.15);
-	ALBEDO = mix(leaf, SNOW, snow_mask(leaf_up, leaf_at.xz + leaf_at.yy * 0.4, 0.0, 0.75) * 0.9); // snow on the crown's top
+	// a dusting on the crown's top, not a white card: patches a few centimetres across, the leaf's own
+	// colour showing between them (a whole up-facing card going white read as flat sheets, Alex 2026-12-05)
+	float dust = snow_mask(leaf_up, leaf_at.xz + leaf_at.yy * 0.4, 0.0, 0.75);
+	float grain = snow_noise(leaf_at.xz * 9.0 + leaf_at.yy * 7.0) * 0.55 + snow_noise(UV * 24.0) * 0.45;
+	ALBEDO = mix(leaf, vec3(0.86, 0.9, 0.96), dust * smoothstep(0.25, 0.55, grain) * 0.75);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	// the crown's normals are bent round it on purpose: keep them on the back of a card too

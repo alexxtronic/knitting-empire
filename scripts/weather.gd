@@ -24,6 +24,7 @@ const Data = preload("res://scripts/data.gd")
 const Town = preload("res://scripts/town.gd")
 const OVERLAY := preload("res://shaders/snow_overlay.gdshader")
 const FROST := preload("res://shaders/frost_overlay.gdshader")
+const FROST_LEAF := preload("res://shaders/frost_leaf.gdshader")
 ## Leafy things that get frost (frost_overlay.gdshader) instead of a lid of snow, by kind or
 ## piece id (Alex, 2026-12-05: snow on the bushes looked like paper).
 const FROST_KINDS := ["bush", "hedge", "shrub", "berry", "arborvitae", "red_shrub", "hydrangea", "rose", "mallow", "hollyhock", "sunflower", "boxwood", "topiary", "plant"]
@@ -42,6 +43,7 @@ var _flakes: CPUParticles3D
 var _mat: ShaderMaterial
 var _frost: ShaderMaterial
 var _tagged: Array = [] # weak refs to the meshes wearing the overlay
+var _leaf_passes := {} # leaf material -> the frost pass laid as its next_pass (cut-out leaf cards)
 var _t := 0.0
 var _tag_t := 0.0
 var _watered := -1.0
@@ -320,10 +322,14 @@ func tag() -> void:
 			if d > FAR and g.material_overlay in [_mat, _frost]:
 				g.material_overlay = null
 				n.remove_meta("snowed")
-			elif d <= FAR and g.material_overlay == null:
+			elif d <= FAR and g.material_overlay == null and not n.has_meta("leafy"):
 				g.material_overlay = _overlay_for(g) # something else borrowed the overlay and gave it back (the world editor's ghost)
 		elif d < NEAR and g.material_overlay == null:
-			g.material_overlay = _overlay_for(g)
+			var ov := _overlay_for(g)
+			if ov == _frost and _frost_leaves(g):
+				n.set_meta("leafy", true) # frosted through its own materials, never the overlay
+			else:
+				g.material_overlay = ov
 			n.set_meta("snowed", true)
 			_tagged.append(w)
 	_candidates = still
@@ -331,12 +337,14 @@ func tag() -> void:
 
 
 func untag() -> void:
+	_drop_leaf_passes()
 	for w in _tagged:
 		var n = (w as WeakRef).get_ref()
 		if n != null and is_instance_valid(n):
 			if (n as GeometryInstance3D).material_overlay in [_mat, _frost]:
 				(n as GeometryInstance3D).material_overlay = null
 			n.remove_meta("snowed")
+			n.remove_meta("leafy")
 	_tagged.clear()
 	_candidates.clear()
 
@@ -359,6 +367,51 @@ func _overlay_for(g: Node) -> ShaderMaterial:
 			if k in nm:
 				return _frost
 	return _mat
+
+
+## A material_overlay covers every triangle of a mesh, the transparent corners of its cut-out leaf
+## cards too: on a bush that was big flat sheets of white round it (Alex, 2026-12-05). So a mesh with
+## cut-out surfaces is frosted through its materials instead: each cut-out leaf material gets
+## frost_leaf.gdshader as its next_pass, with its own picture and cut-out, so the frost keeps the leaf's
+## shape, and its opaque surfaces get the plain frost. True when it did.
+func _frost_leaves(g: GeometryInstance3D) -> bool:
+	var mesh: Mesh = null
+	if g is MeshInstance3D:
+		mesh = (g as MeshInstance3D).mesh
+	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+		mesh = (g as MultiMeshInstance3D).multimesh.mesh
+	if mesh == null:
+		return false
+	var cut := false
+	for i in mesh.get_surface_count():
+		var bm := mesh.surface_get_material(i) as BaseMaterial3D
+		if bm != null and bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			cut = true
+	if not cut:
+		return false
+	for i in mesh.get_surface_count():
+		var bm := mesh.surface_get_material(i) as BaseMaterial3D
+		if bm == null or _leaf_passes.has(bm) or bm.next_pass != null:
+			continue
+		if bm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue # the plain core inside a bush: leaves hide it, a frost shell on it showed as a ghost body
+		elif bm.albedo_texture != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = FROST_LEAF
+			sm.set_shader_parameter("albedo_tex", bm.albedo_texture)
+			sm.set_shader_parameter("cutoff", bm.alpha_scissor_threshold)
+			bm.next_pass = sm
+		else:
+			continue
+		_leaf_passes[bm] = bm.next_pass
+	return true
+
+
+func _drop_leaf_passes() -> void:
+	for bm in _leaf_passes:
+		if is_instance_valid(bm) and (bm as BaseMaterial3D).next_pass == _leaf_passes[bm]:
+			(bm as BaseMaterial3D).next_pass = null
+	_leaf_passes.clear()
 
 
 func _plain(n: Node) -> bool:

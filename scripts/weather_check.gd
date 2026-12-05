@@ -244,10 +244,10 @@ func run(m: Node) -> void:
 				if bush_at == Vector3.INF or p.distance_to(home) < bush_at.distance_to(home):
 					bush_at = p
 	if bush_at != Vector3.INF:
-		m.player.position = bush_at + Vector3(2.0, 0, 2.0)
-		m.cam_target = bush_at
-		m.cam_dist = 6.0
-		await m._wait(1.5)
+		# she stands between the camera and the bush, so the bush is never in the way and never fades
+		m.player.position = bush_at + Vector3(sin(m.cam_yaw), 0, cos(m.cam_yaw)) * 2.5
+		m.cam_glide = {"pos": bush_at + Vector3(0, 0.6, 0), "dist": 4.5, "pitch": 30.0}
+		await m._wait(2.5)
 		w._gather_t = 0.0
 		w.tag()
 		await m._wait(0.5)
@@ -257,7 +257,32 @@ func run(m: Node) -> void:
 			if ("bush" in str(mmi.name).to_lower()) and mmi.material_overlay != null:
 				g = mmi
 				break
-		m._check("weather: a bush near the camera wears frost, not the snow overlay", g != null and (g.material_overlay as ShaderMaterial).shader == preload("res://shaders/frost_overlay.gdshader"))
+		m._check("weather: a bush with leaf cards wears no overlay (its leaves are frosted through their materials)", g == null)
+		# the leaf cards wear their own frost, never an overlay over their whole card
+		var leafy := 0
+		var cardsheets := 0
+		for mmi in m.nature.find_children("*", "MultiMeshInstance3D", true, false):
+			if "bush" in str(mmi.name).to_lower() and mmi.multimesh != null and mmi.multimesh.mesh != null and mmi.has_meta("leafy"):
+				for si in mmi.multimesh.mesh.get_surface_count():
+					var bm := mmi.multimesh.mesh.surface_get_material(si) as BaseMaterial3D
+					if bm != null and bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+						leafy += 1
+						if bm.next_pass == null or mmi.material_overlay != null:
+							cardsheets += 1
+		m._check("weather: bush leaf cards (%d surfaces) are frosted through their own cut-out, no overlay sheets (%d wrong)" % [leafy, cardsheets], leafy > 0 and cardsheets == 0)
+		# a maple crown close up
+		var maple_at := Vector3.INF
+		for mmi in m.get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
+			if "maple_autumn" in str(mmi.name).to_lower() and mmi.multimesh != null and mmi.multimesh.instance_count > 0:
+				maple_at = mmi.global_transform * mmi.multimesh.get_instance_transform(0).origin
+				break
+		if maple_at != Vector3.INF:
+			m.player.position = maple_at + Vector3(sin(m.cam_yaw), 0, cos(m.cam_yaw)) * 18.0
+			m.cam_glide = {"pos": maple_at + Vector3(0, 3.8, 0), "dist": 15.0, "pitch": 22.0}
+			await m._wait(2.5)
+			await m._shot("87_winter_maple.png")
+		m.cam_glide = {}
+		m.cam_pitch = m.CAM_PITCH
 		m.player.position = town_at
 		m.cam_target = town_at
 		m.cam_dist = 22.0
