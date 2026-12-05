@@ -121,7 +121,7 @@ func register() -> void:
 	var pp: Dictionary = prices()
 	for e in [["partition_wall", "Partition Wall", Vector2(2.0, 0.2), false], ["partition_door", "Partition Doorway", Vector2(1.2, 0.2), true]]:
 		var pid := str(e[0])
-		Catalog.ITEMS[pid] = {"id": pid, "name": str(e[1]), "price": int(pp.get(pid, 40)), "wood": int(pp.get(pid + "_wood", 10)), "size": e[2], "height": 2.6,
+		Catalog.ITEMS[pid] = {"id": pid, "name": str(e[1]), "price": int(pp.get(pid, 40)), "size": e[2], "height": 2.6,
 			"where": "in", "shop": "homegoods", "cat": "Shop & Town", "world": true}
 		if e[3]:
 			Catalog.ITEMS[pid]["flat"] = true # walked through: it doesn't block the way (nor does a rug under it)

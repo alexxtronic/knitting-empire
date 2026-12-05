@@ -76,5 +76,21 @@
 		"turn_speed": 0.35,
 		"sparkle_from": "ultra_rare",
 		"glow_from": "rare"
+		},
+	"item_reveal": {
+		"_about": "The 'you got something' screen (item_reveal.gd, Alex 2026-12-05 note 32): one per shop buy, chest, treasure patch, letter's enclosure or job's loot, with the sweater reveal's chime by the item's rarity (db_offset quieter). Rarity (drafts): a fibre its own tier, found needles by their step, furniture by price band (furniture_bands: the prices where Rare, Ultra Rare, Legendary, Mythic, Fabled begin), anything else Common unless listed in tiers. skip: items never shown.",
+		"on": true,
+		"db_offset": -2.0,
+		"skip": ["sweater"],
+		"tiers": {},
+		"furniture_bands": [100, 300, 700, 1500, 3000],
+		"title": "You got something!",
+		"titles": {"shop": "Your purchase", "chest": "Out of the chest!", "dig": "Dug up!", "post": "In the post", "job": "A little extra"},
+		"ok": "Nice!",
+		"count": "× %d",
+		"also": "Also: %s",
+		"piece_desc": "For the house: it's yours to place from Build & Buy.",
+		"sparkle_from": "ultra_rare",
+		"glow_from": "rare"
 	}
 }

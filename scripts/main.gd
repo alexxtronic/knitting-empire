@@ -235,6 +235,8 @@ var _knit_from_menu := false # the knit menu chose (no "play or skip?" question 
 var knit_ask_in_tests := false # the autotest goes straight to a song; its own checks of the "play or skip?" question set this
 var reveal: Control # the finished-knit reveal: the chime and the sweater turning on a panel (knit_reveal.gd)
 var sleep_eyes_in_tests := false # the autotest sleeps at once; the face check sets this to see her eyes shut first
+var item_reveal: Control # the 'you got something' screen for shop buys, chests, digs, post and job loot (item_reveal.gd)
+var item_reveal_in_tests := false # off in the autotest but for reveal_check.gd
 var reveal_in_tests := false # the autotest knits without it; its own check (reveal_check.gd) sets this
 var audio: GameAudio
 var story: StoryPlayer
@@ -520,6 +522,9 @@ func _ready() -> void:
 	reveal = preload("res://scripts/knit_reveal.gd").new()
 	hud.root.add_child(reveal)
 	reveal.setup(self)
+	item_reveal = preload("res://scripts/item_reveal.gd").new()
+	hud.root.add_child(item_reveal)
+	item_reveal.setup(self)
 	story = StoryPlayer.new()
 	story.main = self
 	add_child(story)
@@ -769,6 +774,8 @@ func _connect_hud() -> void:
 	hud.build_undo_pressed.connect(build_undo)
 	hud.card_lock = func(id): return buildings.locked_why(str(id)) if buildings != null else ""
 	hud.rotate_pressed.connect(_rotate_ghost)
+	hud.turn_right_pressed.connect(func(): _turn_ghost(-GodMode.TURN_STEP))
+	hud.resize_pressed.connect(_resize_ghost)
 	hud.sell_pressed.connect(_sell_ghost)
 	hud.cancel_pressed.connect(_cancel_ghost)
 	hud.stop_activity_pressed.connect(func():
@@ -2277,6 +2284,20 @@ func _input(e: InputEvent) -> void:
 		hud.hotbar_key(kc - KEY_0)
 		get_viewport().set_input_as_handled()
 		return
+	if ghost != null and mode == Mode.BUILD and not god.active and not k.is_command_or_control_pressed():
+		var held_key := true # a piece in her hands: T turns it right, + and - resize it (R turns it left; Shift snaps to quarter turns)
+		match kc:
+			KEY_T:
+				_turn_ghost(-GodMode.TURN_STEP, k.shift_pressed)
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_resize_ghost(1)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_resize_ghost(-1)
+			_:
+				held_key = false
+		if held_key:
+			get_viewport().set_input_as_handled()
+			return
 	if mode == Mode.BUILD and kc == KEY_Z and k.is_command_or_control_pressed() and not god.active and house_sale.tool == "":
 		build_undo() # the pen builder's while it's up, else Build & Buy's last stroke, placement, move or removal
 		get_viewport().set_input_as_handled()
@@ -2374,7 +2395,7 @@ func panel_open() -> bool:
 	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible \
-		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) \
+		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) or (item_reveal != null and item_reveal.visible) \
 		or (world_map != null and world_map.visible) or (objectives != null and objectives.is_open()) \
 		or (towngrowth != null and towngrowth.naming_open())
 
@@ -2431,6 +2452,8 @@ func _update_hover(mpos: Vector2) -> void:
 	if t != null:
 		clickable = (mode == Mode.BUILD and t is Furniture and furniture.has(t)) or (mode == Mode.LIVE and not _actions_for(t).is_empty())
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if clickable else Input.CURSOR_ARROW)
+	var shears := mode == Mode.LIVE and not (dog and dog.controlled) and not (fps and fps.active) and shear_id(t) != ""
+	set_cursor_kind("shears" if shears else "")
 	_hover_v = t if t != null and villagers.has(t) else null
 
 
@@ -2629,6 +2652,8 @@ func _live_click(mpos: Vector2) -> void:
 		return
 	if t != null and not (dog and dog.controlled) and t is Node and t.has_method("click_toggle") and t.click_toggle():
 		return # a gate: a left click opens or shuts it, no ring (homestead.gd)
+	if t != null and not (dog and dog.controlled) and shear_click(t):
+		return # Alex, 2026-12-05: a click on an animal ready to shear shears it; the ring is the right click
 	if t != null and not (dog and dog.controlled):
 		var acts := _actions_for(t)
 		if not acts.is_empty():
@@ -2646,6 +2671,51 @@ func _live_click(mpos: Vector2) -> void:
 		player.walk(_find_path(player.position, g))
 		_click_marker(g)
 		_hold_t = 0.0
+
+
+## The action id that shears `t` right now ("shear" a woolly farm sheep, "comb" a penned wild animal
+## with its coat back), or "" when it can't be (wild, or the coat still growing).
+func shear_id(t) -> String:
+	if t is Sheep:
+		return "shear" if t.is_woolly() else ""
+	if t != null and t is Node and t.has_method("has_fur") and t.has_method("ke_action") and not player.busy:
+		if bool(t.get("penned")) and not bool(t.get("caught")) and t.has_fur():
+			return "comb"
+	return ""
+
+
+## A left click on something shearable: she walks over and shears it. False if it isn't.
+func shear_click(t) -> bool:
+	var id := shear_id(t)
+	if id == "" or player.busy:
+		return false
+	_do_action(t, id)
+	return true
+
+
+const SHEARS_CURSOR := "res://assets/icons/shears.png"
+const CURSOR_SIZE := 32
+var cursor_kind := "" # "shears" while the pointer is over an animal ready to shear
+var _shears_cursor: ImageTexture = null
+
+
+## Sets the pointer to the shears (the hotbar's icon, small) or back to the arrow/hand.
+func set_cursor_kind(kind: String) -> void:
+	if kind == cursor_kind:
+		return
+	cursor_kind = kind
+	if _autotest_dir != "":
+		return # the test window ignores the real pointer; cursor_kind is what the checks read
+	if kind == "shears":
+		if _shears_cursor == null:
+			var img: Image = (load(SHEARS_CURSOR) as Texture2D).get_image()
+			img.resize(CURSOR_SIZE, CURSOR_SIZE, Image.INTERPOLATE_LANCZOS)
+			_shears_cursor = ImageTexture.create_from_image(img)
+		Input.set_custom_mouse_cursor(_shears_cursor, Input.CURSOR_ARROW, Vector2(4, 4))
+		Input.set_custom_mouse_cursor(_shears_cursor, Input.CURSOR_POINTING_HAND, Vector2(4, 4))
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_POINTING_HAND)
 
 
 # --- walking: a click on the map, or the mouse held down -----------------------------------
@@ -2761,10 +2831,11 @@ func _ground_action(id: String, g: Vector3, at: Vector3) -> void:
 ## The ground ring's choices at a spot.
 func ground_actions(g: Vector3) -> Array:
 	var acts := [_act("walk", "Walk here")]
-	if Game.count("hoe") > 0 and LOT.has_point(Vector2(g.x, g.z)) and not building_at(g):
-		acts.append(_act("dig", "Dig bed"))
+	if (LOT.has_point(Vector2(g.x, g.z)) or (land != null and land.owns(Vector2(g.x, g.z)))) and not building_at(g):
+		# Alex, 2026-12-05: "Till the land" on her own ground, with the hoe or, with none, by hand
+		acts.append(_act("dig", "Till the land" if Game.count("hoe") > 0 else "Till the land by hand  (slow and tiring)"))
 	if bonfire != null:
-		acts.append_array(bonfire.rows_for(g)) # from dusk: "Start a bonfire" (bonfire.gd)
+		acts.append_array(bonfire.rows_for(g)) # from dusk: "Make a bonfire" (bonfire.gd)
 	if explore != null:
 		acts.append_array(explore.rows_for(g)) # "Pitch your tent here" (explore.gd)
 	return acts
@@ -2778,7 +2849,10 @@ func dig_bed(at: Vector3) -> bool:
 	if why != "":
 		hud.show_toast(why)
 		return false
-	_tool_walk(at, at + Vector3(0, 0, 0.9), 4.0, "Digging a bed", 1.8, _finish_till.bind(at))
+	if Game.count("hoe") > 0:
+		_tool_walk(at, at + Vector3(0, 0, 0.9), 4.0, "Digging a bed", 1.8, _finish_till.bind(at))
+	else: # by hand: twice the work, twice the time
+		_tool_walk(at, at + Vector3(0, 0, 0.9), 8.0, "Tilling by hand", 3.6, _finish_till.bind(at))
 	return true
 
 
@@ -3005,7 +3079,7 @@ func _plot_spot(g: Vector3) -> Vector3:
 func _till_problem(at: Vector3) -> String:
 	var p := Vector2(at.x, at.z)
 	var bed := Rect2(p - Vector2(0.5, 0.5), Vector2(1.0, 1.0))
-	if not LOT.grow(-0.6).has_point(p):
+	if not LOT.grow(-0.6).has_point(p) and not (land != null and land.encloses(bed)):
 		return "That's past the edge of her land."
 	for c in [Vector2(0, 0), Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
 		if building_at(at + Vector3(c.x, 0, c.y)):
@@ -3204,6 +3278,8 @@ func _actions_for(t) -> Array:
 				return [_act("knit", knit_label, can)] + design_rows + knitwear.knit_rows()
 			"sofa":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
+			"seed_tin": # Gran's tin is a piece of furniture now, so it moves like one (homestead.gd)
+				return [_act("open_seeds", "Open the seed tin")]
 			"bench", "bench_short":
 				if townsfolk != null and townsfolk.nora_seat(t) == null: # someone's on every place (townsfolk.gd)
 					return [_act("rest", "Someone's sitting there", false)]
@@ -3235,14 +3311,14 @@ func _actions_for(t) -> Array:
 			return [_act("harvest", "Harvest %s" % t.display_name())]
 		var acts := []
 		if t.watered:
-			acts.append(_act("noop", "Watered today ✓", false))
+			acts.append(_act("noop", "Watered ✓  (%d hours of water left)" % int(ceil(t.water_left)), false))
 		else:
 			acts.append(_act("water", "Water"))
 		var ml := int(forage.econ("mulch_leaves", 3))
 		acts.append(_act("mulch", "Mulch with leaves  (%d of %d · grows on faster)" % [ml, Game.count("leaves")], Game.count("leaves") >= ml))
 		var g := _act("check", "Growing", true)
 		g["progress"] = t.progress()
-		g["hint"] = "watered today" if t.watered else "needs water today"
+		g["hint"] = ("watered, %d hours left" % int(ceil(t.water_left))) if t.watered else "dry: it won't grow until watered"
 		acts.append(g)
 		return acts
 	if t is Villager:
@@ -3313,7 +3389,7 @@ func _do_action(t, id: String) -> void:
 	if t is Villager:
 		t.hold(15.0)
 	if id == "check":
-		hud.show_toast("%s growing%s" % [t.display_name(), "" if t.watered else ". Needs water today!"], t.progress())
+		hud.show_toast("%s growing%s" % [t.display_name(), "" if t.watered else ". It's dry: water it!"], t.progress())
 		return
 	if t is Sheep:
 		t.hold(10.0)
@@ -3333,6 +3409,9 @@ func _perform(t, id: String) -> void:
 		t.face_point(player.position, 10.0)
 		player.talk(4.0)
 		_villager_action(t, id)
+		return
+	if t is Furniture and t.item_id == "seed_tin" and id == "open_seeds":
+		homestead.open_seed_tin()
 		return
 	if t.has_method("ke_action"):
 		t.ke_action(id)
@@ -4161,8 +4240,7 @@ func _begin_place(id: String) -> void:
 		hud.show_toast("Town pieces come with a large plot of land, from Act 2.") # (build_plus.gd town_open())
 		return
 	if not Catalog.affordable(id, Game.coins, Game.count("wood")):
-		var w := Catalog.wood_cost(id)
-		hud.show_toast("Not enough coins for that yet." if w <= 0 else "Not enough coins or wood for that yet (%s)." % Catalog.price_text(id))
+		hud.show_toast("%s (%s)." % [Catalog.short_why(id, Game.coins, Game.count("wood")), Catalog.price_text(id)])
 		return
 	ghost = Furniture.new()
 	furniture_root.add_child(ghost)
@@ -4173,6 +4251,7 @@ func _begin_place(id: String) -> void:
 	hud.set_holding(true, 0)
 	ghost.set_color(str(_last_color.get(id, "")))
 	hud.set_colors(ghost.colors(), ghost.color, recolor_price())
+	_start_resize_note()
 	_update_ghost(_last_mouse)
 
 
@@ -4192,8 +4271,8 @@ func build_undo() -> void:
 		buildplus.undo()
 
 
-## Pays for a new piece: a wooden one from her wood when she has enough (felled or bought from
-## Steve), otherwise in coins. False if she can do neither.
+## Pays for a new piece in coins (Alex, 2026-12-05), and a super-rare one in wood too
+## (Catalog.wood_also). False, and nothing taken, if she is short of either.
 func _pay_for(id: String) -> bool:
 	if Catalog.given(id) > 0: # a job's drop: hers already
 		var g: Dictionary = (Game.flag("given", {}) as Dictionary).duplicate()
@@ -4203,11 +4282,14 @@ func _pay_for(id: String) -> bool:
 		Game.set_flag("given", g)
 		hud.show_toast("Placed the %s you were given." % str(Catalog.ITEMS[id]["name"]).to_lower())
 		return true
-	var w := Catalog.wood_cost(id)
-	if w > 0 and Game.count("wood") >= w and Game.take_item("wood", w):
-		hud.show_toast("Built it from %d wood." % w)
-		return true
-	return Game.spend(int(Catalog.ITEMS[id]["price"]))
+	var w := Catalog.wood_also(id)
+	if w > 0 and Game.count("wood") < w:
+		return false
+	if not Game.spend(int(Catalog.ITEMS[id]["price"])):
+		return false
+	if w > 0:
+		Game.take_item("wood", w)
+	return true
 
 
 func _snap(v: float, size: float) -> float:
@@ -4224,6 +4306,17 @@ func _update_ghost(mpos: Vector2) -> void:
 	ghost.position = Vector3(_snap(g.x, s.x), 0, _snap(g.z, s.y))
 	if buildings != null and buildings.is_kit(ghost): # a starter house or a farm: on the walls' or the fences' grid
 		ghost.position = buildings.snap(ghost, g)
+	elif ghost.is_wall(): # a picture, clock, mirror or shelf: back flush on the nearest wall, facing out
+		var ws: Dictionary = buildplus.wall_snap(ghost, g)
+		if not ws.is_empty():
+			ghost.set_yaw_deg(float(ws["yaw_deg"]))
+			ghost.position = ws["pos"]
+			s = ghost.size_rotated()
+	elif ghost.is_tabletop(): # a lamp, globe, book, plant...: on a desk, table or counter under the pointer
+		var sf: Dictionary = buildplus.surface_under(ghost, cam.project_ray_origin(mpos), cam.project_ray_normal(mpos))
+		if not sf.is_empty():
+			ghost.position = sf["pos"]
+	_carry_follow()
 	ghost_valid = _placement_valid(ghost, ghost.position)
 	ghost_marker.position = ghost.position + Vector3(0, 0.05, 0)
 	ghost_marker.scale = Vector3(s.x, 1, s.y)
@@ -4262,9 +4355,14 @@ func _placement_valid(f, pos: Vector3) -> bool:
 		if (b as Rect2).intersects(r):
 			return false
 	var flat: bool = f.is_flat()
+	var up: bool = f.position.y > 0.04 # standing on a desk, table or counter
+	if up and not buildplus.on_surface(f, r):
+		return false
 	for o in furniture:
-		if o == f or o.is_flat() != flat:
-			continue # rugs may sit under furniture
+		if o == f or o.is_flat() != flat or o.is_wall() != f.is_wall():
+			continue # rugs may sit under furniture, and pictures hang over everything
+		if absf(o.position.y - f.position.y) > 0.05:
+			continue # one on a tabletop isn't in the way of the floor's, and the floor's isn't in its
 		if towngrowth != null and towngrowth.is_company(o): # a company: only a piece wholly inside its room is clear of it
 			if towngrowth.clash(o, r):
 				return false
@@ -4273,7 +4371,7 @@ func _placement_valid(f, pos: Vector3) -> bool:
 			continue # its own furniture goes with it
 		if o.footprint().intersects(r):
 			return false
-	if not flat and r.grow(0.15).has_point(Vector2(player.position.x, player.position.z)):
+	if not flat and not up and r.grow(0.15).has_point(Vector2(player.position.x, player.position.z)):
 		return false
 	return true
 
@@ -4302,8 +4400,15 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 			ghost.set_meta("w", true) # the world's own, moved: hers now, but worth nothing
 		if bought and not _pay_for(id):
 			return
+		var size_fee: int = buildplus.resize_fee(ghost)
+		if size_fee > 0 and not Game.spend(size_fee): # a resized piece pays its fee as it goes down, like a recolour
+			_set_ghost_steps(0)
+			hud.show_toast("Not enough coins to resize it (%dc): it goes down at its own size." % size_fee)
+			size_fee = 0
+		elif size_fee > 0:
+			hud.show_toast("Resized the %s (%dc)." % [ghost.display_name().to_lower(), size_fee])
 		if bought and wood0 > Game.count("wood"):
-			ghost.set_meta("pw", wood0 - Game.count("wood")) # built from her wood: taken up, it gives wood back, never coins (build_plus.gd sell_wood())
+			ghost.set_meta("pa", wood0 - Game.count("wood")) # a super-rare piece's wood: taken up, it gives it back with its coins (build_plus.gd sell_wood())
 		if bought and ghost.color != "" and not Game.spend(recolor_price()): # a new piece pays for its colour as it goes down
 			ghost.set_color("")
 		if buildplus != null: # for Ctrl/Cmd+Z (build_plus.gd undo())
@@ -4311,11 +4416,13 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 				buildplus.push_undo("place", {"node": ghost, "node_id": ghost.get_instance_id(), "id": id, "coins": coins0 - Game.coins,
 					"wood": wood0 - Game.count("wood"), "given": Catalog.given(id) < given0, "world": str((ghost_from as Dictionary).get("world", "")) if not bought else ""})
 			else:
-				buildplus.push_undo("move", {"node": ghost, "node_id": ghost.get_instance_id(), "pos": ghost_from["pos"], "rot": int(ghost_from["rot"])})
+				buildplus.push_undo("move", {"node": ghost, "node_id": ghost.get_instance_id(), "pos": ghost_from["pos"], "rot": int(ghost_from["rot"]),
+					"yaw": float(ghost_from.get("yaw", int(ghost_from["rot"]) * PI * 0.5)), "scale": float(ghost_from.get("scale", 1.0))})
 		ghost.set_ghost(false)
 		furniture.append(ghost)
 		ghost = null
 		ghost_from = null
+		_carry = []
 		ghost_marker.visible = false
 		hud.set_holding(false)
 		_rebuild_grid()
@@ -4326,13 +4433,15 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 	if t != null and t is Furniture and furniture.has(t):
 		furniture.erase(t)
 		ghost = t
-		ghost_from = {"pos": t.position, "rot": t.rot}
+		ghost_from = {"pos": t.position, "rot": t.rot, "yaw": t.rotation.y, "scale": t.scale.x}
 		ghost_rot = t.rot
 		ghost.set_ghost(true)
 		ghost_marker.visible = true
+		_carry_begin()
+		_start_resize_note()
 		hud.set_holding(true, buildplus.sell_value(t), true)
-		if buildplus.sell_wood(t) > 0:
-			hud.sell_btn.text = "Take apart: +%d wood  (Del)" % buildplus.sell_wood(t)
+		if buildplus.sell_wood(t) > 0: # an old wood-built piece gives only wood; a super-rare one its coins and wood
+			hud.sell_btn.text = ("Sell for %dc + %d wood  (Del)" % [buildplus.sell_value(t), buildplus.sell_wood(t)]) if buildplus.sell_value(t) > 0 else "Take apart: +%d wood  (Del)" % buildplus.sell_wood(t)
 		hud.set_colors(t.colors(), t.color, recolor_price())
 		_rebuild_grid() # where it stood is free again
 		_update_ghost(mpos)
@@ -4381,12 +4490,100 @@ func recolor_held(cid: String) -> void:
 		hud.show_toast("Recoloured the %s (%dc)." % [ghost.display_name().to_lower(), recolor_price()])
 
 
+## R turns the held piece left by Build & Buy's fine step (god mode's TURN_STEP, 15 degrees), T right;
+## with Shift it jumps to the next quarter turn. A hung piece turns to its wall again at once.
 func _rotate_ghost() -> void:
+	_turn_ghost(GodMode.TURN_STEP, Input.is_key_pressed(KEY_SHIFT))
+
+
+func _turn_ghost(degrees: float, quarter := false) -> void:
 	if not ghost:
 		return
-	ghost_rot = (ghost.rot + 1) % 4
-	ghost.set_rot(ghost_rot)
+	var deg := rad_to_deg(ghost.rotation.y)
+	if quarter:
+		var q := deg / 90.0
+		deg = (floorf(q + 0.0001) + 1.0) * 90.0 if degrees > 0.0 else (ceilf(q - 0.0001) - 1.0) * 90.0
+	else:
+		deg += degrees
+	ghost.set_yaw_deg(deg)
+	ghost_rot = ghost.rot
 	_update_ghost(_last_mouse)
+
+
+## + and - (and the bar's buttons) make the held piece a step bigger or smaller, for a small fee when
+## it goes down (build_plus.gd resize_fee()).
+func _resize_ghost(dir: int) -> void:
+	if not ghost or dir == 0:
+		return
+	_set_ghost_steps(int(ghost.get_meta("size_steps", 0)) + dir)
+	_update_ghost(_last_mouse)
+
+
+func _set_ghost_steps(steps: int) -> void:
+	var rs: Dictionary = BuildPlus.econ().get("resize", {})
+	var step := float(rs.get("step", 1.1))
+	var s0 := float(ghost.get_meta("size_s0", 1.0))
+	var to := s0 * pow(step, steps)
+	if to < float(rs.get("min", 0.5)) - 0.0001 or to > float(rs.get("max", 2.0)) + 0.0001:
+		hud.show_toast("It won't go any %s." % ("smaller" if steps < int(ghost.get_meta("size_steps", 0)) else "bigger"))
+		return
+	ghost.set_meta("size_steps", steps)
+	ghost.scale = Vector3.ONE * to
+	_start_resize_note(false)
+
+
+## Notes the size a piece is picked up (or bought) at, and what resizing it would cost, on the bar.
+func _start_resize_note(reset := true) -> void:
+	if ghost == null:
+		return
+	if reset:
+		ghost.set_meta("size_s0", ghost.scale.x)
+		ghost.set_meta("size_steps", 0)
+	var fee: int = buildplus.resize_fee(ghost)
+	var rs: Dictionary = BuildPlus.econ().get("resize", {})
+	var per := maxi(int(rs.get("min_fee", 5)), int(round(float(Catalog.ITEMS.get(ghost.item_id, {}).get("price", 0)) * float(rs.get("share", 0.05)))))
+	hud.set_size_note("Size x%.2f  ·  resizing costs %dc a step%s" % [ghost.scale.x, per, ("  (%dc so far)" % fee) if fee > 0 else ""])
+
+
+## What stood on a desk or table she's lifted: they ride along with it. [{"n", "off", "yaw"}], the
+## offsets in the host's own space.
+func carried_of(host) -> Array:
+	var out: Array = []
+	if host.surface_top() <= 0.0:
+		return out
+	var hr: Rect2 = host.footprint()
+	var inv := Basis(Vector3.UP, -host.rotation.y)
+	for o in furniture:
+		if o == host or not is_instance_valid(o) or o.position.y < 0.04:
+			continue
+		if absf(o.position.y - host.surface_top()) < 0.03 and hr.grow(0.02).has_point(Vector2(o.position.x, o.position.z)):
+			var local: Vector3 = inv * (o.position - host.position)
+			out.append({"n": o, "off": local, "yaw": o.rotation.y - host.rotation.y, "s0": host.scale.x, "dy": o.position.y - host.position.y - host.surface_top()})
+	return out
+
+
+func carry_apply(host, carried: Array) -> void:
+	var b := Basis(Vector3.UP, host.rotation.y)
+	for c in carried:
+		var o = c["n"]
+		if not is_instance_valid(o):
+			continue
+		var k: float = host.scale.x / float(c.get("s0", 1.0))
+		o.position = host.position + b * ((c["off"] as Vector3) * k)
+		o.position.y = host.position.y + host.surface_top() + float(c.get("dy", 0.0))
+		o.rotation.y = host.rotation.y + float(c["yaw"])
+
+
+var _carry: Array = [] # what stands on the piece she's holding
+
+
+func _carry_begin() -> void:
+	_carry = carried_of(ghost) if ghost != null else []
+
+
+func _carry_follow() -> void:
+	if ghost != null and not _carry.is_empty():
+		carry_apply(ghost, _carry)
 
 
 func _cancel_ghost() -> void:
@@ -4398,12 +4595,16 @@ func _cancel_ghost() -> void:
 	elif ghost_from != null:
 		ghost.position = ghost_from["pos"]
 		ghost.set_rot(ghost_from["rot"])
+		ghost.rotation.y = float((ghost_from as Dictionary).get("yaw", ghost.rotation.y))
+		ghost.scale = Vector3.ONE * float((ghost_from as Dictionary).get("scale", ghost.scale.x))
+		_carry_follow()
 		ghost.set_ghost(false)
 		furniture.append(ghost)
 	else:
 		ghost.queue_free()
 	ghost = null
 	ghost_from = null
+	_carry = []
 	ghost_marker.visible = false
 	hud.set_holding(false)
 	_rebuild_grid()
@@ -4416,17 +4617,26 @@ func _sell_ghost() -> void:
 	if (ghost_from as Dictionary).has("world"): # for Ctrl/Cmd+Z (build_plus.gd undo())
 		buildplus.push_undo("remove_world", {"world": str(ghost_from["world"])})
 	else:
+		ghost.rotation.y = float((ghost_from as Dictionary).get("yaw", ghost.rotation.y)) # as it was picked up, not as she turned it since
+		ghost.scale = Vector3.ONE * float((ghost_from as Dictionary).get("scale", ghost.scale.x))
 		var entry := furniture_entry(ghost)
 		entry["x"] = snappedf((ghost_from["pos"] as Vector3).x, 0.001)
 		entry["z"] = snappedf((ghost_from["pos"] as Vector3).z, 0.001)
 		entry["rot"] = int(ghost_from["rot"])
-		entry.erase("yaw")
+		if (ghost_from["pos"] as Vector3).y > 0.001:
+			entry["y"] = snappedf((ghost_from["pos"] as Vector3).y, 0.001)
+		else:
+			entry.erase("y")
 		buildplus.push_undo("sell", {"entry": entry, "value": value, "wood": buildplus.sell_wood(ghost), "node_id": ghost.get_instance_id()})
 	Game.coins += value
 	var wood_back: int = 0 if (ghost_from as Dictionary).has("world") else buildplus.sell_wood(ghost)
 	if wood_back > 0: # built from wood: wood back, so felled trees never turn into coins
 		Game.add_item("wood", wood_back)
-	hud.show_toast("Took the %s apart: +%d wood back." % [ghost.display_name().to_lower(), wood_back] if wood_back > 0 else ("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower()))
+	hud.show_toast("Sold the %s for %dc and %d wood." % [ghost.display_name(), value, wood_back] if wood_back > 0 and value > 0 else "Took the %s apart: +%d wood back." % [ghost.display_name().to_lower(), wood_back] if wood_back > 0 else ("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower()))
+	for c in _carry: # what stood on it falls to the floor
+		if is_instance_valid(c["n"]):
+			(c["n"] as Node3D).position.y = 0.0
+	_carry = []
 	ghost.queue_free()
 	ghost = null
 	ghost_from = null
@@ -4455,6 +4665,8 @@ func furniture_entry(f: Furniture) -> Dictionary:
 	var sc: float = f.scale.x
 	if absf(sc - 1.0) > 0.0005:
 		e["s"] = snappedf(sc, 0.001)
+	if f.position.y > 0.001:
+		e["y"] = snappedf(f.position.y, 0.001) # standing on a desk or table (build_plus.gd surface_under())
 	if f.color != "":
 		e["c"] = f.color # a colour she bought for it
 	if f.has_meta("w"):
@@ -4462,7 +4674,9 @@ func furniture_entry(f: Furniture) -> Dictionary:
 	if f.has_meta("co"):
 		e["co"] = int(f.get_meta("co")) # which of her companies this is (town_growth.gd)
 	if f.has_meta("pw"):
-		e["pw"] = int(f.get_meta("pw")) # the wood it was built from: what taking it up gives back, instead of coins
+		e["pw"] = int(f.get_meta("pw")) # the wood it was built from (old saves): what taking it up gives back, instead of coins
+	if f.has_meta("pa"):
+		e["pa"] = int(f.get_meta("pa")) # a super-rare piece's wood: given back with its coins
 	return e
 
 
@@ -4482,6 +4696,8 @@ func _spawn_entry(e: Dictionary) -> void:
 		f.rotation.y = deg_to_rad(float(e["yaw"]))
 	if e.has("s"):
 		f.scale = Vector3.ONE * float(e["s"])
+	if e.has("y"):
+		f.position.y = float(e["y"])
 	if e.has("c"):
 		f.set_color(str(e["c"]))
 	if e.has("w"):
@@ -4490,6 +4706,8 @@ func _spawn_entry(e: Dictionary) -> void:
 		f.set_meta("co", int(e["co"]))
 	if e.has("pw"):
 		f.set_meta("pw", int(e["pw"]))
+	if e.has("pa"):
+		f.set_meta("pa", int(e["pa"]))
 
 
 ## Gran's wardrobe, in every new game's house (Alex, 2026-11-28: every sweater she knits hangs there
@@ -4531,10 +4749,10 @@ func _new_world() -> void:
 
 func _new_world_crops() -> void:
 	plots[0].plant("turnip")
-	plots[0].growth = 5.0
+	plots[0].growth = plots[0].hours_needed() - 1.0 # an hour from ripe (the crops' times are in crops.json)
 	plots[0].water()
 	plots[1].plant("pumpkin")
-	plots[1].growth = 4.0
+	plots[1].growth = plots[1].hours_needed() * 0.29
 
 
 func _save_game() -> void:
@@ -4602,12 +4820,12 @@ func _tips() -> Array:
 		["knit", after_act1 and Game.has_item("wool", 3), "Enough lamb wool for a sweater. Click the rocking chair and choose Knit."],
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
-			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Start a bonfire (%d wood). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
+			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Make a bonfire (%d wood and a match; Steve sells matches). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
 		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds one animal for every four fence panels round it (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
 		["rowan", after_act1 and Game.hearts("rowan") >= 1, "Rowan has more to say than he lets on. Talk to him once a day and a little more comes out."],
-		["build", mode == Mode.BUILD, "Pick a piece from the catalog and click to place it. R rotates, right-click cancels. Click a placed piece to move, recolour or sell it. Walls builds onto your house."],
+		["build", mode == Mode.BUILD, "Pick a piece from the catalog and click to place it. R and T turn it, + and - resize it for a small fee, right-click cancels. Click a placed piece to move, recolour or sell it. Walls builds onto your house."],
 	]
 
 
@@ -4716,6 +4934,7 @@ func _update_new_talk(delta: float) -> void:
 	if check:
 		_new_talk_t = 0.5
 		Stars.show_labels(get_tree(), not story.is_playing() and not title_on and not (cinema and cinema.active)) # the animals' stars, hidden with the rest
+		Plot.show_drops = not story.is_playing() and not title_on and not (cinema and cinema.active) # the water drops over dry beds (plot.gd)
 	for v in villagers:
 		var g := v.get_node_or_null("NewTalk") as Sprite3D
 		if check:
@@ -9472,12 +9691,15 @@ func _god_checks() -> void:
 	# the Place tool: pick anything from the list and set it down one at a time
 	var options: Array = god.place_options()
 	var ids: Array = options.map(func(o): return o[0])
-	var leaf_item := -1
-	for i in god._place_pick.item_count:
-		if str(god._place_pick.get_item_metadata(i)) == "scenery:leaf_yellow":
-			leaf_item = i
-	god._place_pick.select(leaf_item)
-	god._place_pick.item_selected.emit(leaf_item)
+	_check("god mode: the Place list is in categories (%d of them, %d things) with a search box, and choosing a thing picks its category" % [god._cat_pick.item_count - 1, options.size()],
+		god._cat_pick.item_count >= 8 and god._search != null and god.choose_place("scenery:leaf_yellow") and god._place_pick.get_item_text(god._place_pick.selected) != ""
+		and str(god._cat_pick.get_item_metadata(god._cat_pick.selected)) == "Plants & flowers" and god._place_pick.item_count < options.size() / 2)
+	god._search.text = "oak"
+	god._fill_place_pick()
+	var oaks: int = god._place_pick.item_count
+	god._search.text = ""
+	god.choose_place("scenery:leaf_yellow")
+	_check("god mode: the Place list's search narrows the chosen category (%d match 'oak')" % oaks, oaks < god._place_all.size())
 	var leaf_spot := Vector3(30.0, 0, 15.0)
 	# the chosen thing follows the pointer, outlined in green, before it is set down
 	god.move(cam.unproject_position(leaf_spot))
@@ -10403,11 +10625,37 @@ func _wildlife_checks() -> void:
 	cam_dist = 5.0
 	await _wait(0.4)
 	var acts: Array = _actions_for(rab)
-	_check("clicking a rabbit holds it still and offers to comb it (%s)" % str(acts[0]["label"]), acts[0]["id"] == "comb" and acts[0]["enabled"])
+	_check("in the wild a rabbit can't be combed: its first row is greyed (%s)" % str(acts[0]["label"]), acts.filter(func(r): return r["id"] == "comb" and r["enabled"]).is_empty() and not acts[0]["enabled"])
+	# a left click on a wild one opens the ring (so she sees why), no shears (Alex, 2026-12-05, note 34)
+	var rpos := cam.unproject_position(rab.global_position + Vector3(0, 0.3, 0))
+	_update_hover(rpos)
+	_check("a wild rabbit isn't shearable: no shears cursor, no shear id (%s)" % cursor_kind, shear_id(rab) == "" and cursor_kind == "" and not shear_click(rab))
+	if _ray_target(rpos) == rab:
+		_live_click(rpos)
+		_check("a left click on the wild rabbit opens the ring", hud.is_menu_open())
+		hud.hide_menu()
+	# combing happens in a pen (Alex, 2026-12-05): catch it and pen it, then comb it where it stands
+	wildlife.frightened(rab)
+	wildlife.pen_it(rab)
+	var pc0: Vector2 = wildlife.pen().get_center()
+	rab.position = Vector3(pc0.x, 0.0, pc0.y)
+	await _wait(0.4)
+	player.position = _open_near(rab.position, 3.0)
+	cam_target = rab.position
+	await _wait(0.3)
+	acts = _actions_for(rab)
+	_check("penned, clicking the rabbit offers to comb it (%s)" % str(acts[0]["label"]), acts[0]["id"] == "comb" and acts[0]["enabled"])
 	var a0 := Game.count("angora")
-	_do_action(rab, "comb")
+	rpos = cam.unproject_position(rab.global_position + Vector3(0, 0.3, 0))
+	_update_hover(rpos)
+	_check("hovering a penned rabbit with its coat back shows the shears cursor (%s)" % cursor_kind, shear_id(rab) == "comb" and (cursor_kind == "shears" or _ray_target(rpos) != rab))
+	if _ray_target(rpos) == rab:
+		_live_click(rpos)
+		_check("a left click on it shears it straight away: no ring", not hud.is_menu_open() and not player.path.is_empty() or player.busy)
+	else:
+		_check("a left click shears it (no ring)", shear_click(rab) and not hud.is_menu_open())
 	var tw := 0.0
-	while (not player.path.is_empty() or player.busy or Game.count("angora") == a0) and tw < 10.0:
+	while (not player.path.is_empty() or player.busy or Game.count("angora") == a0) and tw < 20.0:
 		await _wait(0.25)
 		tw += 0.25
 	_check("she walks up and combs it: +1 %s (%d -> %d)" % [wildlife.item_name("angora"), a0, Game.count("angora")], Game.count("angora") == a0 + 1)
@@ -11977,23 +12225,25 @@ func _early_checks() -> void:
 			forage.apply()
 			Game.day = day0
 		hud.hot_sel = sel0
-	# wooden pieces are built from her wood when she has enough, otherwise bought
-	var bw := Catalog.wood_cost("bench")
-	Game.inv["wood"] = bw + 3
+	# new pieces are coins only (Alex, 2026-12-05): wood in her bag pays for none of a bench; the super-rare stereo takes both
+	Game.inv["wood"] = 30
 	Game.coins = 1000
-	var from_wood := _pay_for("bench")
-	var w_left := Game.count("wood")
-	var c_left := Game.coins
-	var from_coins := _pay_for("bench")
-	_check("early: a bench (%s) is built from %d wood when she has it (%s: wood %d, coins %d), and bought when she hasn't (%s: coins %d)" % [Catalog.price_text("bench"), bw, from_wood, w_left, c_left, from_coins, Game.coins],
-		bw > 0 and from_wood and w_left == 3 and c_left == 1000 and from_coins and Game.coins == 1000 - int(Catalog.ITEMS["bench"]["price"]))
-	Game.inv.erase("wood")
+	var bench_paid := _pay_for("bench")
+	var bprice: int = int(Catalog.ITEMS["bench"]["price"])
+	_check("early: a bench (%s) is coins only: with 30 wood in her bag it took %dc and no wood (%s, wood %d)" % [Catalog.price_text("bench"), 1000 - Game.coins, bench_paid, Game.count("wood")],
+		bench_paid and Catalog.wood_also("bench") == 0 and Game.coins == 1000 - bprice and Game.count("wood") == 30 and Catalog.price_text("bench") == "%dc" % bprice)
+	Game.inv["wood"] = 500
 	Game.coins = 0
-	var poor := Catalog.affordable("bench", 0, 0)
-	Game.inv["wood"] = bw
-	var rich := Catalog.affordable("bench", 0, bw)
+	var poor := Catalog.affordable("bench", 0, 500)
 	Game.inv.erase("wood")
-	_check("early: with no coins, her wood alone pays for a wooden piece (none %s, %d wood %s)" % [poor, bw, rich], not poor and rich)
+	_check("early: with no coins, wood alone buys nothing (a bench affordable on 500 wood: %s)" % [poor], not poor)
+	var sp: int = int(Catalog.ITEMS["stereo_set"]["price"])
+	var sw: int = Catalog.wood_also("stereo_set")
+	Game.inv["wood"] = sw
+	Game.coins = sp
+	var st_ok := Catalog.affordable("stereo_set", sp, sw) and not Catalog.affordable("stereo_set", sp, sw - 1) and not Catalog.affordable("stereo_set", sp - 1, sw) and _pay_for("stereo_set") and Game.coins == 0 and Game.count("wood") == 0
+	_check("early: the super-rare stereo (%s) needs its coins and its wood and takes both" % Catalog.price_text("stereo_set"), sw > 0 and st_ok)
+	Game.inv.erase("wood")
 	# the catalogue: six rooms, every piece in one, every model there
 	var tabs: Array = []
 	var bad: Array = []
@@ -12032,7 +12282,9 @@ func _early_checks() -> void:
 		await _shot("56_seed_tin.png")
 		var tseeds := Game.count("turnip_seeds")
 		var pseeds := Game.count("pumpkin_seeds")
-		var labels: Array = tin.ke_actions().map(func(a): return a["label"])
+		var labels: Array = _actions_for(tin).map(func(a): return a["label"])
+		_check("early: Gran's seed tin is a piece of furniture standing on the kitchen counter, in her save's list (%s, y %.2f)" % [furniture.has(tin), tin.position.y],
+			furniture.has(tin) and tin.position.y > 0.8 and tin is Furniture)
 		_do_action(tin, "open_seeds")
 		await _tool_wait(func(): return Game.flag("seed_tin_opened") == true, 20.0)
 		await _wait(0.5)
@@ -12142,7 +12394,7 @@ func _tool_checks() -> void:
 	var offered: bool = ground_actions(spot).any(func(a): return a["id"] == "dig")
 	var used := dig_bed(_plot_spot(spot))
 	await _tool_wait(func(): return plots.size() > n0)
-	_check("hoe: a plain click never digs (%s); right click offers 'Dig bed' on open ground (%s)" % [clicked, offered], not clicked and offered)
+	_check("hoe: a plain click never digs (%s); right click offers 'Till the land' on open ground (%s)" % [clicked, offered], not clicked and offered)
 	# never in a building: the barn, her house, a shop
 	var inside := []
 	if World.barn != null:
@@ -13882,7 +14134,15 @@ func _store() -> Dictionary:
 
 func _buy_from_store(v, id: String) -> void:
 	var store := _store()
-	if id.begins_with("buy_tool_"):
+	if id == "buy_matches":
+		var mp: Array = store.get("matches", [20, 30])
+		if not Game.spend(int(mp[1])):
+			return
+		Game.add_item("matches", int(mp[0]))
+		Game.sync_slots()
+		_say(v, "Twenty matches. Dry kindling lights quicker.")
+		hud.show_toast("+%d matches" % int(mp[0]))
+	elif id.begins_with("buy_tool_"):
 		var t := id.trim_prefix("buy_tool_")
 		var price := int(store.get("tools", {}).get(t, 0))
 		if price <= 0 or Game.has_item(t) or not Game.spend(price):
@@ -13969,6 +14229,8 @@ func _villager_actions(v) -> Array:
 			else:
 				acts.append(_shop(_act("noop", "Your wood bag is the biggest (%d)" % Game.wood_cap(), false), "Building", "wood"))
 			var store := _store()
+			var mpack: Array = store.get("matches", [20, 30])
+			acts.append(_shop(_act("buy_matches", "Buy %d matches  (%dc · a bonfire takes one)" % [int(mpack[0]), int(mpack[1])], Game.coins >= int(mpack[1])), "Gear", "matches", int(mpack[1])))
 			var tools: Dictionary = store.get("tools", {})
 			for t in tools:
 				var tp := int(tools[t])
@@ -14034,7 +14296,7 @@ func _villager_actions(v) -> Array:
 	acts.append_array(partners.rows_for(v)) # Rowan, Lars or Gary: ask him out (partners.gd)
 	for r in kennel.rows_for(v): # Lars: a dog for the pack, from Act 2 (kennel.gd)
 		acts.append(_shop(r, "Animals", "", kennel.next_price() if r["id"] == "dog_buy" else -1))
-	acts.append_array(land.rows_for(v)) # Steve: buy land on the map (land.gd)
+	acts.append_array(land.rows_for(v)) # Gary: buy land on the map (land.gd)
 	if v.vid == "lars" and horse != null:
 		for r in horse.rows_for(v): # and a horse to ride, once Act 1 is done (horse.gd)
 			acts.append(_shop(r, "Animals", "", horse.price() if r["id"] == "horse_buy" else -1))
@@ -14121,7 +14383,7 @@ func _villager_action(v, id: String) -> void:
 	if id.begins_with("buy_bake:"): # the bakery's other goods
 		_buy_bake(v, id.trim_prefix("buy_bake:"))
 		return
-	if id.begins_with("buy_tool_") or id.begins_with("buy_seeds_"):
+	if id.begins_with("buy_tool_") or id.begins_with("buy_seeds_") or id == "buy_matches":
 		_buy_from_store(v, id)
 		return
 	if id == "land_buy": # Steve's map of land for sale (land.gd, world_map.gd)

@@ -1,5 +1,5 @@
 {
-  "_about": "Furniture you can buy in Build mode (Builder's Delight's catalogue). 'size' is width x depth in metres; 'where' is in / out / any; 'shop' (indoors / yard) puts it in the catalogue, and 'cat' picks its tab (Living, Kitchen, Bed & Study, Crafts, Garden, Farm: scripts/catalog.gd CATS); 'wood' is what a wooden piece takes to build from her own wood instead of its price in coins. Each id needs a matching builder in scripts/catalog.gd, or a 'model' made by tools/import_asset.py. 'candles' (optional): [x, y, z] spots in the piece's own space where a lit candle stands (assets/props/candle.glb, Catalog.lit_candle).",
+  "_about": "Furniture you can buy in Build mode (Builder's Delight's catalogue). 'size' is width x depth in metres; 'where' is in / out / any; 'shop' (indoors / yard) puts it in the catalogue, and 'cat' picks its tab (Living, Kitchen, Bed & Study, Crafts, Garden, Farm: scripts/catalog.gd CATS); Pieces cost coins only; the few that also take wood are listed in data/economy.json \"build_prices\" \"wood_also\". Each id needs a matching builder in scripts/catalog.gd, or a 'model' made by tools/import_asset.py. 'candles' (optional): [x, y, z] spots in the piece's own space where a lit candle stands (assets/props/candle.glb, Catalog.lit_candle).",
   "_about_colors": "Colours she can buy for a piece in build mode (furniture.gd set_color; Alex, 2026-11-15): an item's 'colors' names the model's materials to recolour ('parts') and a 'palette' here. The model isn't remade: those parts are tinted, their texture turned grey first so a pattern keeps. Each change costs data/economy.json 'building' 'recolor' coins; putting its own colour back is free. Names and colours are drafts for Alex.",
   "palettes": {
     "fabric": [{"id": "moss", "name": "Moss", "color": "#6f8a4e"}, {"id": "wine", "name": "Wine", "color": "#8a2f3b"}, {"id": "denim", "name": "Denim", "color": "#4a6488"}, {"id": "oat", "name": "Oat", "color": "#d2c19c"}, {"id": "plum", "name": "Plum", "color": "#6d4a6e"}, {"id": "mustard", "name": "Mustard", "color": "#c99a2e"}],
@@ -24,8 +24,7 @@
       "colors": {"palette": "fabric", "parts": ["rocking_chair_plaid"]},
       "shop": "indoors",
       "model": "res://assets/props/rocking_chair.glb",
-      "cat": "Living",
-      "wood": 52
+      "cat": "Living"
     },
     {
       "name": "Plaid Armchair",
@@ -76,7 +75,6 @@
       "shop": "indoors",
       "model": "res://assets/props/kitchen.glb",
       "cat": "Kitchen",
-      "wood": 88,
       "candles": [[0.75, 0.9, 0.1]]
     },
     {
@@ -91,7 +89,6 @@
       "shop": "indoors",
       "model": "res://assets/props/coffee_table.glb",
       "cat": "Living",
-      "wood": 22,
       "candles": [[0.0, 0.57, 0.0]]
     },
     {
@@ -105,8 +102,7 @@
       "colors": {"palette": "fabric", "parts": ["dining_table_plaid"]},
       "shop": "indoors",
       "model": "res://assets/props/dining_table.glb",
-      "cat": "Kitchen",
-      "wood": 50
+      "cat": "Kitchen"
     },
     {
       "name": "Bookshelf",
@@ -119,7 +115,6 @@
       "shop": "indoors",
       "model": "res://assets/props/bookshelf.glb",
       "cat": "Living",
-      "wood": 65,
       "candles": [[0.5, 1.89, 0.0]]
     },
     {
@@ -132,8 +127,7 @@
       "colors": {"palette": "paint", "parts": ["wardrobe_panel"]},
       "shop": "indoors",
       "model": "res://assets/props/wardrobe.glb",
-      "cat": "Bed & Study",
-      "wood": 70
+      "cat": "Bed & Study"
     },
     {
       "name": "Computer",
@@ -169,8 +163,7 @@
       "id": "spinning_wheel",
       "shop": "indoors",
       "model": "res://assets/props/spinning_wheel.glb",
-      "cat": "Crafts",
-      "wood": 75
+      "cat": "Crafts"
     },
     {
       "name": "Floor Lamp",
@@ -332,8 +325,7 @@
       "id": "fence",
       "shop": "yard",
       "model": "res://assets/props/fence_picket.glb",
-      "cat": "Garden",
-      "wood": 5
+      "cat": "Garden"
     },
     {
       "name": "Garden Bench",
@@ -344,8 +336,7 @@
       "id": "bench",
       "shop": "yard",
       "model": "res://assets/props/bench_park.glb",
-      "cat": "Garden",
-      "wood": 40
+      "cat": "Garden"
     },
     {
       "name": "Garden Seat",
@@ -356,8 +347,7 @@
       "id": "bench_short",
       "model": "res://assets/props/bench_park_short.glb",
       "shop": "yard",
-      "cat": "Garden",
-      "wood": 28
+      "cat": "Garden"
     },
     {
       "name": "Garden Bin",
@@ -421,8 +411,7 @@
       "id": "pen_fence",
       "shop": "yard",
       "model": "res://assets/props/fence_section.glb",
-      "cat": "Farm",
-      "wood": 6
+      "cat": "Farm"
     },
     {
       "name": "Bakery Stall",
@@ -442,8 +431,7 @@
       "id": "chalkboard_sign",
       "model": "res://assets/props/chalkboard_sign.glb",
       "shop": "yard",
-      "cat": "Farm",
-      "wood": 10
+      "cat": "Farm"
     },
     {
       "name": "Daisy Crate",
@@ -455,8 +443,7 @@
       "tabletop": true,
       "shop": "yard",
       "model": "res://assets/props/daisy_crate.glb",
-      "cat": "Garden",
-      "wood": 11
+      "cat": "Garden"
     },
     {
       "name": "Milk Churn",
@@ -480,8 +467,7 @@
       "surface": true,
       "model": "res://assets/props/shop_counter.glb",
       "shop": "indoors",
-      "cat": "Crafts",
-      "wood": 50
+      "cat": "Crafts"
     },
     {
       "name": "Yarn Shelf",
@@ -492,8 +478,7 @@
       "id": "yarn_shelf",
       "model": "res://assets/props/yarn_shelf.glb",
       "shop": "indoors",
-      "cat": "Crafts",
-      "wood": 55
+      "cat": "Crafts"
     },
     {
       "name": "Sweater Rack",
@@ -504,8 +489,7 @@
       "id": "sweater_rack",
       "model": "res://assets/props/sweater_rack.glb",
       "shop": "indoors",
-      "cat": "Crafts",
-      "wood": 40
+      "cat": "Crafts"
     },
     {
       "name": "Bakery Counter",
@@ -526,8 +510,7 @@
       "id": "bread_rack",
       "model": "res://assets/props/bread_rack.glb",
       "shop": "indoors",
-      "cat": "Kitchen",
-      "wood": 45
+      "cat": "Kitchen"
     },
     {
       "name": "Bread Oven",
@@ -562,8 +545,7 @@
       "surface_h": 0.78,
       "model": "res://assets/props/office_desk.glb",
       "shop": "indoors",
-      "cat": "Bed & Study",
-      "wood": 60
+      "cat": "Bed & Study"
     },
     {
       "name": "Oak Drawers",
@@ -575,8 +557,7 @@
       "surface": true,
       "model": "res://assets/props/filing_cabinet.glb",
       "shop": "indoors",
-      "cat": "Bed & Study",
-      "wood": 38
+      "cat": "Bed & Study"
     },
     {
       "name": "Welcome Sign",
@@ -739,8 +720,7 @@
       "id": "farm_stand",
       "shop": "yard",
       "cat": "Farm",
-      "model": "res://assets/props/market_stall.glb",
-      "wood": 75
+      "model": "res://assets/props/market_stall.glb"
     },
     {
       "name": "Candle",
@@ -900,6 +880,7 @@
       "where": "any",
       "height": 0.16,
       "id": "seed_tin",
+      "model": "res://assets/props/seed_tin.glb",
       "tabletop": true,
       "cat": "Kitchen"
     },
@@ -913,54 +894,54 @@
       "id": "pendant_lamp",
       "model": "res://assets/props/pendant_lamp.glb"
     },
-    {"name": "TV Armoire", "price": 520, "size": [2.0, 0.7], "where": "in", "height": 1.75, "id": "tv_armoire", "shop": "indoors", "model": "res://assets/props/tv_armoire.glb", "cat": "Living", "wood": 130},
+    {"name": "TV Armoire", "price": 520, "size": [2.0, 0.7], "where": "in", "height": 1.75, "id": "tv_armoire", "shop": "indoors", "model": "res://assets/props/tv_armoire.glb", "cat": "Living"},
     {"name": "Grey Couch", "price": 480, "size": [2.2, 0.9], "where": "in", "height": 0.92, "id": "sofa_grey", "shop": "indoors", "model": "res://assets/props/sofa_grey.glb", "cat": "Living"},
     {"name": "Christmas Tree", "price": 180, "size": [1.4, 1.4], "where": "in", "height": 1.95, "id": "christmas_tree", "shop": "indoors", "model": "res://assets/props/christmas_tree.glb", "cat": "Living"},
-    {"name": "Bunk Bed", "price": 420, "size": [1.95, 1.2], "where": "in", "height": 1.9, "id": "bunk_bed", "shop": "indoors", "model": "res://assets/props/bunk_bed.glb", "cat": "Bed & Study", "wood": 105},
-    {"name": "Double Bed", "price": 520, "size": [1.8, 2.1], "where": "in", "height": 1.3, "id": "bed_double", "shop": "indoors", "model": "res://assets/props/bed_double.glb", "cat": "Bed & Study", "wood": 130},
-    {"name": "Crib", "price": 240, "size": [1.4, 0.9], "where": "in", "height": 0.92, "id": "crib", "shop": "indoors", "model": "res://assets/props/crib.glb", "cat": "Bed & Study", "wood": 60},
-    {"name": "Farmhouse Table", "price": 300, "size": [1.5, 0.95], "where": "in", "height": 0.76, "id": "table_light", "shop": "indoors", "model": "res://assets/props/table_light.glb", "cat": "Kitchen", "wood": 75, "surface": true},
-    {"name": "Spindle Chair", "price": 70, "size": [0.5, 0.45], "where": "in", "height": 0.95, "id": "chair_spindle", "shop": "indoors", "model": "res://assets/props/chair_spindle.glb", "cat": "Kitchen", "wood": 18},
-    {"name": "Oak Side Table", "price": 140, "size": [0.9, 0.7], "where": "in", "height": 0.46, "id": "coffee_table_oak", "shop": "indoors", "model": "res://assets/props/coffee_table_oak.glb", "cat": "Living", "wood": 35, "surface": true},
-    {"name": "Kitchen Counter, 90s", "price": 520, "size": [2.4, 0.62], "where": "in", "height": 2.14, "id": "kitchen_counter_90s", "shop": "indoors", "model": "res://assets/props/kitchen_counter_90s.glb", "cat": "Kitchen", "wood": 130, "surface": true, "surface_h": 0.92},
-    {"name": "Counter with Sink", "price": 640, "size": [2.4, 0.62], "where": "in", "height": 1.17, "id": "kitchen_counter_sink", "shop": "indoors", "model": "res://assets/props/kitchen_counter_sink.glb", "cat": "Kitchen", "wood": 130, "surface": true, "surface_h": 0.92},
-    {"name": "Counter with Stove", "price": 720, "size": [2.4, 0.62], "where": "in", "height": 1.01, "id": "kitchen_counter_stove", "shop": "indoors", "model": "res://assets/props/kitchen_counter_stove.glb", "cat": "Kitchen", "wood": 130, "surface": true, "surface_h": 0.92},
-    {"name": "Kitchen Island", "price": 480, "size": [1.6, 0.9], "where": "in", "height": 0.94, "id": "kitchen_island_90s", "shop": "indoors", "model": "res://assets/props/kitchen_island_90s.glb", "cat": "Kitchen", "wood": 120, "surface": true},
+    {"name": "Bunk Bed", "price": 420, "size": [1.95, 1.2], "where": "in", "height": 1.9, "id": "bunk_bed", "shop": "indoors", "model": "res://assets/props/bunk_bed.glb", "cat": "Bed & Study"},
+    {"name": "Double Bed", "price": 520, "size": [1.8, 2.1], "where": "in", "height": 1.3, "id": "bed_double", "shop": "indoors", "model": "res://assets/props/bed_double.glb", "cat": "Bed & Study"},
+    {"name": "Crib", "price": 240, "size": [1.4, 0.9], "where": "in", "height": 0.92, "id": "crib", "shop": "indoors", "model": "res://assets/props/crib.glb", "cat": "Bed & Study"},
+    {"name": "Farmhouse Table", "price": 300, "size": [1.5, 0.95], "where": "in", "height": 0.76, "id": "table_light", "shop": "indoors", "model": "res://assets/props/table_light.glb", "cat": "Kitchen", "surface": true},
+    {"name": "Spindle Chair", "price": 70, "size": [0.5, 0.45], "where": "in", "height": 0.95, "id": "chair_spindle", "shop": "indoors", "model": "res://assets/props/chair_spindle.glb", "cat": "Kitchen"},
+    {"name": "Oak Side Table", "price": 140, "size": [0.9, 0.7], "where": "in", "height": 0.46, "id": "coffee_table_oak", "shop": "indoors", "model": "res://assets/props/coffee_table_oak.glb", "cat": "Living", "surface": true},
+    {"name": "Kitchen Counter, 90s", "price": 520, "size": [2.4, 0.62], "where": "in", "height": 2.14, "id": "kitchen_counter_90s", "shop": "indoors", "model": "res://assets/props/kitchen_counter_90s.glb", "cat": "Kitchen", "surface": true, "surface_h": 0.92},
+    {"name": "Counter with Sink", "price": 640, "size": [2.4, 0.62], "where": "in", "height": 1.17, "id": "kitchen_counter_sink", "shop": "indoors", "model": "res://assets/props/kitchen_counter_sink.glb", "cat": "Kitchen", "surface": true, "surface_h": 0.92},
+    {"name": "Counter with Stove", "price": 720, "size": [2.4, 0.62], "where": "in", "height": 1.01, "id": "kitchen_counter_stove", "shop": "indoors", "model": "res://assets/props/kitchen_counter_stove.glb", "cat": "Kitchen", "surface": true, "surface_h": 0.92},
+    {"name": "Kitchen Island", "price": 480, "size": [1.6, 0.9], "where": "in", "height": 0.94, "id": "kitchen_island_90s", "shop": "indoors", "model": "res://assets/props/kitchen_island_90s.glb", "cat": "Kitchen", "surface": true},
     {"name": "Almond Fridge", "price": 600, "size": [0.8, 0.8], "where": "in", "height": 1.73, "id": "fridge_90s", "shop": "indoors", "model": "res://assets/props/fridge_90s.glb", "cat": "Kitchen"},
     {"name": "Toilet", "price": 180, "size": [0.5, 0.66], "where": "in", "height": 0.8, "id": "toilet", "shop": "indoors", "model": "res://assets/props/toilet.glb", "cat": "Bed & Study"},
-    {"name": "Bathroom Vanity", "price": 260, "size": [0.92, 0.56], "where": "in", "height": 1.56, "id": "bathroom_vanity", "shop": "indoors", "model": "res://assets/props/bathroom_vanity.glb", "cat": "Bed & Study", "wood": 65, "surface": true, "surface_h": 0.86},
+    {"name": "Bathroom Vanity", "price": 260, "size": [0.92, 0.56], "where": "in", "height": 1.56, "id": "bathroom_vanity", "shop": "indoors", "model": "res://assets/props/bathroom_vanity.glb", "cat": "Bed & Study", "surface": true, "surface_h": 0.86},
     {"name": "Tub and Shower", "price": 700, "size": [1.53, 0.75], "where": "in", "height": 1.93, "id": "bathtub", "shop": "indoors", "model": "res://assets/props/bathtub.glb", "cat": "Bed & Study"},
     {"name": "Pinball Machine", "price": 1500, "size": [0.76, 1.4], "where": "in", "height": 1.9, "id": "pinball_machine", "shop": "indoors", "model": "res://assets/props/pinball_machine.glb", "cat": "Living"},
     {"name": "CRT Television", "price": 350, "size": [0.9, 0.5], "where": "in", "height": 1.06, "id": "crt_tv", "shop": "indoors", "model": "res://assets/props/crt_tv.glb", "cat": "Living"},
-    {"name": "Workbench", "price": 380, "size": [1.8, 0.66], "where": "in", "height": 1.87, "id": "workbench", "shop": "indoors", "model": "res://assets/props/workbench.glb", "cat": "Crafts", "wood": 95, "surface": true, "surface_h": 0.92},
+    {"name": "Workbench", "price": 380, "size": [1.8, 0.66], "where": "in", "height": 1.87, "id": "workbench", "shop": "indoors", "model": "res://assets/props/workbench.glb", "cat": "Crafts", "surface": true, "surface_h": 0.92},
     {"name": "Garage Shelf", "price": 220, "size": [1.21, 0.46], "where": "in", "height": 1.8, "id": "garage_shelf", "shop": "indoors", "model": "res://assets/props/garage_shelf.glb", "cat": "Crafts"},
-    {"name": "Rocking Horse", "price": 160, "size": [0.86, 0.32], "where": "in", "height": 0.71, "id": "rocking_horse", "shop": "indoors", "model": "res://assets/props/rocking_horse.glb", "cat": "Living", "wood": 40},
+    {"name": "Rocking Horse", "price": 160, "size": [0.86, 0.32], "where": "in", "height": 0.71, "id": "rocking_horse", "shop": "indoors", "model": "res://assets/props/rocking_horse.glb", "cat": "Living"},
     {"name": "Teddy Bear", "price": 25, "size": [0.27, 0.22], "where": "in", "height": 0.35, "id": "teddy_bear", "shop": "indoors", "model": "res://assets/props/teddy_bear.glb", "cat": "Living", "flat": true, "tabletop": true},
-    {"name": "Toy Blocks", "price": 15, "size": [0.21, 0.08], "where": "in", "height": 0.2, "id": "toy_blocks", "shop": "indoors", "model": "res://assets/props/toy_blocks.glb", "cat": "Living", "wood": 4, "flat": true, "tabletop": true},
+    {"name": "Toy Blocks", "price": 15, "size": [0.21, 0.08], "where": "in", "height": 0.2, "id": "toy_blocks", "shop": "indoors", "model": "res://assets/props/toy_blocks.glb", "cat": "Living", "flat": true, "tabletop": true},
     {"name": "Toy Truck", "price": 20, "size": [0.36, 0.19], "where": "in", "height": 0.21, "id": "toy_truck", "shop": "indoors", "model": "res://assets/props/toy_truck.glb", "cat": "Living", "flat": true, "tabletop": true},
     {"name": "Toy Ball", "price": 10, "size": [0.25, 0.25], "where": "in", "height": 0.25, "id": "toy_ball", "shop": "indoors", "model": "res://assets/props/toy_ball.glb", "cat": "Living", "flat": true, "tabletop": true},
     {"name": "Floor Lamp (brass)", "price": 220, "size": [0.44, 0.44], "where": "in", "height": 1.55, "id": "floor_lamp_gold", "shop": "indoors", "model": "res://assets/props/floor_lamp_gold.glb", "cat": "Living"},
     {"name": "Toy Box", "price": 90, "size": [0.82, 0.54], "where": "in", "height": 0.52, "id": "toy_box", "shop": "indoors", "model": "res://assets/props/toy_box.glb", "cat": "Living", "surface": true},
     {"name": "Beanbag Chair", "price": 160, "size": [1.0, 0.95], "where": "in", "height": 0.8, "id": "beanbag", "shop": "indoors", "model": "res://assets/props/beanbag.glb", "cat": "Living"},
-    {"name": "Kids' Desk", "price": 180, "size": [1.0, 0.55], "where": "in", "height": 0.72, "id": "kids_desk", "shop": "indoors", "model": "res://assets/props/kids_desk.glb", "cat": "Bed & Study", "wood": 45, "surface": true},
-    {"name": "Desk Chair", "price": 80, "size": [0.42, 0.4], "where": "in", "height": 0.86, "id": "kids_desk_chair", "shop": "indoors", "model": "res://assets/props/kids_desk_chair.glb", "cat": "Bed & Study", "wood": 20},
+    {"name": "Kids' Desk", "price": 180, "size": [1.0, 0.55], "where": "in", "height": 0.72, "id": "kids_desk", "shop": "indoors", "model": "res://assets/props/kids_desk.glb", "cat": "Bed & Study", "surface": true},
+    {"name": "Desk Chair", "price": 80, "size": [0.42, 0.4], "where": "in", "height": 0.86, "id": "kids_desk_chair", "shop": "indoors", "model": "res://assets/props/kids_desk_chair.glb", "cat": "Bed & Study"},
     {"name": "Painting: Primary Shapes", "price": 260, "size": [0.64, 0.1], "where": "in", "height": 0.84, "hang": 1.1, "id": "painting_modern", "shop": "indoors", "model": "res://assets/props/painting_modern.glb", "cat": "Living", "flat": true},
     {"name": "Painting: Guitar and Fruit", "price": 300, "size": [0.74, 0.1], "where": "in", "height": 0.94, "hang": 1.05, "id": "painting_cubist", "shop": "indoors", "model": "res://assets/props/painting_cubist.glb", "cat": "Living", "flat": true},
     {"name": "Painting: Melting Desert", "price": 340, "size": [1.09, 0.1], "where": "in", "height": 0.82, "hang": 1.15, "id": "painting_surreal", "shop": "indoors", "model": "res://assets/props/painting_surreal.glb", "cat": "Living", "flat": true},
     {"name": "Painting: Mountain Lake", "price": 280, "size": [1.06, 0.1], "where": "in", "height": 0.78, "hang": 1.15, "id": "painting_nature", "shop": "indoors", "model": "res://assets/props/painting_nature.glb", "cat": "Living", "flat": true},
     {"name": "Painting: Harbour Sails", "price": 240, "size": [0.9, 0.1], "where": "in", "height": 0.66, "hang": 1.2, "id": "painting_harbour", "shop": "indoors", "model": "res://assets/props/painting_harbour.glb", "cat": "Living", "flat": true},
-    {"name": "Toy Train", "price": 30, "size": [0.52, 0.11], "where": "in", "height": 0.21, "id": "toy_train", "shop": "indoors", "model": "res://assets/props/toy_train.glb", "cat": "Living", "wood": 8, "flat": true, "tabletop": true},
-    {"name": "Single Bed", "price": 260, "size": [1.0, 2.0], "where": "in", "height": 1.1, "id": "single_bed", "shop": "indoors", "model": "res://assets/props/single_bed.glb", "cat": "Bed & Study", "wood": 65},
-    {"name": "Patchwork Double Bed", "price": 480, "size": [1.6, 2.1], "where": "in", "height": 1.3, "id": "double_bed", "shop": "indoors", "model": "res://assets/props/double_bed.glb", "cat": "Bed & Study", "wood": 120},
-    {"name": "Chest of Drawers", "price": 220, "size": [1.2, 0.5], "where": "in", "height": 1.3, "id": "dresser", "shop": "indoors", "model": "res://assets/props/dresser.glb", "cat": "Bed & Study", "wood": 55, "surface": true},
-    {"name": "Nightstand", "price": 90, "size": [0.5, 0.5], "where": "in", "height": 1.0, "id": "nightstand", "shop": "indoors", "model": "res://assets/props/nightstand.glb", "cat": "Bed & Study", "wood": 22, "surface": true},
+    {"name": "Toy Train", "price": 30, "size": [0.52, 0.11], "where": "in", "height": 0.21, "id": "toy_train", "shop": "indoors", "model": "res://assets/props/toy_train.glb", "cat": "Living", "flat": true, "tabletop": true},
+    {"name": "Single Bed", "price": 260, "size": [1.0, 2.0], "where": "in", "height": 1.1, "id": "single_bed", "shop": "indoors", "model": "res://assets/props/single_bed.glb", "cat": "Bed & Study"},
+    {"name": "Patchwork Double Bed", "price": 480, "size": [1.6, 2.1], "where": "in", "height": 1.3, "id": "double_bed", "shop": "indoors", "model": "res://assets/props/double_bed.glb", "cat": "Bed & Study"},
+    {"name": "Chest of Drawers", "price": 220, "size": [1.2, 0.5], "where": "in", "height": 1.3, "id": "dresser", "shop": "indoors", "model": "res://assets/props/dresser.glb", "cat": "Bed & Study", "surface": true},
+    {"name": "Nightstand", "price": 90, "size": [0.5, 0.5], "where": "in", "height": 1.0, "id": "nightstand", "shop": "indoors", "model": "res://assets/props/nightstand.glb", "cat": "Bed & Study", "surface": true},
     {"name": "Clawfoot Bath", "price": 520, "size": [1.7, 0.9], "where": "in", "height": 0.9, "id": "clawfoot_bath", "shop": "indoors", "model": "res://assets/props/clawfoot_bath.glb", "cat": "Bed & Study"},
-    {"name": "Ladder-back Chair", "price": 60, "size": [0.5, 0.5], "where": "in", "height": 1.05, "id": "dining_chair", "shop": "indoors", "model": "res://assets/props/dining_chair.glb", "cat": "Kitchen", "wood": 15},
-    {"name": "Kitchen Dresser", "price": 340, "size": [1.5, 0.5], "where": "in", "height": 2.05, "id": "kitchen_dresser", "shop": "indoors", "model": "res://assets/props/kitchen_dresser.glb", "cat": "Kitchen", "wood": 85, "surface": true, "surface_h": 0.92},
-    {"name": "Coat Stand", "price": 70, "size": [0.5, 0.5], "where": "in", "height": 1.95, "id": "coat_rack", "shop": "indoors", "model": "res://assets/props/coat_rack.glb", "cat": "Living", "wood": 18},
+    {"name": "Ladder-back Chair", "price": 60, "size": [0.5, 0.5], "where": "in", "height": 1.05, "id": "dining_chair", "shop": "indoors", "model": "res://assets/props/dining_chair.glb", "cat": "Kitchen"},
+    {"name": "Kitchen Dresser", "price": 340, "size": [1.5, 0.5], "where": "in", "height": 2.05, "id": "kitchen_dresser", "shop": "indoors", "model": "res://assets/props/kitchen_dresser.glb", "cat": "Kitchen", "surface": true, "surface_h": 0.92},
+    {"name": "Coat Stand", "price": 70, "size": [0.5, 0.5], "where": "in", "height": 1.95, "id": "coat_rack", "shop": "indoors", "model": "res://assets/props/coat_rack.glb", "cat": "Living"},
     {"name": "Toadstool Lamp", "price": 120, "size": [0.66, 0.66], "where": "in", "height": 0.75, "id": "mushroom_lamp", "colors": {"palette": "soft", "parts": ["mushroom_lamp_cap"]}, "shop": "indoors", "model": "res://assets/props/mushroom_lamp.glb", "cat": "Living", "light": [0, 0.4, 0], "tabletop": true},
-    {"name": "Paper Lantern Lamp", "price": 110, "size": [0.54, 0.55], "where": "in", "height": 1.46, "id": "paper_lantern_lamp", "colors": {"palette": "soft", "parts": ["paper_lantern_lamp_paper"]}, "shop": "indoors", "model": "res://assets/props/paper_lantern_lamp.glb", "cat": "Living", "light": [0, 1.22, 0], "wood": 28},
-    {"name": "Tripod Floor Lamp", "price": 140, "size": [0.6, 0.58], "where": "in", "height": 1.59, "id": "tripod_lamp", "colors": {"palette": "soft", "parts": ["tripod_lamp_shade"]}, "shop": "indoors", "model": "res://assets/props/tripod_lamp.glb", "cat": "Living", "light": [0, 1.42, 0], "wood": 35},
+    {"name": "Paper Lantern Lamp", "price": 110, "size": [0.54, 0.55], "where": "in", "height": 1.46, "id": "paper_lantern_lamp", "colors": {"palette": "soft", "parts": ["paper_lantern_lamp_paper"]}, "shop": "indoors", "model": "res://assets/props/paper_lantern_lamp.glb", "cat": "Living", "light": [0, 1.22, 0]},
+    {"name": "Tripod Floor Lamp", "price": 140, "size": [0.6, 0.58], "where": "in", "height": 1.59, "id": "tripod_lamp", "colors": {"palette": "soft", "parts": ["tripod_lamp_shade"]}, "shop": "indoors", "model": "res://assets/props/tripod_lamp.glb", "cat": "Living", "light": [0, 1.42, 0]},
     {"name": "Arc Floor Lamp", "price": 220, "size": [0.48, 1.39], "where": "in", "height": 1.79, "id": "arc_lamp", "colors": {"palette": "lacquer", "parts": ["arc_lamp_dome"]}, "shop": "indoors", "model": "res://assets/props/arc_lamp.glb", "cat": "Living", "light": [0, 1.45, 0.455]},
     {"name": "Pleated Floor Lamp", "price": 130, "size": [0.47, 0.47], "where": "in", "height": 1.5, "id": "pleated_lamp", "colors": {"palette": "soft", "parts": ["pleated_lamp_shade"]}, "shop": "indoors", "model": "res://assets/props/pleated_lamp.glb", "cat": "Bed & Study", "light": [0, 1.34, 0]},
     {"name": "Lily Bell Lamp", "price": 160, "size": [0.64, 0.48], "where": "in", "height": 1.33, "id": "tulip_lamp", "colors": {"palette": "glaze", "parts": ["tulip_lamp_glass"]}, "shop": "indoors", "model": "res://assets/props/tulip_lamp.glb", "cat": "Living", "light": [0, 1.0, 0]},
@@ -972,51 +953,51 @@
     {"name": "Floor Lounger", "price": 120, "size": [0.96, 1.15], "where": "in", "height": 0.83, "id": "floor_lounger", "colors": {"palette": "soft", "parts": ["floor_lounger_cover"]}, "shop": "indoors", "model": "res://assets/props/floor_lounger.glb", "cat": "Living"},
     {"name": "Chunky Knit Pouf", "price": 70, "size": [0.63, 0.63], "where": "in", "height": 0.37, "id": "knit_pouf", "colors": {"palette": "soft", "parts": ["knit_pouf_knit"]}, "shop": "indoors", "model": "res://assets/props/knit_pouf.glb", "cat": "Living"},
     {"name": "Floor Cushions", "price": 60, "size": [0.75, 0.75], "where": "in", "height": 0.39, "id": "cushion_pile", "colors": {"palette": "soft", "parts": ["cushion_pile_cover"]}, "shop": "indoors", "model": "res://assets/props/cushion_pile.glb", "cat": "Living"},
-    {"name": "Bunny Stool", "price": 80, "size": [0.42, 0.46], "where": "in", "height": 0.68, "id": "bunny_stool", "colors": {"palette": "soft", "parts": ["bunny_stool_plush"]}, "shop": "indoors", "model": "res://assets/props/bunny_stool.glb", "cat": "Bed & Study", "wood": 20},
+    {"name": "Bunny Stool", "price": 80, "size": [0.42, 0.46], "where": "in", "height": 0.68, "id": "bunny_stool", "colors": {"palette": "soft", "parts": ["bunny_stool_plush"]}, "shop": "indoors", "model": "res://assets/props/bunny_stool.glb", "cat": "Bed & Study"},
     {"name": "Scallop Rug", "price": 90, "size": [1.6, 1.58], "where": "in", "height": 0.02, "id": "rug_scallop", "colors": {"palette": "soft", "parts": ["rug_scallop_wool"]}, "shop": "indoors", "model": "res://assets/props/rug_scallop.glb", "cat": "Living", "flat": true},
     {"name": "Checkerboard Rug", "price": 110, "size": [1.73, 1.1], "where": "in", "height": 0.01, "id": "rug_checker", "colors": {"palette": "soft", "parts": ["rug_checker_wool"]}, "shop": "indoors", "model": "res://assets/props/rug_checker.glb", "cat": "Living", "flat": true},
     {"name": "Rainbow Arch Rug", "price": 80, "size": [1.7, 0.85], "where": "in", "height": 0.01, "id": "rug_arch", "colors": {"palette": "glaze", "parts": ["rug_arch_wool"]}, "shop": "indoors", "model": "res://assets/props/rug_arch.glb", "cat": "Bed & Study", "flat": true},
     {"name": "Pampas Floor Vase", "price": 70, "size": [0.57, 0.53], "where": "in", "height": 1.6, "id": "floor_vase", "colors": {"palette": "glaze", "parts": ["floor_vase_glaze"]}, "shop": "indoors", "model": "res://assets/props/floor_vase.glb", "cat": "Living"},
     {"name": "Cactus Trio", "price": 45, "size": [0.6, 0.3], "where": "in", "height": 0.59, "id": "cactus_trio", "colors": {"palette": "glaze", "parts": ["cactus_trio_glaze"]}, "shop": "indoors", "model": "res://assets/props/cactus_trio.glb", "cat": "Kitchen", "tabletop": true},
     {"name": "Fiddle-leaf Fig", "price": 120, "size": [0.45, 0.44], "where": "in", "height": 1.69, "id": "fiddle_fig", "colors": {"palette": "glaze", "parts": ["fiddle_fig_pot"]}, "shop": "indoors", "model": "res://assets/props/fiddle_fig.glb", "cat": "Living"},
-    {"name": "Plant Stand", "price": 110, "size": [0.78, 0.51], "where": "in", "height": 1.01, "id": "plant_stand", "colors": {"palette": "lacquer", "parts": ["plant_stand_paint"]}, "shop": "indoors", "model": "res://assets/props/plant_stand.glb", "cat": "Living", "wood": 28, "surface": true},
-    {"name": "Heart Wall Clock", "price": 60, "size": [0.4, 0.1], "where": "in", "height": 0.4, "id": "wall_clock", "colors": {"palette": "lacquer", "parts": ["wall_clock_case"]}, "shop": "indoors", "model": "res://assets/props/wall_clock.glb", "cat": "Kitchen", "hang": 1.5, "flat": true, "wood": 15},
-    {"name": "Floating Shelf", "price": 55, "size": [0.7, 0.22], "where": "in", "height": 0.3, "id": "wall_shelf", "colors": {"palette": "lacquer", "parts": ["wall_shelf_paint"]}, "shop": "indoors", "model": "res://assets/props/wall_shelf.glb", "cat": "Living", "hang": 1.25, "flat": true, "wood": 14},
-    {"name": "Rainbow Print", "price": 50, "size": [0.5, 0.1], "where": "in", "height": 0.62, "id": "rainbow_print", "colors": {"palette": "soft", "parts": ["rainbow_print_mat"]}, "shop": "indoors", "model": "res://assets/props/rainbow_print.glb", "cat": "Bed & Study", "hang": 1.15, "flat": true, "wood": 12},
+    {"name": "Plant Stand", "price": 110, "size": [0.78, 0.51], "where": "in", "height": 1.01, "id": "plant_stand", "colors": {"palette": "lacquer", "parts": ["plant_stand_paint"]}, "shop": "indoors", "model": "res://assets/props/plant_stand.glb", "cat": "Living", "surface": true},
+    {"name": "Heart Wall Clock", "price": 60, "size": [0.4, 0.1], "where": "in", "height": 0.4, "id": "wall_clock", "colors": {"palette": "lacquer", "parts": ["wall_clock_case"]}, "shop": "indoors", "model": "res://assets/props/wall_clock.glb", "cat": "Kitchen", "hang": 1.5, "flat": true},
+    {"name": "Floating Shelf", "price": 55, "size": [0.7, 0.22], "where": "in", "height": 0.3, "id": "wall_shelf", "colors": {"palette": "lacquer", "parts": ["wall_shelf_paint"]}, "shop": "indoors", "model": "res://assets/props/wall_shelf.glb", "cat": "Living", "hang": 1.25, "flat": true},
+    {"name": "Rainbow Print", "price": 50, "size": [0.5, 0.1], "where": "in", "height": 0.62, "id": "rainbow_print", "colors": {"palette": "soft", "parts": ["rainbow_print_mat"]}, "shop": "indoors", "model": "res://assets/props/rainbow_print.glb", "cat": "Bed & Study", "hang": 1.15, "flat": true},
     {"name": "Arched Floor Mirror", "price": 150, "size": [0.68, 0.28], "where": "in", "height": 1.75, "id": "arch_mirror", "colors": {"palette": "lacquer", "parts": ["arch_mirror_frame"]}, "shop": "indoors", "model": "res://assets/props/arch_mirror.glb", "cat": "Bed & Study"},
     {"name": "Woven Baskets", "price": 65, "size": [0.85, 0.63], "where": "in", "height": 0.46, "id": "basket_trio", "colors": {"palette": "wicker", "parts": ["basket_trio_weave"]}, "shop": "indoors", "model": "res://assets/props/basket_trio.glb", "cat": "Living"},
     {"name": "Candelabra", "price": 90, "size": [0.51, 0.33], "where": "in", "height": 1.2, "id": "candle_stand", "colors": {"palette": "lacquer", "parts": ["candle_stand_paint"]}, "shop": "indoors", "model": "res://assets/props/candle_stand.glb", "cat": "Living", "candles": [[-0.2, 1.035, 0.0], [0.0, 1.185, 0.0], [0.2, 1.035, 0.0]]},
     {"name": "Toadstool Side Table", "price": 90, "size": [0.72, 0.72], "where": "in", "height": 0.62, "id": "mushroom_table", "colors": {"palette": "soft", "parts": ["mushroom_table_cap"]}, "shop": "indoors", "model": "res://assets/props/mushroom_table.glb", "cat": "Living", "surface": true},
-    {"name": "Tulip Side Table", "price": 100, "size": [0.55, 0.55], "where": "in", "height": 0.55, "id": "pedestal_table", "colors": {"palette": "lacquer", "parts": ["pedestal_table_paint"]}, "shop": "indoors", "model": "res://assets/props/pedestal_table.glb", "cat": "Living", "wood": 25, "surface": true},
+    {"name": "Tulip Side Table", "price": 100, "size": [0.55, 0.55], "where": "in", "height": 0.55, "id": "pedestal_table", "colors": {"palette": "lacquer", "parts": ["pedestal_table_paint"]}, "shop": "indoors", "model": "res://assets/props/pedestal_table.glb", "cat": "Living", "surface": true},
     {"name": "Leather Egg Chair", "price": 420, "size": [1.04, 0.86], "where": "in", "height": 1.07, "id": "egg_chair_leather", "shop": "indoors", "model": "res://assets/props/egg_chair_leather.glb", "cat": "Living"},
     {"name": "Leather Footstool", "price": 100, "size": [0.56, 0.49], "where": "in", "height": 0.4, "id": "footstool_leather", "shop": "indoors", "model": "res://assets/props/footstool_leather.glb", "cat": "Living"},
     {"name": "Bentwood Velvet Lounger", "price": 420, "size": [0.69, 0.84], "where": "in", "height": 0.8, "id": "lounge_chair_velvet", "shop": "indoors", "model": "res://assets/props/lounge_chair_velvet.glb", "cat": "Living"},
-    {"name": "Wishbone Chair", "price": 100, "size": [0.62, 0.61], "where": "in", "height": 0.76, "id": "wishbone_chair", "shop": "indoors", "model": "res://assets/props/wishbone_chair.glb", "cat": "Kitchen", "wood": 25},
-    {"name": "Walnut Tambour Sideboard", "price": 310, "size": [1.4, 0.46], "where": "in", "height": 0.8, "id": "sideboard_tambour", "shop": "indoors", "model": "res://assets/props/sideboard_tambour.glb", "cat": "Living", "wood": 78, "surface": true},
+    {"name": "Wishbone Chair", "price": 100, "size": [0.62, 0.61], "where": "in", "height": 0.76, "id": "wishbone_chair", "shop": "indoors", "model": "res://assets/props/wishbone_chair.glb", "cat": "Kitchen"},
+    {"name": "Walnut Tambour Sideboard", "price": 310, "size": [1.4, 0.46], "where": "in", "height": 0.8, "id": "sideboard_tambour", "shop": "indoors", "model": "res://assets/props/sideboard_tambour.glb", "cat": "Living", "surface": true},
     {"name": "Tiered Pendant Lamp", "price": 170, "size": [0.72, 0.69], "where": "in", "height": 0.62, "id": "pendant_tiered", "shop": "indoors", "model": "res://assets/props/pendant_tiered.glb", "cat": "Living", "hang": 1.95, "flat": true, "light": [0, 2.12, 0]},
     {"name": "Mushroom Table Lamp", "price": 170, "size": [0.46, 0.48], "where": "in", "height": 0.5, "id": "mushroom_lamp_cream", "shop": "indoors", "model": "res://assets/props/mushroom_lamp_cream.glb", "cat": "Living", "light": [0, 0.38, 0], "tabletop": true},
     {"name": "Sea-glass Vase", "price": 65, "size": [0.31, 0.3], "where": "in", "height": 0.36, "id": "vase_glass", "shop": "indoors", "model": "res://assets/props/vase_glass.glb", "cat": "Living", "tabletop": true},
     {"name": "Abstract Relief Panel", "price": 400, "size": [0.8, 0.1], "where": "in", "height": 0.74, "id": "relief_panel", "shop": "indoors", "model": "res://assets/props/relief_panel.glb", "cat": "Living", "hang": 1.2, "flat": true},
-    {"name": "Walnut Pedestal Table", "price": 195, "size": [0.74, 0.75], "where": "in", "height": 0.44, "id": "coffee_table_pedestal", "shop": "indoors", "model": "res://assets/props/coffee_table_pedestal.glb", "cat": "Living", "wood": 49, "surface": true},
+    {"name": "Walnut Pedestal Table", "price": 195, "size": [0.74, 0.75], "where": "in", "height": 0.44, "id": "coffee_table_pedestal", "shop": "indoors", "model": "res://assets/props/coffee_table_pedestal.glb", "cat": "Living", "surface": true},
     {"name": "Brass Wall Clock", "price": 85, "size": [0.4, 0.1], "where": "in", "height": 0.42, "id": "wall_clock_brass", "shop": "indoors", "model": "res://assets/props/wall_clock_brass.glb", "cat": "Kitchen", "hang": 1.5, "flat": true},
     {"name": "Walnut Pebble Mirror", "price": 210, "size": [0.62, 0.1], "where": "in", "height": 0.95, "id": "mirror_pebble", "shop": "indoors", "model": "res://assets/props/mirror_pebble.glb", "cat": "Bed & Study", "hang": 1.0, "flat": true},
     {"name": "Velvet Swan Chair", "price": 335, "size": [0.86, 0.79], "where": "in", "height": 0.8, "id": "swan_chair_velvet", "shop": "indoors", "model": "res://assets/props/swan_chair_velvet.glb", "cat": "Living"},
-    {"name": "Nesting Tables", "price": 195, "size": [0.7, 0.73], "where": "in", "height": 0.52, "id": "nesting_tables", "shop": "indoors", "model": "res://assets/props/nesting_tables.glb", "cat": "Living", "wood": 49, "surface": true},
+    {"name": "Nesting Tables", "price": 195, "size": [0.7, 0.73], "where": "in", "height": 0.52, "id": "nesting_tables", "shop": "indoors", "model": "res://assets/props/nesting_tables.glb", "cat": "Living", "surface": true},
     {"name": "Blue Cloud Rug", "price": 95, "size": [1.6, 1.48], "where": "in", "height": 0.03, "id": "rug_scallop_blue", "shop": "indoors", "model": "res://assets/props/rug_scallop_blue.glb", "cat": "Living", "flat": true},
     {"name": "Tasselled Checker Rug", "price": 115, "size": [1.75, 1.48], "where": "in", "height": 0.04, "id": "rug_checker_fringe", "shop": "indoors", "model": "res://assets/props/rug_checker_fringe.glb", "cat": "Living", "flat": true},
     {"name": "Rainbow Half-moon Rug", "price": 85, "size": [1.5, 0.85], "where": "in", "height": 0.03, "id": "rug_rainbow", "shop": "indoors", "model": "res://assets/props/rug_rainbow.glb", "cat": "Bed & Study", "flat": true},
     {"name": "Pampas in a Clay Urn", "price": 75, "size": [0.7, 0.7], "where": "in", "height": 1.5, "id": "pampas_urn", "shop": "indoors", "model": "res://assets/props/pampas_urn.glb", "cat": "Living"},
     {"name": "Potted Cacti", "price": 50, "size": [0.71, 0.27], "where": "in", "height": 0.6, "id": "cactus_pots", "shop": "indoors", "model": "res://assets/props/cactus_pots.glb", "cat": "Kitchen", "tabletop": true},
     {"name": "Fig Tree in a Planter", "price": 125, "size": [0.7, 0.7], "where": "in", "height": 1.65, "id": "fig_planter", "shop": "indoors", "model": "res://assets/props/fig_planter.glb", "cat": "Living"},
-    {"name": "Plant Ladder", "price": 120, "size": [0.9, 0.7], "where": "in", "height": 1.05, "id": "plant_ladder", "shop": "indoors", "model": "res://assets/props/plant_ladder.glb", "cat": "Living", "wood": 30},
+    {"name": "Plant Ladder", "price": 120, "size": [0.9, 0.7], "where": "in", "height": 1.05, "id": "plant_ladder", "shop": "indoors", "model": "res://assets/props/plant_ladder.glb", "cat": "Living"},
     {"name": "Sage Wall Clock", "price": 60, "size": [0.39, 0.1], "where": "in", "height": 0.42, "id": "clock_sage", "shop": "indoors", "model": "res://assets/props/clock_sage.glb", "cat": "Kitchen", "hang": 1.5, "flat": true},
-    {"name": "Scalloped Plant Shelf", "price": 65, "size": [0.75, 0.25], "where": "in", "height": 0.52, "id": "shelf_scallop", "shop": "indoors", "model": "res://assets/props/shelf_scallop.glb", "cat": "Living", "hang": 1.2, "flat": true, "wood": 16},
-    {"name": "Framed Rainbow Print", "price": 55, "size": [0.61, 0.1], "where": "in", "height": 0.62, "id": "print_rainbow", "shop": "indoors", "model": "res://assets/props/print_rainbow.glb", "cat": "Bed & Study", "hang": 1.15, "flat": true, "wood": 13},
+    {"name": "Scalloped Plant Shelf", "price": 65, "size": [0.75, 0.25], "where": "in", "height": 0.52, "id": "shelf_scallop", "shop": "indoors", "model": "res://assets/props/shelf_scallop.glb", "cat": "Living", "hang": 1.2, "flat": true},
+    {"name": "Framed Rainbow Print", "price": 55, "size": [0.61, 0.1], "where": "in", "height": 0.62, "id": "print_rainbow", "shop": "indoors", "model": "res://assets/props/print_rainbow.glb", "cat": "Bed & Study", "hang": 1.15, "flat": true},
     {"name": "Easel Mirror", "price": 160, "size": [1.13, 0.9], "where": "in", "height": 1.5, "id": "mirror_easel", "shop": "indoors", "model": "res://assets/props/mirror_easel.glb", "cat": "Bed & Study"},
     {"name": "Baskets and Throw", "price": 75, "size": [0.77, 0.76], "where": "in", "height": 0.6, "id": "basket_throw", "shop": "indoors", "model": "res://assets/props/basket_throw.glb", "cat": "Living"},
     {"name": "Iron Candelabra", "price": 95, "size": [0.59, 0.34], "where": "in", "height": 1.15, "id": "candelabra_iron", "shop": "indoors", "model": "res://assets/props/candelabra_iron.glb", "cat": "Living"},
     {"name": "Toadstool Stool", "price": 95, "size": [0.64, 0.62], "where": "in", "height": 0.6, "id": "toadstool_table", "shop": "indoors", "model": "res://assets/props/toadstool_table.glb", "cat": "Living", "surface": true},
-    {"name": "Oak-top Tulip Table", "price": 105, "size": [0.67, 0.66], "where": "in", "height": 0.58, "id": "tulip_table_oak", "shop": "indoors", "model": "res://assets/props/tulip_table_oak.glb", "cat": "Living", "wood": 26, "surface": true},
+    {"name": "Oak-top Tulip Table", "price": 105, "size": [0.67, 0.66], "where": "in", "height": 0.58, "id": "tulip_table_oak", "shop": "indoors", "model": "res://assets/props/tulip_table_oak.glb", "cat": "Living", "surface": true},
     {"name": "Record Player Stereo", "price": 950, "size": [1.45, 0.5], "where": "in", "height": 1.05, "id": "stereo_set", "shop": "indoors", "model": "res://assets/props/stereo_set.glb", "cat": "Living"},
     {"name": "Aquarium on a Stand", "price": 420, "size": [1.03, 0.52], "where": "in", "height": 0.95, "id": "aquarium", "shop": "indoors", "model": "res://assets/props/aquarium.glb", "cat": "Living"},
     {"name": "Dome Table Lamp", "price": 90, "size": [0.55, 0.52], "where": "in", "height": 0.55, "id": "dome_lamp", "shop": "indoors", "model": "res://assets/props/dome_lamp.glb", "cat": "Bed & Study", "light": [0, 0.24, 0.03], "tabletop": true},
@@ -1024,10 +1005,10 @@
     {"name": "Sage Espresso Machine", "price": 240, "size": [0.36, 0.4], "where": "in", "height": 0.42, "id": "espresso_machine", "shop": "indoors", "model": "res://assets/props/espresso_machine.glb", "cat": "Kitchen", "tabletop": true},
     {"name": "Brass Bar Cart", "price": 180, "size": [0.91, 0.55], "where": "in", "height": 1.0, "id": "bar_cart", "shop": "indoors", "model": "res://assets/props/bar_cart.glb", "cat": "Kitchen", "surface": true},
     {"name": "Boucle Armchair", "price": 280, "size": [1.06, 1.08], "where": "in", "height": 0.78, "id": "boucle_chair", "shop": "indoors", "model": "res://assets/props/boucle_chair.glb", "cat": "Living"},
-    {"name": "Arched Bookcase", "price": 300, "size": [1.36, 0.42], "where": "in", "height": 1.75, "id": "arch_bookcase", "shop": "indoors", "model": "res://assets/props/arch_bookcase.glb", "cat": "Bed & Study", "wood": 75},
-    {"name": "Record Crate Stand", "price": 140, "size": [0.85, 0.79], "where": "in", "height": 0.66, "id": "record_stand", "shop": "indoors", "model": "res://assets/props/record_stand.glb", "cat": "Living", "wood": 35, "surface": true},
+    {"name": "Arched Bookcase", "price": 300, "size": [1.36, 0.42], "where": "in", "height": 1.75, "id": "arch_bookcase", "shop": "indoors", "model": "res://assets/props/arch_bookcase.glb", "cat": "Bed & Study"},
+    {"name": "Record Crate Stand", "price": 140, "size": [0.85, 0.79], "where": "in", "height": 0.66, "id": "record_stand", "shop": "indoors", "model": "res://assets/props/record_stand.glb", "cat": "Living", "surface": true},
     {"name": "Brass Arc Lamp", "price": 220, "size": [1.49, 0.83], "where": "in", "height": 1.95, "id": "arc_lamp_brass", "shop": "indoors", "model": "res://assets/props/arc_lamp_brass.glb", "cat": "Living", "light": [-0.55, 1.36, 0.06]},
-    {"name": "Chess Set", "price": 60, "size": [0.48, 0.54], "where": "in", "height": 0.13, "id": "chess_set", "shop": "indoors", "model": "res://assets/props/chess_set.glb", "cat": "Living", "wood": 15, "tabletop": true},
+    {"name": "Chess Set", "price": 60, "size": [0.48, 0.54], "where": "in", "height": 0.13, "id": "chess_set", "shop": "indoors", "model": "res://assets/props/chess_set.glb", "cat": "Living", "tabletop": true},
     {"name": "Aroma Diffuser", "price": 35, "size": [0.18, 0.19], "where": "in", "height": 0.22, "id": "aroma_diffuser", "shop": "indoors", "model": "res://assets/props/aroma_diffuser.glb", "cat": "Bed & Study", "tabletop": true},
     {"name": "Knitting Basket", "price": 55, "size": [0.55, 0.49], "where": "in", "height": 0.48, "id": "knit_basket", "shop": "indoors", "model": "res://assets/props/knit_basket.glb", "cat": "Crafts", "tabletop": true},
     {"name": "Portable Speaker", "price": 120, "size": [0.18, 0.17], "where": "in", "height": 0.32, "id": "retro_speaker", "shop": "indoors", "model": "res://assets/props/retro_speaker.glb", "cat": "Living", "tabletop": true}

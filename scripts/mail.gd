@@ -17,6 +17,7 @@ extends Node
 const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Data = preload("res://scripts/data.gd")
+const ItemReveal = preload("res://scripts/item_reveal.gd")
 
 const Stars = preload("res://scripts/stars.gd")
 const STOP_AHEAD := 0.75 # m in front of the box: where Barbara stands to post
@@ -236,6 +237,7 @@ func read(l: Dictionary) -> String:
 	if bool(l.get("read", false)):
 		return ""
 	l["read"] = true
+	var snap: Dictionary = ItemReveal.snap()
 	var got: Array = []
 	if int(l.get("coins", 0)) > 0:
 		Game.coins += int(l["coins"])
@@ -245,6 +247,7 @@ func read(l: Dictionary) -> String:
 	if str(l.get("item", "")) != "":
 		Game.add_item(str(l["item"]), int(l.get("item_n", 1)))
 		got.append("%d %s" % [int(l.get("item_n", 1)), str(l["item"])])
+	ItemReveal.grant(snap, "post")
 	if got.is_empty():
 		return ""
 	if main and main.audio and int(l.get("coins", 0)) <= 0: # coins enclosed: the HUD's pop-up rings them in

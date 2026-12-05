@@ -154,6 +154,12 @@ func run(main_node: Node) -> void:
 		twice.is_empty() and "w_flowers_daisy" in listed and not "bed_daisy" in listed and "fountain" in listed and not "w_plaza_fountain" in listed \
 		and not "w_mountains-tree_spruce" in listed and Catalog.ITEMS.has("w_mountains-tree_spruce") and bp.item_for("swamp-rock_cluster") != "")
 	var after := JSON.stringify(god.layout())
+	var no_alt: Array = []
+	for id in Catalog.INDOOR + Catalog.OUTDOOR + Catalog.BUILDINGS:
+		if Catalog.ITEMS[id].has("wood") or Catalog.ITEMS[id].has("wood_coins"):
+			no_alt.append(id)
+	_check("no piece or building has an 'or N wood' alternative any more (%s); the super-rare ones take both: barn %s, stereo %s" % [str(no_alt.slice(0, 6)), Catalog.price_text("w_barn"), Catalog.price_text("stereo_set")],
+		no_alt.is_empty() and Catalog.wood_also("w_barn") > 0 and Catalog.wood_also("stereo_set") > 0 and "wood" in Catalog.price_text("w_barn"))
 	_check("registering them leaves god mode's Place list and layout as they were (%d options)" % god.place_options().size(), after == lay0)
 	m.set_mode(m.Mode.BUILD)
 	if m.hud.cat_tabs.has("Garden & Nature"):

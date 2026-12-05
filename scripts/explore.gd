@@ -23,6 +23,7 @@ extends Node
 ## STAND-IN built from plain shapes until its model is made (docs/DIRECTION.md "Models still needed").
 
 const Data = preload("res://scripts/data.gd")
+const ItemReveal = preload("res://scripts/item_reveal.gd")
 const Town = preload("res://scripts/town.gd")
 const Interiors = preload("res://scripts/interiors.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -533,7 +534,9 @@ func dug(p) -> void:
 	var f := roll(p.table, rng)
 	if p.id == "gran_first":
 		f = ["coins", 40, 0]
+	var snap: Dictionary = ItemReveal.snap()
 	var got := give(f)
+	ItemReveal.grant(snap, "dig")
 	state()["dug"][p.id] = Game.day
 	p.show_state()
 	Game.add_need("happiness", 4.0)
@@ -565,11 +568,13 @@ func open_chest(c) -> void:
 	if state()["opened"].has(c.hut_id):
 		return
 	var words := []
+	var snap: Dictionary = ItemReveal.snap()
 	for f in c.loot:
 		var e: Array = f
 		words.append(give([str(e[0]), e[1] if str(e[0]) != "coins" else int(e[1]), int(e[2]) if e.size() > 2 else 1], 120))
 	for b in star_bonus(c.stars, c.land): # the better the chest, the more on top
 		words.append(give(b, 120))
+	ItemReveal.grant(snap, "chest")
 	state()["opened"][c.hut_id] = Game.day
 	c.refresh()
 	Game.add_need("happiness", 6.0 + 2.0 * (c.stars - 1))

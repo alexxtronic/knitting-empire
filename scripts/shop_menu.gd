@@ -178,6 +178,7 @@ func buy(id: String, times := 1) -> void:
 		close()
 		main._villager_action(gary, "land_buy")
 		return
+	var snap: Dictionary = preload("res://scripts/item_reveal.gd").snap() # one screen for the whole click, shift-buy included
 	for i in times:
 		var row: Dictionary = {}
 		for a in rows():
@@ -191,6 +192,7 @@ func buy(id: String, times := 1) -> void:
 			break # it didn't go through (a limit the row didn't show)
 		if not visible:
 			break # the purchase started a scene or took her elsewhere
+	preload("res://scripts/item_reveal.gd").grant(snap, "shop")
 	_sig = ""
 	_refresh()
 

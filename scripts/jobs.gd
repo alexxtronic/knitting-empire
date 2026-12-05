@@ -11,6 +11,7 @@ extends Node
 ## you're done and she's paid for what she did. Added as a child of main.gd.
 
 const Data = preload("res://scripts/data.gd")
+const ItemReveal = preload("res://scripts/item_reveal.gd")
 const Story = preload("res://scripts/story.gd")
 const Town = preload("res://scripts/town.gd")
 const Catalog = preload("res://scripts/catalog.gd")
@@ -279,7 +280,9 @@ func finish() -> int:
 		var perk: Dictionary = d.get("perk", {})
 		for need in perk:
 			Game.add_need(str(need), float(perk[need]))
+		var snap: Dictionary = ItemReveal.snap()
 		var got := drop()
+		ItemReveal.grant(snap, "job")
 		text = "Shift done at %s: +%dc. %s%s" % [str(d["name"]), pay, str(d.get("perk_text", "")), ("  You found %s." % got) if got != "" else ""]
 		var v = main._villager(boss)
 		if v and v.position.distance_to(main.player.position) < 6.0:

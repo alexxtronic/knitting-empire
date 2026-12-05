@@ -389,17 +389,18 @@ func _wood_and_house() -> void:
 	var left: Array = m.furniture.filter(func(f): return not furn0.has(f))
 	_check("Undo takes the whole house back in one step: its walls (%d left), its furniture (%d left) and its price (%dc)" % [b.edges().size() - walls0, left.size(), Game.coins],
 		b.edges().size() == walls0 and left.is_empty() and Game.coins == 10000)
-	# with enough wood the walls are built from it: coins only for the foundations and the furniture
-	Game.inv["wood"] = int(cost["wood"]) + 5
+	# a new building is coins only (Alex, 2026-12-05): wood in her bag pays for none of it
+	Game.inv["wood"] = 500
 	Game.coins = 10000
 	if _hold("kit_house", spot):
 		m._build_click(m.cam.unproject_position(spot), false)
-	var all_wood := true
+	var all_coins := true
 	for k in b.edges():
-		if (Game.flag("built_paid", {}) as Dictionary).get(k, {}).get("wall", [1, 0]) != [0, int(HouseBuilder.wall_cost()[1])]:
-			all_wood = false
-	_check("with the wood for it the walls are built from wood (%s: %d wood and %dc taken, every wall recorded as wood %s)" % [Catalog.price_text("kit_house"), int(cost["wood"]) + 5 - Game.count("wood"), 10000 - Game.coins, all_wood],
-		int(cost["wood"]) + 5 - Game.count("wood") == int(cost["wood"]) and 10000 - Game.coins == int(cost["wood_coins"]) and all_wood and b.edges().size() - walls0 == 10)
+		var wp: Array = (Game.flag("built_paid", {}) as Dictionary).get(k, {}).get("wall", [0, 1])
+		if wp[1] != 0:
+			all_coins = false
+	_check("with 500 wood in her bag the house is still coins only (%s: %dc and %d wood taken, no wall paid in wood %s)" % [Catalog.price_text("kit_house"), 10000 - Game.coins, 500 - Game.count("wood"), all_coins],
+		10000 - Game.coins == int(cost["coins"]) and Game.count("wood") == 500 and all_coins and b.edges().size() - walls0 == 10 and not "wood" in Catalog.price_text("kit_house"))
 	m.buildplus.undo()
 	# on her own farm, the only ground a new player has: placed clear of her house, a room of its own, walked into
 	m._cancel_ghost()
@@ -427,7 +428,7 @@ func _wood_and_house() -> void:
 	m.set_mode(m.Mode.BUILD)
 	m.buildplus.undo()
 	_check("and one undo clears it off the farm again (%d walls of it left)" % [b.edges().size() - walls0], b.edges().size() == walls0)
-	# a piece built from her wood gives wood back, never coins
+	# a catalogue piece is coins only (Alex, 2026-12-05): wood in her bag pays for none of it, and taking it up gives its coins
 	Game.inv["wood"] = 100
 	Game.coins = 500
 	var bench_at := Vector3(plot.position.x + 2.0, 0, plot.position.y + 2.0)
@@ -446,18 +447,30 @@ func _wood_and_house() -> void:
 	for f in m.furniture:
 		if not furn0.has(f) and f.item_id == "bench":
 			bench = f
-	var bw := Catalog.wood_cost("bench")
-	var used: int = 100 - Game.count("wood")
+	var bprice: int = int(Catalog.ITEMS["bench"]["price"])
 	var entry: Dictionary = m.furniture_entry(bench) if bench != null else {}
+	_check("a bench is %s, no wood alternative (wood_also %d); with 100 wood in her bag it took %dc and no wood (wood %d)" % [Catalog.price_text("bench"), Catalog.wood_also("bench"), 500 - Game.coins, Game.count("wood")],
+		bench != null and Catalog.wood_also("bench") == 0 and Catalog.price_text("bench") == "%dc" % bprice and 500 - Game.coins == bprice and Game.count("wood") == 100 and not entry.has("pw") and not entry.has("pa"))
 	if bench != null:
 		await _look(bench.position, 10.0)
 		m._build_click(m.cam.unproject_position(bench.position + Vector3(0, 0.3, 0)), false)
 		var label: String = m.hud.sell_btn.text
 		m._sell_ghost()
-		_check("a bench built from %d wood (took %d, kept in her save: %s) comes apart for all its wood and no coins ('%s': wood %d, coins %d)" % [bw, used, entry.get("pw", "-"), label, Game.count("wood"), Game.coins],
-			used == bw and int(entry.get("pw", 0)) == bw and "wood" in label and Game.count("wood") == 100 and Game.coins == 500)
-	else:
-		_check("a bench built from wood went down on the plot", false)
+		_check("the bench sells back for its full coins ('%s': coins %d, wood %d)" % [label, Game.coins, Game.count("wood")], Game.coins == 500 and Game.count("wood") == 100 and not "wood" in label)
+	# a super-rare piece takes coins AND wood: the stereo
+	var sp: int = int(Catalog.ITEMS["stereo_set"]["price"])
+	var sw: int = Catalog.wood_also("stereo_set")
+	Game.inv["wood"] = sw - 1
+	Game.coins = sp + 50
+	var short_ok: bool = not Catalog.affordable("stereo_set", Game.coins, Game.count("wood")) and Catalog.short_why("stereo_set", Game.coins, Game.count("wood")) != ""
+	var refused: bool = not m._pay_for("stereo_set") and Game.coins == sp + 50 and Game.count("wood") == sw - 1
+	Game.inv["wood"] = sw
+	Game.coins = sp - 1
+	var short_coins: bool = not Catalog.affordable("stereo_set", Game.coins, Game.count("wood"))
+	Game.coins = sp + 50
+	var st_paid: bool = Catalog.affordable("stereo_set", Game.coins, Game.count("wood")) and m._pay_for("stereo_set") and Game.coins == 50 and Game.count("wood") == 0
+	_check("the stereo is '%s': short of its wood (%s, refused with nothing taken %s), short of its coins (%s), and with both it takes both (%s)" % [Catalog.price_text("stereo_set"), short_ok, refused, short_coins, st_paid],
+		sw > 0 and Catalog.price_text("stereo_set") == "%dc + %d wood" % [sp, sw] and short_ok and refused and short_coins and st_paid)
 	# as it was
 	m._cancel_ghost()
 	for f in m.furniture.duplicate():

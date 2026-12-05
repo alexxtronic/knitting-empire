@@ -34,6 +34,8 @@ signal patterns_pressed # Menu > Pattern book (main.gd's pattern_designer.gd)
 signal hud_option(option: String, on: bool) # "fps" or "camera_pad": shown or hidden (settings)
 signal item_chosen(id: String)
 signal rotate_pressed
+signal turn_right_pressed
+signal resize_pressed(dir: int)
 signal sell_pressed
 signal cancel_pressed
 signal cam_lock_pressed
@@ -719,6 +721,7 @@ class Slot extends Button:
 		"pumpkin": ["Pumpkin", Color(0.98, 0.55, 0.15)],
 		"sweater": ["Sweater", Color(0.85, 0.25, 0.2)],
 		"wood": ["Wood", Color(0.72, 0.47, 0.25)],
+		"matches": ["Matches", Color(0.8, 0.3, 0.2)],
 		"hay": ["Hay", Color(0.94, 0.72, 0.2)],
 		"gate": ["Pen gate", Color(0.6, 0.45, 0.3)],
 		"gran_note": ["Gran's note", Color(0.96, 0.92, 0.82)],
@@ -730,7 +733,7 @@ class Slot extends Button:
 		"coffee": ["Coffee", Color(0.55, 0.36, 0.22)], # a takeaway cup from Sabrina, drunk from her bag (Slot.food, main.drink_coffee)
 		"witch_potion": ["Thistle's potion", Color(0.62, 0.35, 0.85)], # from Hexwood's witch, drunk from her hand (EDIBLE, witch.gd)
 		# tools: a third entry says what a click does with it in her hand
-		"hoe": ["Hoe", Color(0.6, 0.45, 0.3), "right-click open ground on the farm and pick Dig bed"],
+		"hoe": ["Hoe", Color(0.6, 0.45, 0.3), "right-click open ground on your land and pick Till the land"],
 		"watering_can": ["Watering can", Color(0.45, 0.5, 0.6), "click a growing crop to water it"],
 		"shears": ["Shears", Color(0.8, 0.3, 0.25), "click a woolly sheep to shear it, or a bush or flowers to trim them for leaves"],
 		"shovel": ["Shovel", Color(0.5, 0.45, 0.45), "click a bed you dug to clear it away"],
@@ -743,7 +746,8 @@ class Slot extends Button:
 	const ITEM_DESC := {
 		"wool": "Soft yarn from a sheep. Three make a sweater at the knitting chair. Not for sale: only sweaters sell.",
 		"sweater": "Knit at the knitting chair. Sell it face to face, at the market stall, to Rosa or by post; hang it in the wardrobe to wear it. Stars and rarity set its price.",
-		"wood": "From felled trees or Steve's. Builds pens, walls and wooden furniture, and feeds a bonfire.",
+		"wood": "From felled trees or Steve's. Builds pens and the walls, doors and floors of buildings you have, feeds a bonfire (10 and a match), and a few super-rare pieces take some as well as coins.",
+		"matches": "Steve's matchbook. A bonfire takes one match and 10 wood.",
 		"hay": "Cut from long grass with the scythe. Feed for the farm.",
 		"gate": "A gate for a pen fence: lay it from the fence builder (F).",
 		"gran_note": "Gran's note, left on the kitchen table.",
@@ -1469,7 +1473,7 @@ func _build_catalog() -> void:
 		town_page = tgrid
 		_cat_pages = pages
 	vb.add_child(scroll)
-	vb.add_child(_label("Wooden pieces are built from your wood when you have enough, or bought with coins.\nR rotates · right-click cancels · click a placed item to move or sell it", 11, Color(0.85, 0.8, 0.7)))
+	vb.add_child(_label("New pieces are bought with coins; a few super-rare ones take wood too. Wood builds walls on buildings you have.\nR and T turn (Shift: quarter turns) · + and - resize for a small fee · right-click cancels · click a placed item to move or sell it", 11, Color(0.85, 0.8, 0.7)))
 	catalog_panel.add_child(vb)
 	catalog_panel.visible = false
 	root.add_child(catalog_panel)
@@ -1534,13 +1538,20 @@ func render_thumbnails() -> void:
 func _build_holding() -> void:
 	holding_bar = HBoxContainer.new()
 	holding_bar.add_theme_constant_override("separation", 8)
-	holding_bar.add_child(_button("Rotate  (R)", func(): rotate_pressed.emit()))
+	holding_bar.add_child(_button("Turn left  (R)", func(): rotate_pressed.emit()))
+	holding_bar.add_child(_button("Turn right  (T)", func(): turn_right_pressed.emit()))
+	holding_bar.add_child(_button("Smaller  (-)", func(): resize_pressed.emit(-1)))
+	holding_bar.add_child(_button("Bigger  (+)", func(): resize_pressed.emit(1)))
 	sell_btn = _button("Sell", func(): sell_pressed.emit())
 	holding_bar.add_child(sell_btn)
 	holding_bar.add_child(_button("Cancel  (Esc)", func(): cancel_pressed.emit()))
 	holding_bar.visible = false
 	root.add_child(holding_bar)
 	_place(holding_bar, 0.5, 1.0, Vector2(0, 96)) # above the hotbar
+	size_note = _label("", 14, GOLD) # the held piece's size and what resizing costs
+	size_note.visible = false
+	root.add_child(size_note)
+	_place(size_note, 0.5, 1.0, Vector2(0, 176))
 	color_row = HBoxContainer.new()
 	color_row.add_theme_constant_override("separation", 6)
 	color_row.visible = false
@@ -1656,7 +1667,7 @@ func _build_help() -> void:
 [b]Farming:[/b] plant seeds in the soil plots, water them every day, harvest when they glow. Eat crops at the kitchen: they save money on food, but nobody buys them.
 [b]Build & Buy[/b] ([b]B[/b], or Build on the bar): pick furniture from the catalog and click to place it. [b]R[/b] rotates, right-click cancels. Click placed furniture to move it or sell it back.
 [b]Carrying things:[/b] what she carries is in the bar along the bottom. [b]1[/b] to [b]9[/b] pick a slot, [b]I[/b] opens the bag.
-[b]Tools:[/b] with a tool in her hand, a click uses it. To dig a new bed, right-click open ground on her farm and pick Dig bed (never indoors). The watering can waters, the shears shear, the shovel clears a bed you dug, the axe chops wood from a tree and the scythe cuts hay from long grass. Her needs are the bars top left.
+[b]Tools:[/b] with a tool in her hand, a click uses it. To make a new bed, right-click open ground on her land and pick Till the land (the hoe makes it quicker; never indoors). The watering can waters, the shears shear, the shovel clears a bed you dug, the axe chops wood from a tree and the scythe cuts hay from long grass. Her needs are the bars top left.
 [b]Camera:[/b] WASD / arrow keys, or two-finger swipe on the trackpad to pan · pinch or scroll to zoom · [b]Q[/b]/[b]E[/b] rotate · [b]Space[/b] locks the camera onto your character · [b]C[/b] toggles walls. Settings can show on-screen camera buttons. [b]V[/b] plays in first person, through her eyes: the mouse looks, WASD walks, a click or [b]E[/b] uses what's under the dot, [b]V[/b] or [b]Esc[/b] goes back.
 [b]Maple Grove:[/b] follow the road east (or click the signpost) to town. Ask anyone if they're looking for a sweater and haggle over the price, or sell them to Rosa (the Yarn Barn, or her market stall in the mornings) for today's price and buy wool and sheep from her, pastries from Giorgio (they keep in your bag: click one in your hand again to eat it), coffee from Sabrina. Talk to villagers and bring gifts to earn hearts: more hearts, better deals.
 [b]Sheep pen:[/b] in the story, buy wood from Steve at Builder's Delight. [b]F[/b] builds the pen: click to lay a panel (1 wood), right-click to take one up, [b]T[/b] switches to the gate (2 wood). Walk up behind sheep and they move away from you.
@@ -1719,8 +1730,18 @@ func set_colors(opts: Array, current: String, price: int) -> void:
 		color_btns[cid] = b
 
 
+var size_note: Label
+
+
+func set_size_note(text: String) -> void:
+	size_note.text = text
+	size_note.visible = holding_bar.visible and text != ""
+
+
 func set_holding(on: bool, sell_value := 0, removable := false) -> void:
 	holding_bar.visible = on
+	if size_note != null:
+		size_note.visible = on and size_note.text != ""
 	if not on and color_row != null:
 		color_row.visible = false
 	sell_btn.visible = sell_value > 0 or removable # the world's own scenery, or a copy of it, is removed for nothing
@@ -1738,7 +1759,7 @@ func set_wall_tool(t: String) -> void:
 		wall_note.text = WALL_NOTE % preload("res://scripts/house_builder.gd").new_house_fee()
 
 
-const WALL_NOTE := "Wood pays for walls, openings and oak floors when you have enough, else coins. On a plot from Gary the first wall lays a new house's foundations (+%dc), or buy a whole one under Buildings."
+const WALL_NOTE := "Wood pays for walls, openings and oak floors on buildings you have when you have enough, else coins. New buildings and pieces are coins only. On a plot from Gary the first wall lays a new house's foundations (+%dc), or buy a whole one under Buildings."
 
 
 ## What a wall would cost (or why it can't go) on the edge under the pointer.
@@ -1886,6 +1907,8 @@ func _process(_delta: float) -> void:
 			var lock: String = str(card_lock.call(id)) if card_lock.is_valid() and Catalog.BUILDINGS.has(id) else "" # a building she can't use yet: greyed, and its card says why
 			item_buttons[id].disabled = lock != "" or not Catalog.affordable(id, Game.coins, Game.count("wood"))
 			var txt := "%s\n%s" % [Catalog.ITEMS[id]["name"], Catalog.price_text(id)] # a job's drop shows as given
+			if lock == "" and Catalog.wood_also(id) > 0 and item_buttons[id].disabled: # a super-rare piece short of its wood or coins
+				txt += "\n" + Catalog.short_why(id, Game.coins, Game.count("wood"))
 			if lock != "":
 				txt += "\n" + lock
 				item_buttons[id].tooltip_text = "%s · %s · %s" % [Catalog.ITEMS[id]["name"], Catalog.price_text(id), lock]

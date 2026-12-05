@@ -10,6 +10,7 @@ const Tiers = preload("res://scripts/tiers.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const KnitCraft = preload("res://scripts/knit_craft.gd")
+const ItemRevealScript = preload("res://scripts/item_reveal.gd")
 
 
 func run(m: Node) -> void:
@@ -156,6 +157,7 @@ func run(m: Node) -> void:
 	else:
 		m._check("reveal: there is a rocking chair for the real knit", false)
 	m.reveal_in_tests = false
+	await _item_checks(m)
 	Game.flags = keep["flags"]
 	Game.inv = keep["inv"]
 	Game.sweaters = keep["s"]
@@ -167,3 +169,115 @@ func run(m: Node) -> void:
 	Game.worn_quality = keep["wq"]
 	Game.knit_xp = keep["xp"]
 	Game.time_running = keep["clock"]
+
+
+## The item screen (item_reveal.gd, Alex's note 32): off in other checks, one screen per transaction with
+## the right name, rarity and chime, a shift-buy shown as one "x N", a chest's whole list on one screen,
+## queued behind a story scene or the sweater reveal, closed by Esc. Saves 98_item_shop.png and
+## 98_item_chest.png.
+func _item_checks(m: Node) -> void:
+	var ir = m.item_reveal
+	m._check("item reveal: the panel is built", ir != null)
+	if ir == null:
+		return
+	var coins0: int = Game.coins
+	var inv0: Dictionary = Game.inv.duplicate(true)
+	var given0 = Game.flag("given", {})
+	Game.coins = 5000
+	var steve = m._villager("steve")
+	steve.hold(30.0)
+	m.player.position = m._stand_point(steve)
+	await m._wait(0.5)
+	# --- off by default in the autotest: a purchase shows nothing
+	m.item_reveal_in_tests = false
+	m._villager_action(steve, "shop_open")
+	await m._wait(0.4)
+	var sm = m.shop_menu
+	sm.show_tab("Building")
+	sm.buy("buy_wood")
+	await m._wait(0.3)
+	m._check("item reveal: off in the autotest unless its check turns it on (open %s, queued %d)" % [ir.active, ir.queue.size()], not ir.active and ir.queue.is_empty())
+	# --- one buy: one screen with the item's name, rarity (Common) and the Common chime
+	m.item_reveal_in_tests = true
+	var pack: int = int(m.homestead.econ("wood_pack", 10))
+	var n0: int = ir.screens_opened
+	sm.buy("buy_wood")
+	await m._wait(0.5)
+	m._check("item reveal: a shop buy opens one screen (%s, %d opened) for '%s' %s x%d with the Common chime (%s), the clock stopped (%s)" % [ir.active, ir.screens_opened - n0, ir._name.text, ir._tier.text, int(ir.shown.get("n", 0)), ir.sound_played, Game.time_running],
+		ir.active and ir.screens_opened == n0 + 1 and ir._name.text == "Wood" and ir._tier.text == Tiers.name_of("common") and int(ir.shown["n"]) == pack \
+		and ir.sound_played == "knit_done_common" and not Game.time_running and ir._desc.text != "" and ir._icon.visible)
+	await m._shot("98_item_shop.png")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ir._input(esc)
+	await m._wait(0.2)
+	m._check("item reveal: Esc closes it (%s) and the clock runs again (%s)" % [ir.active, Game.time_running], not ir.active and Game.time_running)
+	# --- a shift-buy of three: one screen, x(3 packs)
+	n0 = ir.screens_opened
+	sm.buy("buy_wood", 3)
+	await m._wait(0.5)
+	m._check("item reveal: a shift-buy of 3 is one screen (%d opened) saying x%d (%s)" % [ir.screens_opened - n0, int(ir.shown.get("n", 0)), ir._count.text],
+		ir.active and ir.screens_opened == n0 + 1 and int(ir.shown["n"]) == pack * 3 and ir._count.text.contains(str(pack * 3)))
+	ir.close()
+	sm.close()
+	# --- a chest: everything in it on one screen, the best first, the rest under "Also"
+	var ex = m.explore
+	var chest = null
+	for c in ex.chests:
+		if not (c.loot as Array).is_empty():
+			chest = c
+	m._check("item reveal: there is a chest to open", chest != null)
+	if chest != null:
+		var stars0: int = chest.stars
+		chest.stars = 5
+		(ex.state()["opened"] as Dictionary).erase(chest.hut_id)
+		n0 = ir.screens_opened
+		ex.open_chest(chest)
+		await m._wait(0.5)
+		var best: String = str(ir.shown.get("id", ""))
+		m._check("item reveal: a five-star chest is one screen (%d opened) led by '%s' (%s) with the rest listed ('%s'), the %s chime" % [ir.screens_opened - n0, ir._name.text, ir._tier.text, ir._more.text, ir.sound_played],
+			ir.active and ir.screens_opened == n0 + 1 and (ir.shown["items"] as Array).size() >= 2 and ir._more.visible and Tiers.rank(str(ir.shown["tier"])) >= 3 \
+			and ir.sound_played == str((m.reveal.cfg().get("sound", {}) as Dictionary).get(str(ir.shown["tier"]), "")))
+		await m._shot("98_item_chest.png")
+		ir.close()
+		chest.stars = stars0
+		(ex.state()["opened"] as Dictionary).erase(chest.hut_id)
+		chest.refresh()
+	# --- coins alone get no screen
+	n0 = ir.screens_opened
+	var snap: Dictionary = ItemRevealScript.snap()
+	Game.coins += 40
+	ItemRevealScript.grant(snap, "dig")
+	await m._wait(0.3)
+	m._check("item reveal: found coins alone show nothing (%d opened)" % (ir.screens_opened - n0), ir.screens_opened == n0 and not ir.active)
+	# --- during a story scene it waits, then shows once the scene is over
+	m.story.playing = "check_scene"
+	n0 = ir.screens_opened
+	snap = ItemRevealScript.snap()
+	Game.add_item("turnip_seeds", 2)
+	ItemRevealScript.grant(snap, "post")
+	await m._wait(0.6)
+	m._check("item reveal: nothing shows in a story scene (%s) and one waits (%d)" % [ir.active, ir.queue.size()], not ir.active and ir.queue.size() == 1)
+	m.story.playing = ""
+	await m._wait(0.6)
+	m._check("item reveal: it shows when the scene is over (%s '%s')" % [ir.active, ir._name.text], ir.active and ir.screens_opened == n0 + 1 and ir._name.text == "Turnip seeds")
+	ir.close()
+	# --- the sweater reveal first, then the item screen: they don't stack
+	m.reveal_in_tests = true
+	m.reveal.show_parts("", "rare", 3, "")
+	snap = ItemRevealScript.snap()
+	Game.add_item("pastry", 1)
+	ItemRevealScript.grant(snap, "shop")
+	await m._wait(0.5)
+	m._check("item reveal: it waits behind an open sweater screen (%s, queued %d)" % [ir.active, ir.queue.size()], m.reveal.active and not ir.active and ir.queue.size() == 1)
+	m.reveal.store_it()
+	await m._wait(0.6)
+	m._check("item reveal: and shows after it closes (%s '%s')" % [ir.active, ir._name.text], ir.active and ir._name.text == "Pastry")
+	ir.close()
+	m.reveal_in_tests = false
+	m.item_reveal_in_tests = false
+	ir.queue.clear()
+	Game.coins = coins0
+	Game.inv = inv0
+	Game.flags["given"] = given0

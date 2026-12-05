@@ -109,7 +109,7 @@ func run(m: Node) -> void:
 	var tip_none: String = sl._get_tooltip(Vector2.ZERO)
 	sl.show_item(keep_id, keep_n, false, false)
 	m._check("tooltips: hovering a sweater names it and says how it sells; a tool says what a click does; an empty slot says nothing (%s / %s)" % [tip.replace("\n", " / "), tip_tool.replace("\n", " / ")],
-		tip.begins_with("Sweater") and tip.contains("Sell it") and tip_tool.begins_with("Hoe") and tip_tool.contains("Dig bed") and tip_none == "")
+		tip.begins_with("Sweater") and tip.contains("Sell it") and tip_tool.begins_with("Hoe") and tip_tool.contains("Till the land") and tip_none == "")
 
 	# --- world labels: depth-tested, and gone right up against the camera
 	var bad := []

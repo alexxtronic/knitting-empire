@@ -24,8 +24,9 @@ extends Node
 ##     large plot (build_plus.gd town_open()), a company a road as well. Until then their cards are
 ##     greyed with the reason (locked_why()), not hidden.
 ## Prices are drafts: a kit's is the sum of its parts at the prices they already had ("building"
-## "wall", "openings", "new_house_fee", the furniture's own, the barn's, a fence panel's wood), and its
-## walls or fence are paid in wood when she has enough, as the wall tools do. What a kit is made of is
+## "wall", "openings", "new_house_fee", the furniture's own, the barn's, a fence panel's coin price), all in
+## coins (Alex, 2026-12-05: new buildings and items are bought with coins; wood builds walls on buildings she
+## has). What a kit is made of is
 ## data/economy.json "buildings". Everything placed is in her save, never in data/world_layout.json.
 
 const Catalog = preload("res://scripts/catalog.gd")
@@ -55,11 +56,15 @@ static func def(kit: String) -> Dictionary:
 ## town_growth.gd's register(), before the HUD is built.
 func register() -> void:
 	Catalog.BUILDINGS.clear()
+	var also: Dictionary = main.buildplus.econ().get("wood_also", {}) # the super-rare pieces that take wood as well as coins
+	for k in also:
+		if Catalog.ITEMS.has(str(k)):
+			Catalog.ITEMS[str(k)]["wood_also"] = int(also[k])
 	var hd := def("starter_house")
 	if not hd.is_empty():
 		var cells: Array = hd.get("cells", [3, 2])
 		var c := house_cost()
-		Catalog.ITEMS[HOUSE] = {"id": HOUSE, "name": str(hd.get("name", "Starter House")), "price": int(c["coins"]), "wood": int(c["wood"]), "wood_coins": int(c["wood_coins"]),
+		Catalog.ITEMS[HOUSE] = {"id": HOUSE, "name": str(hd.get("name", "Starter House")), "price": int(c["coins"]),
 			"size": Vector2(int(cells[0]) * HouseBuilder.STEP, int(cells[1]) * HouseBuilder.STEP), "height": 2.6, "where": "out", "shop": "yard",
 			"cat": Catalog.BUILD_CAT, "kit": "house", "grid": HouseBuilder.STEP, "world": true}
 		_list(HOUSE)
@@ -67,7 +72,7 @@ func register() -> void:
 	if not fd.is_empty() and Catalog.ITEMS.has(BARN):
 		var c := farm_cost()
 		var pen: Array = fd.get("pen", [-3.5, 1, 6, 5])
-		Catalog.ITEMS[FARM] = {"id": FARM, "name": str(fd.get("name", "New Farm")), "price": int(c["coins"]), "wood": int(c["wood"]), "wood_coins": int(c["wood_coins"]),
+		Catalog.ITEMS[FARM] = {"id": FARM, "name": str(fd.get("name", "New Farm")), "price": int(c["coins"]),
 			"size": Data.vec2(fd.get("size", [7, 12])), "height": 4.0, "where": "out", "shop": "yard", "cat": Catalog.BUILD_CAT, "kit": "farm", "grid": 1,
 			"barn_model": str(Catalog.ITEMS[BARN].get("model", "")), "barn_at": Data.vec2(fd.get("barn_at", [0, -2.9])),
 			"pen": Rect2(float(pen[0]), float(pen[1]), float(pen[2]), float(pen[3])), "world": true}
@@ -147,13 +152,14 @@ static func house_walls(r: Rect2, rot: int) -> Array:
 	return out
 
 
-## The parts house_builder.gd's _pay() takes for those walls: "edge|wall" and "edge|open" -> [coins, wood].
+## The parts house_builder.gd's _pay() takes for those walls: "edge|wall" and "edge|open" -> [coins, 0].
+## A kit is bought with coins only (Alex, 2026-12-05): wood pays for walls on buildings she has, not for new ones.
 static func house_parts(walls: Array) -> Dictionary:
 	var parts := {}
 	for w in walls:
-		parts[str(w[0]) + "|wall"] = HouseBuilder.wall_cost()
+		parts[str(w[0]) + "|wall"] = [int(HouseBuilder.wall_cost()[0]), 0]
 		if str(w[1]) != "wall":
-			parts[str(w[0]) + "|open"] = HouseBuilder.opening_cost(str(w[1]))
+			parts[str(w[0]) + "|open"] = [int(HouseBuilder.opening_cost(str(w[1]))[0]), 0]
 	return parts
 
 
@@ -165,21 +171,17 @@ static func house_furniture_cost() -> int:
 	return c
 
 
-## {"coins": all in coins, "wood": the wood that can pay for its walls, "wood_coins": the coins still
-## due then (the foundations and the furniture)}.
+## {"coins": its price}: the foundations, the furniture and every wall, all in coins.
 static func house_cost() -> Dictionary:
 	var cells: Array = def("starter_house").get("cells", [3, 2])
 	var parts := house_parts(house_walls(Rect2(0, 0, int(cells[0]) * HouseBuilder.STEP, int(cells[1]) * HouseBuilder.STEP), 0))
-	var fee := HouseBuilder.new_house_fee() + house_furniture_cost()
-	var coins := fee
-	var wood := 0
+	var coins := HouseBuilder.new_house_fee() + house_furniture_cost()
 	for k in parts:
 		coins += int(parts[k][0])
-		wood += int(parts[k][1])
-	return {"coins": coins, "wood": wood, "wood_coins": fee}
+	return {"coins": coins}
 
 
-## The pen's fence in wood: a panel for each metre but the gate's, and the gate.
+## The pen's fence in panels (priced in coins at Steve's rate): a panel for each metre but the gate's, and the gate.
 static func farm_wood() -> int:
 	var fd := def("farm")
 	var pen: Array = fd.get("pen", [-3.5, 1, 6, 5])
@@ -190,8 +192,7 @@ static func farm_wood() -> int:
 
 static func farm_cost() -> Dictionary:
 	var barn := int(Catalog.ITEMS.get(BARN, {}).get("price", 2400))
-	var wood := farm_wood()
-	return {"coins": barn + wood * int(def("farm").get("wood_coin", 3)), "wood": wood, "wood_coins": barn}
+	return {"coins": barn + farm_wood() * int(def("farm").get("wood_coin", 3))}
 
 
 # --- where a kit may go --------------------------------------------------------------------------
@@ -279,7 +280,7 @@ func _place_house(f) -> bool:
 	var before: Dictionary = b._snap()
 	var paid: Dictionary = b._pay(parts, fee)
 	if paid.is_empty():
-		main.hud.show_toast("A starter house is %s. You have %dc and %d wood." % [Catalog.price_text(HOUSE), Game.coins, Game.count("wood")])
+		main.hud.show_toast("A starter house is %s. You have %dc." % [Catalog.price_text(HOUSE), Game.coins])
 		return false
 	var d: Dictionary = b.edges().duplicate()
 	for w in walls:
@@ -339,9 +340,8 @@ func _place_farm(f) -> bool:
 	var c := farm_cost()
 	var before: Dictionary = b._snap()
 	var fences0: Dictionary = hs.fences.duplicate()
-	var paid: Dictionary = b._pay({"fence": [int(c["coins"]) - int(c["wood_coins"]), int(c["wood"])]}, int(c["wood_coins"]))
-	if paid.is_empty():
-		main.hud.show_toast("A farm is %s. You have %dc and %d wood." % [Catalog.price_text(FARM), Game.coins, Game.count("wood")])
+	if not Game.spend(int(c["coins"])):
+		main.hud.show_toast("A farm is %s. You have %dc." % [Catalog.price_text(FARM), Game.coins])
 		return false
 	var barn = main._spawn_furniture(BARN, to_world(f.position, f.rot, Catalog.ITEMS[FARM]["barn_at"]), f.rot)
 	var pen := farm_pen(f.position, f.rot)
