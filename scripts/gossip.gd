@@ -19,6 +19,60 @@ var _next_chat := 0.0 # msec when the next chat may be picked
 var _scan := 0.0
 
 
+## The little speech-bubble icon over someone who is talking (Alex, 2026-12-04: "a small speech-bubble icon
+## over them while they talk"): a billboarded sprite, depth-tested so walls hide it, drawn once.
+static var _icon_tex: ImageTexture = null
+
+
+static func bubble_texture() -> ImageTexture:
+	if _icon_tex != null:
+		return _icon_tex
+	var w := 64
+	var h := 56
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var ink := Color(0.32, 0.2, 0.12)
+	var fill := Color(1.0, 0.97, 0.88)
+	for y in h:
+		for x in w:
+			# a rounded body 4..60 x 4..40, with a tail down-left under it
+			var px := float(x) + 0.5
+			var py := float(y) + 0.5
+			var qx := maxf(absf(px - 32.0) - 22.0, 0.0)
+			var qy := maxf(absf(py - 22.0) - 12.0, 0.0)
+			var d := sqrt(qx * qx + qy * qy) - 10.0 # distance to the rounded box
+			if py > 30.0 and py < 52.0: # the tail: a small triangle down-left under the body
+				var half := (52.0 - py) * 0.45
+				d = minf(d, absf(px - (20.0 - (py - 30.0) * 0.2)) - half - 1.0 if half > 0.0 else d)
+			if d < -2.0:
+				img.set_pixel(x, y, fill)
+			elif d < 0.8:
+				img.set_pixel(x, y, ink)
+	for i in 3: # the three dots
+		var cx := 20 + i * 12
+		for y in range(18, 27):
+			for x in range(cx - 4, cx + 5):
+				if Vector2(x - cx, y - 22).length() <= 4.2:
+					img.set_pixel(x, y, ink)
+	_icon_tex = ImageTexture.create_from_image(img)
+	return _icon_tex
+
+
+## Puts the icon over `who` (their head, above the name tag) and returns it; free it to take it away.
+static func add_icon(who: Node3D, y := 2.55) -> Sprite3D:
+	var s := Sprite3D.new()
+	s.name = "TalkIcon"
+	s.texture = bubble_texture()
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.pixel_size = 0.0055
+	s.no_depth_test = false
+	s.shaded = false
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.position = Vector3(0, y, 0)
+	who.add_child(s)
+	return s
+
+
 func _ready() -> void:
 	var txt := FileAccess.get_file_as_string("res://data/gossip.json")
 	var parsed: Variant = JSON.parse_string(txt)
@@ -123,6 +177,10 @@ func _free_people() -> Dictionary:
 	return out
 
 
+func _gap() -> float:
+	return float(data.get("meet_gap", 1.25))
+
+
 func _is_tf(n) -> bool:
 	return str(n.vid).begins_with("tf_")
 
@@ -159,7 +217,7 @@ func _try_start() -> void:
 func _can_meet(a, b) -> bool:
 	var d: float = a.position.distance_to(b.position)
 	if d < 4.0:
-		return true
+		return not (main.townsfolk._indoors(a.position) or main.townsfolk._indoors(b.position)) or d < _gap() + 0.6
 	var mover = a if _is_tf(a) else (b if _is_tf(b) else null)
 	var still = b if mover == a else a
 	return mover != null and not main.townsfolk._indoors(still.position) and d < 30.0
@@ -167,14 +225,21 @@ func _can_meet(a, b) -> bool:
 
 func _begin(a, b, lines: Array) -> void:
 	chat = {"a": a, "b": b, "lines": lines, "i": 0, "next": 0.0, "bubbles": [], "state": "meeting", "walk_until": Time.get_ticks_msec() + 25000.0}
-	if a.position.distance_to(b.position) >= 4.0:
-		var mover = a if _is_tf(a) else b
+	var gap := _gap()
+	if a.position.distance_to(b.position) > gap + 0.6:
+		# one walks up until they stand about `meet_gap` apart (a named villager walks back afterwards)
+		var mover = a if _is_tf(a) else (b if _is_tf(b) else (a if a.route.is_empty() else b))
 		var still = b if mover == a else a
 		var d: Vector3 = (still.position - mover.position)
-		var at: Vector3 = still.position - d.normalized() * 1.7
-		main.townsfolk._go(mover, at)
+		d.y = 0.0
+		var at: Vector3 = still.position - d.normalized() * gap
+		if not _is_tf(mover):
+			chat["restore"] = {"who": mover, "home": mover.home, "roam": mover.roam, "route": mover.route.duplicate()}
+			mover.walk_to(at, main._find_path(mover.position, at))
+		else:
+			main.townsfolk._go(mover, at)
+			mover.state = "chat"
 		chat["mover"] = mover
-		mover.state = "chat"
 	else:
 		_start_talking()
 
@@ -190,6 +255,7 @@ func _start_talking() -> void:
 		b.state = "chat"
 	a.face_point(b.position, 99.0)
 	b.face_point(a.position, 99.0)
+	chat["icons"] = [add_icon(a), add_icon(b)]
 
 
 func _step_chat(delta: float) -> void:
@@ -207,9 +273,9 @@ func _step_chat(delta: float) -> void:
 	if chat["state"] == "meeting":
 		var mover = chat.get("mover")
 		var other = chat["b"] if mover == chat["a"] else chat["a"]
-		if mover != null and mover.position.distance_to(other.position) < 2.6:
+		if mover != null and mover.position.distance_to(other.position) < _gap() + 0.5:
 			_start_talking()
-		elif Time.get_ticks_msec() > float(chat["walk_until"]) or (mover != null and not main.townsfolk.should_be_out(mover)):
+		elif Time.get_ticks_msec() > float(chat["walk_until"]) or (mover != null and _is_tf(mover) and not main.townsfolk.should_be_out(mover)):
 			_end_chat()
 		return
 	if Time.get_ticks_msec() < float(chat["next"]):
@@ -253,7 +319,7 @@ func _bubble(who, text: String) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	WorldLabel.tame(label, 3.0)
 	label.modulate = Color(1.0, 0.97, 0.88)
-	label.position = Vector3(0, 2.55 + (0.12 if who.tag != null else 0.0), 0)
+	label.position = Vector3(0, 3.0 + (0.12 if who.tag != null else 0.0), 0) # over the talk icon
 	who.add_child(label)
 	chat["bubbles"].append(label)
 	label.visible = main.player.position.distance_to(who.position) <= float(data.get("hear_range", 16.0))
@@ -268,6 +334,15 @@ func _clear_bubbles() -> void:
 
 func _end_chat() -> void:
 	_clear_bubbles()
+	for ic in chat.get("icons", []):
+		if is_instance_valid(ic):
+			ic.queue_free()
+	var rs: Dictionary = chat.get("restore", {})
+	if not rs.is_empty() and is_instance_valid(rs["who"]):
+		var rv = rs["who"]
+		rv.walk_to(rs["home"], main._find_path(rv.position, rs["home"]))
+		rv.roam = rs["roam"]
+		rv.route = rs["route"]
 	for k in ["a", "b"]:
 		var n = chat.get(k)
 		if n != null and is_instance_valid(n):

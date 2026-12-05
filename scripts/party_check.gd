@@ -256,6 +256,12 @@ func run(m: Node) -> void:
 	var swapped: int = pairs.filter(func(pr): return sw.get(pr[0], {}).size() == 2).size()
 	m._check("party: %d pairs stand under the ball, 1.1 m apart (%s), facing each other (%d of them), one talking while the other listens (%s) and taking turns (%d of them swapped in 6 s)" % [pairs.size(), apart_ok, faced, talking_one, swapped],
 		pairs.size() >= 2 and apart_ok and faced >= pairs.size() - 1 and talking_one and swapped >= maxi(1, pairs.size() - 1))
+	var icons: int = 0
+	for pr in pairs:
+		for gid in pr:
+			if is_instance_valid(ev.guests[gid]["v"]) and ev.guests[gid]["v"].get_node_or_null("TalkIcon") != null:
+				icons += 1
+	m._check("party: a small speech-bubble icon shows over every guest standing in a pair (%d of %d)" % [icons, pairs.size() * 2], icons == pairs.size() * 2 and icons > 0)
 	var mates_now := _mates(pairs)
 	if not pairs.is_empty():
 		var pa = ev.guests[pairs[0][0]]["v"]

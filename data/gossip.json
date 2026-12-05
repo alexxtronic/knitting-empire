@@ -2,6 +2,7 @@
   "_about": "How Maple Grove's people feel like people (Alex, 2026-12-02: 'talk to one another randomly, talk more to nora about other npcs, random beefs or crushes, backstory, relatives'). Every line is a DRAFT for Alex. 'talk_chance' is how often a talk gives gossip or backstory instead of the usual line. 'people' maps a character id (a named villager, or a townsperson's tf_ id) to 'past' (their own backstory, family and worries) and 'about' (what they say of someone else: a beef, a crush, a soft spot). Each entry is [depth, text]: depth 0 is anyone's, 1 needs a little friendship (1 heart, or a few talks with a townsperson), 2 is for friends (3 hearts, or many talks). {nora} is not used: they talk to her, not about her. 'chats' are two people talking to each other: 'a' and 'b' are ids, 'lines' alternate a, b, a... Spoken in speech bubbles when Nora is within 'hear_range'. 'small' is filler for any two who happen to meet, with {a} and {b} their names. Nobody here is Max.",
   "talk_chance": 0.45,
   "hear_range": 16.0,
+  "meet_gap": 1.25,
   "interval": [18, 40],
   "line_secs": 3.4,
   "people": {

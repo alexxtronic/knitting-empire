@@ -76,13 +76,18 @@ func run(main: Node) -> void:
 		p.until = m.townsfolk.now_h() + 50.0
 	g._begin(a, b, ["Have you seen a button?", "What colour?", "Brown.", "I'll look."])
 	var met: bool = await _until(func(): return g.chat.get("state", "") == "talking", 25.0)
-	m._check("one walks over to the other (%s, %.1f m apart)" % [str(met), a.position.distance_to(b.position)], met)
+	m._check("one walks over to the other and they stand close, 1.1 to 1.9 m apart, facing each other (%s, %.2f m apart)" % [str(met), a.position.distance_to(b.position)],
+		met and a.position.distance_to(b.position) > 1.0 and a.position.distance_to(b.position) < 1.9)
+	m._check("a small speech-bubble icon shows over both while they talk (%s, %s)" % [str(a.get_node_or_null("TalkIcon") != null), str(b.get_node_or_null("TalkIcon") != null)],
+		a.get_node_or_null("TalkIcon") != null and b.get_node_or_null("TalkIcon") != null)
 	var bubbled: bool = await _until(func(): return a.get_node_or_null("GossipBubble") != null, 6.0)
 	m._check("the first speaks in a bubble over their head", bubbled)
 	var second: bool = await _until(func(): return b.get_node_or_null("GossipBubble") != null and a.get_node_or_null("GossipBubble") == null, 8.0)
 	m._check("then the second answers and the first's bubble goes", second)
 	g.interrupt(a)
 	m._check("Nora talking to one of them ends the chat and clears the bubbles", g.chat.is_empty() and a.get_node_or_null("GossipBubble") == null)
+	await m._wait(0.2)
+	m._check("and the talk icons go with it", a.get_node_or_null("TalkIcon") == null and b.get_node_or_null("TalkIcon") == null)
 	g._begin(a, b, ["One.", "Two."])
 	g.cancel()
 	m._check("a story scene's cancel drops it quietly", g.chat.is_empty() and a.state == "idle")

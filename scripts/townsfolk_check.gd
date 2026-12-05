@@ -122,6 +122,49 @@ func run(main: Node) -> void:
 		uniq[w] = true
 	m._check("townsfolk: two never take the same end of a bench (%d ends taken by %d people)" % [whos.size(), uniq.size()],
 		whos.size() >= 2 and uniq.size() == whos.size() and second in whos)
+	# Alex's note 35 (2026-12-04): Nora sat on a bench someone was already on. A taken place refuses her.
+	if b != null and sitter.state == "bench":
+		var ends: Array = tf.bench_ends(b)
+		var s0: Variant = m.townsfolk.nora_seat(b)
+		var sitter_seat: Vector3 = tf.bench_seat(b, sitter.bench_end)
+		var clear_of: bool = s0 == null or Vector2((s0 as Vector3).x - sitter_seat.x, (s0 as Vector3).z - sitter_seat.z).length() > 0.4
+		m._check("townsfolk: Nora is never given the place %s is sitting on (her seat: %s)" % [sitter.title, str(s0)], clear_of)
+		if ends.size() == 2:
+			m._check("townsfolk: a long bench with one end taken still has the other end for her", s0 != null)
+			var other: float = -float(sitter.bench_end)
+			tf._benches[tf._bench_key(b, other)] = second # pretend the other end is taken too
+			var row: Array = m._actions_for(b)
+			m._check("townsfolk: a bench with both ends taken refuses her: no seat, the row greyed 'Someone's sitting there'",
+				m.townsfolk.nora_seat(b) == null and row.size() == 1 and not bool(row[0]["enabled"]) and str(row[0]["label"]).begins_with("Someone"))
+			tf._benches.erase(tf._bench_key(b, other))
+		else:
+			m._check("townsfolk: a short bench with someone on it has no seat for her", s0 == null)
+			var row2: Array = m._actions_for(b)
+			m._check("townsfolk: its row is greyed 'Someone's sitting there'", row2.size() == 1 and not bool(row2[0]["enabled"]))
+		# a townsperson doesn't walk to a seat she is in
+		var other_b = null
+		for f in tf.benches():
+			if f != b:
+				other_b = f
+				break
+		if other_b != null and out.size() > 3:
+			var third = out[3]
+			_park([sitter, second, third])
+			tf._end_activity(third)
+			var spot: Variant = m.townsfolk.nora_seat(other_b)
+			if spot != null:
+				m.player.position = Vector3(spot.x, 0, spot.z) + other_b.front() * 0.5
+				m._perform(other_b, "rest")
+				await m._wait(0.6)
+				var took: bool = tf.sit_on_bench(third)
+				var seat_of := Vector3.ZERO
+				if took:
+					seat_of = tf.bench_seat(third.bench, third.bench_end)
+				var apart: bool = not took or Vector2(seat_of.x - m.player.position.x, seat_of.z - m.player.position.z).length() > 0.5
+				m._check("townsfolk: a townsperson looking for a seat never picks the one Nora is in (%s)" % ("none free" if not took else "took another"), apart)
+				tf._free_bench(third)
+				m.player.cancel_activity()
+				await m._wait(0.3)
 	if b != null:
 		m.player.position = b.global_position + b.front() * 2.2 + Vector3(1.5, 0, 0)
 		_look(b.global_position, 6.5)

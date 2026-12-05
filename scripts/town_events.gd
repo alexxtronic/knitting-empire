@@ -383,6 +383,8 @@ func _talk_pairs(delta: float) -> void:
 			var talking: bool = mate == null or int(st["who"]) == slot
 			v.anim_override = "Talk" if talking else ""
 			rec["ours"] = true
+			if mate != null and not (rec.has("icon") and is_instance_valid(rec["icon"])): # a small speech bubble over a pair talking
+				rec["icon"] = preload("res://scripts/gossip.gd").add_icon(v)
 			var ph := float(rec["phase"])
 			var at: Vector3 = mate.position if mate != null else centre
 			var yaw := atan2(at.x - v.position.x, at.z - v.position.z) + (0.16 if talking else 0.08) * sin(_t * 1.3 + ph)
@@ -1253,6 +1255,8 @@ func _drop(id: String) -> void:
 	guests.erase(id)
 	rec["spot"]["taken"] = ""
 	var v = rec["v"]
+	if rec.has("icon") and is_instance_valid(rec["icon"]):
+		rec["icon"].queue_free()
 	if not is_instance_valid(v):
 		return
 	if v._model:

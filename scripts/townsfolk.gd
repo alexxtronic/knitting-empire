@@ -340,6 +340,31 @@ func bench_stand(f, end: float) -> Vector3:
 	return Vector3(s.x, 0, s.z)
 
 
+## Who is sitting (or walking to sit) at `end` of bench `f`: a townsperson, or Nora herself.
+func _bench_taken(f, end: float, ignore = null) -> bool:
+	var who = _benches.get(_bench_key(f, end))
+	if who != null and is_instance_valid(who) and who != ignore:
+		return true
+	var seat := bench_seat(f, end)
+	var pl = main.player
+	return pl.busy and pl.body != null and pl.body.current().begins_with("Sit") and Vector2(pl.position.x, pl.position.z).distance_to(Vector2(seat.x, seat.z)) < 0.6
+
+
+## Where Nora may sit on bench `f` (Alex, 2026-12-04: she sat on a bench someone was already on): a free
+## end of a long bench (the middle stays clear between two people), the one place of a short one; null when it's full. Not a
+## bench: the piece's own seat point.
+func nora_seat(f) -> Variant:
+	if not (f is Furniture) or not (str(f.item_id) in BENCH_IDS):
+		return main._seat_point(f)
+	var ends: Array = bench_ends(f)
+	if ends.size() == 1: # a short bench: its one place
+		return null if _bench_taken(f, 0.0) else bench_seat(f, 0.0)
+	for e in ends:
+		if not _bench_taken(f, float(e)):
+			return bench_seat(f, float(e))
+	return null # both ends are taken: the bench is full
+
+
 ## Sends `p` to the nearest free bench end, if there is one nobody (Nora included) is on.
 func sit_on_bench(p) -> bool:
 	var best = null
@@ -352,7 +377,7 @@ func sit_on_bench(p) -> bool:
 			if who != null and is_instance_valid(who):
 				continue
 			var seat := bench_seat(f, end)
-			if main.player.position.distance_to(seat) < 1.0:
+			if main.player.position.distance_to(seat) < 1.0 or _bench_taken(f, end, p):
 				continue
 			var d: float = p.position.distance_to(seat)
 			if d < bd:
