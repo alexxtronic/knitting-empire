@@ -19,6 +19,7 @@ extends RefCounted
 ## one star and nothing here changes a knit.
 
 const Data = preload("res://scripts/data.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 const MAX := 5
 const GOLD := Color(1.0, 0.82, 0.3)
 const LABEL_RANGE := 34.0 # metres from the camera the stars over a head still show
@@ -205,6 +206,7 @@ static func badge(animal: Node3D, stars: int, height: float, size: float) -> voi
 	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	word.position.y = height
 	word.visibility_range_end = LABEL_RANGE
+	WorldLabel.tame(word)
 	word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(word)
 	if stars < MAX:

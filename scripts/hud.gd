@@ -41,6 +41,9 @@ signal cam_rotate(dir: int)
 signal cam_zoom(dir: int)
 
 const Catalog = preload("res://scripts/catalog.gd")
+const Data = preload("res://scripts/data.gd")
+const Tiers = preload("res://scripts/tiers.gd")
+const Stars = preload("res://scripts/stars.gd")
 const Sweaters = preload("res://scripts/sweaters.gd")
 const PhotoAlbum = preload("res://scripts/photo_album.gd")
 const LettersPanel = preload("res://scripts/letters_panel.gd")
@@ -670,12 +673,27 @@ func toggle_game_menu() -> void:
 
 const HOTBAR := 9
 signal dog_pressed
+signal horse_pressed # the Horse button on the bar: whistle for her horse (main.gd -> horse.call_horse)
 var dog_btn: Button
+var horse_btn: Button
+var hotkeys: Label # the little key guide, bottom right (Alex, 2026-12-05)
+var hotkeys_check: CheckButton
+var hotkeys_on := true
+var _horse_owned := false
+var _hotkeys_t := 0.0
 var dog_banner: PanelContainer
 var _dog_banner_label: Label
 
 
 ## The Dog button on the bar (shown while he's about) and the banner while the player is him.
+## The Horse button shows once she owns a horse; the key guide lists its keys then too.
+func set_horse(owned: bool) -> void:
+	_horse_owned = owned
+	if horse_btn:
+		horse_btn.visible = owned
+		horse_btn.tooltip_text = "Whistle for your horse (%s). %s gets on and off." % [Keys.key_name(Keys.bound("call_horse")), Keys.key_name(Keys.bound("ride"))]
+
+
 func set_dog(here: bool, playing: bool, banner: String) -> void:
 	if dog_btn:
 		dog_btn.visible = here
@@ -719,6 +737,28 @@ class Slot extends Button:
 		"axe": ["Axe", Color(0.55, 0.4, 0.3), "click any tree to fell it for wood (not the town's)"],
 		"scythe": ["Scythe", Color(0.5, 0.55, 0.5), "click long grass to cut hay"],
 	}
+	## What each thing is for, for the tooltip when she hovers it in the bar or the bag (Alex, 2026-12-05).
+	## Every line is a draft. Tools say what a click does (ITEM_INFO's third entry); seeds, crops,
+	## needles and wild fibres are described by describe() from their kind.
+	const ITEM_DESC := {
+		"wool": "Soft yarn from a sheep. Three make a sweater at the knitting chair. Not for sale: only sweaters sell.",
+		"sweater": "Knit at the knitting chair. Sell it face to face, at the market stall, to Rosa or by post; hang it in the wardrobe to wear it. Stars and rarity set its price.",
+		"wood": "From felled trees or Steve's. Builds pens, walls and wooden furniture, and feeds a bonfire.",
+		"hay": "Cut from long grass with the scythe. Feed for the farm.",
+		"gate": "A gate for a pen fence: lay it from the fence builder (F).",
+		"gran_note": "Gran's note, left on the kitchen table.",
+		"leaves": "Trimmed from bushes with the shears. Mulch for a growing bed.",
+		"lantern": "Lights her way after dark. Hold it in her left hand; Steve sells it.",
+		"pastry": "From Heart Bakery. Eat it to get energy, food and happiness back.",
+		"coffee": "A takeaway cup from Sabrina. Drink it for energy, hunger and warmth.",
+		"witch_potion": "Thistle's potion. Drink it to keep every need full for seven days.",
+		"waders": "Steve's waders: wade the swamp's deep water at full pace, warm and dry.",
+		"tent": "Pitch it on open ground to sleep out for the night without a fire.",
+		"bread_loaf": "A loaf from Heart Bakery. Eat it for energy and food.",
+		"cinnamon_roll": "A cinnamon roll from Heart Bakery. Eat it for energy and happiness.",
+		"muffin": "A blueberry muffin from Heart Bakery. Eat it for energy and happiness.",
+		"pie_slice": "A slice of apple pie from Heart Bakery. Eat it for energy, food and happiness.",
+	}
 	## What she can eat straight from her hand, and how she's told so.
 	const EDIBLE := {"pastry": "click it again in your hand (or press its key again) to eat it",
 		"witch_potion": "click it again in your hand (or press its key again) to drink it: every need stays full for 7 days"}
@@ -743,6 +783,53 @@ class Slot extends Button:
 	## What the tool does, for the toast when she takes it in hand ("" for anything else).
 	static func tool_hint(item: String) -> String:
 		return str(ITEM_INFO[item][2]) if holds_tool(item) else ""
+
+	## The hover text for an item: its name, how many, what it is for, and its worth where it has one.
+	static func describe(item: String, n: int = 0) -> String:
+		var head := item_name(item) + (" × %d" % n if n > 0 and not holds_tool(item) else "")
+		var body := ""
+		if holds_tool(item):
+			body = tool_hint(item)
+			if body != "":
+				body = "Tool: " + body
+		elif ITEM_DESC.has(item):
+			body = str(ITEM_DESC[item])
+		elif item.ends_with("_needles"):
+			body = "Better knitting needles: the knitting game is easier and the yarn goes further with them."
+			if item == "golden_needles":
+				body = "The golden needles: every sweater knitted with them is the best it can be."
+		elif item.ends_with("_seeds"):
+			body = "Plant it in a dug bed to grow %s. Seeds are Steve's." % item_name(item).trim_suffix(" seeds").to_lower()
+		elif Data.crops().has(item):
+			var row: Dictionary = Data.crops()[item]
+			body = "Grown on the farm. Right-click to eat it, or offer it to townsfolk from the crate (%dc each)." % int(row.get("sell", 0))
+		elif (Data.load_json("wildlife").get("fibres", {}) as Dictionary).has(item):
+			body = "%s fibre from a wild animal. Knit it with lamb wool at the knitting chair for a %s sweater. Not for sale." % [Tiers.name_of(Tiers.of_fibre(item)), Tiers.name_of(Tiers.of_fibre(item)).to_lower()]
+		else:
+			body = "Something she carries."
+		var extra_line := ""
+		if food.has(item):
+			extra_line = "\n" + str(food[item])
+		elif EDIBLE.has(item):
+			extra_line = "\n" + str(EDIBLE[item])
+		if item == "sweater":
+			var seen := {}
+			for i in Game.sweaters.size():
+				var l: String = Game.sweater_label(i)
+				seen[l] = int(seen.get(l, 0)) + 1
+			var parts := []
+			for l in seen:
+				parts.append("%s ×%d" % [l, seen[l]])
+			if parts.size() > 0:
+				extra_line += "\nYou have: " + ", ".join(parts.slice(0, 4))
+		elif Stars.on and n > 0:
+			var st: String = Game.star_summary(item)
+			if st != "":
+				extra_line += "\nStars: " + st
+		return head + "\n" + body + extra_line
+
+	func _get_tooltip(_at: Vector2) -> String:
+		return describe(id, n) if id != "" else ""
 
 	## The item's picture (assets/icons/<id>.png), or null: it is then drawn as a coloured token.
 	static func icon(item: String) -> Texture2D:
@@ -769,16 +856,7 @@ class Slot extends Button:
 		n = count
 		chosen = in_hand
 		picked = is_picked
-		if id == "":
-			tooltip_text = ""
-		elif holds_tool(id):
-			tooltip_text = "%s: %s" % [item_name(id), tool_hint(id)]
-		elif food.has(id):
-			tooltip_text = "%s × %d: %s" % [item_name(id), n, food[id]]
-		elif EDIBLE.has(id):
-			tooltip_text = "%s × %d: %s" % [item_name(id), n, EDIBLE[id]]
-		else:
-			tooltip_text = "%s × %d" % [item_name(id), n]
+		tooltip_text = describe(id, n) if id != "" else ""
 		queue_redraw()
 
 	func _draw() -> void:
@@ -835,7 +913,11 @@ func _build_hotbar() -> void:
 	dog_btn.tooltip_text = "Play as the dog, and back (Tab)"
 	dog_btn.visible = false
 	hb.add_child(dog_btn)
-	for b in [bag, build_btn, dog_btn]:
+	# her horse: one click whistles for it (horse.gd call_horse; only once she owns one)
+	horse_btn = _button("Horse", func(): horse_pressed.emit())
+	horse_btn.visible = false
+	hb.add_child(horse_btn)
+	for b in [bag, build_btn, dog_btn, horse_btn]:
 		b.custom_minimum_size = Vector2(0, 48)
 	hotbar.add_child(hb)
 	root.add_child(hotbar)
@@ -849,6 +931,39 @@ func _build_hotbar() -> void:
 	root.add_child(dog_banner)
 	_place(dog_banner, 0.5, 1.0, Vector2(0, 84))
 	_place(hotbar, 0.5, 1.0, Vector2(0, 14))
+	# the key guide: very small and light, bottom right just above the date chip
+	hotkeys = Label.new()
+	hotkeys.add_theme_font_size_override("font_size", 11)
+	hotkeys.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	hotkeys.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	hotkeys.add_theme_constant_override("outline_size", 3)
+	hotkeys.add_theme_constant_override("line_spacing", -2)
+	hotkeys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hotkeys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hotkeys)
+	_place(hotkeys, 1.0, 1.0, Vector2(20, 76))
+	refresh_hotkeys()
+
+
+## The guide's lines, from Keys so a moved key shows where it went: [action id, what it does].
+const HOTKEY_LINES := [["first_person", "First person"], ["build", "Build & Buy"], ["bag", "Bag"], ["map", "Map"],
+	["objectives", "Objectives"], ["dog", "Play the dog"], ["cinematic", "Photo camera"], ["ride", "Ride"], ["call_horse", "Whistle for the horse"]]
+
+
+func hotkeys_text() -> String:
+	var lines: PackedStringArray = []
+	for e in HOTKEY_LINES:
+		if (e[0] == "ride" or e[0] == "call_horse") and not _horse_owned:
+			continue
+		lines.append("%s  %s" % [Keys.key_name(Keys.bound(str(e[0]))), e[1]])
+	return "\n".join(lines)
+
+
+func refresh_hotkeys() -> void:
+	if hotkeys == null:
+		return
+	hotkeys.text = hotkeys_text()
+	hotkeys.visible = hotkeys_on and not (catalog_panel != null and catalog_panel.visible)
 
 
 ## The bag: the other 27 slots. With it open, click one slot and then another to swap them
@@ -940,6 +1055,10 @@ func set_option(option: String, on: bool) -> void:
 		"camera_pad":
 			cam_pad.visible = on
 			cam_pad_check.set_pressed_no_signal(on)
+		"hotkeys":
+			hotkeys_on = on
+			hotkeys_check.set_pressed_no_signal(on)
+			refresh_hotkeys()
 
 
 ## A small bar for progress (crop growth, wool, an action), Sims-green unless given a colour.
@@ -1742,6 +1861,12 @@ func fade_sleep() -> void:
 
 
 func _process(_delta: float) -> void:
+	_hotkeys_t -= _delta
+	if _hotkeys_t <= 0.0:
+		_hotkeys_t = 0.3
+		refresh_hotkeys()
+	if goal_panel != null and catalog_panel != null and (catalog_panel.visible != _banner_build):
+		_fit_banner()
 	_fps_t -= _delta
 	if _fps_t <= 0.0 and fps_label.visible:
 		_fps_t = 0.5
@@ -1994,7 +2119,9 @@ func _build_goal() -> void:
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_mark = _label("▸", 16, GOLD)
 	hb.add_child(_goal_mark)
-	goal_label = _label("", 16)
+	goal_label = _label("", 14)
+	goal_label.max_lines_visible = 2 # two lines at most, then "…" (Alex, 2026-12-05)
+	goal_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hb.add_child(goal_label)
 	_goal_more = _label("", 14, GOLD)
 	_goal_more.visible = false
@@ -2014,10 +2141,24 @@ func _fit_banner() -> void:
 	var fs := goal_label.get_theme_font_size("font_size")
 	var w: float = font.get_string_size(goal_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var room: float = maxf(320.0, root.size.x - 2.0 * 450.0)
+	var build := catalog_panel != null and catalog_panel.visible
+	if build:
+		# Build & Buy's panel hangs down the right edge: the banner moves to the left of it, beside the
+		# Menu button, and never reaches it (Alex, 2026-12-05)
+		var panel_left: float = catalog_panel.get_global_rect().position.x
+		room = clampf(panel_left - BANNER_LEFT - 24.0 - 40.0, 240.0, 700.0)
+		_place(goal_panel, 0.0, 0.0, Vector2(BANNER_LEFT, 16))
+	else:
+		room = minf(room, 760.0)
+		_place(goal_panel, 0.5, 0.0, Vector2(0, 16))
+	_banner_build = build
 	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > room else TextServer.AUTOWRAP_OFF
 	goal_label.custom_minimum_size.x = room if w > room else 0.0
 	goal_panel.reset_size.call_deferred()
 
+
+const BANNER_LEFT := 128.0 # clear of the Menu button
+var _banner_build := false
 
 ## Shows the current goal ("" hides it). The story's line; the objectives (objectives.gd) may show
 ## the one she tracks instead, through set_banner().
@@ -2291,7 +2432,10 @@ func _build_settings() -> void:
 	fps_check.text = "Show frames per second"
 	cam_pad_check = CheckButton.new()
 	cam_pad_check.text = "On-screen camera buttons"
-	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"]]:
+	hotkeys_check = CheckButton.new()
+	hotkeys_check.text = "Show the key guide"
+	hotkeys_check.button_pressed = true
+	for pair in [[fps_check, "fps"], [cam_pad_check, "camera_pad"], [hotkeys_check, "hotkeys"]]:
 		var cb: CheckButton = pair[0]
 		var option: String = pair[1]
 		cb.focus_mode = Control.FOCUS_NONE

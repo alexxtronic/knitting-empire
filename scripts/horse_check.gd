@@ -214,8 +214,11 @@ func run(main: Node) -> void:
 	m._check("G again: she's off, standing beside her", off)
 	# --- it walks home by itself
 	var left_at: Vector3 = hz.position
-	var lingers: bool = hz.state == "loose" and hz._home_t > float(hz.econ("home_wait", 0.0)) - 6.0 and float(hz.econ("home_wait", 0.0)) >= 20.0
-	hz._home_t = 1.0 # the check doesn't wait out the half minute
+	var lingers: bool = hz.state == "loose" and hz._home_t > float(hz.econ("home_wait", 0.0)) - 6.0 and float(hz.econ("home_wait", 0.0)) >= 300.0 and float(hz.econ("wait_for_her", 0.0)) >= 300.0
+	await m._wait(4.0) # seconds after she got off: still standing where she left her
+	var still: bool = hz.state == "loose" and hz.position.distance_to(left_at) < 0.05
+	m._check("four seconds after she gets off the horse still stands where she left it (home_wait %.0f s, at least five minutes)" % float(hz.econ("home_wait", 0.0)), lingers and still)
+	hz._home_t = 1.0 # the check's own time control: it doesn't wait out the five minutes
 	waited = 0.0
 	var went := false
 	var top := 0.0
@@ -280,6 +283,34 @@ func run(main: Node) -> void:
 		waited += 0.25
 	m._check("her whistle reaches the barn from her house and her pen (%.0f m at most, reach %.0f m): from the pen, %.0f m off, she's there and ridden in %.1f s" % [far, reach, from_pen, waited],
 		far < reach and hz.riding)
+	# --- the whistle alone (call_horse, the J key): the sound plays, she gallops to her and Nora does not get on
+	hz.key() # off again
+	hz.go_home()
+	waited = 0.0
+	while hz.state != "stall" and waited < 30.0:
+		await m._wait(0.25)
+		waited += 0.25
+	var whistles: int = int(m.audio.played.get("whistle", 0))
+	m.player.position = m._open_near(Vector3(pen.x, 0, pen.y + m.pen_rect.size.y * 0.5 + 2.5), 1.0)
+	hz.call_horse()
+	var galloped := 0.0
+	var prev_c: Vector3 = hz.position
+	waited = 0.0
+	while hz.state == "coming" and waited < 40.0:
+		await m._wait(0.25)
+		waited += 0.25
+		galloped = maxf(galloped, hz.position.distance_to(prev_c) / 0.25)
+		prev_c = hz.position
+	await m._wait(0.3)
+	m._check("call_horse: the whistle plays (%d to %d), she gallops (%.1f m/s at most, far_speed %.1f), arrives beside her and Nora is not riding, she waits (home_t %.0f)" % [whistles, int(m.audio.played.get("whistle", 0)), galloped, float(hz.econ("far_speed", 0.0)), hz._home_t],
+		int(m.audio.played.get("whistle", 0)) == whistles + 1 and galloped > float(hz.econ("come_speed", 0.0)) + 1.0 and hz.state == "loose" and not hz.riding and hz._home_t > 250.0 and hz.position.distance_to(m.player.position) < 4.5)
+	m._check("call_horse is its own key action, J, and the whistle is loaded", load("res://scripts/keybinds.gd").ACTIONS.any(func(a): return a[0] == "call_horse" and a[3] == KEY_J) and m.audio._sfx.has("whistle"))
+	hz.go_home()
+	waited = 0.0
+	while hz.state != "stall" and waited < 30.0:
+		await m._wait(0.25)
+		waited += 0.25
+	m.player.position = m._open_near(Vector3(pen.x, 0, pen.y + m.pen_rect.size.y * 0.5 + 2.5), 1.0)
 	# --- and from a far land: she is never stranded
 	hz.key()
 	hz.go_home()

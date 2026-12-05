@@ -305,6 +305,28 @@ def wolf_howl():
     return normalize(reverb(x * fade(n, 0.01, 0.6), secs=2.6, wet=0.42, tone=2600), 0.7)
 
 
+def horse_whistle():
+    """A two-note finger whistle, a short low note sliding up to a longer high one: a pure tone
+    with a touch of breath and a slow waver, a little room round it."""
+    r = np.random.default_rng(91)
+    secs = 1.3
+    n = int(secs * SR)
+    x = np.zeros(n)
+    for (start, f0, f1, dur, amp) in [(0.0, 1500.0, 1750.0, 0.38, 0.8), (0.46, 1750.0, 2350.0, 0.8, 1.0)]:
+        s0 = int(start * SR)
+        m = min(int(dur * SR), n - s0)
+        tt = np.arange(m) / SR
+        u = tt / dur
+        f = f0 + (f1 - f0) * np.minimum(u / 0.45, 1.0) ** 0.8
+        f = f * (1.0 + 0.008 * np.sin(2 * np.pi * 6.0 * tt) * np.clip(u * 3, 0, 1))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        tone = np.sin(ph) + 0.06 * np.sin(2 * ph)
+        env = np.minimum(u / 0.08, 1.0) * np.clip((1.0 - u) / 0.25, 0, 1)
+        breath = band(r.standard_normal(m), 1400, 4200) * 0.07
+        x[s0:s0 + m] += (tone + breath) * env * amp
+    return normalize(reverb(x * fade(n, 0.005, 0.1), secs=0.9, wet=0.18, tone=4500), 0.8)
+
+
 # --- ambience loops ----------------------------------------------------------------------------
 
 def wind(secs, level=1.0, low=420):
@@ -478,7 +500,8 @@ if __name__ == "__main__":
         {"coins": lambda: write_wav("coins", cha_ching()),
          "flutter": lambda: write_wav("flutter", wing_flutter()),
          "bark": lambda: write_wav("bark", dog_bark()),
-         "howl": lambda: write_wav("howl", wolf_howl())}[sys.argv[sys.argv.index("--only") + 1]]()
+         "howl": lambda: write_wav("howl", wolf_howl()),
+         "whistle": lambda: write_wav("whistle", horse_whistle())}[sys.argv[sys.argv.index("--only") + 1]]()
         sys.exit(0)
     for i in range(4):
         write_wav("step_grass_%d" % (i + 1), footstep_grass(i))

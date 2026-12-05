@@ -31,6 +31,7 @@ extends Node3D
 
 const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 
 static var on := true # main.gd turns them off for the autotest but its own check
 
@@ -432,7 +433,7 @@ class Wolf extends Node3D:
 		add_child(body)
 		_tag = Label3D.new() # its nerve left, as dots over its head
 		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_tag.no_depth_test = true
+		WorldLabel.tame(_tag, 2.5)
 		_tag.fixed_size = true
 		_tag.pixel_size = 0.0016
 		_tag.font_size = 30

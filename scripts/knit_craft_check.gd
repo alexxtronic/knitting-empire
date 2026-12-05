@@ -118,10 +118,14 @@ func run(m: Node) -> void:
 	var live: Array = menu._meter.get_meta("cum", [])
 	var want: Array = m.knit_odds(menu.units(), false)
 	menu.clear_slot(2)
-	var cleared: bool = menu.units().size() == 2 and menu._auto_btn.disabled
+	var two_ok: bool = menu.units().size() == 2 and not menu._auto_btn.disabled and not menu._play_btn.disabled \
+		and (menu._meter.get_meta("cum", []) as Array) == m.knit_odds(menu.units(), false) and bool(menu._meter.get_meta("full", false))
+	menu.clear_slot(1)
+	var cleared: bool = two_ok and menu.units().size() == 1 and menu._auto_btn.disabled
+	menu.add_unit("wool", 4)
 	menu.add_unit("wool", 1)
 	var cards: int = menu.card_btns.size()
-	m._check("knit menu: with fibre in the bag the slots start empty (%s); %d cards by kind and star; the meter shows the odds live (%s, as knit_odds %s); a click on a slot empties it and Knit waits for it (%s)" % [empty_at_first, cards, str(live), str(want), cleared],
+	m._check("knit menu: with fibre in the bag the slots start empty (%s); %d cards by kind and star; the meter shows the odds live (%s, as knit_odds %s); a click on a slot empties it; two units are enough to knit with the odds shown, one is not (%s)" % [empty_at_first, cards, str(live), str(want), cleared],
 		empty_at_first and cards == 4 and live == want and cleared)
 	# --- autopilot: exactly the chosen units, the same roll for the same save
 	var units: Array = menu.units() # wool ★2, ★4, ★1
@@ -174,6 +178,54 @@ func run(m: Node) -> void:
 	var tier2: String = str(Game.sweater_tiers[-1]) if made2 else ""
 	m._check("knit menu: playing the game (auto, perfectly) knits from the chosen yarn: a %s sweater of %d★ (the game's, over the yarn's 2★) tagged %s, fox spent (%d left)" % [tier2, got2, str(Game.sweater_fibres[-1]) if not Game.sweater_fibres.is_empty() else "", Game.count("fox_fibre")],
 		got2 == 5 and tier2 == "rare" and str(Game.sweater_fibres[-1]) == "fox_fibre" and Game.count("fox_fibre") == 0)
+	# --- two units are enough (Alex, 2026-12-03: a knit needs 2 yarn, the third slot is optional)
+	Game.inv.erase("wool")
+	Game.inv.erase("fox_fibre")
+	Game.flags.erase("yarn_stars")
+	Game.add_item("wool", 2)
+	m._perform(chair, "knit")
+	await m._wait(0.2)
+	var two_units: int = menu.units().size()
+	var two_odds: Array = menu._meter.get_meta("cum", [])
+	await m._shot("97_knit_menu_two.png")
+	m._check("knit menu: with only 2 lamb wool the 3-slot menu has 2 filled and a free third (%d of %d), the odds are shown (%s: Common %s%%), both buttons are live, and the ring's Knit row is on with 2 yarn (%s)" % [two_units, menu.slots.size(), str(two_odds), str(two_odds[0] if not two_odds.is_empty() else "-"), str(m._actions_for(chair)[0].get("enabled", true))],
+		two_units == 2 and menu.slots.size() == 3 and not two_odds.is_empty() and is_equal_approx(float(two_odds[0]), 100.0) and not menu._auto_btn.disabled and not menu._play_btn.disabled and bool(menu._meter.get_meta("full", false)) and bool(m._actions_for(chair)[0].get("enabled", true)))
+	var sw2 := Game.sweaters.size()
+	Game.energy = 80.0
+	menu.confirm(false)
+	t = 0.0
+	await m._wait(0.3)
+	while m.knit.active and t < 15.0:
+		await m._wait(0.1)
+		t += 0.1
+	await m._wait(0.3)
+	m._check("knit menu: autopilot on 2 units makes one sweater and spends exactly those 2 wool (sweaters %d -> %d, wool left %d)" % [sw2, Game.sweaters.size(), Game.count("wool")],
+		Game.sweaters.size() == sw2 + 1 and Game.count("wool") == 0)
+	# --- the wardrobes' cap: the chair's knit menu refuses with the reason, a sweater added elsewhere still goes in
+	var cap_keep := [Game.sweaters.duplicate(), Game.sweater_designs.duplicate(), Game.sweater_fibres.duplicate(), Game.sweater_tiers.duplicate()]
+	while m.workers.room() > 0:
+		Game.add_sweater(1, "", "common")
+	var over_ok: bool = m.workers.room() == 0
+	Game.add_item("wool", 3)
+	m._perform(chair, "knit")
+	await m._wait(0.2)
+	var why: String = menu.full_reason()
+	var greyed: bool = menu._auto_btn.disabled and menu._play_btn.disabled
+	await m._shot("97_knit_menu_full.png")
+	var n_full := Game.sweaters.size()
+	menu.confirm(false)
+	var refused: bool = Game.sweaters.size() == n_full and not m.knit.active and menu.visible
+	Game.add_sweater(1, "", "common") # buy-back, requests and checks add directly: not refused
+	var direct_ok: bool = Game.sweaters.size() == n_full + 1
+	menu.close_menu()
+	m._check("knit menu: with every wardrobe full (%d of %d) the Knit buttons are greyed (%s), the menu says why ('%s'), confirming knits nothing (%s), and Game.add_sweater still works (%s)" % [n_full, m.workers.capacity(), greyed, why, refused, direct_ok],
+		over_ok and greyed and why != "" and refused and direct_ok)
+	Game.sweaters = cap_keep[0]
+	Game.sweater_designs = cap_keep[1]
+	Game.sweater_fibres = cap_keep[2]
+	Game.sweater_tiers = cap_keep[3]
+	Game.inv.erase("wool")
+	Game.flags.erase("yarn_stars")
 	# --- a scarf from the menu
 	Game.flags.erase("dog_scarves")
 	Game.inv.erase("wool")

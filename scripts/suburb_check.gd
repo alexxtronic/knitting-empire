@@ -82,7 +82,7 @@ func run(m: Node) -> void:
 	# nothing left growing on the plot
 	var standing: Array = []
 	for el in main.god.els:
-		if el.scenery and not el.deleted and not el.cut and sb.clears(el.xf.origin):
+		if el.scenery and not el.deleted and not el.cut and not el.keep and sb.clears(el.xf.origin):
 			standing.append(el.kind)
 	main._check("the plot is cleared of trees, rocks and bushes (%d still standing%s)" % [standing.size(), (": " + ", ".join(standing.slice(0, 6))) if standing.size() > 0 else ""], standing.is_empty())
 	# the turning circle and the road in are open ground on the walking grid
@@ -303,6 +303,7 @@ func _pictures(sb) -> void:
 	main._check("by day the lights are off (%d of 6)" % off, off == 6)
 	Game.hour = hour0
 	sb.update_lights(true)
+	await _placed_tree_survives(sb)
 	main.cam_yaw = yaw0
 	main.cam_yaw_goal = yaw0
 	main.cam_pitch = pitch0
@@ -313,6 +314,40 @@ func _pictures(sb) -> void:
 	if main.dog:
 		main.dog.position = dog0 # he followed her out to the houses: back beside her (the dog checks come next)
 	main._set_cam_lock(true)
+
+
+## Alex, 2026-12-05 (note 41): a tree he placed in Bretton Oaks in the editor was gone after a reload,
+## because forage.apply() cut every listed tree inside suburb.clears(). One placed by hand is kept (its
+## item carries a trailing 1 in the layout), through the save's row and its reading back, and the
+## world's own scattered ones in the plot are still cut.
+func _placed_tree_survives(sb) -> void:
+	var god = main.god
+	var at: Vector3 = sb.centre + Vector3(sb.cfg.get("ring", 21.0) * 0.5, 0.0, 0.0)
+	var kind := "tree_spruce"
+	var el = god._add_scenery(kind, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.z)))
+	var in_zone: bool = sb.clears(el.xf.origin)
+	main.forage.apply()
+	var survives: bool = not el.cut
+	var row: Array = god._item_of(el)
+	var back = god._scenery_from(kind, row)
+	var scattered = null
+	for e in god.scenery[kind]:
+		if e != el and not e.keep and sb.clears(e.xf.origin):
+			scattered = e
+			break
+	main._check("Bretton Oaks: a tree placed in the editor stands after forage.apply() (%s, in the plot %s), its saved row carries the keep mark (%d numbers) and reads back kept (%s), and a scattered one there is still cut (%s)" % [
+		survives, in_zone, row.size(), back.keep, str(scattered == null or scattered.cut)],
+		in_zone and survives and row.size() == 11 and back.keep and (scattered == null or scattered.cut))
+	# put it back as it was
+	god.undo_stack.clear()
+	for r in el.block_world:
+		main.grid_blockers.erase(r)
+		main.place_blockers.erase(r)
+	god.scenery[kind].erase(el)
+	god.els.erase(el)
+	god._rebuild_kind(kind)
+	main._rebuild_grid()
+	main.forage.apply()
 
 
 ## The game's picture with Alex's photo beside it, at the same height.

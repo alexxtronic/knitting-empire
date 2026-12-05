@@ -45,6 +45,7 @@ var _route: Array = [] # the way it's walking, coming or homing
 var _mount_on_arrival := false
 var _home_t := 0.0
 var _astride: RidePose # her legs either side of the horse (ride_pose.gd), on her skeleton
+var _gallop := false # she came to a whistle: she gallops the whole way
 var _far := false # whistled from a long way off: it comes at a gallop
 var _t := 0.0
 
@@ -366,14 +367,23 @@ func dismount() -> void:
 			main.player.position = Vector3(q.x, 0, q.z)
 			break
 	state = "loose"
-	_home_t = float(econ("home_wait", 3.0))
+	_home_t = float(econ("home_wait", 300.0))
 	_save()
+
+
+## The whistle only (the J key `call_horse`, and a HUD button later): plays the whistle and brings her at a gallop from
+## anywhere, never getting on. Out of the saddle only; a no-op while she rides.
+func call_horse() -> void:
+	if not owned or riding:
+		return
+	_leave_fps()
+	call_over(false)
 
 
 ## A whistle: she trots over on the walking grid (out of her stall and the barn, if she's home) to
 ## stand beside Nora, who gets on when she arrives. With Nora inside the barn she comes out to the
 ## yard in front of its doors.
-func call_over() -> void:
+func call_over(and_mount: bool = true) -> void:
 	var why := _blocked()
 	if why != "":
 		main.hud.show_toast(why)
@@ -394,14 +404,16 @@ func call_over() -> void:
 		return
 	_route = way
 	_far = position.distance_to(to) > float(econ("far", 60.0))
-	_mount_on_arrival = true
+	_gallop = true # a whistle always brings her at a gallop (far_speed)
+	_mount_on_arrival = and_mount
 	state = "coming"
-	if in_barn: # she walks out to meet her, and gets on whichever of them arrives last
+	if in_barn and and_mount: # she walks out to meet her, and gets on whichever of them arrives last
 		var meet: Vector3 = main._open_near(to + (to - st["aisle"]).normalized() * 1.4, 0.8)
 		main.player.walk(main._find_path(main.player.position, meet), func():
 			if owned and not riding and state == "loose" and position.distance_to(main.player.position) <= float(econ("mount_reach", 4.0)) and why_not() == "":
 				mount())
 	World.barn_gate_hold = {}
+	main.audio.play("whistle", float(econ("whistle_db", 0.0)))
 	main.hud.show_toast(str(econ("out_toast", "%s walks out to the yard. G beside her to get on.") if in_barn else (econ("far_toast", "You whistle. %s is a long way off, but she's coming.") if _far else econ("whistle_toast", "You whistle. %s comes trotting."))) % display_name())
 
 
@@ -469,9 +481,9 @@ func _process(delta: float) -> void:
 		return
 	match state:
 		"coming":
-			if _walk(delta, float(econ("far_speed", 8.0)) if _far and _route.size() > 6 else float(econ("come_speed", 4.6))):
+			if _walk(delta, float(econ("far_speed", 8.0)) if _gallop else float(econ("come_speed", 4.6))):
 				state = "loose"
-				_home_t = float(econ("wait_for_her", 20.0))
+				_home_t = float(econ("wait_for_her", 300.0))
 				_save()
 				if _mount_on_arrival and position.distance_to(main.player.position) <= float(econ("mount_reach", 4.0)) and why_not() == "":
 					mount()

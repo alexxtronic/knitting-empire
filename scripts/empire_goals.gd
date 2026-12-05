@@ -381,6 +381,51 @@ func metric(g: Dictionary) -> int:
 			return maxi(int(ledger().get("best", 0)), sum(ledger()["today"]))
 		"computer": # a computer stands in her house (online_store.gd owns()): her online shop is open
 			return 1 if main and main.store and main.store.owns() else 0
+		"planted": # beds with a crop in them (counted: one more than when the goal showed)
+			return main.plots.filter(func(pl): return str(pl.crop) != "").size() if main else 0
+		"harvested": # crops in her bag (counted)
+			var crops := 0
+			for cid in Data.crops():
+				crops += Game.count(str(cid))
+			return crops
+		"bakery": # Giorgio's goods in her bag (counted)
+			var bites := 0
+			for bid in ["pastry", "bread_loaf", "cinnamon_roll", "muffin", "pie_slice"]:
+				bites += Game.count(bid)
+			return bites
+		"trees_felled": # felled trees that haven't grown back (Game.flags["cut"]: "kind@x,z" -> day; counted)
+			var felled := 0
+			for key in (Game.flags.get("cut", {}) as Dictionary):
+				var kind := str(key).get_slice("@", 0)
+				if kind.get_slice("-", kind.get_slice_count("-") - 1).begins_with("tree_"):
+					felled += 1
+			return felled
+		"mail_coins": # coins mail orders have brought in, the ledger's running total (counted)
+			return int((ledger().get("total", {}) as Dictionary).get("mail", 0))
+		"stall_sales": # sweaters sold over the market stall's counter (market_stall.gd; counted)
+			var st: Variant = Game.flags.get("stall", {})
+			return int((st as Dictionary).get("sold", 0)) if st is Dictionary else 0
+		"star_penned": # penned animals of at least the goal's "stars" (counted)
+			var good := 0
+			for e in Game.flag("penned", []):
+				if e is Dictionary and int((e as Dictionary).get("stars", 1)) >= int(g.get("stars", 3)):
+					good += 1
+			return good
+		"books_done": # books read to the end (book_panel.gd; counted)
+			var read := 0
+			var all: Variant = Game.flags.get("books", {})
+			if all is Dictionary:
+				for k in all:
+					if (all[k] is Dictionary) and bool((all[k] as Dictionary).get("done", false)):
+						read += 1
+			return read
+		"bonfire": # one of hers is burning now (bonfire.gd)
+			var fires: Variant = Game.flags.get("bonfires", [])
+			return (fires as Array).size() if fires is Array else 0
+		"lantern":
+			return 1 if Game.has_item("lantern") else 0
+		"horse": # Lars's horse is hers (horse.gd)
+			return 1 if Game.flags.has("horse") else 0
 		"ready":
 			return 1
 	return 0
@@ -388,7 +433,7 @@ func metric(g: Dictionary) -> int:
 
 ## Counted checks count from when the goal first showed.
 func _counted(g: Dictionary) -> bool:
-	return str(g.get("check", "")) in ["caught", "penned", "combed", "fibre_knits", "face_sales", "requests"]
+	return str(g.get("check", "")) in ["caught", "penned", "combed", "fibre_knits", "face_sales", "requests", "planted", "harvested", "bakery", "trees_felled", "mail_coins", "stall_sales", "star_penned", "books_done"]
 
 
 func met(g: Dictionary) -> bool:
@@ -453,19 +498,15 @@ func _refresh() -> void:
 	var w := window()
 	var pin := pinned()
 	var next: Array = Coach.next_step(main)
-	var key := ",".join((w + pin).map(func(g): return label(g))) + "|" + str(next[1])
+	var key := ",".join((w + pin).map(func(g): return label(g))) + "|" + str(next[1]) + "|" + str(Coach.leads(str(next[0])))
 	if key == _shown:
 		return
 	_shown = key
 	for c in _rows.get_children():
 		c.queue_free()
-	if str(next[1]) != "": # what to do right now, from what she has (coach.gd)
-		_rows.add_child(main.hud._label("Next", 13, GOLD))
-		var nl: Label = main.hud._label(str(next[1]), 14, TEXT)
-		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.custom_minimum_size = Vector2(330, 0)
-		nl.name = "CoachLine"
-		_rows.add_child(nl)
+	var lead: bool = Coach.leads(str(next[0]))
+	if lead:
+		_add_next(next)
 	var title: Label = main.hud._label("Empire goals", 13, GOLD)
 	_rows.add_child(title)
 	for g in w:
@@ -480,10 +521,24 @@ func _refresh() -> void:
 		pl.custom_minimum_size = Vector2(330, 0)
 		pl.name = "Pinned_" + str(g["id"])
 		_rows.add_child(pl)
+	if not lead: # the same step for a long while: it waits under the goals (coach.gd leads())
+		_add_next(next)
 	if w.is_empty(): # every goal is done, "ready" included: the skip is hers to start (scripts/acts.gd)
 		_rows.add_child(main.hud._label("Ready for the next chapter", 14, GOLD))
 		var how: Label = main.hud._label("Begin it from your bed, or the menu (Esc)", 13, TEXT)
 		_rows.add_child(how)
+
+
+## What to do right now, from what she has (coach.gd): the heading and the line.
+func _add_next(next: Array) -> void:
+	if str(next[1]) == "":
+		return
+	_rows.add_child(main.hud._label("Next", 13, GOLD))
+	var nl: Label = main.hud._label(str(next[1]), 14, TEXT)
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nl.custom_minimum_size = Vector2(330, 0)
+	nl.name = "CoachLine"
+	_rows.add_child(nl)
 
 
 func _process(delta: float) -> void:

@@ -7,6 +7,7 @@ extends Node3D
 const SplitHouse = preload("res://scripts/split_house.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Body = preload("res://scripts/body.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 const WALK_SPEED := 1.0
 
 var vid := ""
@@ -174,7 +175,7 @@ func _add_tag_and_collider(tag_y: float) -> void:
 	tag.font_size = 56
 	tag.pixel_size = 0.0055
 	tag.outline_size = 14
-	tag.no_depth_test = true
+	WorldLabel.tame(tag)
 	tag.modulate = Color(1.0, 0.95, 0.82)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position = Vector3(0, tag_y, 0)

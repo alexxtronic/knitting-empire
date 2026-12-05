@@ -712,6 +712,9 @@ func _connect_hud() -> void:
 	hud.dog_pressed.connect(func():
 		if dog_playable() or (dog and dog.controlled):
 			toggle_dog())
+	hud.horse_pressed.connect(func():
+		if horse != null:
+			horse.call_horse())
 	hud.walls_pressed.connect(func(): walls_up = not walls_up)
 	hud.graphics_pressed.connect(_cycle_graphics)
 	hud.render_scale_changed.connect(set_render_scale)
@@ -1280,7 +1283,7 @@ func _rebuild_house() -> void:
 	var bx := 6.9 - (tall.get_parent() as Node3D).position.x if tall != null else 0.0
 	if tall != null: # the banner hangs where the back wall still stands there (_wall_line)
 		_banner(tall, bx)
-	house_roof = _house_roof(Rect2(0, z0, W, depth), true, "house") # the ridge runs front to back, so it grows with the house
+	house_roof = _house_roof(Rect2(0, z0, W, depth), true, "house", builder.house_roof_trim()) # the ridge runs front to back, so it grows with the house
 	_chimney_sig = ""
 	_update_chimneys()
 	builder.build_into() # the walls she built, and each room's floor and roof
@@ -1318,8 +1321,14 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 		if s0 > cur:
 			pieces.append([cur, s0, "wall"])
 		var c := (s0 + s1) * 0.5
-		# a joined room's doorway gets a door of its own (Alex, 2026-12-01: "right now it's an empty
-		# hole"), so the gap is the hinged door's width
+		if s.size() > 2 and not bool(s[2]):
+			# a room closed since the door became her choice (Alex, 2026-12-05): the shared wall stands whole
+			# until she puts a door in it (house_builder.gd, house_openings)
+			pieces.append([s0, s1, "divider"])
+			cur = s1
+			continue
+		# an older save's joined room has a doorway with a door of its own (Alex, 2026-12-01: "right
+		# now it's an empty hole"), so the gap is the hinged door's width
 		var g := minf(float(HouseBuilder.GAPS["hdoor"]), s1 - s0 - 0.3) * 0.5
 		pieces.append([s0, c - g, "divider"])
 		pieces.append([c - g, c + g, "gap"])
@@ -1332,7 +1341,7 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 		ts.sort()
 		var split: Array = []
 		for p in pieces:
-			if p[2] != "wall":
+			if p[2] != "wall" and p[2] != "divider":
 				split.append(p)
 				continue
 			var at := float(p[0])
@@ -1342,11 +1351,11 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 				if e0 < float(p[0]) - 0.01 or e1 > float(p[1]) + 0.01:
 					continue
 				if e0 > at:
-					split.append([at, e0, "wall"])
-				split.append([e0, e1, "edit", str(edits[t])])
+					split.append([at, e0, p[2]])
+				split.append([e0, e1, "edit", str(edits[t]), p[2] == "divider"])
 				at = e1
 			if at < float(p[1]):
-				split.append([at, p[1], "wall"])
+				split.append([at, p[1], p[2]])
 		pieces = split
 	var keep := {}
 	for p in pieces:
@@ -1362,7 +1371,8 @@ func _wall_line(a: Vector2, b: Vector2, normal: Vector3, windows: Array, spans: 
 				builder.hang_door(gap_tall, "hdoor", pa, pb)
 			continue
 		if p[2] == "edit":
-			_edge_piece(pa, pb, normal, str(p[3]), [], false)
+			if str(p[3]) != "gone": # "gone": a house wall she took down (house_builder.gd)
+				_edge_piece(pa, pb, normal, str(p[3]), [], bool(p[4]))
 			continue
 		var wins := windows.filter(func(w): return p[2] == "wall" and float(w) - 0.62 >= p0 and float(w) + 0.62 <= p1)
 		var w := _wall(pa, pb, normal, wins, WALL_H, true, p[2] == "divider")
@@ -1415,7 +1425,7 @@ func _lintel(a: Vector2, b: Vector2, normal: Vector3, parent: Node3D = null) -> 
 	Catalog.box(tall, _sz(horizontal, gap + 0.1, 0.1, WALL_T + 0.08), _at(horizontal, 0, 2.15), Catalog.WOOD_DARK)
 	for d in [-1.0, 1.0]: # the jambs
 		Catalog.box(tall, _sz(horizontal, 0.08, 2.15, WALL_T + 0.08), _at(horizontal, d * (gap * 0.5 - 0.04), 1.075), Catalog.WOOD_DARK)
-	walls.append({"tall": tall, "short": short, "normal": normal, "cut": true})
+	walls.append({"tall": tall, "short": short, "normal": normal, "cut": true, "rect": Rect2(minf(a.x, b.x) - WALL_T * 0.5, minf(a.y, b.y) - WALL_T * 0.5, absf(b.x - a.x) + WALL_T, absf(b.y - a.y) + WALL_T)})
 	return tall
 
 
@@ -1461,9 +1471,9 @@ func _wall(a: Vector2, b: Vector2, normal: Vector3, windows: Array, height := WA
 	HouseSkin.on(Catalog.box(short, _sz(horizontal, length, 0.32, WALL_T), _at(horizontal, 0, 0.16), PLASTER), "plaster")
 	HouseSkin.oak(Catalog.box(short, _sz(horizontal, length + 0.02, 0.06, WALL_T + 0.06), _at(horizontal, 0, 0.33), Catalog.WOOD_DARK))
 	short.visible = false
-	var w := {"tall": tall, "short": short, "normal": normal, "cut": cut}
-	walls.append(w)
 	var r := Rect2(minf(a.x, b.x) - WALL_T * 0.5, minf(a.y, b.y) - WALL_T * 0.5, absf(b.x - a.x) + WALL_T, absf(b.y - a.y) + WALL_T)
+	var w := {"tall": tall, "short": short, "normal": normal, "cut": cut, "rect": r}
+	walls.append(w)
 	wall_rects.append(r)
 	if divider:
 		divider_rects.append(r)
@@ -1544,7 +1554,10 @@ const RIDGE_COLOR := Color(0.27, 0.15, 0.11)
 ## gable with its flat underside as the ceiling, two shingled slopes with eaves, a ridge cap and
 ## dark fascia boards along the eaves. Like the barn and the shops, it lifts off while she's
 ## inside, from above, and stays on in first person (_update_walls).
-func _house_roof(r: Rect2, ridge_z: bool, group := "") -> Node3D:
+## `trim`: the sides ("xn", "xp", "zn", "zp", in world axes) that lie against another roof's rooms, where the
+## eaves are cut off so no overhang hangs down into them (Alex, 2026-12-05: a piece of the new room's
+## roof jutted through the ceiling); house_builder.gd's roof_trim() and house_roof_trim().
+func _house_roof(r: Rect2, ridge_z: bool, group := "", trim := {}) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Roof"
 	root.position = Vector3(r.get_center().x, WALL_H, r.get_center().y)
@@ -1562,11 +1575,20 @@ func _house_roof(r: Rect2, ridge_z: bool, group := "") -> Node3D:
 	g.material_override = HouseSkin.material("plaster")
 	g.position = Vector3(0, rise * 0.5, 0)
 	root.add_child(g)
-	var out := half + ROOF_EAVES
-	var slope := out / cos(deg_to_rad(ROOF_PITCH))
-	var run := length + ROOF_EAVES * 2.0
+	# world side -> the roof's own axes: its x runs across the ridge, its z along it
+	var lx := {"p": "zn", "n": "zp"} if not ridge_z else {"p": "xp", "n": "xn"} # local +x / -x
+	var lz := {"p": "xp", "n": "xn"} if not ridge_z else {"p": "zp", "n": "zn"} # local +z / -z
+	var ex_p := 0.0 if trim.has(lx["p"]) else ROOF_EAVES
+	var ex_n := 0.0 if trim.has(lx["n"]) else ROOF_EAVES
+	var ez_p := 0.0 if trim.has(lz["p"]) else ROOF_EAVES
+	var ez_n := 0.0 if trim.has(lz["n"]) else ROOF_EAVES
+	var run := length + ez_p + ez_n
+	var zoff := (ez_p - ez_n) * 0.5
 	var t := 0.12
 	for sx in [-1.0, 1.0]:
+		var out := half + (ex_p if sx > 0.0 else ex_n)
+		var slope := out / cos(deg_to_rad(ROOF_PITCH))
+		var fascia := (ex_p if sx > 0.0 else ex_n) > 0.0
 		# each slope hangs from the ridge, in its own space: x down the slope, y out of it
 		var side := Node3D.new()
 		side.position = Vector3(0, rise, 0)
@@ -1574,9 +1596,10 @@ func _house_roof(r: Rect2, ridge_z: bool, group := "") -> Node3D:
 		root.add_child(side)
 		# cedar shingles in courses down the slope (art/world_assets/house_exterior): the map's
 		# butts face +x, so the slope whose down is -x takes its mirror
-		HouseSkin.on(Catalog.box(side, Vector3(slope, t, run), Vector3(sx * slope * 0.5, t * 0.5, 0), ROOF_COLOR), "shingles" if sx > 0.0 else "shingles_r")
-		HouseSkin.oak(Catalog.box(side, Vector3(0.06, 0.22, run + 0.04), Vector3(sx * (slope + 0.02), t * 0.5 - 0.02, 0), RIDGE_COLOR), HouseSkin.DARK_OAK) # fascia
-	HouseSkin.oak(Catalog.box(root, Vector3(0.22, 0.14, length + ROOF_EAVES * 2.0 + 0.06), Vector3(0, rise + 0.1, 0), RIDGE_COLOR), HouseSkin.DARK_OAK) # ridge cap
+		HouseSkin.on(Catalog.box(side, Vector3(slope, t, run), Vector3(sx * slope * 0.5, t * 0.5, zoff), ROOF_COLOR), "shingles" if sx > 0.0 else "shingles_r")
+		if fascia:
+			HouseSkin.oak(Catalog.box(side, Vector3(0.06, 0.22, run + 0.04), Vector3(sx * (slope + 0.02), t * 0.5 - 0.02, zoff), RIDGE_COLOR), HouseSkin.DARK_OAK) # fascia
+	HouseSkin.oak(Catalog.box(root, Vector3(0.22, 0.14, run + 0.06), Vector3(0, rise + 0.1, zoff), RIDGE_COLOR), HouseSkin.DARK_OAK) # ridge cap
 	roofs.append({"node": root, "rect": r, "group": group if group != "" else str(r)}) # a building's roofs lift together
 	return root
 
@@ -2281,6 +2304,9 @@ func _input(e: InputEvent) -> void:
 		KEY_G:
 			if horse != null:
 				horse.key() # on her horse, off, or whistle her over (horse.gd)
+		KEY_J:
+			if horse != null:
+				horse.call_horse() # whistle her over, no mounting (horse.gd)
 		KEY_P:
 			cinema.enter()
 		KEY_V:
@@ -2560,6 +2586,7 @@ func dog_bark() -> bool:
 
 
 func _update_dog() -> void:
+	hud.set_horse(horse != null and horse.owned)
 	if dog == null:
 		return
 	var here := dog_here()
@@ -2600,6 +2627,8 @@ func _live_click(mpos: Vector2) -> void:
 	var t = _ray_target(mpos)
 	if not (dog and dog.controlled) and _tool_click(hud.selected_item(), t, mpos):
 		return
+	if t != null and not (dog and dog.controlled) and t is Node and t.has_method("click_toggle") and t.click_toggle():
+		return # a gate: a left click opens or shuts it, no ring (homestead.gd)
 	if t != null and not (dog and dog.controlled):
 		var acts := _actions_for(t)
 		if not acts.is_empty():
@@ -2702,6 +2731,8 @@ func _right_click(mpos: Vector2) -> void:
 		_set_cam_lock(true)
 		return
 	var t = _ray_target(mpos)
+	if t != null and t is Node and t.has_method("click_toggle") and t.click_toggle():
+		return # a gate: no ring, the click opens or shuts it (homestead.gd)
 	if t != null:
 		var acts := _actions_for(t)
 		if not acts.is_empty():
@@ -3168,7 +3199,7 @@ func _actions_for(t) -> Array:
 				var mine := Patterns.pattern(Patterns.chosen()) # a pattern of her own on the needles (patterns.gd)
 				var knit_label: String = "Knit…" if mine.is_empty() else "Knit…  (pattern: %s)" % str(mine.get("name", ""))
 				var yarn: int = Game.count("wool") + wildlife.fibre_count()
-				var can: bool = yarn >= 3 or (Game.flag("act1_done") == true and yarn >= scarves.wool() and Game.count("wool") >= 1)
+				var can: bool = yarn >= KnitCraft.min_units_default() or (Game.flag("act1_done") == true and yarn >= scarves.wool() and Game.count("wool") >= 1)
 				var design_rows: Array = [_act("design_pattern", "Design a pattern…")] if Game.knit_xp > 0 else [] # once she has knitted one
 				return [_act("knit", knit_label, can)] + design_rows + knitwear.knit_rows()
 			"sofa":
@@ -4563,7 +4594,7 @@ func _tips() -> Array:
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
 			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Start a bonfire (%d wood). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
-		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds as many animals as its shorter side is long (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
+		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds one animal for every four fence panels round it (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
 		["rowan", after_act1 and Game.hearts("rowan") >= 1, "Rowan has more to say than he lets on. Talk to him once a day and a little more comes out."],
@@ -4825,6 +4856,7 @@ func _load_display() -> void:
 	if cfg.load(SETTINGS_PATH) == OK:
 		for option in ["fps", "camera_pad"]:
 			hud.set_option(option, bool(cfg.get_value("hud", option, false)))
+		hud.set_option("hotkeys", bool(cfg.get_value("hud", "hotkeys", true))) # on unless switched off
 	cfg = ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("display", "fullscreen", false)):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -11747,6 +11779,7 @@ func _hud_checks() -> void:
 	hud.set_option("fps", false)
 	hud.set_option("camera_pad", false)
 	_check("settings: frame counter and camera buttons start hidden (%s) and can be shown (%s)" % [off, on], off and on)
+	await load("res://scripts/hud_notes_check.gd").new().run(self)
 	Game.inv = inv0
 	await _wait(0.1)
 
@@ -13140,7 +13173,7 @@ func _update_story_staging(delta: float) -> void:
 	var raining := str(Game.flag("weather", "clear")) == "rain"
 	rain = move_toward(rain, 1.0 if raining else 0.0, delta * 0.5)
 	Furniture.gloom = rain
-	var indoors := interior_rect().has_point(Vector2(cam_target.x, cam_target.z)) and cam_dist < 16.0
+	var indoors := (interior_rect().has_point(Vector2(cam_target.x, cam_target.z)) and cam_dist < 16.0) or (weather != null and weather.indoors_at(cam_target)) # the snow's own indoor test (weather.gd)
 	rain_fx.emitting = raining and not indoors
 	rain_fx.position = cam_target + Vector3(0, 13, 0)
 	rain_splash.emitting = rain_fx.emitting
@@ -14477,6 +14510,9 @@ func _build_checks() -> void:
 	Game.flags.erase("floors")
 	Game.flags.erase("floors_paid")
 	Game.flags.erase("plots_owned")
+	Game.flags.erase("house_gone")
+	Game.flags.erase("door_pending")
+	Game.flags.erase("legacy_doors")
 	builder.refresh_world()
 	set_mode(Mode.LIVE)
 	hud.hide_dialogue()
@@ -14489,6 +14525,14 @@ func _build_checks() -> void:
 		mode == Mode.BUILD and builder.tool == "wall" and hud.wall_btn.button_pressed and hud.catalog_panel.visible)
 	# Gran's wardrobe stands against the front wall, just where the first room's doorway opens: it
 	# steps outside for these checks and goes back after them (the layout may have it elsewhere)
+	# the house's furnishings stand where Alex's layout put them, in the way of every doorway these checks
+	# cut: they step outside for the checks and go back after
+	var moved: Array = []
+	for f in furniture:
+		if is_instance_valid(f) and interior_rect().grow(0.6).intersects(f.footprint()):
+			moved.append([f, f.position])
+			f.position = Vector3(-40.0 - 2.0 * moved.size(), 0, 24.0)
+	_rebuild_grid()
 	var wp = _wardrobe_piece()
 	var wp_at: Vector3 = wp.position if wp else Vector3.ZERO
 	if wp:
@@ -14520,7 +14564,10 @@ func _build_checks() -> void:
 		set_mode(Mode.LIVE)
 		if wp and is_instance_valid(wp):
 			wp.position = wp_at
-			_rebuild_grid()
+		for mv in moved:
+			if is_instance_valid(mv[0]):
+				(mv[0] as Node3D).position = mv[1]
+		_rebuild_grid()
 		return
 	var c0 := Game.coins
 	var mid0 := _edge_mid(room[0])
@@ -14536,8 +14583,25 @@ func _build_checks() -> void:
 	var c := rect.get_center()
 	var roofed := roofs.any(func(rf): return (rf["rect"] as Rect2).has_point(c) and rf["group"] == "house")
 	var floored := house_root.find_children("*", "MeshInstance3D", true, false).any(func(m): return absf((m as Node3D).global_position.y - 0.02) < 0.05 and Vector2((m as Node3D).global_position.x, (m as Node3D).global_position.z).distance_to(c) < rect.size.length() * 0.5 and (m as Node3D).global_position.y < 0.1)
-	_check("build: four walls close a room (%s, %dc in all) that joins the house with a doorway, gets a plank floor (%s) and a roof (%s, %d roofs from %d)" % [str(rect), c0 - Game.coins, floored, roofed, roofs.size(), roofs0],
-		builder.rooms.size() == 1 and bool(r.get("joined", false)) and not builder.open_house.is_empty() and roofed and floored and c0 - Game.coins == HouseBuilder.price("wall") * 4)
+	var pending: Dictionary = Game.flag("door_pending", {})
+	_check("build: four walls close a room (%s, %dc in all) that joins the house but gets NO doorway of its own (open %d, shared %d), waits for her to choose its door (pending %s, tool '%s'), gets a plank floor (%s) and a roof (%s, %d roofs from %d)" % [str(rect), c0 - Game.coins, builder.open_house.size(), builder.shared_house.size(), str(pending.keys()), builder.tool, floored, roofed, roofs.size(), roofs0],
+		builder.rooms.size() == 1 and bool(r.get("joined", false)) and builder.open_house.is_empty() and not builder.shared_house.is_empty() and pending.size() == 1 and builder.tool == "hdoor" and roofed and floored and c0 - Game.coins == HouseBuilder.price("wall") * 4)
+	# until she places one the room has no way in from the house
+	var door_c := Vector3(c.x, 0, c.y)
+	var path0 := _find_path(Vector3(4.0, 0, 4.6), door_c)
+	var shared_k := str((r["shared"] as Array)[0])
+	for sk in (r["shared"] as Array):
+		var oc := builder.opening_check(str(sk), "hdoor")
+		if not oc.is_empty() and bool(oc["ok"]):
+			shared_k = str(sk) # the first shared wall with no furniture in the way
+			break
+	var door_diag := str(builder.opening_check(shared_k, "hdoor"))
+	var c_door := Game.coins
+	builder.click(_edge_mid(shared_k)) # the Door tool the closing wall picked up, on a wall of the new room
+	var door_free := c_door - Game.coins
+	await _wait(0.3)
+	_check("build: no door until she chooses (path in %d steps before), then the Door tool in the room's shared wall is free (%dc, %s on %s), clears the wait (%s) and is a door of the house's wall (%s; check %s)" % [path0.size(), door_free, str(builder.house_openings().get(shared_k)), shared_k, str(Game.flag("door_pending", {})), str(builder.room_has_door(builder.rooms[0])), door_diag],
+		(path0.is_empty() or (path0[path0.size() - 1] as Vector3).distance_to(door_c) > 1.2) and door_free == 0 and builder.house_openings().get(shared_k) == "hdoor" and Game.flag("door_pending", {}).is_empty() and builder.room_has_door(builder.rooms[0]) and builder.open_house.is_empty())
 	_set_cam_lock(false)
 	cam_target = Vector3(c.x, 0, c.y)
 	cam_dist = 16.0
@@ -14559,13 +14623,19 @@ func _build_checks() -> void:
 	player.position = Vector3(10.5, 0, 7.5)
 	await _wait(0.6)
 	_check("build: from outside, the room keeps its roof on with the house (%s)" % _roof_visible_at(c), _roof_visible_at(c))
+	await _roof_join_shots("front", Vector3(c.x, 0, c.y), Vector3(c.x, 0, 4.4), 0.0)
 	await _opening_checks(room, c)
 	await _floor_checks(c)
 	await _paint_checks()
 	await _undo_checks(room)
+	if room == candidates[0]:
+		await _interior_takedown_checks(room)
 	if wp and is_instance_valid(wp):
 		wp.position = wp_at
-		_rebuild_grid()
+	for mv in moved:
+		if is_instance_valid(mv[0]):
+			(mv[0] as Node3D).position = mv[1]
+	_rebuild_grid()
 	# a new house: only on a plot bought from Gary
 	var plot: Dictionary = HouseBuilder.plot_def("lane_end")
 	var pr := HouseBuilder.plot_rect(plot)
@@ -14653,6 +14723,7 @@ func _build_checks() -> void:
 	_check("build: the walls, rooms and plot survive a save (%d walls, %d rooms; %d with the flags gone; plot %s)" % [builder.edges().size(), builder.rooms.size(), cleared, str(builder.owned())],
 		builder.edges().size() == walls_n and builder.rooms.size() == rooms_n and rooms_n == 2 and cleared == 0 and builder.owns("lane_end"))
 	await _recolor_checks()
+	await _legacy_door_checks()
 	# put the farm back as it was for the rest of the autotest
 	Game.flags.erase("built_walls")
 	Game.flags.erase("plots_owned")
@@ -14660,6 +14731,9 @@ func _build_checks() -> void:
 	Game.flags.erase("house_openings")
 	Game.flags.erase("floors")
 	Game.flags.erase("floors_paid")
+	Game.flags.erase("house_gone")
+	Game.flags.erase("door_pending")
+	Game.flags.erase("legacy_doors")
 	builder.refresh_world()
 	Game.coins = coins0
 	Game.take_item("wood", Game.count("wood"))
@@ -14720,11 +14794,15 @@ func _opening_checks(room: Array, c: Vector2) -> void:
 	# sliding doors in one of the house's own walls
 	builder.set_tool("slide")
 	var hk := ""
+	var whys := []
 	for k in ["0,0,v", "0,2,v", "0,4,v", "0,-2,v", "8,4,v", "8,0,v"]:
 		var oc := builder.opening_check(k, "slide")
+		whys.append("%s:%s" % [k, str(oc.get("why", "-")) if not oc.is_empty() else "none"])
 		if not oc.is_empty() and bool(oc["ok"]):
 			hk = k
 			break
+	if hk == "":
+		print("build: no house edge takes sliding doors: ", whys)
 	var hmid := _edge_mid(hk) if hk != "" else Vector3.ZERO
 	var front := builder.opening_check(HouseBuilder.FRONT_DOOR, "slide")
 	c0 = Game.coins
@@ -14891,6 +14969,197 @@ func _undo_checks(room: Array) -> void:
 	Game.take_item("wood", Game.count("wood"))
 	if wood0 > 0:
 		Game.add_item("wood", wood0)
+	builder.refresh_world()
+
+
+## Take down on any piece of wall (Alex, 2026-12-05): a partition between two of her rooms, a wall of the
+## house itself (not the front door's), an opening; refunds as always, nothing for the house's own, and
+## Undo puts each back. The roofs of rooms side by side keep their eaves off each other.
+func _interior_takedown_checks(room: Array) -> void:
+	set_mode(Mode.BUILD)
+	player.position = Vector3(4.0, 0, 13.0) # clear of the walls about to go up
+	var parked: Array = [] # yard pieces where the new rooms go step aside for this check
+	for f in furniture:
+		if is_instance_valid(f) and f.position.x > -30.0 and Rect2(-2, -6, 14, 16).intersects(f.footprint()):
+			parked.append([f, f.position])
+			f.position = Vector3(-90.0 - 2.0 * parked.size(), 0, 24.0)
+	_rebuild_grid()
+	Game.coins = 5000
+	var part := "6,6,v" # shared by the room (x 2..6) and a second one built beside it
+	var more := ["6,8,h", "8,8,h", "10,6,v", "8,6,h"] # to its right (x 6..10)...
+	var why := []
+	builder.set_tool("wall")
+	for attempt in 2:
+		for k in more:
+			var oc := builder.check(k)
+			if not bool(oc["ok"]):
+				why.append("%s: %s" % [k, str(oc["why"])])
+			builder.click(_edge_mid(k))
+		await _wait(0.3)
+		if builder.rooms.size() == 2 and builder.edges().has(part):
+			break
+		for k in more:
+			if builder.edges().has(k):
+				builder.click(_edge_mid(k)) # take down what went up
+		part = "2,6,v" # ...or to its left (x 0..2)
+		more = ["0,6,v", "0,8,h"]
+		builder.set_tool("wall")
+	_check("take down: a second room joins the first through a partition they share (%d rooms, partition %s still hers %s; refused: %s)" % [builder.rooms.size(), part, builder.edges().has(part), str(why)],
+		builder.rooms.size() == 2 and builder.edges().has(part))
+	builder.set_tool("deconstruct")
+	hud.set_wall_tool("deconstruct")
+	var mid := _edge_mid(part)
+	var from := Vector3(mid.x + 1.0, 6.0, mid.z) # a ray down onto the partition's face from the second room's side
+	var dir := (Vector3(mid.x, 1.2, mid.z) - from).normalized()
+	var ground: Variant = Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
+	var aimed: Variant = builder.aim(ground, from, dir)
+	var got := HouseBuilder.edge_at(aimed) if aimed != null else ""
+	_check("take down: pointing at the partition between her two rooms finds it (%s)" % got, got == part)
+	var c0 := Game.coins
+	builder.hover_at(aimed)
+	builder.click(aimed)
+	_check("take down: a click takes the partition down for half back (%dc, %d walls) and the two rooms become one (%d room)" % [Game.coins - c0, builder.edges().size(), builder.rooms.size()],
+		not builder.edges().has(part) and Game.coins > c0 and builder.rooms.size() == 1)
+	buildplus.undo()
+	_check("take down: undo puts the partition back (%s, %d rooms)" % [builder.edges().has(part), builder.rooms.size()], builder.edges().has(part) and builder.rooms.size() == 2)
+	# one of the house's own walls: the back wall, from inside the house; and the front door's wall stays
+	var hk := "4,%d,h" % int(_zmin())
+	var hm := _edge_mid(hk)
+	builder.hover_at(hm)
+	builder.click(hm)
+	var gone: bool = builder.house_gone().has(hk)
+	var cell_gone := _cell(hm)
+	var hm2 := Vector2(hm.x, hm.z)
+	var still_blocks := wall_rects.any(func(wr): return (wr as Rect2).has_point(hm2))
+	_check("take down: the house's own back wall comes down (%s) for nothing, and nothing blocks the way there any more (%s, cell %s)" % [gone, not still_blocks, str(cell_gone)], gone and not still_blocks)
+	var door_before := builder.house_gone().size()
+	builder.hover_at(_edge_mid(HouseBuilder.FRONT_DOOR))
+	builder.click(_edge_mid(HouseBuilder.FRONT_DOOR))
+	_check("take down: the front door's wall stays (%d walls gone, note '%s')" % [builder.house_gone().size(), builder.hover_note], builder.house_gone().size() == door_before)
+	buildplus.undo()
+	_check("take down: undo puts the house wall back (%s)" % [not builder.house_gone().has(hk)], not builder.house_gone().has(hk))
+	# a laid floor under a house wall's foot: pointing at it 0.9 m from the wall takes up the floor, not the wall
+	var cells := builder.floor_cells_at(Vector2(1.0, 3.0))
+	builder.lay_floor(cells, "tile_white")
+	builder.hover_at(Vector3(0.9, 0, 3.0))
+	_check("take down: pointing at a laid floor 0.9 m from the house's wall picks the floor, not the wall (hover '%s', %d floor cells)" % [builder.hover, builder.hover_cells.size()],
+		builder.hover == "" and not builder.hover_cells.is_empty())
+	builder.click(Vector3(0.9, 0, 3.0))
+	builder.set_tool("deconstruct")
+	# an opening in a room's wall: taken out, and the room's partition roof eaves are trimmed
+	var trim: Dictionary = builder.roof_trim(builder.rooms[0]["rects"][0] as Rect2)
+	_check("roofs: a room's eaves are cut off on the sides that lie against the house or another room (%s)" % str(trim.keys()), not trim.is_empty())
+	# a 4 x 4 room at the back, its ridge running into the house like Alex's: its roof from inside
+	builder.set_tool("wall")
+	var back_room := ["2,-4,h", "4,-4,h", "2,-4,v", "6,-4,v", "2,-2,v", "6,-2,v"]
+	var back_why := []
+	for k in back_room:
+		var oc := builder.check(k)
+		if not bool(oc["ok"]):
+			back_why.append("%s: %s" % [k, str(oc["why"])])
+		builder.click(_edge_mid(k))
+	if not back_why.is_empty():
+		print("take down: the back room's walls were refused: ", back_why)
+	await _wait(0.3)
+	builder.set_tool("")
+	await _roof_join_shots("back", Vector3(4.0, 0, -2.0), Vector3(4.0, 0, 2.0), PI)
+	set_mode(Mode.BUILD)
+	builder.set_tool("wall")
+	for k in back_room:
+		if builder.edges().has(k):
+			builder.click(_edge_mid(k))
+	# the new rooms' walls go down again; the first stays for the checks after
+	builder.set_tool("wall")
+	for k in more:
+		if builder.edges().has(k):
+			builder.click(_edge_mid(k))
+	builder.set_tool("")
+	buildplus.undo_stack.clear()
+	for pk in parked:
+		if is_instance_valid(pk[0]):
+			(pk[0] as Node3D).position = pk[1]
+	_rebuild_grid()
+
+
+## Pictures of where a new room's roof meets the house's, from inside the room and inside the house in
+## first person (Alex, 2026-12-05, 37.webp: a piece of roof jutted through the ceiling), then from above.
+## `from_room` / `from_house`: where she stands; `yaw` turns her toward the house from the room.
+func _roof_join_shots(tag: String, from_room: Vector3, from_house: Vector3, yaw: float) -> void:
+	set_mode(Mode.LIVE)
+	builder.set_tool("")
+	var was_running: bool = Game.time_running
+	Game.time_running = false
+	player.position = from_room
+	fps.enter()
+	await _wait(0.4)
+	fps.yaw = yaw
+	fps.pitch = deg_to_rad(60.0)
+	await _wait(0.5)
+	await _shot("62_roof_join_%s_room_fps.png" % tag)
+	fps.pitch = deg_to_rad(35.0)
+	await _wait(0.3)
+	await _shot("62_roof_join_%s_room_fps_low.png" % tag)
+	player.position = from_house
+	fps.yaw = yaw + PI
+	fps.pitch = deg_to_rad(60.0)
+	await _wait(0.5)
+	await _shot("62_roof_join_%s_house_fps.png" % tag)
+	fps.leave()
+	await _wait(0.3)
+	player.position = Vector3(10.5, 0, 7.5)
+	_set_cam_lock(false)
+	cam_target = from_room
+	cam_dist = 14.0
+	await _wait(0.8)
+	await _shot("62_roof_join_%s_above.png" % tag)
+	Game.time_running = was_running
+
+
+## A save from before the door was her choice keeps the doorway its joined room had (and Take down can
+## bring that wall down); a room closed after loading it waits for her door like any new one.
+func _legacy_door_checks() -> void:
+	set_mode(Mode.BUILD)
+	Game.coins = 5000
+	var old_room := {"2,6,v": "wall", "2,8,h": "wall", "4,8,h": "wall", "6,6,v": "wall"}
+	Game.flags.erase("doors_v2")
+	Game.flags.erase("legacy_doors")
+	Game.flags.erase("door_pending")
+	Game.flags.erase("house_openings")
+	Game.flags.erase("house_gone")
+	Game.set_flag("built_walls", old_room)
+	builder.refresh_world()
+	await _wait(0.3)
+	var legacy_n: int = (Game.flag("legacy_doors", {}) as Dictionary).size()
+	var c := (builder.rooms[0]["rects"][0] as Rect2).get_center() if builder.rooms.size() == 1 else Vector2.ZERO
+	var path := _find_path(Vector3(4.0, 0, 4.6), Vector3(c.x, 0, c.y))
+	_check("legacy: an older save's joined room keeps its doorway (%d shared, %d open, %d kept, path in %d steps, no wait %s)" % [builder.shared_house.size(), builder.open_house.size(), legacy_n, path.size(), str(Game.flag("door_pending", {}))],
+		builder.rooms.size() == 1 and builder.open_house.size() == 2 and legacy_n == 2 and path.size() > 0 and Game.flag("door_pending", {}).is_empty())
+	# Take down on the wall it opens in: the whole 2 m of house wall comes down (nothing back), the other stays
+	var hk: String = builder.open_house.keys()[0]
+	builder.set_tool("deconstruct")
+	var hm := _edge_mid(hk)
+	builder.hover_at(hm)
+	builder.click(hm)
+	var ok_gone: bool = builder.house_gone().has(hk) and not builder.open_house.has(hk)
+	var hm2 := Vector2(hm.x, hm.z)
+	var still_blocks := wall_rects.any(func(wr): return (wr as Rect2).has_point(hm2))
+	_check("legacy: Take down on a wall the old doorway opened takes that wall down (%s, %d still open) and the gap is nothing (still blocks %s)" % [ok_gone, builder.open_house.size(), still_blocks], ok_gone and not still_blocks)
+	# a room closed now gets no doorway
+	builder.set_tool("wall")
+	for k in ["-2,2,h", "-2,2,v", "-2,4,v", "-2,6,h"]:
+		builder.click(_edge_mid(k))
+	await _wait(0.3)
+	var left: Dictionary = {}
+	for rm in builder.rooms:
+		if (rm["rects"][0] as Rect2).position.x < 0.0:
+			left = rm
+	_check("legacy: a room closed after loading it gets no doorway but waits for its door (%s, shared %s, pending %s)" % [not left.is_empty(), str(left.get("shared", [])), str(Game.flag("door_pending", {}))],
+		not left.is_empty() and bool(left["joined"]) and (Game.flag("door_pending", {}) as Dictionary).has(left["key"]) and not builder.open_house.has(str((left["shared"] as Array)[0])))
+	builder.set_tool("")
+	Game.flags.erase("house_gone")
+	Game.flags.erase("door_pending")
+	Game.flags.erase("legacy_doors")
+	Game.flags.erase("built_walls")
 	builder.refresh_world()
 
 

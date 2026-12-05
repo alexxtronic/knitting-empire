@@ -370,7 +370,8 @@ func build_list() -> Array:
 				out.append(_o("story", "main", "Talk to %s: they have something to tell you" % v[0].display_name(), v[0]))
 	else:
 		var ns: Array = Coach.next_step(main)
-		if str(ns[0]) != "":
+		var next_lead: bool = Coach.leads(str(ns[0])) # the same step for long enough waits under the goals (coach.gd)
+		if str(ns[0]) != "" and next_lead:
 			out.append(_o("next", "main", "Next: " + str(ns[1]), coach_target(str(ns[0]))))
 		if main.goals != null:
 			var w: Array = main.goals.window()
@@ -378,6 +379,8 @@ func build_list() -> Array:
 				out.append(_goal_item(g))
 			for g in main.goals.pinned(): # the long ones: the computer she saves up for
 				out.append(_goal_item(g))
+			if str(ns[0]) != "" and not next_lead:
+				out.append(_o("next", "main", "Next: " + str(ns[1]), coach_target(str(ns[0]))))
 			if w.is_empty() and not main.goals.defs.is_empty() and Game.act < 4:
 				out.append(_o("chapter", "main", "Begin the next chapter: sleep in your bed and choose \"Begin the next chapter…\"", _bed()))
 			elif main.goals.defs.is_empty() and Game.act >= 4:
@@ -704,6 +707,34 @@ func goal_target(g: Dictionary) -> Variant:
 			return main._villager("gary")
 		"hamlets":
 			return hamlet_hint()
+		"planted": # a bed to plant: the nearest one
+			return _plot(false)
+		"harvested": # a ripe bed, else a growing one
+			return _plot(true)
+		"bakery":
+			return main._villager("giorgio")
+		"trees_felled": # a tree she may fell; Steve sells the axe
+			if Game.count("axe") <= 0:
+				return main._villager("steve")
+			return _tree()
+		"mail_coins":
+			return main.mail.stop_point() if main.mail != null and main.mail.box != null else null
+		"stall_sales":
+			var st = main.stall
+			if st != null and is_instance_valid(st.spot):
+				return st.spot
+			return sweater_target()
+		"star_penned":
+			if wl and not wl.following().is_empty():
+				return _pen_point()
+			return _wild(func(_a): return true)
+		"books_done":
+			var seat: Node3D = _furn(["bookshelf", "armchair", "sofa"])
+			return seat if seat != null else main._villager("sabrina")
+		"lantern":
+			return main._villager("steve")
+		"horse":
+			return main._villager("lars")
 		"computer": # with the coins, home (Build & Buy places it in her house); short of them, the next sale
 			if Game.coins >= main.goals.computer_price():
 				return _bed()
@@ -711,6 +742,24 @@ func goal_target(g: Dictionary) -> Variant:
 		"ready":
 			return _bed()
 	return null
+
+
+## The nearest bed to plant, or (`ripe`) one with a crop, the ripe ones first.
+func _plot(ripe: bool) -> Variant:
+	var beds: Array = main.plots.duplicate()
+	if ripe:
+		var growing: Array = beds.filter(func(p): return str(p.crop) != "")
+		var done: Array = growing.filter(func(p): return p.is_ready())
+		beds = done if not done.is_empty() else growing
+		if beds.is_empty():
+			beds = main.plots.duplicate()
+	else:
+		var empty: Array = beds.filter(func(p): return str(p.crop) == "")
+		if not empty.is_empty():
+			beds = empty
+	if beds.is_empty():
+		return null
+	return _nearest(beds, 1)[0]
 
 
 ## What making a sweater needs next: sell the one she has, knit the wool she has, shear a coat

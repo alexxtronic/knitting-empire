@@ -464,6 +464,8 @@ func use() -> bool:
 		return true
 	if t == null:
 		return main.tree_menu(c) # a tree's trunk: fell it, or why not yet
+	if t is Node and t.has_method("click_toggle") and t.click_toggle():
+		return true # a gate: no ring, it opens or shuts
 	var acts: Array = main._actions_for(t)
 	if acts.is_empty():
 		return false

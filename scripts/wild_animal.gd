@@ -20,6 +20,7 @@ extends Node3D
 
 const Catalog = preload("res://scripts/catalog.gd")
 const Stars = preload("res://scripts/stars.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 const BLEND := 0.3
 const MIN_RATE := 0.55 # a loop never plays slower than this: a first step is quick, not slow motion
 const ACCEL := 5.0
@@ -47,6 +48,9 @@ var walked := 0.0 # metres covered (for the autotest)
 var fright := 0.0 # 0..1: how frightened the dog's barking has made it (1 = it gives in)
 var caught := false # frightened into following the dog home
 var refusal := "" # what the meter says instead of "Fright" once the day's catches are used (wildlife.catch_full_text())
+var _stay_t := 0.0
+var follow_seq := 0 # its place in the line behind the dog (wildlife.follow_ahead)
+var pen_cell := Vector2i(-99999, -99999) # a cell of the pen it was put in (wildlife._assign_pens)
 var penned := false # lives in one of her pens
 ## Its own quality, 1..5 (stars.gd; wildlife.gd rolls it): what it's combed for carries these stars,
 ## and a sweater knitted with that is at least as good. Five stars glow.
@@ -339,6 +343,14 @@ func _process(delta: float) -> void:
 	if _coat_t <= 0.0 and _shorn != null:
 		_coat_t = randf_range(1.5, 2.5)
 		_show_coat()
+	if penned and not habitats.is_empty():
+		_stay_t -= delta
+		if _stay_t <= 0.0: # a penned animal always stays in: if it ever finds itself outside its pen, it is put back (Alex, 2026-12-05)
+			_stay_t = 1.0
+			var r: Rect2 = habitats[0]
+			if not r.grow(0.9).has_point(Vector2(position.x, position.z)):
+				position = wl._pen_spot(r)
+				new_pen()
 	var threat = null if (caught or penned) else wl.threat_to(self)
 	if threat != null and fleeing < FLEE_TIME * 0.6:
 		scare(threat)
@@ -450,7 +462,7 @@ func _show_meter() -> void:
 		word.font_size = 44
 		word.pixel_size = 0.0042
 		word.outline_size = 12
-		word.no_depth_test = true
+		WorldLabel.solid(word)
 		word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		word.position.y = 0.2
 		_meter.add_child(word)
@@ -461,7 +473,7 @@ func _show_meter() -> void:
 			var m := StandardMaterial3D.new()
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			m.no_depth_test = true
+			m.no_depth_test = false
 			m.render_priority = i
 			m.albedo_color = Color(0.14, 0.1, 0.08, 0.85)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -486,9 +498,19 @@ func _show_meter() -> void:
 ## Caught: the next direction along the way to the dog (to Nora if he isn't about), or null when
 ## it's close enough (or they are too far off to follow, and it waits).
 func _follow(delta: float) -> Variant:
-	var lead: Node3D = wl.leader()
+	# single file (Alex, 2026-12-05): each walks behind the one ahead of it, `follow_gap` m back, the
+	# first behind the dog; they never pile up round him
+	var lead: Node3D = wl.follow_ahead(self)
+	if lead == null:
+		lead = wl.leader()
+	var stop := float(wl.data.get("follow_gap", 1.3)) if lead != wl.leader() else maxf(2.0, float(wl.data.get("follow_gap", 1.3)))
 	var gap := Vector2(lead.position.x - position.x, lead.position.z - position.z).length()
-	if gap < 2.0 or gap > wl.CULL:
+	if gap < stop * 0.7 and lead != wl.leader() and gap > 0.01:
+		_path = [] # crowded against the one ahead: ease back to its gap rather than stand on it
+		var back := position - lead.position
+		back.y = 0.0
+		return back.normalized()
+	if gap < stop or gap > wl.CULL:
 		_path = []
 		return null
 	_repath -= delta
@@ -508,7 +530,11 @@ func _follow(delta: float) -> Variant:
 ## It keeps up with him whatever its legs: a little faster than he is going, never slower than
 ## its own walk.
 func _follow_speed() -> float:
-	return clampf(float(wl.leader().speed) + 0.6, float(info.get("walk", 0.5)), 4.6)
+	var ahead: Node3D = wl.follow_ahead(self)
+	var lead_speed: float = float(ahead.speed) if ahead != null and "speed" in ahead else float(wl.leader().speed)
+	var gap := Vector2(ahead.position.x - position.x, ahead.position.z - position.z).length() if ahead != null else 9.0
+	# close behind the one ahead it only matches its pace; further back it catches up
+	return clampf(lead_speed + (0.6 if gap > float(wl.data.get("follow_gap", 1.3)) + 1.0 else 0.15), float(info.get("walk", 0.5)) * 0.5, 4.6)
 
 
 ## Its pen changed (wildlife._assign_pens): forget the spot it was walking to in the old one.

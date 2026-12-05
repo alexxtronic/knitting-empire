@@ -15,3 +15,4 @@
   - `knit_done_fabled.wav`: "Magical Transformation" by Qvantor, https://freesound.org/people/Qvantor/sounds/880779/
 - `sunset_lullaby.mp3`: Alex D'Amore's own track.
 - Everything else is synthesised by `tools/make_audio.py`.
+- `whistle.wav`: synthesised by `tools/make_audio.py --only whistle` (a two-note rising whistle for calling the horse; no download, Freesound needs a login). A CC0 recording can replace it.

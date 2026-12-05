@@ -106,6 +106,7 @@ func run(m: Node) -> void:
 	m._check("every pen's gate swings open as Nora walks up and shuts after she's gone (open/shut, radians: %s)" % ", ".join(notes), all_ok and notes.size() == 3)
 	m.cam_dist = cam["d"]
 	m.cam_pitch = cam["p"]
+	await _bring_checks(m, hs, wl, x0, z0)
 	# put it all back
 	wl.clear()
 	for f in keep["flags"]:
@@ -115,6 +116,113 @@ func run(m: Node) -> void:
 			Game.set_flag(f, keep["flags"][f])
 	hs.fences = keep["fences"]
 	hs._changed()
+
+
+## Alex, 2026-12-05 (notes 43, 42, 14): the dog brings an animal to a pen and it goes into THAT pen,
+## also after a save and a load (not reshuffled to the first pen with room); a full pen turns the herd away;
+## animals following him walk single file, none standing on another.
+func _bring_checks(m: Node, hs, wl, x0: int, z0: int) -> void:
+	var sheep0: int = Game.sheep_count
+	for a in wl.penned():
+		wl.animals.erase(a)
+		a.queue_free()
+	Game.set_flag("penned", [])
+	Game.sheep_count = 0
+	hs._changed()
+	await m._wait(0.6)
+	var pens: Array = wl.pens()
+	var c_at := -1
+	for i in pens.size():
+		if (pens[i] as Rect2).position.x > x0 + 7.0:
+			c_at = i
+	m._check("three empty pens for the herd (%d), the third is the one he leads to (%d)" % [pens.size(), c_at], pens.size() == 3 and c_at >= 0)
+	if c_at < 0:
+		Game.sheep_count = sheep0
+		return
+	var rc: Rect2 = pens[c_at]
+	var rab: Node3D = wl._spawn("rabbit", 960, Vector3(rc.get_center().x, 0, rc.get_center().y))
+	rab.caught = true
+	rab.follow_seq = 1
+	m.dog.visible = true
+	m.dog.position = Vector3(rc.get_center().x, 0, rc.end.y + 1.5)
+	wl._update_home()
+	var in_c: bool = rab.penned and not rab.habitats.is_empty() and (rab.habitats[0] as Rect2) == rc
+	m._check("brought to the third pen it goes into that pen, not the first with room (%s)" % [str(rab.habitats)], in_c)
+	# a save keeps the pen: the entry carries its cell, and a rebuild from the list puts it back there
+	var entry: Dictionary = (wl.penned_list()[0] as Dictionary)
+	m._check("its entry on the penned list names the pen (%s)" % str(entry.get("pen", "")), str(entry.get("pen", "")) != "")
+	wl.clear()
+	wl.build()
+	await m._wait(0.8)
+	var back = wl.penned()
+	var still: bool = back.size() == 1 and not back[0].habitats.is_empty() and (back[0].habitats[0] as Rect2) == rc
+	m._check("after a rebuild from the saved list it is still in that pen (%d penned)" % back.size(), still)
+	# a pen that is full turns the herd away, whichever pen he is at
+	for a in wl.penned():
+		wl.animals.erase(a)
+		a.queue_free()
+	Game.set_flag("penned", [])
+	for k in wl.pen_places(rc):
+		var filler: Node3D = wl._spawn("rabbit", 980 + k, Vector3(rc.get_center().x, 0, rc.get_center().y))
+		wl.pen_it(filler, c_at)
+	var full: Node3D = wl._spawn("rabbit", 961, Vector3(rc.get_center().x, 0, rc.get_center().y))
+	full.caught = true
+	full.follow_seq = 1
+	wl._update_home()
+	m._check("a full third pen (%d of %d) turns the herd away: the new animal stays following, never over the limit (penned %s, free %d)" % [
+		wl.pen_places(rc), wl.pen_places(rc), str(full.penned), wl.pen_free(c_at)], not full.penned and full.caught and wl.pen_free(c_at) == 0)
+	wl.animals.erase(full)
+	full.queue_free()
+	for a in wl.penned():
+		wl.animals.erase(a)
+		a.queue_free()
+	Game.set_flag("penned", [])
+	# single file: three follow him 15 m, each keeps its gap, none on another
+	var lane := Vector3.ZERO
+	var found := false
+	for zz in range(z0 + 12, z0 + 30):
+		for xx in range(x0, x0 + 6):
+			var ok := true
+			for i in range(0, 20):
+				for j in range(0, 3):
+					if not m._walkable(m._cell(Vector3(xx + i + 0.5, 0, zz + j + 0.5))):
+						ok = false
+						break
+				if not ok:
+					break
+			if ok:
+				lane = Vector3(xx, 0, zz + 1.5)
+				found = true
+				break
+		if found:
+			break
+	m._check("open ground for a lane to walk him along (%s)" % [found], found)
+	if found:
+		var herd: Array = []
+		for i in 3:
+			var h: Node3D = wl._spawn("rabbit", 970 + i, lane + Vector3(1.5 + i * 0.15, 0, 0.2 * i)) # a clump behind him
+			h.caught = true
+			h.follow_seq = i + 1
+			herd.append(h)
+		m.dog.position = lane + Vector3(4.5, 0, 0)
+		m.dog.walk([lane + Vector3(18.0, 0, 0)])
+		var saved := Engine.time_scale
+		Engine.time_scale = 4.0
+		var t := 0.0
+		while t < 14.0:
+			await m.get_tree().process_frame
+			t += m.get_process_delta_time() / 4.0
+		Engine.time_scale = saved
+		var close := 9.0
+		for i in 3:
+			for j in range(i + 1, 3):
+				close = minf(close, Vector2(herd[i].position.x - herd[j].position.x, herd[i].position.z - herd[j].position.z).length())
+		var walked: float = herd[0].position.distance_to(lane + Vector3(1.5, 0, 0))
+		m._check("three followers walked %.0f m behind him in single file: the closest pair is %.2f m apart (at least 0.9)" % [walked, close], walked > 8.0 and close >= 0.9)
+		for h in herd:
+			wl.animals.erase(h)
+			h.queue_free()
+	Game.sheep_count = sheep0
 
 
 func _pen(hs, x: int, z: int) -> void:

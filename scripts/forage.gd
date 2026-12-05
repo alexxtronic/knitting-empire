@@ -186,7 +186,7 @@ func apply() -> void:
 	for el in main.god.els:
 		if not el.scenery:
 			continue
-		var on: bool = kept.has(key_of(el)) or in_building(str(el.kind), el.xf.origin, prints) or cleared.has(key_of(el)) or (main.builder != null and main.builder.clears(el.xf.origin)) or (main.suburb != null and main.suburb.clears(el.xf.origin)) or (main.explore != null and main.explore.clears(el.xf.origin)) or (main.hamlets != null and main.hamlets.clears(el.xf.origin)) # a plot she bought is cleared (and Bretton Oaks' ground)
+		var on: bool = kept.has(key_of(el)) or in_building(str(el.kind), el.xf.origin, prints) or cleared.has(key_of(el)) or (not el.keep and zone_clears(el.xf.origin)) # a plot she bought is cleared (and Bretton Oaks' ground), but never what Alex placed there by hand
 		if el.cut != on:
 			_set_cut(el, on)
 			grid = true # trees, rocks and the rest stand in the walking grid's way
@@ -194,6 +194,12 @@ func apply() -> void:
 		grid = true
 	if grid:
 		main._rebuild_grid()
+
+
+## Ground where the world's own scattered scenery is cleared: a plot she bought, Bretton Oaks, the huts,
+## the hamlets. Scenery the editor placed or moved (`El.keep`) is never cut by it (Alex, 2026-12-05).
+func zone_clears(at: Vector3) -> bool:
+	return (main.builder != null and main.builder.clears(at)) or (main.suburb != null and main.suburb.clears(at)) or (main.explore != null and main.explore.clears(at)) or (main.hamlets != null and main.hamlets.clears(at))
 
 
 ## How big a tree's stump is, against the model.

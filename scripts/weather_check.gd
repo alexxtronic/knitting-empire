@@ -10,6 +10,7 @@ extends RefCounted
 ## prints the frame time with and without the snow. Leaves the game as it found it.
 
 const Weather = preload("res://scripts/weather.gd")
+const Interiors = preload("res://scripts/interiors.gd")
 
 
 func _ms(m: Node, frames := 90) -> float:
@@ -89,6 +90,35 @@ func run(m: Node) -> void:
 	m.cam_dist = 14.0
 	await m._wait(0.6)
 	await m._shot("87_weather_rain.png")
+	# no drops fall indoors (Alex, 2026-12-05): not in her house even close up, nor in a walk-in shop
+	var p0: Vector3 = m.player.position
+	var pc: Vector2 = m.pen_rect.get_center()
+	m.player.position = Vector3(pc.x, 0.0, pc.y)
+	m.cam_target = m.player.position
+	await m._wait(0.4)
+	var out_drops: bool = m.rain_fx.emitting
+	var room_c: Vector2 = m.interior_rect().get_center()
+	var drops_in := {}
+	var spots := {"house": Vector3(room_c.x, 0.0, room_c.y)}
+	for sid in Interiors.shops:
+		var sh = Interiors.shops[sid]
+		if is_instance_valid(sh.node) and sh.node.visible:
+			var rc: Rect2 = sh.room
+			spots["shop " + str(sid)] = sh.node.global_transform * Vector3(rc.get_center().x, 0.0, rc.get_center().y)
+			break
+	var cam0: float = m.cam_dist
+	for k in spots:
+		m.player.position = spots[k]
+		m.cam_target = spots[k]
+		m.cam_dist = 3.0
+		await m._wait(0.4)
+		drops_in[k] = m.rain_fx.emitting or m.rain_splash.emitting
+	m.cam_dist = cam0
+	m.player.position = p0
+	m.cam_target = m.player.position
+	await m._wait(0.4)
+	m._check("weather: raining, drops fall outside (%s) and none indoors (%s)" % [out_drops, str(drops_in)],
+		out_drops and not drops_in.values().any(func(b): return b))
 	Game.hour = dry_hour
 	w._t = 0.0
 	await m._wait(1.3)

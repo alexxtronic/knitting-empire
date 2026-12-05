@@ -43,7 +43,7 @@ func run(main: Node) -> void:
 		if (labels[i] as Label).text == "Empire goals":
 			first_row = (labels[i + 1] as Label).text
 	m._check("after act1_done the list shows %s, first '%s'" % [str(w), first_row],
-		g.live() and g._panel.visible and w == ["catch", "pen", "comb"] and first_row.contains("Catch a wild animal") and g.defs.size() >= 12 and str(g.defs[-1]["id"]) == "ready")
+		g.live() and g._panel.visible and w == ["catch", "plant", "pen"] and first_row.contains("Catch a wild animal") and g.defs.size() >= 20 and str(g.defs[-1]["id"]) == "ready")
 	m._check("every goal has a line, a check and a reward of 0 to 150c", g.defs.all(func(d): return str(d.get("line", "")) != "" and str(d.get("check", "")) != "" and int(d.get("reward", -1)) >= 0 and int(d.get("reward", 0)) <= 150))
 	# --- a goal met pays and the next comes on (a caught animal)
 	m.wildlife.build()
@@ -60,7 +60,7 @@ func run(main: Node) -> void:
 	var entry: Dictionary = done.get("catch", {})
 	w = _ids(g.window())
 	m._check("catching a %s does the first goal: +%dc, logged day %s at %ss of play, and %s come on" % [near.species, Game.coins - c0, str(entry.get("day")), str(entry.get("secs")), str(w)],
-		g.is_done("catch") and Game.coins - c0 == 20 and int(entry.get("day", 0)) == Game.day and int(entry.get("secs", -1)) >= secs0 and w == ["pen", "comb", "knit_fibre"])
+		g.is_done("catch") and Game.coins - c0 == 20 and int(entry.get("day", 0)) == Game.day and int(entry.get("secs", -1)) >= secs0 and w == ["plant", "pen", "bakery"])
 	m.cam_target = m.player.position
 	await m._wait(0.5)
 	await m._shot("70_goals.png")
@@ -70,7 +70,7 @@ func run(main: Node) -> void:
 	var lost: Array = _ids(g.window())
 	Game.flags["empire_goals"] = (saved.get("flags", {}) as Dictionary).get("empire_goals", {})
 	m._check("the save keeps the goals (cleared: %s; loaded: %s)" % [str(lost), str(_ids(g.window()))],
-		lost[0] == "catch" and g.is_done("catch") and _ids(g.window()) == ["pen", "comb", "knit_fibre"])
+		lost[0] == "catch" and g.is_done("catch") and _ids(g.window()) == ["plant", "pen", "bakery"])
 	# --- the Field Guide: seen near her, caught and combed
 	Game.flags.erase("guide")
 	m.player.position = near.global_position + Vector3(6.0, 0.0, 0.0)
@@ -153,6 +153,85 @@ func run(main: Node) -> void:
 	EmpireGoals.took("face", 600)
 	EmpireGoals.took("store", 450)
 	m._check("'Earn 1,000c in one day' reads the ledger's best day (%d, then %d)" % [before_k, int(g.metric(day_goal))], before_k == 350 and g.met(day_goal))
+	# --- the varied Act 1 goals (Alex, 2026-12-05, note 30): each reads its own state and points somewhere
+	var by_id := {}
+	for x in g.defs + g.pins:
+		by_id[str(x["id"])] = x
+	var new_checks := ["planted", "harvested", "bakery", "trees_felled", "mail_coins", "stall_sales", "star_penned", "books_done", "bonfire", "lantern", "horse"]
+	var have_kinds: Array = (g.defs + g.pins).map(func(x): return str(x["check"]))
+	m._check("Act 1 has a goal for each of %d mechanics (%s)" % [new_checks.size(), str(new_checks.filter(func(k): return not have_kinds.has(k)))], new_checks.all(func(k): return have_kinds.has(k)))
+	var worst := 0 # sell/knit goals among any three in a row
+	for i in g.defs.size() - 2:
+		var run := 0
+		for j in 3:
+			if str(g.defs[i + j]["check"]) in ["face_sales", "fibre_knits", "best_day", "designs"]:
+				run += 1
+		worst = maxi(worst, run)
+	m._check("no three goals in a row are all sweater goals (at most %d of three)" % worst, worst <= 2)
+	var plot0: Node3D = m.plots[0]
+	for pl in m.plots: # an empty bed, so planting it adds one
+		if str(pl.crop) == "":
+			plot0 = pl
+			break
+	var crop0 := str(plot0.crop)
+	plot0.crop = ""
+	var crop_was := crop0
+	var cut0: Variant = Game.flags.get("cut", null)
+	var pen0: Variant = Game.flags.get("penned", null)
+	var mv := func(id: String) -> int: return int(g.metric(by_id[id]))
+	var b := {}
+	for k in by_id:
+		b[k] = mv.call(k)
+	plot0.crop = "turnip"
+	Game.add_item("pastry", 1)
+	Game.add_item("turnip", 1)
+	Game.add_item("lantern", 1)
+	var cut: Dictionary = (Game.flags.get("cut", {}) as Dictionary).duplicate()
+	cut["meadow-tree_maple_green@1.00,1.00"] = Game.day
+	cut["bush_hedge@2.00,2.00"] = Game.day # a bush isn't a tree
+	Game.flags["cut"] = cut
+	EmpireGoals.took("mail", 40)
+	var stall_st: Dictionary = Game.flags.get("stall", {"paid": -1, "seen": {}, "sold": 0, "earned": 0})
+	stall_st["sold"] = int(stall_st.get("sold", 0)) + 1
+	Game.flags["stall"] = stall_st
+	var penned: Array = (Game.flag("penned", []) as Array).duplicate()
+	penned.append({"species": "fox", "key": "t1", "stars": 2})
+	Game.flags["penned"] = penned
+	var two: int = mv.call("star3")
+	penned.append({"species": "fox", "key": "t2", "stars": 4})
+	Game.flags["penned"] = penned
+	var books: Dictionary = (Game.flag("books", {}) as Dictionary).duplicate(true)
+	books["t_read"] = {"page": 3, "done": false}
+	books["t_done"] = {"page": 9, "done": true}
+	Game.flags["books"] = books
+	var read_now: int = mv.call("book")
+	Game.flags["bonfires"] = [[1.0, 1.0, 99.0]]
+	Game.flags["horse"] = [0.0, 0.0, 0.0]
+	m._check("each new goal's state moves by one: plant %d>%d, bakery %d>%d, harvest %d>%d, tree %d>%d, mail %d>%d, stall %d>%d, 3-star %d>%d (the 2-star one left it at %d), book %d>%d, bonfire %d, lantern %d, horse %d" % [
+			b["plant"], mv.call("plant"), b["bakery"], mv.call("bakery"), b["harvest"], mv.call("harvest"), b["fell"], mv.call("fell"), b["mail_order"], mv.call("mail_order"),
+			b["stall"], mv.call("stall"), b["star3"], mv.call("star3"), two, b["book"], read_now, mv.call("bonfire"), mv.call("lantern"), mv.call("horse")],
+		mv.call("plant") == b["plant"] + 1 and mv.call("bakery") == b["bakery"] + 1 and mv.call("harvest") == b["harvest"] + 1 and mv.call("fell") == b["fell"] + 1
+		and mv.call("mail_order") == b["mail_order"] + 40 and mv.call("stall") == b["stall"] + 1 and two == b["star3"] and mv.call("star3") == b["star3"] + 1
+		and read_now == b["book"] + 1 and mv.call("bonfire") == 1 and mv.call("lantern") == 1 and mv.call("horse") == 1)
+	var lost_t: Array = []
+	for k in ["plant", "harvest", "bakery", "fell", "lantern", "horse", "mail_order", "stall", "star3", "book"]:
+		if m.objectives.goal_target(by_id[k]) == null:
+			lost_t.append(k)
+	m._check("each new goal has somewhere to point (none missing: %s)" % str(lost_t), lost_t.is_empty())
+	plot0.crop = crop0
+	Game.take_item("pastry", 1)
+	Game.take_item("turnip", 1)
+	Game.take_item("lantern", 1)
+	if cut0 == null:
+		Game.flags.erase("cut")
+	else:
+		Game.flags["cut"] = cut0
+	if pen0 == null:
+		Game.flags.erase("penned")
+	else:
+		Game.flags["penned"] = pen0
+	Game.flags.erase("bonfires")
+	Game.flags.erase("horse")
 	# --- the last goal opens the next chapter
 	for x in g.defs:
 		if str(x["id"]) != "ready":

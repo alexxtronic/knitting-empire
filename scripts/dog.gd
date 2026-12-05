@@ -31,6 +31,7 @@ extends Node3D
 const Keys = preload("res://scripts/keybinds.gd")
 const SplitHouse = preload("res://scripts/split_house.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 const SCARF_SHADER := preload("res://shaders/dog_scarf.gdshader")
 const MODEL := "res://assets/props/dog.glb"
 const LOOPS := ["Idle", "Walk", "Trot", "Run"]
@@ -278,7 +279,7 @@ func bark() -> bool:
 		_woof = Label3D.new()
 		_woof.name = "Woof"
 		_woof.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_woof.no_depth_test = true
+		WorldLabel.tame(_woof, 1.5)
 		_woof.pixel_size = 0.007
 		_woof.font_size = 44
 		_woof.outline_size = 12

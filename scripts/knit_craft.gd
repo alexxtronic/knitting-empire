@@ -300,6 +300,8 @@ func open(c) -> void:
 			for i in int(y["n"]):
 				add_unit("wool", int(y["stars"]))
 	refresh()
+	if full_reason() != "":
+		main.hud.show_toast(full_reason() + ".")
 	_panel.reset_size()
 	_panel.position = (get_viewport_rect().size - _panel.size) * 0.5
 
@@ -363,8 +365,28 @@ func clear_slot(i: int) -> void:
 	refresh()
 
 
+## The same number before any slots exist (the ring's Knit row: a sweater's two).
+static func min_units_default() -> int:
+	return int(cfg().get("min_slots", 2))
+
+
+## The fewest units a knit needs (data "craft" "min_slots", 2): the last slot of a sweater is optional,
+## a third unit only improves the odds. A scarf's own slots (fewer than that) all need filling.
+func min_units() -> int:
+	return mini(int(cfg().get("min_slots", 2)), slots.size())
+
+
+## Why a sweater can't be knitted now: her wardrobes are full ("" when she can). A scarf never hangs.
+func full_reason() -> String:
+	if scarf or main == null or main.workers == null:
+		return ""
+	if main.workers.room() > 0:
+		return ""
+	return "Your wardrobes are full (%d of %d): sell some sweaters or buy another wardrobe" % [Game.sweaters.size(), main.workers.capacity()]
+
+
 func ready_to_knit() -> bool:
-	return units().size() == slots.size()
+	return units().size() >= min_units() and full_reason() == ""
 
 
 ## The chance of each tier for what's on the needles now (main.knit_odds()).
@@ -411,21 +433,26 @@ func refresh() -> void:
 		_slot_box.add_child(b)
 		slot_btns.append(b)
 	var full := ready_to_knit()
+	var enough := units().size() >= min_units()
 	_auto_btn.disabled = not full
 	_play_btn.disabled = not full
 	var cum := current_odds()
 	_stars_lbl.text = ""
-	if full:
+	if enough:
 		var pen: int = main.knit_penalty_for(scarf)
 		var auto := final_stars(units(), 0, pen)
 		var lo := final_stars(units(), 1, pen)
 		_stars_lbl.text = "Autopilot %s  ·  Knitting game %s to %s (level %d of 6)" % [Stars.text(auto), Stars.text(lo), Stars.text(final_stars(units(), 5, pen)), main.knit_level(units())]
 	var fib := top_fibre(units())
 	_note.text = ("%s %s" % [main.wildlife.item_name(fib), "scarf" if scarf else "sweater"]) if fib != "" else ""
-	if not full:
-		_note.text = "Fill all %d slots" % slots.size()
+	if not enough:
+		_note.text = "Put at least %d on the needles%s" % [min_units(), "" if min_units() >= slots.size() else " (a third is optional)"]
+	elif full_reason() != "":
+		_note.text = full_reason()
+	elif units().size() < slots.size():
+		_note.text = "A third ball is optional: it can better the odds"
 	_meter.set_meta("cum", cum)
-	_meter.set_meta("full", full)
+	_meter.set_meta("full", enough)
 	_meter.queue_redraw()
 
 
@@ -450,6 +477,8 @@ func _draw_meter() -> void:
 ## Knit what's on the needles: on autopilot (the yarn's stars), or playing the game for the stars.
 func confirm(play: bool) -> void:
 	if not ready_to_knit():
+		if full_reason() != "" and main != null:
+			main.hud.show_toast(full_reason() + ".")
 		return
 	var u := units()
 	var s := scarf

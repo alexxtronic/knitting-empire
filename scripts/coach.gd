@@ -12,6 +12,25 @@ const Keys = preload("res://scripts/keybinds.gd")
 const Data = preload("res://scripts/data.gd")
 
 
+## Alex, 2026-12-05 (note 30): after hours of "Sell your sweater" the Next line hogged the first slot
+## of the goals box. It leads only while the same step has been showing for under `next_lead_secs`
+## of play (data/goals.json, 300); after that it waits under the goals, and comes back to the top
+## the moment the step changes. Tracked in play seconds (Game.flags["play_secs"]), per session.
+static var _lead_id := ""
+static var _lead_since := 0.0
+
+
+## True while the step `id` should lead the list. Call it from whatever draws the list (idempotent).
+static func leads(id: String) -> bool:
+	if id == "":
+		return false
+	var now := float(Game.flags.get("play_secs", 0.0))
+	if id != _lead_id or now < _lead_since:
+		_lead_id = id
+		_lead_since = now
+	return now - _lead_since < float(Data.load_json("goals").get("next_lead_secs", 300))
+
+
 ## [id, text]: the id is what the checks read; "" when there's nothing to say.
 static func next_step(main: Node) -> Array:
 	if main == null or Game.flag("act1_done") != true:

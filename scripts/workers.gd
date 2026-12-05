@@ -49,6 +49,7 @@ const KnitGame = preload("res://scripts/knit_game.gd")
 const Tiers = preload("res://scripts/tiers.gd")
 const Worker = preload("res://scripts/worker.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const WorldLabel = preload("res://scripts/world_label.gd")
 const TICK := 0.5
 const CULL := 60.0
 const SEAT_IDS := ["rocking_chair"] # what a granny will knit in: a knitting chair, as Nora does (Alex, 2026-11-30)
@@ -968,7 +969,7 @@ func _build_meter(w) -> Node3D:
 	word.font_size = 36
 	word.pixel_size = 0.004
 	word.outline_size = 10
-	word.no_depth_test = true
+	WorldLabel.solid(word)
 	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	word.position.y = 0.16
 	m.add_child(word)
@@ -979,7 +980,7 @@ func _build_meter(w) -> Node3D:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.no_depth_test = true
+		mat.no_depth_test = false
 		mat.render_priority = i
 		mat.albedo_color = Color(0.14, 0.1, 0.08, 0.85)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

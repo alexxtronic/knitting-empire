@@ -163,13 +163,17 @@ func fair(stars: int, tier: String = "common") -> int:
 	return int(round(f))
 
 
-## The "value" multiplier a sweater of this tier is priced at now, capped at the top open tier.
+## The "value" multiplier a sweater of this tier is priced at now: above the top open tier it gets
+## that tier's value plus "over_cap_share" of the gap to its own.
 static func tier_value(tier: String) -> float:
 	var t := Tiers.norm(tier)
+	var vals: Dictionary = _wants().get("value", {})
 	var open := open_tiers().map(func(x): return Tiers.norm(str(x)))
 	if not open.has(t) and not open.is_empty() and Tiers.rank(str(open.back())) < Tiers.rank(t):
-		t = str(open.back())
-	return float((_wants().get("value", {}) as Dictionary).get(t, 1.0))
+		# above what buyers ask for now: the open top's value plus a share of the gap ("over_cap_share")
+		var top := float(vals.get(str(open.back()), 1.0))
+		return top + float(_wants().get("over_cap_share", 0.0)) * (float(vals.get(t, 1.0)) - top)
+	return float(vals.get(t, 1.0))
 
 
 ## What Rosa or the mailbox pays for all the sweaters in her bag (2026-12-01 balance pass): each at

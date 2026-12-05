@@ -1,4 +1,5 @@
 extends Node
+const WorldLabel = preload("res://scripts/world_label.gd")
 ## Maple Grove's people as people (Alex, 2026-12-02: "talk to one another randomly, talk more to nora
 ## about other npcs ... random beefs or crushes ... backstory ... their relatives"). Everything they
 ## say is in data/gossip.json (drafts). Two parts:
@@ -250,7 +251,7 @@ func _bubble(who, text: String) -> void:
 	label.width = 520.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
+	WorldLabel.tame(label, 3.0)
 	label.modulate = Color(1.0, 0.97, 0.88)
 	label.position = Vector3(0, 2.55 + (0.12 if who.tag != null else 0.0), 0)
 	who.add_child(label)

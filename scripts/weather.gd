@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	cover = move_toward(cover, lie, delta / secs)
 	RenderingServer.global_shader_parameter_set("snow_cover", cover)
 	# the flakes fall round where the camera looks
-	_flakes.emitting = snowfall > 0.3 and not _indoors(main.cam_target) # none falls through her roof
+	_flakes.emitting = snowfall > 0.3 and not indoors_at(main.cam_target) # none falls through her roof
 	if _flakes.emitting and main.cam:
 		var c: Vector3 = main.cam_target
 		_flakes.global_position = Vector3(c.x, 9.0, c.z)
@@ -238,6 +238,16 @@ func _roots() -> Array:
 	if main.has_method("snow_roots"):
 		out.append_array(main.snow_roots())
 	return out
+
+
+## Under a roof for the weather's sake: her house, a room she built, a company, and (Alex, 2026-12-05,
+## rain fell in her house in first person) a walk-in shop, the café, the barn and Marcus's house. The
+## flakes and the raindrops both ask it.
+func indoors_at(p: Vector3) -> bool:
+	if _indoors(p) or main.building_at(p):
+		return true
+	var sb = main.get("suburb")
+	return sb != null and sb.walk_in != null and sb.walk_in.inside
 
 
 func _indoors(p: Vector3) -> bool:

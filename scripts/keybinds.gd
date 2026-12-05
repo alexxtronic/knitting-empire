@@ -37,6 +37,7 @@ const ACTIONS := [
 	["dog", "Play the dog / Nora", ["world"], KEY_TAB],
 	["dog_home", "Send the dog home (as the dog)", ["world"], KEY_H],
 	["ride", "Ride the horse / get off", ["world"], KEY_G],
+	["call_horse", "Whistle for the horse", ["world"], KEY_J],
 	["first_person", "First person on / off", ["world", "fps"], KEY_V],
 	["use", "Use (first person)", ["fps"], KEY_E],
 	["cinematic", "Cinematic camera on / off", ["world", "cine"], KEY_P],

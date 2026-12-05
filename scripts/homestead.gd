@@ -61,6 +61,8 @@ var takeup := false # the Take up tool: a left click removes the piece too (righ
 var fences := {} # "x,z,h" (from x,z to x+1,z) or "x,z,v" (to x,z+1) -> "fence" or "gate"
 var pen_cells := {} # Vector2i -> true: the 1 m cells inside the pen ({} = no pen yet)
 var pens: Array = [] # every pen's inner Rect2, the biggest (the pen, where the sheep live) first
+var pen_caps: Array = [] # how many each pen in `pens` holds (_pen_cap), same order
+var pen_comps: Array = [] # each pen's cells (Vector2i -> true), same order, so a cell finds its pen
 var pen_inner := Rect2() # the largest rectangle of the pen's cells: where penned sheep graze
 var strays: Array = [] # the loose sheep, not yet penned
 var herders: Array = [] # what the sheep move away from (Nora; the dog joins when it's in)
@@ -481,6 +483,8 @@ func _find_pen() -> void:
 	pen_cells = {}
 	pen_inner = Rect2()
 	pens = []
+	pen_caps = []
+	pen_comps = []
 	if fences.is_empty():
 		_after_pen_change()
 		return
@@ -550,10 +554,36 @@ func _find_pen() -> void:
 	found.sort_custom(func(a, b): return (a as Dictionary).size() > (b as Dictionary).size())
 	if not best.is_empty():
 		pens.append(pen_inner)
+		pen_comps.append(best)
 	for comp in found:
 		if comp != best:
 			pens.append(_largest_rect(comp))
+			pen_comps.append(comp)
+	for comp in pen_comps:
+		pen_caps.append(_pen_cap(comp))
 	_after_pen_change()
+
+
+## How many animals a pen holds (Alex, 2026-12-05): any closed shape with a gate is a pen; it holds
+## its fence edges used (panels and the gate, one each, round the shape's outside) divided by
+## `pen_fence_per_place` in data/wildlife.json (4), never more than its 1 m cells, at least `pen_min`.
+func _pen_cap(comp: Dictionary) -> int:
+	var edges := 0
+	for c in comp:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not comp.has(c + d) and fences.has(_edge_between(c, c + d, 0, 0)):
+				edges += 1
+	var wl: Dictionary = main.wildlife.data if main.wildlife != null else {}
+	var per := maxi(1, int(wl.get("pen_fence_per_place", 4)))
+	return maxi(int(wl.get("pen_min", 1)), mini(int(edges / per), comp.size()))
+
+
+## The index in `pens` of the pen holding this 1 m cell, -1 if none.
+func pen_at_cell(c: Vector2i) -> int:
+	for i in pen_comps.size():
+		if (pen_comps[i] as Dictionary).has(c):
+			return i
+	return -1
 
 
 func _after_pen_change() -> void:
@@ -1204,6 +1234,14 @@ class _Pickable extends Node3D:
 		if Game.has_item(home.NOTE_ITEM):
 			acts.append({"id": "read_note", "label": "Read Gran's note", "enabled": true})
 		return acts
+
+	## A left click on a gate toggles it, no ring (Alex, 2026-12-05): shut it if open, open it if shut.
+	## True if it was a gate click that did something (the pen builder's clicks are its own).
+	func click_toggle() -> bool:
+		if kind != "gate" or home.building:
+			return false
+		home.set_gate_shut(key, not home.gate_shut(key))
+		return true
 
 	func ke_action(id: String) -> void:
 		match id:

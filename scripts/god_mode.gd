@@ -115,6 +115,7 @@ class El:
 	var deleted := false
 	var cut := false # felled or trimmed by her in the game (scripts/forage.gd): hidden, but never saved as deleted
 	var added := false # decor copied in the editor
+	var keep := false # scenery Alex placed or moved in the editor: no clears() (forage.gd) ever cuts it
 	var home := false # Nora's furniture (main.furniture): saved as the "house" list, not as a node
 	var built := false # a wall she built (main.builder, house_builder.gd): saved with her game, not in the layout
 	var tint := Color.WHITE
@@ -871,6 +872,10 @@ func load_layout() -> void:
 		baked[kind] = true
 		for item in sc[kind]:
 			var el := _scenery_from(str(kind), item)
+			# a kind the code never scatters can only have been placed by hand (a layout saved before El.keep):
+			# keep it. Matching positions against today's scatter kept whole old woods on the suburb plot.
+			if not el.keep and HAND_ONLY.has(str(kind)):
+				el.keep = true
 			scenery[kind].append(el)
 			if str(kind).begins_with("tree_"):
 				_new_leaves(el)
@@ -977,9 +982,14 @@ func _scenery_from(kind: String, item: Array) -> El:
 	el.xf = el.base
 	if item.size() >= 10:
 		el.tint = Color(float(item[7]), float(item[8]), float(item[9]))
+	el.keep = item.size() > (10 if kind.begins_with("tree_") else 7) # the trailing 1 _item_of writes
 	el.bounds = (templates[kind]["mesh"] as Mesh).get_aabb()
 	_measure(el)
 	return el
+
+
+## Scenery kinds only ever placed by hand in the editor (nothing scatters them).
+const HAND_ONLY := ["tree_fir", "tree_willow", "tree_oak", "tree_maple_red", "tree_sapling", "tree_palm", "tree_palm_small"]
 
 
 func _item_of(el: El) -> Array:
@@ -989,6 +999,10 @@ func _item_of(el: El) -> Array:
 		snappedf(s.x, 0.001), snappedf(s.y, 0.001), snappedf(s.z, 0.001)]
 	if el.kind.begins_with("tree_"):
 		item.append_array([snappedf(el.tint.r, 0.001), snappedf(el.tint.g, 0.001), snappedf(el.tint.b, 0.001)])
+	# A copy visible where a plot, Bretton Oaks, a hut or a hamlet clears the world's own scenery was put
+	# there by hand (the cleared ones are hidden in the editor): mark it so a reload never cuts it.
+	if el.keep or (not el.cut and main.forage != null and main.forage.zone_clears(o)):
+		item.append(1)
 	return item
 
 
@@ -1419,6 +1433,7 @@ func _edited(el: El, from: Transform3D, was_deleted: bool) -> void:
 		undo_stack.pop_front()
 	if el.scenery:
 		baked[el.kind] = true
+		el.keep = true
 	_apply(el)
 	_refresh(_reblock(el))
 
@@ -1479,6 +1494,7 @@ func _add_scenery(kind: String, xf: Transform3D, tint := Color.WHITE) -> El:
 	el.bounds = (templates[kind]["mesh"] as Mesh).get_aabb()
 	el.base = xf
 	el.xf = xf
+	el.keep = true
 	_measure(el)
 	els.append(el)
 	scenery[kind].append(el)

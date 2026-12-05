@@ -1,9 +1,9 @@
 extends RefCounted
 ## --only=gateclose: Alex, 2026-12-03: "When hovering over a gate, add option to close it". A 3 x 3 m pen
-## with a gate on open farm ground: the gate's own click box under the pointer, its ring row "Close the
-## gate", closing it keeping it shut with Nora beside it, the walking grid treating it as fence (no way
-## from inside the pen to outside), a stray turned aside by it, a penned rabbit staying in, the row
-## turning to "Open the gate", a save keeping it, opening it bringing the swing and the way back, and a
+## with a gate on open farm ground: the gate's own click box under the pointer, a left click on it (no ring, Alex
+## 2026-12-05) shutting it, closing it keeping it shut with Nora beside it, the walking grid treating it as fence (no way
+## from inside the pen to outside), a stray turned aside by it, a penned rabbit staying in, a second
+## click opening it, a save keeping it, opening it bringing the swing and the way back, and a
 ## gate taken up and undone coming back open. Saves 98_gate_ring.png and 98_gate_closed.png. Leaves the
 ## farm as it found it.
 
@@ -63,20 +63,17 @@ func run(m: Node) -> void:
 	var sp: Vector2 = m.cam.unproject_position(spot.global_position + Vector3(0, 0.45, 0))
 	var hit = m._ray_target(sp)
 	m._check("pointing at the gate finds it (what's under the pointer: %s)" % [hit.display_name() if hit != null and hit.has_method("display_name") else str(hit)], hit == spot)
-	var rows: Array = m._actions_for(spot)
-	var labels: Array = rows.map(func(a): return a["label"])
-	m._check("its ring offers \"%s\" (%s)" % [hs.gate_line("close"), labels], rows.size() == 1 and str(rows[0]["id"]) == "gate_close" and rows[0]["enabled"])
-	m.hud.show_menu(sp, m._name_of(spot), rows, func(_id): pass)
-	await m._wait(0.6)
 	await m._shot("98_gate_ring.png")
-	m.hud.hide_menu()
 	var way: Array = m._find_path(inside, outside)
 	var open_way: bool = not way.is_empty() and (way.back() as Vector3).distance_to(outside) < 0.6
 	var stray_before: bool = hs._crosses_fence(Vector3(x0 + 1.5, 0, z0 + 2.7), Vector3(x0 + 1.5, 0, z0 + 3.3))
 	m._check("open, there is a way out of the pen through the gate (%s) and a stray may pass it (fence in the way: %s)" % [open_way, stray_before], open_way and not stray_before)
 	# close it, with Nora standing right by it
-	m._perform(spot, "gate_close")
+	var shut_before: bool = hs.gate_shut(gate_key)
+	m._live_click(sp) # a plain left click on the open gate shuts it: no ring
 	await m._wait(0.3)
+	m._check("a left click on the gate shuts it with no ring (was shut: %s, now: %s)" % [shut_before, hs.gate_shut(gate_key)],
+		not shut_before and hs.gate_shut(gate_key))
 	spot = _spot(hs, gate_key)
 	var stand: Vector3 = spot.stand_point() if spot != null else Vector3.ZERO
 	m.player.walk([])
@@ -108,8 +105,6 @@ func run(m: Node) -> void:
 			out_frames += 1
 	Engine.time_scale = saved_ts
 	m._check("a penned rabbit stays in with the gate shut and Nora beside it (%d frames out)" % out_frames, out_frames == 0)
-	rows = m._actions_for(spot)
-	m._check("the ring now offers \"%s\" (%s)" % [hs.gate_line("open"), rows.map(func(a): return a["label"])], rows.size() == 1 and str(rows[0]["id"]) == "gate_open")
 	# a save keeps it
 	var d := JSON.parse_string(JSON.stringify(Game.to_dict())) as Dictionary
 	Game.flags.erase("gates_shut")
@@ -123,7 +118,12 @@ func run(m: Node) -> void:
 		lost and hs.gate_shut(gate_key) and not m._walkable(m._cell(mid)))
 	# open it again: the swing and the way back
 	spot = _spot(hs, gate_key)
-	m._perform(spot, "gate_open")
+	m.player.walk([])
+	m.player.position = outside + Vector3(1.6, 0, -0.4)
+	m.cam_target = spot.global_position
+	await m._wait(0.8)
+	m._live_click(m.cam.unproject_position(spot.global_position + Vector3(0, 0.45, 0))) # a second click opens it again
+	m._check("a second left click opens it again (%s)" % hs.gate_shut(gate_key), not hs.gate_shut(gate_key))
 	m.player.walk([])
 	m.player.position = mid + Vector3(0, 0, 1.2)
 	await m._wait(1.5)

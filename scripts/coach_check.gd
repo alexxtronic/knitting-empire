@@ -8,6 +8,7 @@ extends RefCounted
 ## 82_coach_dog_banner.png and 82_coach_next.png. Leaves the game as it found it.
 
 const Coach = preload("res://scripts/coach.gd")
+const Data = preload("res://scripts/data.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Forage = preload("res://scripts/forage.gd")
 
@@ -133,6 +134,47 @@ func run(m: Node) -> void:
 	m._check("the Empire goal list opens with it (\"%s\")" % (line.text if line else ""), line != null and line.text.begins_with("Sell your sweater") and m.goals._panel.visible)
 	m.cam_glide = {}
 	await m._shot("82_coach_next.png")
+	# --- the same step for hours stops leading (Alex, 2026-12-05, note 30)
+	var secs0: Variant = Game.flags.get("play_secs", null)
+	var lead_secs: float = float(Data.load_json("goals").get("next_lead_secs", 300))
+	var ob_pos := func(list: Array, id: String) -> int:
+		for i in list.size():
+			if str(list[i].get("id", "")) == id:
+				return i
+		return -1
+	Game.flags["play_secs"] = 5000.0
+	Coach._lead_id = ""
+	var leads_at_first: bool = Coach.leads("sell")
+	m.goals._shown = ""
+	m.goals._refresh()
+	var rows0: Array = m.goals._rows.get_children().filter(func(c): return c is Label and not c.is_queued_for_deletion())
+	var first_label: String = (rows0[0] as Label).text
+	var list0: Array = m.objectives.build_list()
+	var next_first: bool = ob_pos.call(list0, "next") == 0
+	Game.flags["play_secs"] = 5000.0 + lead_secs + 60.0
+	var leads_later: bool = Coach.leads("sell")
+	m.goals._shown = ""
+	m.goals._refresh()
+	var rows1: Array = m.goals._rows.get_children().filter(func(c): return c is Label and not c.is_queued_for_deletion())
+	var texts1: Array = rows1.map(func(c): return (c as Label).text)
+	var goals_at: int = texts1.find("Empire goals")
+	var next_at: int = texts1.find("Next")
+	var list1: Array = m.objectives.build_list()
+	var goal_i: int = ob_pos.call(list1, "goal:" + str(m.goals.window()[0]["id"]))
+	var next_i: int = ob_pos.call(list1, "next")
+	var line1: Label = m.goals._rows.get_node_or_null("CoachLine")
+	var kept: bool = line1 != null and line1.text.begins_with("Sell your sweater")
+	m._check("the Next line leads at first (%s, first row \"%s\", Objectives slot %d) and after %d s of the same step it waits under the goals (leads %s, Next row %d after goals row %d, Objectives: goal %d, Next %d, still said: %s)" % [
+			str(leads_at_first), first_label, ob_pos.call(list0, "next"), int(lead_secs), str(leads_later), next_at, goals_at, goal_i, next_i, str(kept)],
+		leads_at_first and first_label == "Next" and next_first and not leads_later and goals_at >= 0 and next_at > goals_at and goal_i >= 0 and next_i > goal_i and kept)
+	Coach._lead_id = "sell"
+	Coach._lead_since = 0.0
+	m._check("a new step takes the top again (knit leads: %s)" % str(Coach.leads("knit")), Coach.leads("knit"))
+	if secs0 == null:
+		Game.flags.erase("play_secs")
+	else:
+		Game.flags["play_secs"] = secs0
+	Coach._lead_id = ""
 	# --- put it back
 	while Game.sweaters.size() > int(keep["sweaters"]):
 		Game.remove_sweater(Game.sweaters.size() - 1)

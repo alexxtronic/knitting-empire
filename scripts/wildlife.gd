@@ -359,8 +359,22 @@ func penned() -> Array:
 	return animals.filter(func(a): return is_instance_valid(a) and a.penned)
 
 
+var _follow_n := 0 # counts animals giving in: their order in the line behind the dog
+
+
 func following() -> Array:
 	return animals.filter(func(a): return is_instance_valid(a) and a.caught)
+
+
+## The one a following animal walks behind: the animal that gave in just before it, or the dog
+## (single file, Alex 2026-12-05). Null if it isn't following.
+func follow_ahead(a: Node3D) -> Node3D:
+	var chain := following()
+	chain.sort_custom(func(x, y): return int(x.follow_seq) < int(y.follow_seq))
+	var at := chain.find(a)
+	if at < 0:
+		return null
+	return chain[at - 1] if at > 0 else leader()
 
 
 ## Who the caught ones follow: the dog, or Nora if he isn't about.
@@ -389,14 +403,20 @@ func pen_size() -> int:
 	return maxi(1, int(data.get("pen_size", 4)))
 
 
-## How many one pen holds (Alex, 2026-12-02: "A 5x5 pen can hold 5 max, 6x6 holds 6"): its shorter
-## side in metres (1 m fence cells) times `pen_per_side`, at least `pen_min`. A 3 x 6 pen holds 3.
+## How many one pen holds (Alex, 2026-12-05): any closed shape with a gate is a pen; it holds its fence
+## edges used (panels and the gate) divided by `pen_fence_per_place`, never more than its 1 m cells
+## (homestead._pen_cap()). A rect that isn't one of the farm's pens is read as a plain rectangle.
 func pen_places(r: Rect2) -> int:
-	# a pen's rect is its cells inset 0.45 m from the fence (homestead._largest_rect: a 3 x 3 pen is
-	# 2.1 m across), so count whole cells: without this a 3 x 3 pen held 2 and Act 1's second stray
-	# had no room
-	var side := ceilf(minf(r.size.x, r.size.y) - 0.01)
-	return maxi(int(data.get("pen_min", 1)), int(round(side * float(data.get("pen_per_side", 1.0)))))
+	var hs = main.homestead
+	if hs != null and hs.pen_caps.size() == hs.pens.size():
+		var at: int = hs.pens.find(r)
+		if at >= 0:
+			return int(hs.pen_caps[at])
+	# a pen's rect is its cells inset 0.45 m from the fence, so count whole cells
+	var w := ceili(r.size.x - 0.01)
+	var h := ceili(r.size.y - 0.01)
+	var per := maxi(1, int(data.get("pen_fence_per_place", 4)))
+	return maxi(int(data.get("pen_min", 1)), mini(int(2 * (w + h) / per), w * h))
 
 
 ## How many animals she can keep, her sheep included: each pen's `pen_places()`, and `barn_stalls`
@@ -416,9 +436,30 @@ func stalls_rented() -> bool:
 	return hs != null and hs.barn_rent_on() and hs.barn_rent_owed() <= 0
 
 
-## Places left, counting the animals already on their way home.
+## Places left in the pens themselves, counting the animals already on their way home. Lars's barn
+## stalls are not counted (Alex, 2026-12-05: a pen never holds more than it says): nothing new is
+## brought in over a pen's limit, so a pen never reads 6/4.
 func pen_room() -> int:
-	return pen_capacity() - Game.sheep_count - penned_list().size() - following().size()
+	var n := 0
+	for r in pens():
+		n += pen_places(r as Rect2)
+	return n - Game.sheep_count - penned_list().size() - following().size()
+
+
+## What the pens themselves hold, without the barn's stalls.
+func _pen_total() -> int:
+	var n := 0
+	for r in pens():
+		n += pen_places(r as Rect2)
+	return n
+
+
+## Places left in pen `i` (pens() order): its capacity less its sheep and the animals living in it.
+func pen_free(i: int) -> int:
+	var all := pens()
+	if i < 0 or i >= all.size():
+		return 0
+	return pen_places(all[i] as Rect2) - int(pen_counts()[i])
 
 
 ## Why this one can't be caught now ("" if it can).
@@ -481,6 +522,8 @@ func barked(at: Vector3, power: float = -1.0) -> int:
 ## Its fright meter is full: it gives in and follows the dog home.
 func frightened(a: Node3D) -> void:
 	a.caught = true
+	_follow_n += 1
+	a.follow_seq = _follow_n
 	_count_catch()
 	EmpireGoals.mark(a.species, "caught") # the Field Guide and the goal list
 	a.fleeing = 0.0
@@ -501,12 +544,27 @@ func _update_home() -> void:
 	if main.dog and main.dog.visible and str(main.dog.get("home_state")) != "":
 		return # sent home by himself (main.send_dog_home): they wait with him until she's there to pen them
 	var lead: Vector3 = leader().position
+	var lead2 := Vector2(lead.x, lead.z)
 	for a in following():
 		var at := Vector2(a.position.x, a.position.z)
-		for r in all:
-			if (r as Rect2).grow(2.0).has_point(at) or ((r as Rect2).grow(3.5).has_point(Vector2(lead.x, lead.z)) and _flat(a.position, lead) < 7.0):
-				pen_it(a)
+		# the pens he has brought it to, nearest to him first (Alex, 2026-12-05: it goes into THAT pen)
+		var near: Array = []
+		for i in all.size():
+			var r: Rect2 = all[i]
+			if r.grow(2.0).has_point(at) or (r.grow(3.5).has_point(lead2) and _flat(a.position, lead) < 7.0):
+				near.append(i)
+		if near.is_empty():
+			continue
+		near.sort_custom(func(x, y): return lead2.distance_to((all[x] as Rect2).get_center()) < lead2.distance_to((all[y] as Rect2).get_center()))
+		var put := false
+		for i in near:
+			if pen_free(int(i)) > 0:
+				pen_it(a, int(i))
+				put = true
 				break
+		if not put and _said_t <= 0.0: # full: the herd waits with the dog, never pushed in over the limit
+			_said_t = 6.0
+			main.hud.show_toast("That pen is full. The herd waits with the dog: lead them to a pen with room.")
 
 
 ## Which pen each of her animals lives in: the sheep fill the first pen, then the caught ones take
@@ -516,17 +574,39 @@ func _assign_pens() -> void:
 	var all := pens()
 	if all.is_empty():
 		return
+	var hs = main.homestead
+	var homes: bool = hs != null and hs.pens == all and hs.pen_comps.size() == all.size()
 	var free: Array = []
 	for i in all.size():
 		free.append(pen_places(all[i] as Rect2) - (Game.sheep_count if i == 0 else 0))
+	var where := {} # animal -> pen index
+	var rest: Array = []
+	# each keeps the pen it was brought to (pen_cell, kept in the save) while that pen stands and has room
 	for a in penned():
-		var k := 0
+		var k := -1
+		if homes and a.pen_cell != Vector2i(-99999, -99999):
+			k = hs.pen_at_cell(a.pen_cell)
+		if k >= 0 and int(free[k]) > 0:
+			free[k] = int(free[k]) - 1
+			where[a] = k
+		else:
+			rest.append(a)
+	for a in rest:
+		var k := 0 # one over every limit (a save from before pens were capped) stays in the first
 		for i in all.size():
 			if int(free[i]) > 0:
 				k = i
 				break
 		free[k] = int(free[k]) - 1
+		where[a] = k
+	for a in where:
+		var k: int = where[a]
 		var r: Rect2 = (all[k] as Rect2)
+		if homes:
+			var cell: Vector2i = (hs.pen_comps[k] as Dictionary).keys()[0]
+			if a.pen_cell != cell and hs.pen_at_cell(a.pen_cell) != k:
+				a.pen_cell = cell
+				_save_pen_cell(a)
 		if a.habitats.is_empty() or (a.habitats[0] as Rect2) != r:
 			a.habitats = [r]
 			# a spot it was walking to in its old pen is dropped: walked to in a straight line it took
@@ -536,24 +616,40 @@ func _assign_pens() -> void:
 				a.position = _pen_spot(r)
 
 
+## Its pen's cell goes in its entry on her list, so a save and a load keep it in the pen it was put in.
+func _save_pen_cell(a: Node3D) -> void:
+	var list := penned_list().duplicate(true)
+	for e in list:
+		if str((e as Dictionary).get("key", "")) == str(a.key):
+			(e as Dictionary)["pen"] = "%d,%d" % [a.pen_cell.x, a.pen_cell.y]
+			Game.set_flag("penned", list)
+			return
+
+
 ## It moves into a pen for good.
-func pen_it(a: Node3D) -> void:
+func pen_it(a: Node3D, pen_index := -1) -> void:
 	var gone: Dictionary = (Game.flag("wild_gone", {}) as Dictionary).duplicate()
 	gone[a.key] = Game.day
 	Game.set_flag("wild_gone", gone)
 	var n := int(Game.flag("pen_n", 0)) + 1
 	Game.set_flag("pen_n", n)
 	var entry := {"species": a.species, "key": "pen_%s_%d" % [a.species, n], "stars": int(a.stars)}
+	var hs = main.homestead
+	var brought: bool = pen_index >= 0 and hs != null and hs.pens == pens() and pen_index < hs.pen_comps.size()
+	if brought: # the pen he brought it to goes in its entry too, so a save keeps it there
+		var cell: Vector2i = (hs.pen_comps[pen_index] as Dictionary).keys()[0]
+		entry["pen"] = "%d,%d" % [cell.x, cell.y]
+		a.pen_cell = cell
 	var list := penned_list().duplicate()
 	list.append(entry)
 	Game.set_flag("penned", list)
 	a.make_penned(str(entry["key"]), Rect2())
 	a.habitats = []
-	_assign_pens() # puts it in the first pen with a free place
+	_assign_pens() # puts it in the pen it was brought to, else the first with a free place
 	Game.add_need("happiness", 12.0)
 	var fname := item_name(a.fibre())
 	main.hud.show_toast("%s%s is in your pen! Shear it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
-		str(a.info.get("name", a.species)), ("  " + Stars.text(a.stars)) if Stars.on else "", fname, pen_capacity() - pen_room(), pen_capacity()])
+		str(a.info.get("name", a.species)), ("  " + Stars.text(a.stars)) if Stars.on else "", fname, _pen_total() - pen_room(), _pen_total()])
 	main.story.trigger("event", "animal_penned")
 
 
@@ -575,6 +671,9 @@ func _spawn_penned(entry: Dictionary) -> Node3D:
 		entry["stars"] = Stars.roll("%d:%s" % [SEED, str(entry.get("key", id))])
 	a.stars = clampi(int(entry.get("stars", 1)), 1, Stars.MAX)
 	a.habitats = []
+	var pc := str(entry.get("pen", ""))
+	if pc != "":
+		a.pen_cell = Vector2i(int(pc.get_slice(",", 0)), int(pc.get_slice(",", 1)))
 	return a
 
 
