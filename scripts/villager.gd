@@ -232,7 +232,7 @@ func _step(delta: float) -> void:
 	if d <= step:
 		position = Vector3(_target.x, 0.0, _target.z)
 		_wait = randf_range(2.0, 6.0)
-		_target = home + Vector3(randf_range(-roam.x, roam.x), 0, randf_range(-roam.y, roam.y))
+		_target = _roam_target()
 		_next_stop()
 		return
 	position += to / d * step
@@ -276,12 +276,35 @@ func _process_body(delta: float) -> void:
 		position = Vector3(_target.x, 0.0, _target.z)
 		_speed = 0.0
 		_wait = randf_range(2.0, 6.0)
-		_target = home + Vector3(randf_range(-roam.x, roam.x), 0, randf_range(-roam.y, roam.y))
+		_target = _roam_target()
 		_next_stop()
 		return
 	position += to / d * step
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-delta * 7.0))
 	body.play("Walk", _speed)
+
+
+## Where they stroll next: a spot round home on open ground (not inside a bench, lamp post or counter)
+## with a clear line to it from here (the walking grid, main.gd; Alex, 2026-12-05: they cut through
+## benches and lamp posts). With no grid (a check without main) any spot will do.
+static var grid: Node = null
+
+
+func _roam_target() -> Vector3:
+	if grid == null:
+		return home + Vector3(randf_range(-roam.x, roam.x), 0, randf_range(-roam.y, roam.y))
+	for _i in 8:
+		var q: Vector3 = home + Vector3(randf_range(-roam.x, roam.x), 0, randf_range(-roam.y, roam.y))
+		var c: Vector2i = grid._cell(q)
+		if grid._walkable(c) and grid._line_clear(position, q):
+			return q
+	# nowhere clear to go this time: if they stand somewhere blocked (their post is in a prop), step out
+	var c0: Vector2i = grid._cell(position)
+	if not grid._walkable(c0):
+		var open: Variant = grid._nearest_walkable(c0, position)
+		if open != null:
+			return grid._cell_center(open)
+	return position
 
 
 ## Standing at their post, they turn back to face their way (rest_yaw) once nobody holds their eye.

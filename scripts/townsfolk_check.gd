@@ -97,6 +97,37 @@ func run(main: Node) -> void:
 	await m._wait(1.5)
 	await m._shot("64_townsfolk_crowd.png")
 
+	# Alex's note (2026-12-05): townsfolk cut through benches and lamp posts. Over a minute of walking
+	# (a new walk for each of them every few seconds), nobody's feet are inside a prop's footprint.
+	var props: Array = _solid_props()
+	var inside_cnt := 0
+	var worst := ""
+	var cells_open := 0
+	for f in props:
+		var fr: Rect2 = f.footprint()
+		var c := Vector3(fr.get_center().x, 0, fr.get_center().y)
+		if m._walkable(m._cell(c)):
+			cells_open += 1
+	m._check("townsfolk: every bench, lamp post and bin in the square blocks the walking grid at its middle (%d props, %d open)" % [props.size(), cells_open], props.size() > 0 and cells_open == 0)
+	var walkers: Array = people.filter(func(p): return p.state != "away")
+	walkers.append_array(m.villagers.filter(func(v): return v.visible))
+	for round_i in 12:
+		for p in people:
+			if p.state == "idle" or p.state == "walking":
+				tf._go(p, tf.town_spot())
+		for _k in 25:
+			await m._wait(0.2)
+			for w in walkers:
+				if w.anim_override != "": # seated (or held by a scene): the one time they stand in a bench
+					continue
+				for f in props:
+					var r: Rect2 = f.footprint().grow(-0.08)
+					if r.has_point(Vector2(w.position.x, w.position.z)):
+						inside_cnt += 1
+						if worst == "":
+							worst = "%s (%s, %s) in a %s at (%.1f, %.1f), home (%.1f, %.1f), target (%.1f, %.1f)" % [str(w.name), str(w.get("vid")), str(w.get("state")), str(f.item_id), w.position.x, w.position.z, w.home.x, w.home.z, w._target.x, w._target.z]
+	m._check("townsfolk: over a minute of walking nobody's feet are inside a bench, lamp post or bin (%d samples; %s)" % [inside_cnt, worst], inside_cnt == 0)
+
 	# a bench: the nearest free end, sitting, Nora's middle left free
 	_morning()
 	var sitter = out[0]
@@ -130,7 +161,9 @@ func run(main: Node) -> void:
 		var clear_of: bool = s0 == null or Vector2((s0 as Vector3).x - sitter_seat.x, (s0 as Vector3).z - sitter_seat.z).length() > 0.4
 		m._check("townsfolk: Nora is never given the place %s is sitting on (her seat: %s)" % [sitter.title, str(s0)], clear_of)
 		if ends.size() == 2:
-			m._check("townsfolk: a long bench with one end taken still has the other end for her", s0 != null)
+			# (the second sitter may have taken the other end of this very bench: then it is full, which is fine)
+			var other_taken: bool = tf._benches.has(tf._bench_key(b, -float(sitter.bench_end)))
+			m._check("townsfolk: a long bench with one end taken still has the other end for her (or is full: %s)" % str(other_taken), s0 != null or other_taken)
 			var other: float = -float(sitter.bench_end)
 			tf._benches[tf._bench_key(b, other)] = second # pretend the other end is taken too
 			var row: Array = m._actions_for(b)
@@ -390,4 +423,15 @@ func _want_lines(tf, key: String) -> Array:
 	for l in ((src as Dictionary).get(key, []) if src is Dictionary else []):
 		for n in names:
 			out.append(str(l["text"]).format({"fibre": n}))
+	return out
+
+
+## The props in town people must walk round (benches, lamp posts, bins) as they stand now.
+func _solid_props() -> Array:
+	var out: Array = []
+	var area: Rect2 = Town.TOWN.grow(2.0)
+	for f in m.find_children("*", "Node3D", true, false):
+		if f.has_method("footprint") and "item_id" in f and not f.is_ghost and str(f.item_id) in ["bench", "bench_short", "lantern", "trash_can"] and f.is_visible_in_tree():
+			if area.has_point(Vector2(f.global_position.x, f.global_position.z)):
+				out.append(f)
 	return out

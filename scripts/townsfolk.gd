@@ -336,7 +336,11 @@ func bench_seat(f, end: float) -> Vector3:
 
 
 func bench_stand(f, end: float) -> Vector3:
-	var s: Vector3 = bench_seat(f, end) + f.front() * 0.55
+	# on the walking grid's open ground in front of the seat: the grid grows a bench's footprint by 0.2 m,
+	# so 0.55 m from the seat could be inside it (Alex, 2026-12-05: townsfolk stood half inside benches)
+	var depth: float = float(f.info().get("size", [1.0, 1.0])[1])
+	var side: Vector3 = f.front().cross(Vector3.UP).normalized()
+	var s: Vector3 = f.global_position + f.front() * (depth * 0.5 + 0.7) + side * end
 	return Vector3(s.x, 0, s.z)
 
 

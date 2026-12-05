@@ -403,6 +403,7 @@ func _ready() -> void:
 		vg.nick = str(v.get("nick", ""))
 		vg.setup(v["id"], v["name"], v["role"], v["loves"], v["pos"], v["look"])
 		vg.roam = v["roam"]
+		Villager.grid = self # roam on open ground (villager.gd)
 		vg.likes = v.get("likes", [])
 		vg.romance = bool(v.get("romance", false))
 		if v.has("talk_spot"):
