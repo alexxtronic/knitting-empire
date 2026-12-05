@@ -1372,7 +1372,7 @@ func _build_catalog() -> void:
 	level_up_btn.tooltip_text = "Up a floor. A floor above the ground opens once there are stairs up to it (Stairs in the Walls list), and its walls stand over a room below."
 	lrow.add_child(level_up_btn)
 	var turn_btn := _button("Turn stairs", func(): stairs_turn.emit())
-	turn_btn.tooltip_text = "Which way the next flight of stairs climbs (it turns by itself to fit if it can)."
+	turn_btn.tooltip_text = "Turn the next flight of stairs an eighth of a turn (45 degrees). R and T turn it too, Shift a quarter turn."
 	lrow.add_child(turn_btn)
 	level_down_btn.disabled = true
 	# floors: carpet, tile or oak boards over a whole room at a click (Alex, 2026-11-17)

@@ -101,7 +101,9 @@ var _plot_root: Node3D
 var paint_kind := "sage" # what the Paint tool puts on
 var hover_paint: Array = [] # the face keys ("edge:p") the Paint tool would colour
 var sel_level := 0 # the level the tools act on (the Level row in Build & Buy)
-var stair_dir := 0 # which way the next flight of stairs climbs (DIRS)
+var stair_angle := 0 # which way the next flight of stairs climbs (ANGLES: eighths of a turn)
+var _stairs_ghost: Node3D = null # the see-through flight that follows the pointer while the Stairs tool is up
+var _last_g: Variant = null # where the pointer last was (hover_at), so a turn of the stairs shows at once
 var hover_stairs := "" # the stairs the Take down tool is pointing at
 var lv_cells := {} # level (1 and up) -> {Vector2i: room index}: the rooms her upper walls close
 var lv_rooms := {} # level -> Array of {"cells", "rects"}
@@ -491,26 +493,97 @@ static func stairs_cost() -> Array:
 	return [int(o.get("coins", 240)), int(o.get("wood", 24))]
 
 
-## A flight's geometry in the ground plane: the cell it starts in and the way it climbs.
-static func flight_geo(l: int, c: Vector2i, d: int) -> Dictionary:
-	var v := Vector2(DIRS[d])
-	var a := cell_rect(c)
-	var start := Vector2.ZERO
-	match d:
-		0: start = Vector2(a.position.x + 1.0, a.position.y)
-		1: start = Vector2(a.position.x, a.position.y + 1.0)
-		2: start = Vector2(a.position.x + 1.0, a.end.y)
-		_: start = Vector2(a.end.x, a.position.y + 1.0)
-	var side := Vector2(-v.y, v.x)
-	var rect := _span(start - side, start + side + v * RUN)
-	var block := _span(start + v * BLOCK_FROM - side, start + side + v * RUN)
-	return {"l": l, "c": c, "d": d, "v": v, "start": start, "flight": rect, "block": block, "cells": [c, c + DIRS[d]],
+## The eight ways a flight can climb, 45 degrees apart: south (+z), south-east, east (+x), north-east, north (-z),
+## north-west, west (-x), south-west. A flight put in before the diagonals (a record with only "d" 0 to 3) is angle d * 2.
+const ANGLES := [Vector2(0, 1), Vector2(0.70710678, 0.70710678), Vector2(1, 0), Vector2(0.70710678, -0.70710678),
+	Vector2(0, -1), Vector2(-0.70710678, -0.70710678), Vector2(-1, 0), Vector2(-0.70710678, 0.70710678)]
+const ANGLE_NAMES := ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"]
+const STAIR_W := 1.0 # metres across a flight (Alex, 2026-12-05: half what it was)
+const STAIR_ROW := 0.2 # a slanted flight's hole and its solid part are cut in rows this deep (the grids are square)
+
+
+## The angle step a flight record was put in at.
+static func angle_of(rec: Dictionary) -> int:
+	return posmod(int(rec["a"]) if rec.has("a") else int(rec.get("d", 0)) * 2, 8)
+
+
+## A flight's geometry in the ground plane: the cell it starts in and the way it climbs (a: 0 to 7, ANGLES).
+## A flight that climbs along the grid starts at the middle of its cell's near edge and takes that cell and the
+## next; a slanted one starts at the middle of its cell. "poly" is its oriented footprint, "flight" the box round
+## it, "strips" a cover of it in axis-aligned rectangles (exactly the box when it climbs along the grid; what the
+## floor above is cut by and nobody walks through), "bstrips" the same for its solid part.
+static func flight_geo(l: int, c: Vector2i, a: int) -> Dictionary:
+	a = posmod(a, 8)
+	var v: Vector2 = ANGLES[a]
+	var cr := cell_rect(c)
+	var start := cr.get_center()
+	if a % 2 == 0:
+		match a:
+			0: start = Vector2(cr.position.x + 1.0, cr.position.y)
+			2: start = Vector2(cr.position.x, cr.position.y + 1.0)
+			4: start = Vector2(cr.position.x + 1.0, cr.end.y)
+			_: start = Vector2(cr.end.x, cr.position.y + 1.0)
+	var side := Vector2(-v.y, v.x) * (STAIR_W * 0.5)
+	var poly := PackedVector2Array([start - side, start + side, start + side + v * RUN, start - side + v * RUN])
+	var bpoly := PackedVector2Array([start - side + v * BLOCK_FROM, start + side + v * BLOCK_FROM, start + side + v * RUN, start - side + v * RUN])
+	var cells: Array = []
+	var bb := _bounds(poly)
+	for x in range(floori(bb.position.x / STEP), ceili(bb.end.x / STEP)):
+		for z in range(floori(bb.position.y / STEP), ceili(bb.end.y / STEP)):
+			if _poly_hits_rect(poly, cell_rect(Vector2i(x, z)).grow(-0.02)):
+				cells.append(Vector2i(x, z))
+	var hit := Geometry2D.offset_polygon(poly, 0.45)
+	return {"l": l, "c": c, "a": a, "v": v, "start": start, "poly": poly, "flight": bb, "strips": _cover(poly, a), "bstrips": _cover(bpoly, a),
+		"hit": hit[0] if not hit.is_empty() else poly, "cells": cells,
 		"foot": start + v * 0.35, "top": start + v * (RUN - 0.2), "land": start + v * (RUN + 0.5), "key": stair_key(l, c),
-		"ap": [start + v * 0.6 + side * 1.4, start + v * 0.6 - side * 1.4]} # the foot is stepped on from either side
+		"ap": [start + v * 0.6 + side * 1.8, start + v * 0.6 - side * 1.8]} # the foot is stepped on from either side
 
 
-static func _span(a: Vector2, b: Vector2) -> Rect2:
-	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+static func _bounds(poly: PackedVector2Array) -> Rect2:
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		r = r.expand(p)
+	return r
+
+
+static func _poly_hits_rect(poly: PackedVector2Array, r: Rect2) -> bool:
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return false
+	var rp := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	return not Geometry2D.intersect_polygons(poly, rp).is_empty()
+
+
+## A polygon as axis-aligned rectangles that cover it: itself when the flight runs along the grid, else rows.
+static func _cover(poly: PackedVector2Array, a: int) -> Array:
+	var bb := _bounds(poly)
+	if a % 2 == 0:
+		return [bb]
+	var out: Array = []
+	var y := bb.position.y
+	while y < bb.end.y - 0.001:
+		var h := minf(STAIR_ROW, bb.end.y - y)
+		var rp := PackedVector2Array([Vector2(bb.position.x, y), Vector2(bb.end.x, y), Vector2(bb.end.x, y + h), Vector2(bb.position.x, y + h)])
+		var pieces := Geometry2D.intersect_polygons(poly, rp)
+		if not pieces.is_empty():
+			var rb := _bounds(pieces[0])
+			for i in range(1, pieces.size()):
+				for p in pieces[i]:
+					rb = rb.expand(p)
+			out.append(Rect2(rb.position, Vector2(maxf(rb.size.x, 0.01), h)))
+		y += h
+	return out
+
+
+## Whether the ground point q lies on a flight.
+static func in_flight(s: Dictionary, q: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(q, s["poly"])
+
+
+static func _in_any(rects: Array, q: Vector2) -> bool:
+	for r in rects:
+		if (r as Rect2).has_point(q):
+			return true
+	return false
 
 
 func _parse_stairs() -> void:
@@ -520,7 +593,7 @@ func _parse_stairs() -> void:
 		var p := str(k).split(":")
 		var cp := p[1].split(",")
 		var rec: Dictionary = all[k]
-		_stairs.append(flight_geo(int(p[0]), Vector2i(int(cp[0]), int(cp[1])), int(rec.get("d", 0))))
+		_stairs.append(flight_geo(int(p[0]), Vector2i(int(cp[0]), int(cp[1])), angle_of(rec)))
 
 
 ## The cells a wall of level l can stand over, or a flight start in: the rooms (and her house) one level down.
@@ -855,7 +928,7 @@ func _build_upper() -> void:
 		var holes: Array = []
 		for s in _stairs:
 			if int(s["l"]) == l - 1:
-				holes.append(s["flight"])
+				holes.append_array(s["strips"])
 		var rl: Array = lv_rooms[l]
 		for i in rl.size():
 			var room: Dictionary = rl[i]
@@ -952,16 +1025,26 @@ func _draw_stairs() -> void:
 		node.position = Vector3(st.x, l * FLOOR_H, st.y)
 		node.rotation.y = atan2(v.x, v.y)
 		root.add_child(node)
-		var tread := RUN / STAIR_STEPS
-		var rise := FLOOR_H / STAIR_STEPS
-		for i in STAIR_STEPS:
-			var hgt := rise * (i + 1)
-			var step := Catalog.box(node, Vector3(1.9, hgt, tread + 0.01), Vector3(0, hgt * 0.5, (i + 0.5) * tread), Catalog.WOOD)
+		_stair_steps(node, false)
+
+
+## The steps of a flight in its own space (it climbs along +z from the origin, STAIR_W across): solid and oaken, or
+## (the placing ghost) plain boxes for a see-through material to be laid over.
+func _stair_steps(node: Node3D, ghost: bool) -> void:
+	var tread := RUN / STAIR_STEPS
+	var rise := FLOOR_H / STAIR_STEPS
+	var hw := STAIR_W * 0.5
+	for i in STAIR_STEPS:
+		var hgt := rise * (i + 1)
+		var step := Catalog.box(node, Vector3(STAIR_W - 0.06, hgt, tread + 0.01), Vector3(0, hgt * 0.5, (i + 0.5) * tread), Catalog.WOOD)
+		if not ghost:
 			HouseSkin.oak(step, HouseSkin.LIGHT_OAK)
-		for sx in [-0.97, 0.97]: # a stringer and a rail either side
-			for i in range(0, STAIR_STEPS, 4):
-				Catalog.box(node, Vector3(0.05, 0.9, 0.05), Vector3(sx, rise * (i + 1) + 0.45, (i + 0.5) * tread), Catalog.WOOD_DARK)
-			Catalog.box(node, Vector3(0.06, 0.06, 0.06), Vector3(sx, FLOOR_H + 0.9, RUN - 0.1), Catalog.WOOD_DARK)
+	if ghost:
+		return
+	for sx in [-hw + 0.03, hw - 0.03]: # a stringer and a rail either side
+		for i in range(0, STAIR_STEPS, 4):
+			Catalog.box(node, Vector3(0.05, 0.9, 0.05), Vector3(sx, rise * (i + 1) + 0.45, (i + 0.5) * tread), Catalog.WOOD_DARK)
+		Catalog.box(node, Vector3(0.06, 0.06, 0.06), Vector3(sx, FLOOR_H + 0.9, RUN - 0.1), Catalog.WOOD_DARK)
 
 
 ## The solid part of every flight that starts on level l (nobody walks through the steps).
@@ -969,21 +1052,21 @@ func stair_blocks(l: int) -> Array:
 	var out: Array = []
 	for s in _stairs:
 		if int(s["l"]) == l:
-			out.append(s["block"])
+			out.append_array(s["bstrips"])
 	return out
 
 
 # --- stairs: placing -----------------------------------------------------------------------------
 
-## Whether a flight of stairs can start in cell c on level l and climb toward d:
+## Whether a flight of stairs can start in cell c on level l and climb at angle step a (0 to 7, ANGLES):
 ## {"ok", "why", "key", "geo"}.
-func check_stairs(c: Vector2i, d: int, l: int) -> Dictionary:
-	var geo := flight_geo(l, c, d)
+func check_stairs(c: Vector2i, a: int, l: int) -> Dictionary:
+	var geo := flight_geo(l, c, a)
 	var out := {"ok": false, "why": "", "key": str(geo["key"]), "geo": geo}
 	var sup := _support(l)
 	for cc in geo["cells"]:
 		if not sup.has(cc):
-			out["why"] = "Stairs go inside a room: the flight takes two cells in a line (2 m by 4 m)." if l == 0 else "Stairs go inside a room of this floor: the flight takes two cells in a line (2 m by 4 m)."
+			out["why"] = "Stairs go inside a room: a flight is 1 m wide and 3 m long." if l == 0 else "Stairs go inside a room of this floor: a flight is 1 m wide and 3 m long."
 			return out
 	if stairs().has(out["key"]):
 		out["why"] = "There are stairs there already."
@@ -996,26 +1079,24 @@ func check_stairs(c: Vector2i, d: int, l: int) -> Dictionary:
 			if (geo["cells"] as Array).has(cc):
 				out["why"] = "That's where another flight comes through." if sl == l - 1 else "That's where another flight starts."
 				return out
-	for k in edges_at(l):
-		var r := edge_rect(str(k) if l == 0 else lkey(str(k), 0)).grow(-0.01)
-		if r.intersects((geo["flight"] as Rect2).grow(-0.15)):
-			out["why"] = "A wall is in the way of the flight."
-			return out
-	if l == 0:
-		for f in main.furniture:
-			if not f.is_flat() and f.footprint().intersects((geo["flight"] as Rect2).grow(0.1)):
-				out["why"] = "Move the %s out of the way first." % f.display_name()
-				return out
-	if l > 0 and _walls_cross(l, geo["flight"]):
+	if _walls_cross(l, geo["poly"]):
 		out["why"] = "A wall is in the way of the flight."
 		return out
+	if l == 0:
+		for f in main.furniture:
+			if not f.is_flat() and _poly_hits_rect(geo["poly"], f.footprint().grow(0.1)):
+				out["why"] = "Move the %s out of the way first." % f.display_name()
+				return out
 	out["ok"] = true
 	return out
 
 
-func _walls_cross(l: int, flight: Rect2) -> bool:
+## Whether a wall of level l runs through a flight's footprint (shrunk a little: the rail's width).
+func _walls_cross(l: int, poly: PackedVector2Array) -> bool:
+	var inner := Geometry2D.offset_polygon(poly, -0.15)
+	var p: PackedVector2Array = inner[0] if not inner.is_empty() else poly
 	for k in edges_at(l):
-		if edge_rect(str(k)).grow(-0.01).intersects(flight.grow(-0.15)):
+		if _poly_hits_rect(p, edge_rect(base(str(k))).grow(-0.01)):
 			return true
 	return false
 
@@ -1025,22 +1106,21 @@ func stair_key_at(q: Vector2, l: int) -> String:
 	for s in _stairs:
 		if int(s["l"]) != l:
 			continue
-		for cc in s["cells"]:
-			if cell_rect(cc).has_point(q):
-				return str(s["key"])
+		if Geometry2D.is_point_in_polygon(q, s["hit"]):
+			return str(s["key"])
 	return ""
 
 
-func place_stairs(c: Vector2i, d: int) -> bool:
+func place_stairs(c: Vector2i, a: int) -> bool:
 	var before := _snap()
-	var ok: bool = _place_stairs(c, d)
+	var ok: bool = _place_stairs(c, a)
 	if ok:
 		_record(before, "stairs")
 	return ok
 
 
-func _place_stairs(c: Vector2i, d: int) -> bool:
-	var chk := check_stairs(c, d, sel_level)
+func _place_stairs(c: Vector2i, a: int) -> bool:
+	var chk := check_stairs(c, a, sel_level)
 	if not chk["ok"]:
 		main.hud.show_toast(str(chk["why"]))
 		return false
@@ -1048,7 +1128,7 @@ func _place_stairs(c: Vector2i, d: int) -> bool:
 	if paid.is_empty():
 		return false
 	var all: Dictionary = stairs().duplicate(true)
-	all[str(chk["key"])] = {"d": d, "paid": paid["stairs"]}
+	all[str(chk["key"])] = {"a": posmod(a, 8), "paid": paid["stairs"]}
 	Game.set_flag("stairs", all)
 	refresh_world()
 	_refresh_level_ui()
@@ -1101,6 +1181,7 @@ func set_level(l: int) -> void:
 	hover_cells = []
 	hover_paint = []
 	hover_stairs = ""
+	_hide_stairs_ghost()
 	if _ghost != null:
 		_ghost.visible = false
 	if _floor_ghost != null:
@@ -1170,7 +1251,7 @@ func _flight_under(p: Vector3) -> Dictionary:
 	var best := {}
 	var bd := 0.7
 	for s in _stairs:
-		if (s["flight"] as Rect2).has_point(q):
+		if in_flight(s, q):
 			var d := absf(flight_y(s, q) - p.y)
 			if d < bd:
 				bd = d
@@ -1207,9 +1288,9 @@ func walk_ok(l: int, q: Vector2, r := 0.2) -> bool:
 			return false
 	for s in _stairs:
 		var sl := int(s["l"])
-		if sl == l - 1 and (s["flight"] as Rect2).has_point(q):
+		if sl == l - 1 and _in_any(s["strips"], q):
 			return false
-		if sl == l and (s["block"] as Rect2).has_point(q):
+		if sl == l and _in_any(s["bstrips"], q):
 			return false
 	return true
 
@@ -1222,7 +1303,7 @@ func steer_ok(from: Vector3, p: Vector3) -> Variant:
 	var l := level_of(from.y)
 	var between := absf(from.y - l * FLOOR_H) > 0.2
 	for s in _stairs:
-		if (s["flight"] as Rect2).has_point(q):
+		if in_flight(s, q):
 			var dy := flight_y(s, q) - from.y
 			if (absf(dy) < 0.7) if between else (dy > -0.4 and dy < 0.7):
 				return true # onto the foot of a flight from the side, along it, off its top
@@ -1554,11 +1635,16 @@ func _check_upper(k: String, kind: String) -> Dictionary:
 		return out
 	for s in _stairs:
 		var sl := int(s["l"])
-		if (sl == l - 1 or sl == l) and (s["flight"] as Rect2).grow(-0.15).intersects(r.grow(-0.01)):
+		if (sl == l - 1 or sl == l) and _walls_cross_rect(s["poly"], r):
 			out["why"] = "That's the stairwell."
 			return out
 	out["ok"] = true
 	return out
+
+
+func _walls_cross_rect(poly: PackedVector2Array, r: Rect2) -> bool:
+	var inner := Geometry2D.offset_polygon(poly, -0.15)
+	return _poly_hits_rect(inner[0] if not inner.is_empty() else poly, r.grow(-0.01))
 
 
 ## What's in the way of a wall on this ground, or "".
@@ -2577,6 +2663,8 @@ func set_tool(t: String) -> void:
 	hover = ""
 	hover_cells = []
 	hover_paint = []
+	_last_g = null
+	_hide_stairs_ghost()
 	if _ghost != null:
 		_ghost.visible = false
 	if _floor_ghost != null:
@@ -2602,6 +2690,8 @@ func _ensure_ghost() -> void:
 ## The pointer moved over the ground at g: show the edge under it.
 func hover_at(g: Variant) -> void:
 	_ensure_ghost()
+	_last_g = g
+	_hide_stairs_ghost()
 	if tool == "ground": # painting the ground (build_plus.gd)
 		main.buildplus.paint_hover(g)
 		return
@@ -2751,12 +2841,8 @@ func _hover_deconstruct(g: Variant) -> void:
 	if sk != "" and not (edges().has(k) and edge_rect(k, 0.9).has_point(q)):
 		hover_stairs = sk
 		var rec: Dictionary = stairs().get(sk, {})
-		var geo: Dictionary = flight_geo(sel_level, Vector2i(int(sk.split(":")[1].split(",")[0]), int(sk.split(":")[1].split(",")[1])), int(rec.get("d", 0)))
-		var fr: Rect2 = geo["flight"]
-		(_ghost.mesh as BoxMesh).size = Vector3(fr.size.x, 1.4, fr.size.y)
-		_ghost.position = Vector3(fr.get_center().x, sel_level * FLOOR_H + 0.7, fr.get_center().y)
-		_ghost.material_override = _mats["down"]
-		_ghost.visible = true
+		var geo: Dictionary = flight_geo(sel_level, Vector2i(int(sk.split(":")[1].split(",")[0]), int(sk.split(":")[1].split(",")[1])), angle_of(rec))
+		_show_stairs_ghost(geo, "down")
 		hover_ok = true
 		hover_note = "Click to take these stairs out (%s back)." % _back_text(_refund_preview(rec.get("paid", stairs_cost())))
 		main.hud.set_wall_note(hover_note)
@@ -2802,37 +2888,49 @@ func _hover_deconstruct(g: Variant) -> void:
 	main.hud.set_wall_note(hover_note)
 
 
-## Which way a flight put in cell c would climb: the way picked (stair_dir) if it fits, else the first that does.
-func _stairs_fit(c: Vector2i) -> int:
-	for i in 4:
-		var d := (stair_dir + i) % 4
-		if bool(check_stairs(c, d, sel_level)["ok"]):
-			return d
-	return stair_dir
+## Turns the next flight an eighth of a turn (45 degrees) the way d says: the Level row's button, R and T.
+func turn_stairs(d := 1) -> void:
+	stair_angle = posmod(stair_angle + d, 8)
+	main.hud.show_toast("The flight will climb %s." % ANGLE_NAMES[stair_angle])
+	if tool == "stairs" and _last_g != null:
+		hover_at(_last_g)
 
 
-## Turns the next flight a quarter turn (the Level row's button, R).
-func turn_stairs() -> void:
-	stair_dir = (stair_dir + 1) % 4
-	main.hud.show_toast("The flight will climb %s." % ["south", "east", "north", "west"][stair_dir])
+## The see-through copy of a flight at its place (mat: "ok" green, "bad" red, "down" orange), made once and moved.
+func _show_stairs_ghost(geo: Dictionary, mat: String) -> void:
+	if _stairs_ghost == null or not is_instance_valid(_stairs_ghost):
+		_stairs_ghost = Node3D.new()
+		_stairs_ghost.name = "StairsGhost"
+		main.add_child(_stairs_ghost)
+		_stairs_ghost.visible = false
+		_stair_steps(_stairs_ghost, true)
+	var st: Vector2 = geo["start"]
+	var v: Vector2 = geo["v"]
+	_stairs_ghost.position = Vector3(st.x, int(geo["l"]) * FLOOR_H, st.y)
+	_stairs_ghost.rotation = Vector3(0, atan2(v.x, v.y), 0)
+	for c in _stairs_ghost.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).material_override = _mats[mat]
+	_stairs_ghost.visible = true
+	_ghost.visible = false
+
+
+func _hide_stairs_ghost() -> void:
+	if _stairs_ghost != null and is_instance_valid(_stairs_ghost):
+		_stairs_ghost.visible = false
 
 
 func _hover_stairs(g: Variant) -> void:
 	hover = ""
 	hover_stairs = ""
 	var c := cell_of(Vector2((g as Vector3).x, (g as Vector3).z))
-	var d := _stairs_fit(c)
-	var chk := check_stairs(c, d, sel_level)
-	var fr: Rect2 = (chk["geo"] as Dictionary)["flight"]
-	(_ghost.mesh as BoxMesh).size = Vector3(fr.size.x, FLOOR_H * 0.5, fr.size.y)
-	_ghost.position = Vector3(fr.get_center().x, sel_level * FLOOR_H + FLOOR_H * 0.25, fr.get_center().y)
-	_ghost.visible = true
+	var chk := check_stairs(c, stair_angle, sel_level)
 	hover_ok = bool(chk["ok"])
+	_show_stairs_ghost(chk["geo"], "ok" if hover_ok else "bad")
 	if hover_ok:
-		hover_note = "Stairs up to %s: %s" % [level_name(sel_level + 1), cost_line({"stairs": stairs_cost()}, 0)]
+		hover_note = "Stairs up to %s, climbing %s: %s  (R or T turns them)" % [level_name(sel_level + 1), ANGLE_NAMES[stair_angle], cost_line({"stairs": stairs_cost()}, 0)]
 	else:
 		hover_note = str(chk["why"])
-	_ghost.material_override = _mats["ok" if hover_ok else "bad"]
 	main.hud.set_wall_note(hover_note)
 
 
@@ -2855,7 +2953,7 @@ func click(g: Variant) -> void:
 	hover_at(g)
 	if tool == "stairs":
 		var sc := cell_of(Vector2((g as Vector3).x, (g as Vector3).z))
-		place_stairs(sc, _stairs_fit(sc))
+		place_stairs(sc, stair_angle)
 		hover_at(g)
 		return
 	if tool == "deconstruct":

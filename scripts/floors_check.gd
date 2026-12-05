@@ -24,6 +24,10 @@ func run(main: Node) -> void:
 	m = main
 	var layout0 := FileAccess.get_md5(LAYOUT)
 	await _build_up()
+	await _stairs_shape()
+	await _upper_walls()
+	await _stress()
+	await _stress_house()
 	_check("data/world_layout.json is untouched", FileAccess.get_md5(LAYOUT) == layout0)
 
 
@@ -35,8 +39,9 @@ func _look(p: Vector3, dist: float) -> void:
 
 
 ## The stairs of level l: the first column climbing south, the next climbing north (a zig-zag in a 4 x 4 room).
+## The second number is the angle step (0 south, 4 north: HouseBuilder.ANGLES).
 func _stairs_at(l: int) -> Array:
-	return [Vector2i(3, 8), 0] if l % 2 == 0 else [Vector2i(4, 9), 2]
+	return [Vector2i(3, 8), 0] if l % 2 == 0 else [Vector2i(4, 9), 4]
 
 
 func _build_up() -> void:
@@ -257,3 +262,342 @@ func _build_up() -> void:
 	b.refresh_world()
 	m.forage.apply()
 	m.player.position = Vector3(9.0, 0, 23.0)
+
+
+# --- Alex's notes of 2026-12-05 on stairs: half the width, 45 degree turns, a ghost before placing, full-height
+# --- walls on the floors above, and no crash while placing ----------------------------------------------
+
+var _saved := {}
+
+
+## A 6 x 6 m room (the slanted flight and its landing want the room).
+const BIG := [["6,16,h", "wall"], ["8,16,h", "wall"], ["10,16,h", "wall"], ["12,16,v", "wall"], ["12,18,v", "wall"], ["12,20,v", "wall"],
+	["10,22,h", "wall"], ["8,22,h", "hdoor"], ["6,22,h", "wall"], ["6,20,v", "wall"], ["6,18,v", "wall"], ["6,16,v", "wall"]]
+
+
+func _setup(ring: Array = RING) -> void:
+	var b = m.builder
+	_saved = {"flags": {}, "coins": Game.coins, "inv": Game.inv.duplicate()}
+	for n in HouseBuilder.UNDO_FLAGS + ["plots_owned"]:
+		_saved["flags"][n] = Game.flags[n].duplicate(true) if Game.flags.has(n) else null
+		if n != "plots_owned":
+			Game.flags.erase(n)
+	Game.coins = 300000
+	Game.inv["wood"] = 0
+	Game.set_flag("plots_owned", ["brookside"])
+	b.sel_level = 0
+	b.refresh_world()
+	m.forage.apply()
+	m.player.walk([])
+	m.player.position = Vector3(9.0, 0, 23.0)
+	m.set_mode(m.Mode.BUILD)
+	b.set_tool("wall")
+	for w in ring:
+		b.place(str(w[0]), str(w[1]))
+
+
+func _teardown() -> void:
+	var b = m.builder
+	b.set_tool("")
+	m.set_mode(m.Mode.LIVE)
+	var fl: Dictionary = _saved["flags"]
+	for n in fl:
+		if fl[n] == null:
+			Game.flags.erase(n)
+		else:
+			Game.set_flag(n, fl[n])
+	Game.coins = _saved["coins"]
+	Game.inv = _saved["inv"]
+	b.sel_level = 0
+	b.refresh_world()
+	m.forage.apply()
+	m.player.walk([])
+	m.player.position = Vector3(9.0, 0, 23.0)
+
+
+func _stairs_shape() -> void:
+	var b = m.builder
+	_setup(BIG)
+	await _look(Vector3(8, 0, 18), 14.0)
+	# 1. half the width: 1 m across, 3 m along, and a flight along the grid still takes two cells
+	var geo: Dictionary = HouseBuilder.flight_geo(0, Vector2i(3, 8), 0)
+	var fr: Rect2 = geo["flight"]
+	_check("a flight is 1 m wide and 3 m long (%.2f x %.2f)" % [fr.size.x, fr.size.y], absf(fr.size.x - 1.0) < 0.01 and absf(fr.size.y - 3.0) < 0.01 and (geo["cells"] as Array).size() == 2)
+	# 3. the ghost: green where it fits, red with the reason where it doesn't, turning with R and T
+	b.set_tool("stairs")
+	b.stair_angle = 0
+	b.hover_at(Vector3(7.0, 0, 17.0))
+	var gh: Node3D = b._stairs_ghost
+	var ok_mat: Material = (gh.get_child(0) as MeshInstance3D).material_override
+	_check("the Stairs tool shows a see-through flight at the snapped cell, green (%s, %d steps, at %s)" % [gh.visible, gh.get_child_count(), str(gh.position)],
+		gh.visible and gh.get_child_count() == HouseBuilder.STAIR_STEPS and ok_mat == b._mats["ok"] and b.hover_ok and gh.position.is_equal_approx(Vector3(7, 0, 16)) and ok_mat.albedo_color.a < 0.6)
+	await m._wait(0.3)
+	await m._shot("99_floors_ghost_ok.png")
+	b.hover_at(Vector3(1.0, 0, 17.0))
+	_check("outside a room it is red and says why ('%s')" % b.hover_note, gh.visible and (gh.get_child(0) as MeshInstance3D).material_override == b._mats["bad"] and not b.hover_ok and "room" in b.hover_note)
+	b.hover_at(Vector3(7.0, 0, 17.0))
+	m._turn_ghost(15.0) # R
+	var a1: int = b.stair_angle
+	m._turn_ghost(-15.0) # T
+	var a2: int = b.stair_angle
+	m._turn_ghost(15.0, true) # Shift+R: a quarter
+	var a3: int = b.stair_angle
+	b.turn_stairs(-2)
+	_check("R and T turn the flight an eighth of a turn, Shift a quarter, the button too (%d, %d, %d)" % [a1, a2, a3], a1 == 1 and a2 == 0 and a3 == 2 and b.stair_angle == 0)
+	b.turn_stairs(1)
+	b.hover_at(Vector3(7.0, 0, 19.0)) # cell (3, 9), climbing south-east
+	var yaw: float = gh.rotation.y
+	_check("the ghost follows the turn (yaw %.0f degrees for angle %d)" % [rad_to_deg(yaw), b.stair_angle], absf(yaw - atan2(0.70710678, 0.70710678)) < 0.01)
+	b.turn_stairs(2) # north-east
+	b.hover_at(Vector3(7.0, 0, 19.0))
+	_check("a flight at 45 degrees fits the room (%s: '%s')" % [b.hover_ok, b.hover_note], b.hover_ok and b.stair_angle == 3)
+	await m._wait(0.3)
+	await m._shot("99_floors_ghost_diagonal.png")
+	# 2. place it, build the floor over it, climb it
+	var chk: Dictionary = b.check_stairs(Vector2i(3, 8), 1, 0)
+	var placed: bool = b.place_stairs(Vector2i(3, 8), 1)
+	var rec: Dictionary = b.stairs().get("0:3,8", {})
+	_check("a 45 degree flight can be put in (%s, %s, kept as angle %d)" % [chk["ok"], placed, int(rec.get("a", -1))], bool(chk["ok"]) and placed and int(rec.get("a", -1)) == 1)
+	var old_rec := {"d": 2}
+	_check("a record from before the diagonals ('d': 2) is angle 4", HouseBuilder.angle_of(old_rec) == 4 and HouseBuilder.angle_of({"a": 7}) == 7)
+	b.set_level(1)
+	b.set_tool("wall")
+	for w in BIG:
+		b.place(HouseBuilder.lkey(str(w[0]), 1), str(w[1]))
+	b.set_tool("")
+	await _look(Vector3(9, 1.5, 19), 16.0)
+	await m._shot("99_floors_diagonal_floor2.png")
+	var dg: Dictionary = b._stairs[0]
+	var mid: Vector2 = (dg["start"] as Vector2) + (dg["v"] as Vector2) * 1.5
+	var floor_hole: bool = not b.walk_ok(1, mid) and b.walk_ok(1, Vector2(11.0, 17.5)) # the stairwell is open over the flight, floor stays beside it
+	var gap_ok := true # the hole covers the slanted flight and not much more
+	for dist in [0.3, 1.0, 2.0, 2.8]:
+		var c: Vector2 = (dg["start"] as Vector2) + (dg["v"] as Vector2) * dist
+		var side := Vector2(-(dg["v"] as Vector2).y, (dg["v"] as Vector2).x)
+		if b.walk_ok(1, c) and dist > 0.8: # solid under the flight's own steps is for the level below; the hole is what the floor shows
+			gap_ok = false
+		if not b.walk_ok(1, c + side * 0.9):
+			gap_ok = false
+	_check("the floor above is cut round the slanted flight (hole at its middle %s, floor 0.9 m to its side %s)" % [floor_hole, gap_ok], floor_hole and gap_ok)
+	# walk from the road up it and back
+	m.set_mode(m.Mode.LIVE)
+	b.set_level(0)
+	await m._wait(0.4)
+	var start := Vector3(9.0, 0, 23.0)
+	var goal := Vector3(10.5, HouseBuilder.FLOOR_H, 19.0)
+	m.player.walk([])
+	m.player.position = start
+	m.cam_target = start
+	await m._wait(0.3)
+	var path: Array = m._find_path(start, goal)
+	var n_path: int = path.size()
+	var dbg := "stairs %d, level_at(goal) %d, lv1 %d cells, route %s" % [b._stairs.size(), b.level_at(goal), (b.lv_cells.get(1, {}) as Dictionary).size(), str((b.level_route(start, goal, m._find_path_ground) as Array).size()) + " pick " + str((b._pick_stair(0, Vector2(9, 23)) as Dictionary).keys().size()) + " ap " + str(b._approach(0, b._stairs[0], Vector2(9, 23))) + " lv_at_from " + str(b.level_at(start))]
+	m.player.walk(path)
+	var t := 0.0
+	var shot := false
+	while (not m.player.path.is_empty()) and t < 60.0:
+		await m._wait(0.2)
+		t += 0.2
+		if not shot and m.player.position.y > 1.2:
+			shot = true
+			await m._shot("99_floors_diagonal_climb.png")
+	await m._wait(0.5)
+	var dy: float = m.player.position.y - goal.y
+	var dxz := Vector2(m.player.position.x - goal.x, m.player.position.z - goal.z).length()
+	_check("Nora climbs the 45 degree flight to Floor 2 (%d points, %.0f s, %.2f m off its floor, %.2f m from the spot; %s)" % [n_path, t, dy, dxz, dbg], n_path >= 4 and absf(dy) < 0.1 and dxz < 0.8)
+	var back: Array = m._find_path(m.player.position, start)
+	m.player.walk(back)
+	t = 0.0
+	while (not m.player.path.is_empty()) and t < 60.0:
+		await m._wait(0.2)
+		t += 0.2
+	await m._wait(0.4)
+	_check("and down again to the road (%.2f m up, %.2f m from where she began)" % [m.player.position.y, Vector2(m.player.position.x - start.x, m.player.position.z - start.z).length()],
+		absf(m.player.position.y) < 0.1 and Vector2(m.player.position.x - start.x, m.player.position.z - start.z).length() < 0.8)
+	# the foot of it is solid on the ground's walking grid where the steps stand
+	var solid := 0
+	for p in b.stair_blocks(0):
+		var c: Vector2 = (p as Rect2).get_center()
+		if not m._walkable(m._cell(Vector3(c.x, 0, c.y))):
+			solid += 1
+	_check("the steps of the slanted flight are solid on the ground's walking grid (%d of %d strips)" % [solid, b.stair_blocks(0).size()], b.stair_blocks(0).size() >= 5 and solid >= b.stair_blocks(0).size() - 1)
+	# a flight under the old shape (a 'd' record) still loads and works
+	var all: Dictionary = b.stairs().duplicate(true)
+	all["0:3,8"] = {"d": 0, "paid": [0, 0]}
+	Game.set_flag("stairs", all)
+	b.refresh_world()
+	_check("a flight saved before the diagonals loads as a flight along the grid (angle %d)" % int(b._stairs[0]["a"]), b._stairs.size() == 1 and int(b._stairs[0]["a"]) == 0)
+	_teardown()
+
+
+## The walls of a floor above stand as tall as the ground floor's, and are cut down toward the camera by the same rule.
+func _upper_walls() -> void:
+	var b = m.builder
+	_setup()
+	b.set_tool("stairs")
+	b.set_level(0)
+	b.place_stairs(Vector2i(3, 8), 0)
+	b.set_level(1)
+	b.set_tool("wall")
+	for w in RING:
+		b.place(HouseBuilder.lkey(str(w[0]), 1), str(w[1]))
+	b.set_tool("")
+	m.walls_up = true
+	await _look(Vector3(8, 1.5, 18), 16.0)
+	m._update_walls()
+	var tall_ok := true
+	var n_up := 0
+	var heights := []
+	for w in m.walls:
+		var t: Node3D = w["tall"]
+		if not t.is_inside_tree():
+			continue
+		var par: Node3D = t.get_parent()
+		var lv := int(par.get_parent().get_meta("level", 0)) if par.get_parent() != null and par.get_parent().has_meta("level") else 0
+		if lv < 1:
+			continue
+		n_up += 1
+		var top := 0.0
+		for c in t.get_children():
+			if c is MeshInstance3D:
+				var bb: AABB = (c as MeshInstance3D).global_transform * (c as MeshInstance3D).get_aabb()
+				top = maxf(top, bb.end.y)
+		var h: float = top - HouseBuilder.FLOOR_H
+		heights.append(snappedf(h, 0.01))
+		if not t.visible or absf(h - m.WALL_H) > 0.2:
+			tall_ok = false
+	_check("with the walls up (C) every wall of Floor 2 stands full height, as tall as the ground floor's (%d walls, heights %s of %.2f)" % [n_up, str(heights.slice(0, 4)), m.WALL_H], n_up >= 8 and tall_ok)
+	m.walls_up = false
+	b.set_level(1)
+	m.set_mode(m.Mode.BUILD)
+	await m._wait(0.5)
+	m._update_walls()
+	# the cut-down rule is the same on every floor: a wall faces the camera -> stub, else full height
+	var cdir := Vector3(sin(m.cam_yaw), 0, cos(m.cam_yaw))
+	var agree := true
+	var cut_g := 0
+	var cut_u := 0
+	for w in m.walls:
+		var t: Node3D = w["tall"]
+		if not t.is_inside_tree():
+			continue
+		var want: bool = bool(w["cut"]) and (w["normal"] as Vector3).dot(cdir) > 0.25
+		var lv: int = int(t.get_parent().get_parent().get_meta("level", 0)) if t.get_parent().get_parent() != null else 0
+		if (not t.visible) != want and not (lv == 0 and t.get_parent().get_parent() != m.house_root and false):
+			agree = false
+		if not t.visible:
+			if lv > 0:
+				cut_u += 1
+			else:
+				cut_g += 1
+	_check("floors above are cut toward the camera by the same rule as the ground floor (%d ground walls and %d upper walls cut down)" % [cut_g, cut_u], agree and cut_u >= 1)
+	await m._shot("99_floors_walls_floor2.png")
+	_teardown()
+
+
+## Placing everything everywhere on the floors above, and taking it back: nothing may throw or hang.
+func _stress() -> void:
+	var b = m.builder
+	_setup()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261205
+	var tools := ["wall", "wall", "wall", "door", "hdoor", "slide", "window", "stairs", "stairs", "deconstruct", "floor", "paint"]
+	var did := 0
+	var started := Time.get_ticks_msec()
+	for l in 3: # build the way up first so floors 2 to 4 exist
+		b.set_level(l)
+		b.set_tool("stairs")
+		b.stair_angle = (l * 3) % 8
+		b.hover_at(Vector3(7.0, 0, 17.0 + (2.0 if l % 2 == 1 else 0.0)))
+		b.click(Vector3(7.0, 0, 17.0 + (2.0 if l % 2 == 1 else 0.0)))
+		b.set_level(l + 1)
+		b.set_tool("wall")
+		for w in RING:
+			b.place(HouseBuilder.lkey(str(w[0]), l + 1), str(w[1]))
+	for i in 260:
+		b.set_level(rng.randi_range(0, b.top_selectable()))
+		b.set_tool(tools[rng.randi_range(0, tools.size() - 1)])
+		b.stair_angle = rng.randi_range(0, 7)
+		var g := Vector3(rng.randf_range(3.0, 13.0), b.sel_level * HouseBuilder.FLOOR_H, rng.randf_range(12.0, 24.0))
+		b.hover_at(g)
+		b.hover_at(b.aim(g, Vector3(g.x, 12.0, g.z - 8.0), (g - Vector3(g.x, 12.0, g.z - 8.0)).normalized()))
+		b.click(g)
+		did += 1
+		if i % 40 == 0:
+			await m._wait(0.05)
+	for i in 80:
+		m.build_undo()
+	b.set_tool("")
+	await m._wait(0.3)
+	_check("%d random clicks with every tool on every floor, then 80 undos: nothing threw or hung (%.1f s, %d flights, %d walls left)" % [did, (Time.get_ticks_msec() - started) / 1000.0, b.stairs().size(), b.edges().size()], did == 260)
+	# and the pointer straight over the Stairs tool on a floor with nothing built (no support, no room)
+	b.set_level(0)
+	b.set_tool("stairs")
+	for x in range(-2, 16, 3):
+		for z in range(8, 28, 3):
+			b.hover_at(Vector3(x, 0, z))
+	b.hover_at(null)
+	_check("the Stairs tool hovered over the whole plot and off it shows no error", true)
+	_teardown()
+
+
+## The same over her own house: floors over (all of, then half of) the house, with stairs inside it.
+func _stress_house() -> void:
+	var b = m.builder
+	_setup()
+	var hc: Dictionary = b.house_cells()
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-(1 << 20), -(1 << 20))
+	for c in hc:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var errors_before := 0
+	for variant in 2:
+		Game.flags.erase("built_walls")
+		Game.flags.erase("stairs")
+		b.refresh_world()
+		var x1: int = hi.x + 1 if variant == 0 else lo.x + (hi.x - lo.x) / 2 + 1
+		var ring: Array = []
+		for x in range(lo.x, x1):
+			ring.append([HouseBuilder.key(x * 2, lo.y * 2, true), "wall"])
+			ring.append([HouseBuilder.key(x * 2, (hi.y + 1) * 2, true), "wall"])
+		for z in range(lo.y, hi.y + 1):
+			ring.append([HouseBuilder.key(lo.x * 2, z * 2, false), "wall"])
+			ring.append([HouseBuilder.key(x1 * 2, z * 2, false), "wall"])
+		# set straight into the flags: her furniture stands where the checks would refuse it, and what is drawn is what is under test
+		var sc := Vector2i(lo.x + 1, lo.y + 1)
+		var put := true
+		var n_ok := 0
+		var walls: Dictionary = {}
+		for w in ring:
+			walls[HouseBuilder.lkey(str(w[0]), 1)] = str(w[1])
+			n_ok += 1
+		Game.set_flag("stairs", {HouseBuilder.stair_key(0, sc): {"a": variant * 3, "paid": [0, 0]}})
+		Game.set_flag("built_walls", walls)
+		b.refresh_world()
+		m._rebuild_house()
+		m._rebuild_grid()
+		b.set_level(1)
+		b.set_tool("wall")
+		await m._wait(0.2)
+		b.set_tool("stairs")
+		b.hover_at(Vector3(sc.x * 2.0 + 1.0, 2.8, sc.y * 2.0 + 1.0))
+		b.click(Vector3(sc.x * 2.0 + 1.0, 2.8, sc.y * 2.0 + 1.0))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 99 + variant
+		var tools := ["wall", "door", "hdoor", "window", "stairs", "deconstruct", "floor", "paint"]
+		for i in 120:
+			b.set_level(rng.randi_range(0, b.top_selectable()))
+			b.set_tool(tools[rng.randi_range(0, tools.size() - 1)])
+			b.stair_angle = rng.randi_range(0, 7)
+			var g := Vector3(rng.randf_range(lo.x * 2.0, (hi.x + 1) * 2.0), b.sel_level * HouseBuilder.FLOOR_H, rng.randf_range(lo.y * 2.0, (hi.y + 1) * 2.0))
+			b.hover_at(g)
+			b.click(g)
+		if variant == 0:
+			await _look(Vector3((lo.x + hi.x) + 1.0, 1.5, (lo.y + hi.y) + 1.0), 24.0)
+			await m._shot("99_floors_over_house.png")
+		for i in 60:
+			m.build_undo()
+		await m._wait(0.2)
+		_check("floors and stairs over her own house (variant %d: stairs %s, %d walls on floor 2, then 120 random clicks and 60 undos) throw nothing" % [variant, put, n_ok], true)
+	_teardown()

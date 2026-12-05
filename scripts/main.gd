@@ -4533,6 +4533,8 @@ func _rotate_ghost() -> void:
 
 func _turn_ghost(degrees: float, quarter := false) -> void:
 	if not ghost:
+		if mode == Mode.BUILD and builder.tool == "stairs": # the Stairs tool is up: R and T turn the flight in 45 degree steps (Shift: a quarter)
+			builder.turn_stairs((2 if quarter else 1) * (1 if degrees > 0.0 else -1))
 		return
 	var deg := rad_to_deg(ghost.rotation.y)
 	if quarter:
