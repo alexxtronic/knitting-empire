@@ -1234,6 +1234,8 @@ static func covers(p: Vector3) -> bool:
 ## The floor's height under `p` (world), for whoever stands there: 0 anywhere outside the house.
 ## The ground's own height out in the lands (main sets it to regions.relief): 0 on flat ground.
 static var terrain := Callable()
+## The floors above the ground in a house she built (house_builder.gd floor_hook(p, prev) -> a height or null).
+static var floors := Callable()
 
 
 static func y_at(p: Vector3) -> float:
@@ -1258,6 +1260,10 @@ static func follow(n: Node3D, prev: float) -> float:
 		var lf: Variant = Interiors.floor_for(n.position, prev)
 		if lf != null:
 			f = lf
+	if f == 0.0 and floors.is_valid():
+		var up: Variant = floors.call(n.position, prev)
+		if up != null:
+			f = float(up)
 	if f == 0.0 and terrain.is_valid():
 		f = float(terrain.call(n.position.x, n.position.z)) # the downs' hills and the dunes (regions.gd relief)
 	if f == 0.0 and prev == 0.0:

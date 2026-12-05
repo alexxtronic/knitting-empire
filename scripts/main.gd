@@ -144,6 +144,8 @@ var furniture_root: Node3D
 var walls: Array = [] # {tall, short, normal, cut}
 var roofs: Array = [] # {node, rect}: the roofs of Nora's house and the cottage (_house_roof)
 var house_roof: Node3D # the roof of Nora's own house, where her chimneys stand (_update_chimneys)
+var build_level := 0 # the level house_builder.gd is drawing (0 the ground): its walls and roofs stand _lift metres up
+var _lift := 0.0
 var _chimney_sig := "" # where the fireplaces were when the chimneys were last built
 var wall_rects: Array = []
 var divider_rects: Array = []
@@ -501,6 +503,9 @@ func _ready() -> void:
 	Interiors.WorkSpot.main = self
 	Interiors.StairSpot.main = self
 	player.steer_ok = func(q: Vector3) -> bool:
+		var fl: Variant = builder.steer_ok(player.position, q) # on the floors of a house of hers (house_builder.gd)
+		if fl != null:
+			return fl
 		var lo: Variant = Interiors.steer_ok(player.position, q) # in the café: its stairs and loft
 		return lo if lo != null else _walkable(_cell(q))
 	audio = GameAudio.new()
@@ -544,6 +549,7 @@ func _ready() -> void:
 	builder = HouseBuilder.new()
 	builder.main = self
 	add_child(builder)
+	preload("res://scripts/split_house.gd").floors = builder.floor_hook # the floors above the ground in a house of hers (house_builder.gd)
 	land = preload("res://scripts/land.gd").new() # her land: pens only on it; Steve sells more
 	land.main = self
 	add_child(land)
@@ -768,6 +774,8 @@ func _connect_hud() -> void:
 		if mode != Mode.BUILD and k != "":
 			set_mode(Mode.BUILD)
 		builder.set_tool(k))
+	hud.level_step.connect(func(d: int): builder.step_level(d))
+	hud.stairs_turn.connect(func(): builder.turn_stairs())
 	hud.floor_kind_chosen.connect(func(k: String): builder.set_floor_kind(k))
 	hud.paint_kind_chosen.connect(func(k: String): builder.set_paint_kind(k))
 	hud.ground_kind_chosen.connect(func(k: String): buildplus.ground_kind = k)
@@ -1290,7 +1298,14 @@ func _rebuild_house() -> void:
 	var bx := 6.9 - (tall.get_parent() as Node3D).position.x if tall != null else 0.0
 	if tall != null: # the banner hangs where the back wall still stands there (_wall_line)
 		_banner(tall, bx)
-	house_roof = _house_roof(Rect2(0, z0, W, depth), true, "house", builder.house_roof_trim()) # the ridge runs front to back, so it grows with the house
+	if builder.house_covered(): # floors stand over part of the house: its gable stays only over the rest
+		house_roof = null
+		for rr in builder.house_roof_rects():
+			var rn := _house_roof(rr as Rect2, (rr as Rect2).size.y >= (rr as Rect2).size.x, "house", {})
+			if house_roof == null:
+				house_roof = rn
+	else:
+		house_roof = _house_roof(Rect2(0, z0, W, depth), true, "house", builder.house_roof_trim()) # the ridge runs front to back, so it grows with the house
 	_chimney_sig = ""
 	_update_chimneys()
 	builder.build_into() # the walls she built, and each room's floor and roof
@@ -1420,7 +1435,7 @@ func _lintel(a: Vector2, b: Vector2, normal: Vector3, parent: Node3D = null) -> 
 	var node := Node3D.new()
 	var into: Node3D = parent if parent != null else house_root
 	into.add_child(node)
-	node.position = Vector3(mid.x, 0, mid.y) - (into.position if parent != null else Vector3.ZERO)
+	node.position = Vector3(mid.x, _lift, mid.y) - (into.position if parent != null else Vector3.ZERO)
 	var tall := Node3D.new()
 	node.add_child(tall)
 	var short := Node3D.new()
@@ -1441,7 +1456,7 @@ func _wall(a: Vector2, b: Vector2, normal: Vector3, windows: Array, height := WA
 	var length := a.distance_to(b)
 	var mid := (a + b) * 0.5
 	var node := Node3D.new()
-	node.position = Vector3(mid.x, 0, mid.y) - (parent.position if parent != null else Vector3.ZERO)
+	node.position = Vector3(mid.x, _lift, mid.y) - (parent.position if parent != null else Vector3.ZERO)
 	(parent if parent != null else house_root).add_child(node)
 	var tall := Node3D.new()
 	node.add_child(tall)
@@ -1481,6 +1496,11 @@ func _wall(a: Vector2, b: Vector2, normal: Vector3, windows: Array, height := WA
 	var r := Rect2(minf(a.x, b.x) - WALL_T * 0.5, minf(a.y, b.y) - WALL_T * 0.5, absf(b.x - a.x) + WALL_T, absf(b.y - a.y) + WALL_T)
 	var w := {"tall": tall, "short": short, "normal": normal, "cut": cut, "rect": r}
 	walls.append(w)
+	if build_level > 0: # a wall above the ground blocks that level's own walking grid, not the ground's (house_builder.gd)
+		if not builder.upper_rects.has(build_level):
+			builder.upper_rects[build_level] = []
+		builder.upper_rects[build_level].append(r)
+		return w
 	wall_rects.append(r)
 	if divider:
 		divider_rects.append(r)
@@ -1567,7 +1587,7 @@ const RIDGE_COLOR := Color(0.27, 0.15, 0.11)
 func _house_roof(r: Rect2, ridge_z: bool, group := "", trim := {}) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Roof"
-	root.position = Vector3(r.get_center().x, WALL_H, r.get_center().y)
+	root.position = Vector3(r.get_center().x, WALL_H + _lift, r.get_center().y)
 	root.rotation.y = 0.0 if ridge_z else PI * 0.5
 	house_root.add_child(root)
 	var span := (r.size.x if ridge_z else r.size.y) + WALL_T # across the ridge
@@ -1765,6 +1785,7 @@ func _rebuild_grid() -> void:
 	if towngrowth != null:
 		rects.append_array(towngrowth.grid_rects()) # her companies' walls, as each stands (town_growth.gd)
 	rects.append_array(regions.trunk_blocks())
+	rects.append_array(builder.stair_blocks(0)) # the steps of a flight up from the ground floor (house_builder.gd)
 	for f in furniture:
 		if not f.is_flat() and not (towngrowth != null and towngrowth.is_company(f)):
 			rects.append(f.footprint())
@@ -1837,6 +1858,10 @@ func _nearest_walkable(c: Vector2i, target: Vector3) -> Variant:
 
 
 func _find_path(from: Vector3, to: Vector3) -> Array:
+	# a walk up or down the stairs of a house of hers: each level has a grid of its own (house_builder.gd)
+	var floors_route: Variant = builder.level_route(from, to, _find_path_ground)
+	if floors_route != null:
+		return floors_route
 	# a walk up or down the café's stairs: its loft has a grid of its own (interiors.gd)
 	var loft: Variant = Interiors.loft_route(from, to, _find_path_ground)
 	if loft != null:
@@ -2414,6 +2439,13 @@ func _ray_target(mpos: Vector2) -> Variant:
 
 
 func _ground_point(mpos: Vector2) -> Variant:
+	if mode == Mode.BUILD and builder.sel_level > 0 and builder.tool != "" and builder.tool != "ground": # building on a floor above: the pointer's on that floor's plane
+		var bp: Variant = Plane(Vector3.UP, builder.sel_level * HouseBuilder.FLOOR_H).intersects_ray(cam.project_ray_origin(mpos), cam.project_ray_normal(mpos))
+		if bp != null:
+			return bp
+	var fp: Variant = builder.level_pick(player.position, cam.project_ray_origin(mpos), cam.project_ray_normal(mpos))
+	if fp != null: # on a floor above the ground in a house of hers
+		return fp
 	var lp: Variant = Interiors.loft_pick(player.position, cam.project_ray_origin(mpos), cam.project_ray_normal(mpos))
 	if lp != null: # upstairs in the café: its floor
 		return lp
@@ -7780,6 +7812,12 @@ func _autotest() -> void:
 	if "--only=town" in OS.get_cmdline_user_args(): # the town expansion: roads that reach town, companies, keepers, newcomers (town_check.gd)
 		await _wait(1.5)
 		await TownGrowthCheck.new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=floors" in OS.get_cmdline_user_args(): # building up: floors above the ground, stairs, walking them (floors_check.gd)
+		await _wait(1.5)
+		await load("res://scripts/floors_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return

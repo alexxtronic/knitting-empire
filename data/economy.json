@@ -85,6 +85,8 @@
   "building": {
     "wall": 80,
     "wall_wood": 10,
+    "_about_stairs": "A flight of stairs up from one floor to the next (house_builder.gd; Alex, 2026-12-05: building up without limit), a draft: it takes two cells in a line (2 m by 4 m), and its walls on the floor above need it. Wood when she has enough for it, else coins; taken out, it gives back in what paid.",
+    "stairs": {"coins": 240, "wood": 24},
     "_about_openings": "Build mode's openings (house_builder.gd; Alex, 2026-11-17: every house's walls take doors and windows, for wood or coins), drafts: what each costs on top of a wall (a new wall with one pays both), in wood when she has enough for the whole thing, else coins. Taken out, half comes back in what was paid. 'door' is a plain doorway (its saved name).",
     "openings": {
       "door": {"coins": 10, "wood": 1},

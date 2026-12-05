@@ -42,11 +42,24 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Town = preload("res://scripts/town.gd")
+const Planks = preload("res://scripts/planks.gd")
+const HouseSkin = preload("res://scripts/house_skin.gd")
 
 const STEP := 2 # metres between grid lines
 const DOORWAY := 1.4 # metres across a doorway (her front door's is 1.4)
 const KINDS := ["wall", "door", "hdoor", "slide", "window"]
-const LABELS := {"wall": "Wall", "door": "Doorway", "hdoor": "Door", "slide": "Sliding door", "window": "Window"}
+const LABELS := {"wall": "Wall", "door": "Doorway", "hdoor": "Door", "slide": "Sliding door", "window": "Window", "stairs": "Stairs"}
+## What the Walls list offers: the wall kinds, then the stairs (Alex, 2026-12-05: "building up without limit").
+const WALL_TOOLS := ["wall", "door", "hdoor", "slide", "window", "stairs"]
+## Levels (Alex, 2026-12-05, play-test note 5: "a 20+ floor skyscraper in theory"). Level 0 is the ground floor and
+## every key written before levels existed. A wall on a higher level has "@L" on its key ("x,z,h@2"); every
+## floor, paint face and paid record of it too. Each level stands FLOOR_H over the one below (walls 2.6 m, a 0.2 m slab).
+const FLOOR_H := 2.8
+const RUN := 3.0 # metres a flight of stairs climbs one FLOOR_H over; a metre of landing follows it in the second cell
+const BLOCK_FROM := 0.7 # the flight is solid to walk through from here on (its foot is open)
+const STAIR_STEPS := 16
+const DIRS := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)] # which way a flight climbs: +z, +x, -z, -x
+const LG_CELL := 0.5 # the upper levels' own walking grids
 const GAPS := {"door": DOORWAY, "hdoor": 1.2, "slide": 1.6} # metres across each kind's gap, its jambs inside (over 1.1, or no cell of the walking grid is free in it: walls block 0.2 m past their faces)
 const DOOR_GLB := "res://assets/props/door_interior.glb" # origin at the foot of its hinge edge, slab along +X
 const SLIDE_GLB := "res://assets/props/sliding_door.glb" # "frame" and "slide", glass named glass
@@ -87,6 +100,20 @@ var _floor_mats := {}
 var _plot_root: Node3D
 var paint_kind := "sage" # what the Paint tool puts on
 var hover_paint: Array = [] # the face keys ("edge:p") the Paint tool would colour
+var sel_level := 0 # the level the tools act on (the Level row in Build & Buy)
+var stair_dir := 0 # which way the next flight of stairs climbs (DIRS)
+var hover_stairs := "" # the stairs the Take down tool is pointing at
+var lv_cells := {} # level (1 and up) -> {Vector2i: room index}: the rooms her upper walls close
+var lv_rooms := {} # level -> Array of {"cells", "rects"}
+var upper_rects := {} # level -> Array of Rect2: the ground each upper wall stands on (filled by main._wall)
+var max_level := 0 # the highest level with a wall or a flight of stairs
+var _stairs: Array = [] # the flights, worked out from Game.flags["stairs"] (_parse_stairs)
+var _level_nodes := {} # level -> Node3D under main.house_root
+var _lg := {} # level -> AStarGrid2D on the walking grid of the level
+var _lg_lo := Vector2.ZERO
+var _lg_n := Vector2i.ZERO
+var _view_t := 0.0
+var _view_cap := 999
 
 
 # --- the data ----------------------------------------------------------------------------------
@@ -223,9 +250,51 @@ static func key(x: int, z: int, h: bool) -> String:
 	return "%d,%d,%s" % [x, z, "h" if h else "v"]
 
 
+## The level an edge key is on (0 for every key without "@L").
+static func lvl(k: String) -> int:
+	var i := k.find("@")
+	return 0 if i < 0 else int(k.substr(i + 1))
+
+
+## The key without its level: the edge on the ground grid.
+static func base(k: String) -> String:
+	var i := k.find("@")
+	return k if i < 0 else k.substr(0, i)
+
+
+## The same edge on level l.
+static func lkey(k: String, l: int) -> String:
+	var b := base(k)
+	return b if l <= 0 else "%s@%d" % [b, l]
+
+
+static func level_name(l: int) -> String:
+	return "Ground floor" if l <= 0 else "Floor %d" % (l + 1)
+
+
+## Her walls on one level (level 0: every key without a level).
+func edges_at(l: int) -> Dictionary:
+	var out := {}
+	var all := edges()
+	for k in all:
+		if lvl(str(k)) == l:
+			out[k] = all[k]
+	return out
+
+
+## Every wall she has above the ground.
+func edges_above() -> Dictionary:
+	var out := {}
+	var all := edges()
+	for k in all:
+		if lvl(str(k)) > 0:
+			out[k] = all[k]
+	return out
+
+
 ## [Vector2 from, Vector2 to, bool horizontal]
 static func ends(k: String) -> Array:
-	var p := k.split(",")
+	var p := base(k).split(",")
 	var x := float(p[0])
 	var z := float(p[1])
 	var h := p[2] == "h"
@@ -242,7 +311,7 @@ static func edge_rect(k: String, thick := 0.2) -> Rect2:
 
 ## The two cells either side of an edge: [north or west, south or east].
 static func sides(k: String) -> Array:
-	var p := k.split(",")
+	var p := base(k).split(",")
 	var cx := int(p[0]) / STEP
 	var cz := int(p[1]) / STEP
 	if p[2] == "h":
@@ -337,12 +406,13 @@ func compute() -> void:
 	room_cells.clear()
 	open_house.clear()
 	shared_house.clear()
-	var built := edges()
+	var built := edges_at(0)
 	if built.is_empty():
 		if not Game.flags.has("doors_v2"):
 			Game.set_flag("doors_v2", 1) # rooms closed from now on get no doorway of their own: she chooses where the door goes
 		Game.flags.erase("legacy_doors")
 		Game.flags.erase("door_pending")
+		_compute_levels()
 		return
 	var walls := house_edges()
 	walls.merge(built, true)
@@ -403,6 +473,140 @@ func compute() -> void:
 			var centre := cell_rect(cells[0]).get_center()
 			rooms.append({"cells": cells, "rects": _rects(cells), "joined": joined, "plot": plot_at(centre), "shared": shared, "key": "%d,%d" % [low.x, low.y]})
 	_doors_after_compute()
+	_compute_levels()
+
+
+# --- the levels above the ground ---------------------------------------------------------------
+
+func stairs() -> Dictionary:
+	return Game.flag("stairs", {})
+
+
+static func stair_key(l: int, c: Vector2i) -> String:
+	return "%d:%d,%d" % [l, c.x, c.y]
+
+
+static func stairs_cost() -> Array:
+	var o: Dictionary = econ().get("stairs", {})
+	return [int(o.get("coins", 240)), int(o.get("wood", 24))]
+
+
+## A flight's geometry in the ground plane: the cell it starts in and the way it climbs.
+static func flight_geo(l: int, c: Vector2i, d: int) -> Dictionary:
+	var v := Vector2(DIRS[d])
+	var a := cell_rect(c)
+	var start := Vector2.ZERO
+	match d:
+		0: start = Vector2(a.position.x + 1.0, a.position.y)
+		1: start = Vector2(a.position.x, a.position.y + 1.0)
+		2: start = Vector2(a.position.x + 1.0, a.end.y)
+		_: start = Vector2(a.end.x, a.position.y + 1.0)
+	var side := Vector2(-v.y, v.x)
+	var rect := _span(start - side, start + side + v * RUN)
+	var block := _span(start + v * BLOCK_FROM - side, start + side + v * RUN)
+	return {"l": l, "c": c, "d": d, "v": v, "start": start, "flight": rect, "block": block, "cells": [c, c + DIRS[d]],
+		"foot": start + v * 0.35, "top": start + v * (RUN - 0.2), "land": start + v * (RUN + 0.5), "key": stair_key(l, c),
+		"ap": [start + v * 0.6 + side * 1.4, start + v * 0.6 - side * 1.4]} # the foot is stepped on from either side
+
+
+static func _span(a: Vector2, b: Vector2) -> Rect2:
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+
+
+func _parse_stairs() -> void:
+	_stairs.clear()
+	var all := stairs()
+	for k in all:
+		var p := str(k).split(":")
+		var cp := p[1].split(",")
+		var rec: Dictionary = all[k]
+		_stairs.append(flight_geo(int(p[0]), Vector2i(int(cp[0]), int(cp[1])), int(rec.get("d", 0))))
+
+
+## The cells a wall of level l can stand over, or a flight start in: the rooms (and her house) one level down.
+func _support(l: int) -> Dictionary:
+	if l <= 0:
+		var out := house_cells()
+		for c in room_cells:
+			out[c] = true
+		return out
+	return lv_cells.get(l, {})
+
+
+## The rooms her walls close on each level above the ground (no house walls up there).
+func _compute_levels() -> void:
+	lv_cells.clear()
+	lv_rooms.clear()
+	_parse_stairs()
+	max_level = 0
+	var by_level := {}
+	for k in edges_above():
+		var l := lvl(str(k))
+		if not by_level.has(l):
+			by_level[l] = {}
+		by_level[l][base(str(k))] = true
+		max_level = maxi(max_level, l)
+	for s in _stairs:
+		max_level = maxi(max_level, int(s["l"]))
+	for l in by_level:
+		var groups := _enclosed(by_level[l])
+		var cells_of := {}
+		var rl: Array = []
+		for g in groups:
+			var idx := rl.size()
+			for c in g:
+				cells_of[c] = idx
+			rl.append({"cells": g, "rects": _rects(g)})
+		lv_cells[l] = cells_of
+		lv_rooms[l] = rl
+
+
+## The groups of cells shut in by a set of base edge keys, not counting the house.
+func _enclosed(walls: Dictionary) -> Array:
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := -lo
+	for k in walls:
+		for c in sides(k):
+			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	lo -= Vector2i.ONE
+	hi += Vector2i.ONE
+	var seen := {}
+	var todo: Array = []
+	for x in range(lo.x, hi.x + 1):
+		todo.append(Vector2i(x, lo.y))
+		todo.append(Vector2i(x, hi.y))
+	for z in range(lo.y, hi.y + 1):
+		todo.append(Vector2i(lo.x, z))
+		todo.append(Vector2i(hi.x, z))
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		if seen.has(c) or c.x < lo.x or c.y < lo.y or c.x > hi.x or c.y > hi.y:
+			continue
+		seen[c] = true
+		for a in around(c):
+			if not walls.has(a[0]) and not seen.has(a[1]):
+				todo.append(a[1])
+	var out: Array = []
+	var done := {}
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var c0 := Vector2i(x, z)
+			if seen.has(c0) or done.has(c0):
+				continue
+			var cells: Array = []
+			var q: Array = [c0]
+			while not q.is_empty():
+				var d: Vector2i = q.pop_back()
+				if done.has(d) or seen.has(d):
+					continue
+				done[d] = true
+				cells.append(d)
+				for a in around(d):
+					if not walls.has(a[0]):
+						q.append(a[1])
+			out.append(cells)
+	return out
 
 
 ## Which joined rooms open to the house by themselves, and which still wait for her to choose a door.
@@ -451,7 +655,7 @@ func room_has_door(rm: Dictionary) -> bool:
 
 ## The key of the new room (waiting for its door) that a door of `kind` on edge k would be the first of, or "".
 func free_door_room(k: String, kind: String) -> String:
-	if not GAPS.has(kind):
+	if not GAPS.has(kind) or lvl(k) > 0:
 		return ""
 	var pend: Dictionary = Game.flag("door_pending", {})
 	if pend.is_empty():
@@ -573,29 +777,141 @@ func blocks(r: Rect2) -> bool:
 func build_into() -> void:
 	wall_nodes.clear()
 	wall_rects.clear()
+	upper_rects.clear()
+	_level_nodes.clear()
 	var built := edges()
 	for k in built:
 		_build_wall(str(k), str(built[k]))
 	for i in rooms.size():
 		var room: Dictionary = rooms[i]
 		var group := "house" if room["joined"] else "room%d" % i
+		var top := _top_cells(0, room["cells"])
+		var roof_rects: Array = room["rects"] if top.size() == (room["cells"] as Array).size() else _rects(top) # a room with floors over it keeps no roof there
 		for r in room["rects"]:
 			var rr := r as Rect2
 			Catalog.box(main.house_root, Vector3(rr.size.x + 0.3, 0.1, rr.size.y + 0.3), Vector3(rr.get_center().x, -0.04, rr.get_center().y), Catalog.STONE)
 			main._plank_floor(rr, 11 + i * 7 + int(rr.position.x * 3.0 + rr.position.y), "house")
+		for r in roof_rects:
+			var rr := r as Rect2
 			main._house_roof(rr, rr.size.y >= rr.size.x, group, roof_trim(rr))
+	_build_upper()
 	_draw_floors()
+	_draw_stairs()
 	_draw_plots()
+	_build_level_grids()
+	_view_cap = -1
+	apply_level_view()
+	_refresh_level_ui()
+
+
+## The cells of a level's room with nothing built over them.
+func _top_cells(l: int, cells: Array) -> Array:
+	var up: Dictionary = lv_cells.get(l + 1, {})
+	if up.is_empty():
+		return cells
+	return cells.filter(func(c): return not up.has(c))
+
+
+## Whether floors above her house hide its own gable roof (main._rebuild_house then roofs the rest by pieces).
+func house_covered() -> bool:
+	var up: Dictionary = lv_cells.get(1, {})
+	if up.is_empty():
+		return false
+	for c in house_cells():
+		if up.has(c):
+			return true
+	return false
+
+
+## The roofs the house still gets when floors stand over part of it.
+func house_roof_rects() -> Array:
+	var up: Dictionary = lv_cells.get(1, {})
+	var cells: Array = []
+	for c in house_cells():
+		if not up.has(c):
+			cells.append(c)
+	return _rects(cells) if not cells.is_empty() else []
+
+
+func _level_root(l: int) -> Node3D:
+	if l <= 0:
+		return main.house_root
+	if not _level_nodes.has(l) or not is_instance_valid(_level_nodes[l]):
+		var n := Node3D.new()
+		n.name = "Level%d" % l
+		main.house_root.add_child(n)
+		_level_nodes[l] = n
+	return _level_nodes[l]
+
+
+## The slab each upper room stands on (with the stairwell cut out of it), its plank floor and the roof over
+## whatever has nothing built above it.
+func _build_upper() -> void:
+	var ls: Array = lv_cells.keys()
+	ls.sort()
+	for l in ls:
+		var root := _level_root(l)
+		var y: float = l * FLOOR_H
+		var holes: Array = []
+		for s in _stairs:
+			if int(s["l"]) == l - 1:
+				holes.append(s["flight"])
+		var rl: Array = lv_rooms[l]
+		for i in rl.size():
+			var room: Dictionary = rl[i]
+			for r in room["rects"]:
+				var pieces: Array = [(r as Rect2).grow(0.1)]
+				for hole in holes:
+					pieces = Planks._cut(pieces, hole)
+				for pr in pieces:
+					var q := pr as Rect2
+					if q.size.x < 0.05 or q.size.y < 0.05:
+						continue
+					HouseSkin.on(Catalog.box(root, Vector3(q.size.x, 0.2, q.size.y), Vector3(q.get_center().x, y - 0.1, q.get_center().y), Color(0.9, 0.87, 0.8)), "plaster")
+					Planks.lay(root, "floor", Vector3(q.position.x, y + 0.005, q.position.y), Vector3(1, 0, 0), Vector3(0, 0, 1), q.size, Vector3.UP, [], 31 + l * 5 + i, "house")
+			var top := _top_cells(l, room["cells"])
+			if top.is_empty():
+				continue
+			var roof_rects: Array = room["rects"] if top.size() == (room["cells"] as Array).size() else _rects(top)
+			main.build_level = l
+			main._lift = y
+			for r in roof_rects:
+				var rr := r as Rect2
+				var node: Node3D = main._house_roof(rr, rr.size.y >= rr.size.x, "up%d_%d" % [l, i], _roof_trim_up(rr, l))
+				node.reparent(root, true)
+			main.build_level = 0
+			main._lift = 0.0
+
+
+## The sides of an upper roof that lie against another room on the same level (eaves cut off there).
+func _roof_trim_up(rr: Rect2, l: int) -> Dictionary:
+	var out := {}
+	var cells: Dictionary = lv_cells.get(l, {})
+	var x0 := roundi(rr.position.x / STEP)
+	var x1 := x0 + roundi(rr.size.x / STEP)
+	var z0 := roundi(rr.position.y / STEP)
+	var z1 := z0 + roundi(rr.size.y / STEP)
+	for z in range(z0, z1):
+		for pair in [["xn", Vector2i(x0 - 1, z)], ["xp", Vector2i(x1, z)]]:
+			if cells.has(pair[1]):
+				out[pair[0]] = true
+	for x in range(x0, x1):
+		for pair in [["zn", Vector2i(x, z0 - 1)], ["zp", Vector2i(x, z1)]]:
+			if cells.has(pair[1]):
+				out[pair[0]] = true
+	return out
 
 
 func _build_wall(k: String, kind: String) -> void:
+	var l := lvl(k)
 	var e := ends(k)
 	var a: Vector2 = e[0]
 	var b: Vector2 = e[1]
 	var h: bool = e[2]
 	var s := sides(k)
-	var in0 := room_cells.has(s[0])
-	var in1 := room_cells.has(s[1])
+	var cells: Dictionary = room_cells if l == 0 else lv_cells.get(l, {})
+	var in0 := cells.has(s[0])
+	var in1 := cells.has(s[1])
 	var across := Vector3(0, 0, 1) if h else Vector3(1, 0, 0)
 	var normal := -across if (in1 and not in0) else across # out of the room
 	var divider := in0 and in1
@@ -605,14 +921,514 @@ func _build_wall(k: String, kind: String) -> void:
 	node.position = Vector3(mid.x, 0, mid.y)
 	node.set_meta("edge", k)
 	node.set_meta("kind", kind)
-	main.house_root.add_child(node)
-	wall_nodes.append(node)
+	node.set_meta("level", l)
+	_level_root(l).add_child(node)
+	if l == 0:
+		wall_nodes.append(node)
 	# an outside wall of a room gets a window on every other grid step, like the house's
 	var wins: Array = []
 	if kind == "wall" and (in0 != in1) and posmod(int(a.x + a.y) / STEP, 2) == 0:
 		wins.append(mid.x if h else mid.y)
+	main.build_level = l
+	main._lift = l * FLOOR_H
 	main._edge_piece(a, b, normal, kind, wins, divider, node)
-	wall_rects.append(edge_rect(k))
+	main.build_level = 0
+	main._lift = 0.0
+	if l == 0:
+		wall_rects.append(edge_rect(k))
+
+
+# --- stairs: drawing ---------------------------------------------------------------------------
+
+## Every flight: sixteen solid steps rising FLOOR_H over RUN metres, standing in the level it starts on.
+func _draw_stairs() -> void:
+	for s in _stairs:
+		var l := int(s["l"])
+		var root := _level_root(l)
+		var node := Node3D.new()
+		node.name = "Stairs"
+		var st: Vector2 = s["start"]
+		var v: Vector2 = s["v"]
+		node.position = Vector3(st.x, l * FLOOR_H, st.y)
+		node.rotation.y = atan2(v.x, v.y)
+		root.add_child(node)
+		var tread := RUN / STAIR_STEPS
+		var rise := FLOOR_H / STAIR_STEPS
+		for i in STAIR_STEPS:
+			var hgt := rise * (i + 1)
+			var step := Catalog.box(node, Vector3(1.9, hgt, tread + 0.01), Vector3(0, hgt * 0.5, (i + 0.5) * tread), Catalog.WOOD)
+			HouseSkin.oak(step, HouseSkin.LIGHT_OAK)
+		for sx in [-0.97, 0.97]: # a stringer and a rail either side
+			for i in range(0, STAIR_STEPS, 4):
+				Catalog.box(node, Vector3(0.05, 0.9, 0.05), Vector3(sx, rise * (i + 1) + 0.45, (i + 0.5) * tread), Catalog.WOOD_DARK)
+			Catalog.box(node, Vector3(0.06, 0.06, 0.06), Vector3(sx, FLOOR_H + 0.9, RUN - 0.1), Catalog.WOOD_DARK)
+
+
+## The solid part of every flight that starts on level l (nobody walks through the steps).
+func stair_blocks(l: int) -> Array:
+	var out: Array = []
+	for s in _stairs:
+		if int(s["l"]) == l:
+			out.append(s["block"])
+	return out
+
+
+# --- stairs: placing -----------------------------------------------------------------------------
+
+## Whether a flight of stairs can start in cell c on level l and climb toward d:
+## {"ok", "why", "key", "geo"}.
+func check_stairs(c: Vector2i, d: int, l: int) -> Dictionary:
+	var geo := flight_geo(l, c, d)
+	var out := {"ok": false, "why": "", "key": str(geo["key"]), "geo": geo}
+	var sup := _support(l)
+	for cc in geo["cells"]:
+		if not sup.has(cc):
+			out["why"] = "Stairs go inside a room: the flight takes two cells in a line (2 m by 4 m)." if l == 0 else "Stairs go inside a room of this floor: the flight takes two cells in a line (2 m by 4 m)."
+			return out
+	if stairs().has(out["key"]):
+		out["why"] = "There are stairs there already."
+		return out
+	for s in _stairs:
+		var sl := int(s["l"])
+		if sl != l and sl != l - 1:
+			continue
+		for cc in s["cells"]:
+			if (geo["cells"] as Array).has(cc):
+				out["why"] = "That's where another flight comes through." if sl == l - 1 else "That's where another flight starts."
+				return out
+	for k in edges_at(l):
+		var r := edge_rect(str(k) if l == 0 else lkey(str(k), 0)).grow(-0.01)
+		if r.intersects((geo["flight"] as Rect2).grow(-0.15)):
+			out["why"] = "A wall is in the way of the flight."
+			return out
+	if l == 0:
+		for f in main.furniture:
+			if not f.is_flat() and f.footprint().intersects((geo["flight"] as Rect2).grow(0.1)):
+				out["why"] = "Move the %s out of the way first." % f.display_name()
+				return out
+	if l > 0 and _walls_cross(l, geo["flight"]):
+		out["why"] = "A wall is in the way of the flight."
+		return out
+	out["ok"] = true
+	return out
+
+
+func _walls_cross(l: int, flight: Rect2) -> bool:
+	for k in edges_at(l):
+		if edge_rect(str(k)).grow(-0.01).intersects(flight.grow(-0.15)):
+			return true
+	return false
+
+
+## Stairs in the level l cell under q, or "".
+func stair_key_at(q: Vector2, l: int) -> String:
+	for s in _stairs:
+		if int(s["l"]) != l:
+			continue
+		for cc in s["cells"]:
+			if cell_rect(cc).has_point(q):
+				return str(s["key"])
+	return ""
+
+
+func place_stairs(c: Vector2i, d: int) -> bool:
+	var before := _snap()
+	var ok: bool = _place_stairs(c, d)
+	if ok:
+		_record(before, "stairs")
+	return ok
+
+
+func _place_stairs(c: Vector2i, d: int) -> bool:
+	var chk := check_stairs(c, d, sel_level)
+	if not chk["ok"]:
+		main.hud.show_toast(str(chk["why"]))
+		return false
+	var paid := _pay({"stairs": stairs_cost()}, 0)
+	if paid.is_empty():
+		return false
+	var all: Dictionary = stairs().duplicate(true)
+	all[str(chk["key"])] = {"d": d, "paid": paid["stairs"]}
+	Game.set_flag("stairs", all)
+	refresh_world()
+	_refresh_level_ui()
+	main.hud.show_toast("Stairs up to %s (%s). Build its walls from the Level row." % [level_name(sel_level + 1), _paid_text(paid, 0)])
+	return true
+
+
+func remove_stairs(key: String) -> bool:
+	var before := _snap()
+	var ok: bool = _remove_stairs(key)
+	if ok:
+		_record(before, "remove_stairs")
+	return ok
+
+
+func _remove_stairs(key: String) -> bool:
+	var all: Dictionary = stairs().duplicate(true)
+	if not all.has(key):
+		return false
+	var back := _refund(all[key].get("paid", stairs_cost()))
+	all.erase(key)
+	if all.is_empty():
+		Game.flags.erase("stairs")
+	else:
+		Game.set_flag("stairs", all)
+	refresh_world()
+	_refresh_level_ui()
+	main.hud.show_toast("Took the stairs out (%s back)." % _back_text(back))
+	return true
+
+
+# --- levels: what's shown, which one the tools use --------------------------------------------
+
+## The highest level the Level row may select: one above the highest flight, or the highest wall.
+func top_selectable() -> int:
+	var top := max_level
+	for s in _stairs:
+		top = maxi(top, int(s["l"]) + 1)
+	return top
+
+
+func step_level(d: int) -> void:
+	var to := clampi(sel_level + d, 0, top_selectable())
+	set_level(to)
+
+
+func set_level(l: int) -> void:
+	sel_level = clampi(l, 0, top_selectable())
+	hover = ""
+	hover_cells = []
+	hover_paint = []
+	hover_stairs = ""
+	if _ghost != null:
+		_ghost.visible = false
+	if _floor_ghost != null:
+		_floor_ghost.visible = false
+	_view_cap = -1
+	apply_level_view()
+	_refresh_level_ui()
+
+
+func _refresh_level_ui() -> void:
+	sel_level = clampi(sel_level, 0, top_selectable())
+	if main != null and main.hud != null:
+		main.hud.set_level_text(level_name(sel_level), sel_level > 0, sel_level < top_selectable())
+
+
+## The highest level that stays shown: the one being built on in Build & Buy, else the one she is
+## on while she's inside a room of a taller building (from above), else all of them.
+func level_cap() -> int:
+	if max_level <= 0 and _stairs.is_empty():
+		return 999
+	if main.mode == main.Mode.BUILD:
+		return sel_level
+	if main.fps != null and main.fps.active:
+		return 999
+	var l := level_at(main.player.position)
+	var q := Vector2(main.player.position.x, main.player.position.z)
+	if l >= top_selectable() and _flight_under(main.player.position).is_empty():
+		return 999
+	var inside := room_cells.has(cell_of(q)) or house_cells().has(cell_of(q)) if l == 0 else (lv_cells.get(l, {}) as Dictionary).has(cell_of(q))
+	return l if inside else 999
+
+
+func apply_level_view() -> void:
+	var cap := level_cap()
+	if cap == _view_cap:
+		return
+	_view_cap = cap
+	for l in _level_nodes:
+		if is_instance_valid(_level_nodes[l]):
+			(_level_nodes[l] as Node3D).visible = int(l) <= cap
+
+
+# --- walking up and down ---------------------------------------------------------------------------
+
+static func level_of(y: float) -> int:
+	return maxi(0, roundi(y / FLOOR_H))
+
+
+## The level a walker at p stands on: its height's, if there's a room of that level under it.
+func level_at(p: Vector3) -> int:
+	var l := level_of(p.y)
+	if l <= 0:
+		return 0
+	if (lv_cells.get(l, {}) as Dictionary).has(cell_of(Vector2(p.x, p.z))) or not _flight_under(p).is_empty():
+		return l
+	return 0
+
+
+static func flight_y(s: Dictionary, q: Vector2) -> float:
+	var t := clampf((q - (s["start"] as Vector2)).dot(s["v"] as Vector2), 0.0, RUN)
+	return int(s["l"]) * FLOOR_H + FLOOR_H * t / RUN
+
+
+## The flight a walker at p is partway up (its height near the flight's there, and not on a floor), or {}.
+func _flight_under(p: Vector3) -> Dictionary:
+	var q := Vector2(p.x, p.z)
+	var best := {}
+	var bd := 0.7
+	for s in _stairs:
+		if (s["flight"] as Rect2).has_point(q):
+			var d := absf(flight_y(s, q) - p.y)
+			if d < bd:
+				bd = d
+				best = s
+	return best
+
+
+## SplitHouse.follow's hook (split_house.gd floors): the height of the floor under p for someone who stood
+## at `prev` last frame, or null for the ground (other rules decide there).
+func floor_hook(p: Vector3, prev: float) -> Variant:
+	if _stairs.is_empty():
+		return null
+	var q := Vector2(p.x, p.z)
+	var fl := _flight_under(Vector3(p.x, prev, p.z))
+	if not fl.is_empty():
+		return flight_y(fl, q)
+	var l := level_of(prev)
+	if l <= 0:
+		return null
+	if (lv_cells.get(l, {}) as Dictionary).has(cell_of(q)):
+		return l * FLOOR_H
+	return null
+
+
+## Whether level l's floor can be stood on at q (inside a room of the level, off its walls and its stairwell and
+## clear of the steps).
+func walk_ok(l: int, q: Vector2, r := 0.2) -> bool:
+	if l <= 0:
+		return true
+	if not (lv_cells.get(l, {}) as Dictionary).has(cell_of(q)):
+		return false
+	for w in upper_rects.get(l, []):
+		if (w as Rect2).grow(r).has_point(q):
+			return false
+	for s in _stairs:
+		var sl := int(s["l"])
+		if sl == l - 1 and (s["flight"] as Rect2).has_point(q):
+			return false
+		if sl == l and (s["block"] as Rect2).has_point(q):
+			return false
+	return true
+
+
+## First person's steer_ok on the upper levels: null where the ground's own walking grid decides.
+func steer_ok(from: Vector3, p: Vector3) -> Variant:
+	if _stairs.is_empty() and max_level <= 0:
+		return null
+	var q := Vector2(p.x, p.z)
+	var l := level_of(from.y)
+	var between := absf(from.y - l * FLOOR_H) > 0.2
+	for s in _stairs:
+		if (s["flight"] as Rect2).has_point(q):
+			var dy := flight_y(s, q) - from.y
+			if (absf(dy) < 0.7) if between else (dy > -0.4 and dy < 0.7):
+				return true # onto the foot of a flight from the side, along it, off its top
+	if between:
+		return false # partway up a flight: only along it
+	if l <= 0:
+		return null
+	return walk_ok(l, q)
+
+
+## Where a click lands while she's on an upper level: that level's floor. null when she isn't on one.
+func level_pick(who: Vector3, from: Vector3, dir: Vector3) -> Variant:
+	var l := level_at(who)
+	if l <= 0 or absf(who.y - l * FLOOR_H) > 0.2:
+		return null
+	var hit: Variant = Plane(Vector3.UP, l * FLOOR_H).intersects_ray(from, dir)
+	if hit == null:
+		return null
+	var h: Vector3 = hit
+	if not walk_ok(l, Vector2(h.x, h.z), 0.0) and not (lv_cells.get(l, {}) as Dictionary).has(cell_of(Vector2(h.x, h.z))):
+		return null
+	return h
+
+
+func _build_level_grids() -> void:
+	_lg.clear()
+	if lv_cells.is_empty():
+		return
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for l in lv_cells:
+		for c in lv_cells[l]:
+			var r := cell_rect(c)
+			lo = Vector2(minf(lo.x, r.position.x), minf(lo.y, r.position.y))
+			hi = Vector2(maxf(hi.x, r.end.x), maxf(hi.y, r.end.y))
+	if lo.x > 1e8:
+		return # no level has a cell yet (a first wall that closes nothing)
+	_lg_lo = lo - Vector2(1, 1)
+	_lg_n = Vector2i(ceili((hi.x - lo.x + 2.0) / LG_CELL), ceili((hi.y - lo.y + 2.0) / LG_CELL))
+	for l in lv_cells:
+		if (lv_cells[l] as Dictionary).is_empty():
+			continue
+		var g := AStarGrid2D.new()
+		g.region = Rect2i(Vector2i.ZERO, _lg_n)
+		g.cell_size = Vector2(LG_CELL, LG_CELL)
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.update()
+		for x in _lg_n.x:
+			for y in _lg_n.y:
+				g.set_point_solid(Vector2i(x, y), not walk_ok(int(l), _lg_center(Vector2i(x, y))))
+		_lg[l] = g
+
+
+func _lg_center(c: Vector2i) -> Vector2:
+	return _lg_lo + (Vector2(c) + Vector2(0.5, 0.5)) * LG_CELL
+
+
+func _lg_cell(q: Vector2) -> Vector2i:
+	var c := (q - _lg_lo) / LG_CELL
+	return Vector2i(int(floorf(c.x)), int(floorf(c.y)))
+
+
+func _lg_near(l: int, q: Vector2) -> Variant:
+	var g: AStarGrid2D = _lg.get(l)
+	if g == null:
+		return null
+	var c := _lg_cell(q)
+	for radius in range(0, 10):
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dy)) == radius:
+					var n := c + Vector2i(dx, dy)
+					if g.is_in_boundsv(n) and not g.is_point_solid(n):
+						return n
+	return null
+
+
+func _line_clear(l: int, a: Vector2, b: Vector2) -> bool:
+	var steps := int(ceilf(a.distance_to(b) / 0.1))
+	for i in range(1, steps + 1):
+		if not walk_ok(l, a.lerp(b, float(i) / steps)):
+			return false
+	return true
+
+
+## A path on level l's walking grid from a to b (ground-plane points), smoothed; [] if none.
+func _level_path(l: int, a: Vector2, b: Vector2) -> Array:
+	var g: AStarGrid2D = _lg.get(l)
+	var ca: Variant = _lg_near(l, a)
+	var cb: Variant = _lg_near(l, b)
+	if g == null or ca == null or cb == null:
+		return [b]
+	var ids := g.get_id_path(ca, cb, true)
+	var pts: Array = []
+	for i in range(1, ids.size()):
+		pts.append(_lg_center(ids[i]))
+	if not ids.is_empty() and ids[ids.size() - 1] == cb and walk_ok(l, b):
+		if pts.is_empty():
+			pts.append(b)
+		else:
+			pts[pts.size() - 1] = b
+	var out: Array = []
+	var cur := a
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i and not _line_clear(l, cur, pts[j]):
+			j -= 1
+		out.append(pts[j])
+		cur = pts[j]
+		i = j + 1
+	return out
+
+
+func _seg(l: int, a: Vector2, b: Vector2, ground: Callable) -> Array:
+	var out: Array = []
+	if l <= 0:
+		out.append_array(ground.call(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y)))
+	else:
+		for v in _level_path(l, a, b):
+			out.append(Vector3(v.x, 0, v.y))
+	return out
+
+
+func _pick_stair(l: int, near: Vector2) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for s in _stairs:
+		if int(s["l"]) == l:
+			var d := (s["foot"] as Vector2).distance_to(near)
+			if d < bd:
+				bd = d
+				best = s
+	return best
+
+
+## A walk that starts or ends above the ground (or on a flight): along each level's own grid and up or down the
+## flights between, joined to main's grid at the ground (`ground` is main._find_path_ground). null when it's all
+## on the ground.
+func level_route(from: Vector3, to: Vector3, ground: Callable) -> Variant:
+	if _stairs.is_empty():
+		return null
+	var on := _flight_under(from)
+	if absf(from.y - level_of(from.y) * FLOOR_H) < 0.2:
+		on = {} # at the foot or the top she's on a floor
+	var lf := level_at(from)
+	var lt := level_at(to)
+	if lf == 0 and lt == 0 and on.is_empty():
+		return null
+	var out: Array = []
+	var cur_l := lf
+	var cur := Vector2(from.x, from.z)
+	if not on.is_empty():
+		var v := (on["v"] as Vector2)
+		if lt > int(on["l"]):
+			out.append(_p3(on["top"]))
+			cur_l = int(on["l"]) + 1
+			cur = on["land"]
+		else:
+			out.append(_p3(on["foot"]))
+			cur_l = int(on["l"])
+			cur = on["foot"]
+			if v == Vector2.ZERO:
+				return null
+	var guard := 0
+	while cur_l != lt and guard < 200:
+		guard += 1
+		var up := lt > cur_l
+		var s := _pick_stair(cur_l if up else cur_l - 1, cur)
+		if s.is_empty():
+			return []
+		if up:
+			var ap := _approach(cur_l, s, cur)
+			out.append_array(_seg(cur_l, cur, ap, ground))
+			out.append(_p3(s["foot"]))
+			out.append(_p3(s["top"]))
+			out.append(_p3(s["land"]))
+			cur_l += 1
+			cur = s["land"]
+		else:
+			out.append_array(_seg(cur_l, cur, s["land"], ground))
+			out.append(_p3(s["top"]))
+			out.append(_p3(s["foot"]))
+			cur_l -= 1
+			cur = _approach(cur_l, s, s["foot"])
+			out.append(_p3(cur))
+	out.append_array(_seg(cur_l, cur, Vector2(to.x, to.z), ground))
+	return out
+
+
+## The side of a flight's foot that's open to stand on, nearest to `near`: where the way on from it, or to it, starts.
+func _approach(l: int, s: Dictionary, near: Vector2) -> Vector2:
+	var best := (s["ap"] as Array)[0] as Vector2
+	var bd := INF
+	for a in s["ap"]:
+		var v := a as Vector2
+		var open: bool = main._walkable(main._cell(Vector3(v.x, 0, v.y))) if l <= 0 else walk_ok(l, v)
+		var d := v.distance_to(near) + (0.0 if open else 1000.0)
+		if d < bd:
+			bd = d
+			best = v
+	return best
+
+
+static func _p3(v: Vector2) -> Vector3:
+	return Vector3(v.x, 0, v.y)
 
 
 ## Each plot she owns is staked out at its corners, with a little board.
@@ -665,6 +1481,8 @@ func _anchors(on_plot: String) -> Dictionary:
 
 ## Whether a wall can go on this edge now, and what it would cost: {"ok", "why", "cost", "plot", "fee"}.
 func check(k: String, kind := "wall") -> Dictionary:
+	if lvl(k) > 0:
+		return _check_upper(k, kind)
 	var out := {"ok": false, "why": "", "cost": price(kind), "plot": "", "fee": 0} # cost: in coins
 	var e := ends(k)
 	var a: Vector2 = e[0]
@@ -698,6 +1516,47 @@ func check(k: String, kind := "wall") -> Dictionary:
 	if why != "":
 		out["why"] = why
 		return out
+	out["ok"] = true
+	return out
+
+
+## The same for a wall on a level above the ground: it stands over a room (or her house) one level down, and the
+## floor below needs a flight of stairs to it.
+func _check_upper(k: String, kind: String) -> Dictionary:
+	var l := lvl(k)
+	var out := {"ok": false, "why": "", "cost": price(kind), "plot": "", "fee": 0}
+	var e := ends(k)
+	var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
+	if edges().has(k):
+		out["why"] = "There's a wall there already."
+		return out
+	var plot := plot_at(mid)
+	out["plot"] = plot
+	var r := edge_rect(k)
+	if plot == "":
+		if not main.LOT.encloses(r):
+			out["why"] = "That's not your land. Gary at Willow Homes sells building plots."
+			return out
+	elif not plot_rect(plot_def(plot)).grow(0.11).encloses(r):
+		out["why"] = "Keep inside your plot."
+		return out
+	var has_flight := false
+	for s in _stairs:
+		if int(s["l"]) == l - 1:
+			has_flight = true
+	if not has_flight:
+		out["why"] = "Put a flight of stairs up from %s first (Stairs in the Walls list), then build its walls." % level_name(l - 1).to_lower()
+		return out
+	var sup := _support(l - 1)
+	var s2 := sides(k)
+	if not (sup.has(s2[0]) or sup.has(s2[1])):
+		out["why"] = "%s is built over a room of %s: close one in first." % [level_name(l), level_name(l - 1).to_lower()]
+		return out
+	for s in _stairs:
+		var sl := int(s["l"])
+		if (sl == l - 1 or sl == l) and (s["flight"] as Rect2).grow(-0.15).intersects(r.grow(-0.01)):
+			out["why"] = "That's the stairwell."
+			return out
 	out["ok"] = true
 	return out
 
@@ -741,15 +1600,21 @@ func _place(k: String, kind := "wall") -> bool:
 	var paid := _pay(parts, int(c["fee"]))
 	if paid.is_empty():
 		return false
-	var rooms_before := rooms.size()
+	var rooms_before := rooms.size() + _upper_room_count()
 	var d: Dictionary = edges().duplicate()
 	d[k] = kind
 	_set_edges(d)
 	for part in paid:
 		_set_paid(k, part, paid[part])
 	refresh_world()
+	_refresh_level_ui()
 	var what := "wall" if kind == "wall" else "wall with a %s" % label(kind).to_lower()
-	if rooms.size() > rooms_before:
+	if lvl(k) > 0:
+		if rooms.size() + _upper_room_count() > rooms_before:
+			main.hud.show_toast("The room's closed in on %s! Floor and roof are on." % level_name(lvl(k)))
+		else:
+			main.hud.show_toast("Built a %s on %s (%s)." % [what, level_name(lvl(k)), _paid_text(paid, 0)])
+	elif rooms.size() + _upper_room_count() > rooms_before:
 		var rm := _room_by(k)
 		var joined: bool = rm.get("joined", false)
 		if joined and not rm.is_empty() and not room_has_door(rm):
@@ -773,6 +1638,13 @@ func _room_by(k: String) -> Dictionary:
 		if room_cells.has(s):
 			return rooms[int(room_cells[s])]
 	return {}
+
+
+func _upper_room_count() -> int:
+	var n := 0
+	for l in lv_rooms:
+		n += (lv_rooms[l] as Array).size()
+	return n
 
 
 ## remove, remembered for undo (build_plus.gd's Ctrl/Cmd+Z and Undo button).
@@ -841,7 +1713,7 @@ func opening_check(k: String, kind: String) -> Dictionary:
 	else:
 		return {}
 	out["undo"] = str(out["now"]) == kind
-	if not out["undo"] and GAPS.has(kind):
+	if not out["undo"] and GAPS.has(kind) and lvl(k) == 0:
 		var why := _furniture_in_doorway(k)
 		if why != "":
 			out["why"] = why
@@ -1036,7 +1908,7 @@ func line_edits(side: String) -> Dictionary:
 
 # --- undo ------------------------------------------------------------------------------------------
 
-const UNDO_FLAGS := ["built_walls", "built_paid", "house_openings", "floors", "floors_paid", "wall_paint", "house_gone", "door_pending", "legacy_doors"]
+const UNDO_FLAGS := ["built_walls", "built_paid", "house_openings", "floors", "floors_paid", "wall_paint", "house_gone", "door_pending", "legacy_doors", "stairs"]
 
 
 ## What undo needs to put a build action back: the flags the tools write, and her coins and wood.
@@ -1255,12 +2127,18 @@ func hang_door(tall: Node3D, kind: String, a: Vector2, b: Vector2) -> void:
 			var g := Catalog.box(holder, Vector3(SLIDE_W, 2.0, 0.03), Vector3(0, 1.0, 0), Color(0.7, 0.85, 0.95))
 			g.material_override = Catalog.window_glass()
 	var mid := (a + b) * 0.5
-	doors.append({"node": pivot, "part": part, "kind": kind, "at": mid, "rot0": pivot.rotation.y, "x0": part.position.x, "open": 0.0})
+	doors.append({"node": pivot, "part": part, "kind": kind, "at": mid, "rot0": pivot.rotation.y, "x0": part.position.x, "open": 0.0, "y": main._lift})
 
 
 ## Doors swing open and sliding doors slide as Nora or the dog comes up to one, and shut behind.
 func _process(delta: float) -> void:
-	if doors.is_empty() or main == null:
+	if main == null:
+		return
+	_view_t -= delta
+	if _view_t <= 0.0:
+		_view_t = 0.2
+		apply_level_view()
+	if doors.is_empty():
 		return
 	var who: Array = []
 	if main.player != null:
@@ -1274,7 +2152,7 @@ func _process(delta: float) -> void:
 		var at: Vector2 = d["at"]
 		var near := false
 		for p in who:
-			if Vector2((p as Vector3).x, (p as Vector3).z).distance_to(at) < 1.5:
+			if Vector2((p as Vector3).x, (p as Vector3).z).distance_to(at) < 1.5 and absf((p as Vector3).y - float(d.get("y", 0.0))) < 1.8:
 				near = true
 		d["open"] = move_toward(float(d["open"]), 1.0 if near else 0.0, delta * 2.2)
 		var s := smoothstep(0.0, 1.0, float(d["open"]))
@@ -1290,8 +2168,8 @@ func floors() -> Dictionary:
 	return Game.flag("floors", {})
 
 
-static func cell_key(c: Vector2i) -> String:
-	return "%d,%d" % [c.x, c.y]
+static func cell_key(c: Vector2i, l := 0) -> String:
+	return "%d,%d" % [c.x, c.y] if l <= 0 else "%d,%d@%d" % [c.x, c.y, l]
 
 
 static func floor_label(kind: String) -> String:
@@ -1307,6 +2185,11 @@ static func floor_cost(kind: String) -> Array:
 ## The room the cell under q belongs to: a room she built, or her house. [] outside.
 func floor_cells_at(q: Vector2) -> Array:
 	var c := cell_of(q)
+	if sel_level > 0:
+		var cl: Dictionary = lv_cells.get(sel_level, {})
+		if cl.has(c):
+			return ((lv_rooms[sel_level][int(cl[c])] as Dictionary)["cells"] as Array).duplicate()
+		return []
 	if room_cells.has(c):
 		return (rooms[int(room_cells[c])]["cells"] as Array).duplicate()
 	var hc := house_cells()
@@ -1316,7 +2199,7 @@ func floor_cells_at(q: Vector2) -> Array:
 
 
 func _floor_now(c: Vector2i) -> String:
-	return str(floors().get(cell_key(c), "planks"))
+	return str(floors().get(cell_key(c, sel_level), "planks"))
 
 
 ## Whether `kind` can go down over these cells: {"ok", "why", "n" (cells it changes), "parts"
@@ -1336,7 +2219,7 @@ func floor_check(cells: Array, kind: String) -> Dictionary:
 			continue
 		n += 1
 		if now != "planks":
-			var p: Array = paid.get(cell_key(c), floor_cost(now))
+			var p: Array = paid.get(cell_key(c, sel_level), floor_cost(now))
 			back = [back[0] + int(round(int(p[0]) * share)), back[1] + int(p[1])]
 	out["n"] = n
 	out["back"] = back
@@ -1380,7 +2263,7 @@ func _lay_floor(cells: Array, kind: String) -> bool:
 	var paid: Dictionary = (Game.flag("floors_paid", {}) as Dictionary).duplicate()
 	var back := [0, 0]
 	for c in cells:
-		var k := cell_key(c)
+		var k := cell_key(c, sel_level)
 		var now := _floor_now(c)
 		if now == kind:
 			continue
@@ -1413,20 +2296,24 @@ func _draw_floors() -> void:
 	var hc := house_cells()
 	var fl := floors()
 	for k in fl:
-		var p := str(k).split(",")
+		var fl_l := lvl(str(k))
+		var p := base(str(k)).split(",")
 		var c := Vector2i(int(p[0]), int(p[1]))
-		if not (hc.has(c) or room_cells.has(c)):
+		if fl_l > 0:
+			if not (lv_cells.get(fl_l, {}) as Dictionary).has(c):
+				continue
+		elif not (hc.has(c) or room_cells.has(c)):
 			continue
 		var mi := MeshInstance3D.new()
 		var m := BoxMesh.new()
 		m.size = Vector3(STEP, 0.012, STEP)
 		mi.mesh = m
-		mi.position = Vector3(c.x * STEP + STEP * 0.5, FLOOR_Y - 0.006, c.y * STEP + STEP * 0.5)
+		mi.position = Vector3(c.x * STEP + STEP * 0.5, fl_l * FLOOR_H + FLOOR_Y - 0.006, c.y * STEP + STEP * 0.5)
 		mi.material_override = floor_mat(str(fl[k]))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.name = "LaidFloor"
 		mi.set_meta("floor", str(fl[k]))
-		main.house_root.add_child(mi)
+		_level_root(fl_l).add_child(mi)
 
 
 ## The floor's material: Marcus's house's tiles, boards and carpets (split_house.gd), laid in world
@@ -1488,7 +2375,7 @@ func _show_floor_ghost(cells: Array, mat: String) -> void:
 		var m := BoxMesh.new()
 		m.size = Vector3(STEP - 0.06, 0.03, STEP - 0.06)
 		mi.mesh = m
-		mi.position = Vector3(c.x * STEP + STEP * 0.5, FLOOR_Y + 0.02, c.y * STEP + STEP * 0.5)
+		mi.position = Vector3(c.x * STEP + STEP * 0.5, sel_level * FLOOR_H + FLOOR_Y + 0.02, c.y * STEP + STEP * 0.5)
 		mi.material_override = _mats[mat]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_floor_ghost.add_child(mi)
@@ -1557,6 +2444,7 @@ func paint_for(a: Vector2, b: Vector2, face: Vector3) -> String:
 	var mid := (a + b) * 0.5
 	var k := key(int(floorf(mid.x / STEP) * STEP), int(roundf(mid.y)), true) if h \
 		else key(int(roundf(mid.x)), int(floorf(mid.y / STEP) * STEP), false)
+	k = lkey(k, int(main.build_level))
 	var sgn := face.z if h else face.x
 	return str(pp.get(k + (":p" if sgn > 0.0 else ":n"), ""))
 
@@ -1585,7 +2473,7 @@ func paint_faces(k: String) -> Array:
 		var at := a
 		while true:
 			at += (Vector2(STEP, 0) if h else Vector2(0, STEP)) * dir
-			var nk := key(int(at.x), int(at.y), h)
+			var nk := lkey(key(int(at.x), int(at.y), h), lvl(k))
 			if not st.has(nk):
 				break
 			run.append(nk)
@@ -1641,7 +2529,7 @@ func set_paint_kind(kind: String) -> void:
 func _hover_paint(g: Variant) -> void:
 	if _floor_ghost != null:
 		_floor_ghost.visible = false
-	hover = "" if g == null else edge_at(g)
+	hover = "" if g == null else lkey(edge_at(g), sel_level)
 	hover_paint = paint_faces(hover)
 	if hover_paint.is_empty():
 		_ghost.visible = false
@@ -1650,6 +2538,7 @@ func _hover_paint(g: Variant) -> void:
 		main.hud.set_wall_note(hover_note)
 		return
 	var first: Array = ends(str(hover_paint[0]).split(":")[0])
+	var plv := lvl(str(hover_paint[0]).split(":")[0])
 	var lo: Vector2 = first[0]
 	var hi: Vector2 = first[1]
 	for f in hover_paint:
@@ -1661,7 +2550,7 @@ func _hover_paint(g: Variant) -> void:
 	var mid := (lo + hi) * 0.5
 	var span := hi.x - lo.x if h else hi.y - lo.y
 	(_ghost.mesh as BoxMesh).size = Vector3(span, main.WALL_H - 0.1, 0.04) if h else Vector3(0.04, main.WALL_H - 0.1, span)
-	_ghost.position = Vector3(mid.x, main.WALL_H * 0.5, mid.y) + (Vector3(0, 0, sgn) if h else Vector3(sgn, 0, 0)) * 0.19
+	_ghost.position = Vector3(mid.x, main.WALL_H * 0.5 + plv * FLOOR_H, mid.y) + (Vector3(0, 0, sgn) if h else Vector3(sgn, 0, 0)) * 0.19
 	_ghost.visible = true
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1731,14 +2620,17 @@ func hover_at(g: Variant) -> void:
 	if tool == "deconstruct":
 		_hover_deconstruct(g)
 		return
-	hover = edge_at(g)
+	if tool == "stairs":
+		_hover_stairs(g)
+		return
+	hover = lkey(edge_at(g), sel_level)
 	var e := ends(hover)
 	var a: Vector2 = e[0]
 	var b: Vector2 = e[1]
 	var mid := (a + b) * 0.5
 	var h: bool = e[2]
 	(_ghost.mesh as BoxMesh).size = Vector3(STEP, main.WALL_H, 0.24) if h else Vector3(0.24, main.WALL_H, STEP)
-	_ghost.position = Vector3(mid.x, main.WALL_H * 0.5, mid.y)
+	_ghost.position = Vector3(mid.x, main.WALL_H * 0.5 + sel_level * FLOOR_H, mid.y)
 	_ghost.visible = true
 	var mat := "bad"
 	if tool == "wall" and house_gone().has(hover):
@@ -1808,7 +2700,10 @@ func aim(g: Variant, from: Vector3, dir: Vector3) -> Variant:
 
 ## Every edge Take down can act on: her walls, her openings, and the house's own walls but the front door's.
 func takedown_keys() -> Array:
-	var out: Array = edges().keys() + house_openings().keys()
+	var out: Array = edges_at(sel_level).keys()
+	if sel_level > 0:
+		return out
+	out.append_array(house_openings().keys())
 	for k in house_edges():
 		if house_removable(str(k)) and not out.has(k):
 			out.append(k)
@@ -1830,8 +2725,8 @@ func _ray_wall(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best := {}
 	for k in takedown_keys():
 		var r := edge_rect(str(k), 0.24)
-		var h := _stand_h(r.get_center())
-		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, h, r.size.y))
+		var h := _stand_h(r.get_center()) if sel_level == 0 else float(main.WALL_H)
+		var box := AABB(Vector3(r.position.x, sel_level * FLOOR_H, r.position.y), Vector3(r.size.x, h, r.size.y))
 		var p: Variant = box.intersects_ray(from, dir)
 		if p == null:
 			continue
@@ -1847,10 +2742,25 @@ func _hover_deconstruct(g: Variant) -> void:
 	_ghost.visible = false
 	if g == null:
 		return
+	hover_stairs = ""
 	var q := Vector2((g as Vector3).x, (g as Vector3).z)
-	var k := edge_at(g)
+	var k := lkey(edge_at(g), sel_level)
 	var back := [0, 0]
 	var what := ""
+	var sk := stair_key_at(q, sel_level)
+	if sk != "" and not (edges().has(k) and edge_rect(k, 0.9).has_point(q)):
+		hover_stairs = sk
+		var rec: Dictionary = stairs().get(sk, {})
+		var geo: Dictionary = flight_geo(sel_level, Vector2i(int(sk.split(":")[1].split(",")[0]), int(sk.split(":")[1].split(",")[1])), int(rec.get("d", 0)))
+		var fr: Rect2 = geo["flight"]
+		(_ghost.mesh as BoxMesh).size = Vector3(fr.size.x, 1.4, fr.size.y)
+		_ghost.position = Vector3(fr.get_center().x, sel_level * FLOOR_H + 0.7, fr.get_center().y)
+		_ghost.material_override = _mats["down"]
+		_ghost.visible = true
+		hover_ok = true
+		hover_note = "Click to take these stairs out (%s back)." % _back_text(_refund_preview(rec.get("paid", stairs_cost())))
+		main.hud.set_wall_note(hover_note)
+		return
 	if edges().has(k):
 		var kind := str(edges()[k])
 		for part in ["wall", "open"]:
@@ -1875,7 +2785,7 @@ func _hover_deconstruct(g: Variant) -> void:
 		var mid: Vector2 = ((e[0] as Vector2) + (e[1] as Vector2)) * 0.5
 		var h: bool = e[2]
 		(_ghost.mesh as BoxMesh).size = Vector3(STEP, main.WALL_H, 0.24) if h else Vector3(0.24, main.WALL_H, STEP)
-		_ghost.position = Vector3(mid.x, main.WALL_H * 0.5, mid.y)
+		_ghost.position = Vector3(mid.x, main.WALL_H * 0.5 + lvl(k) * FLOOR_H, mid.y)
 		_ghost.material_override = _mats["down"]
 		_ghost.visible = true
 		hover_ok = true
@@ -1889,6 +2799,40 @@ func _hover_deconstruct(g: Variant) -> void:
 		else:
 			hover_ok = false
 			hover_note = "Nothing of yours to take down here. Point at a wall or opening you built, or a laid floor."
+	main.hud.set_wall_note(hover_note)
+
+
+## Which way a flight put in cell c would climb: the way picked (stair_dir) if it fits, else the first that does.
+func _stairs_fit(c: Vector2i) -> int:
+	for i in 4:
+		var d := (stair_dir + i) % 4
+		if bool(check_stairs(c, d, sel_level)["ok"]):
+			return d
+	return stair_dir
+
+
+## Turns the next flight a quarter turn (the Level row's button, R).
+func turn_stairs() -> void:
+	stair_dir = (stair_dir + 1) % 4
+	main.hud.show_toast("The flight will climb %s." % ["south", "east", "north", "west"][stair_dir])
+
+
+func _hover_stairs(g: Variant) -> void:
+	hover = ""
+	hover_stairs = ""
+	var c := cell_of(Vector2((g as Vector3).x, (g as Vector3).z))
+	var d := _stairs_fit(c)
+	var chk := check_stairs(c, d, sel_level)
+	var fr: Rect2 = (chk["geo"] as Dictionary)["flight"]
+	(_ghost.mesh as BoxMesh).size = Vector3(fr.size.x, FLOOR_H * 0.5, fr.size.y)
+	_ghost.position = Vector3(fr.get_center().x, sel_level * FLOOR_H + FLOOR_H * 0.25, fr.get_center().y)
+	_ghost.visible = true
+	hover_ok = bool(chk["ok"])
+	if hover_ok:
+		hover_note = "Stairs up to %s: %s" % [level_name(sel_level + 1), cost_line({"stairs": stairs_cost()}, 0)]
+	else:
+		hover_note = str(chk["why"])
+	_ghost.material_override = _mats["ok" if hover_ok else "bad"]
 	main.hud.set_wall_note(hover_note)
 
 
@@ -1909,8 +2853,16 @@ func click(g: Variant) -> void:
 	if (tool == "floor" or tool == "paint") and main.get("towngrowth") != null and main.towngrowth.tool_click(tool, g, floor_kind if tool == "floor" else paint_kind):
 		return # in or on a company of hers: its own floor, its outside colour (town_growth.gd)
 	hover_at(g)
+	if tool == "stairs":
+		var sc := cell_of(Vector2((g as Vector3).x, (g as Vector3).z))
+		place_stairs(sc, _stairs_fit(sc))
+		hover_at(g)
+		return
 	if tool == "deconstruct":
-		if hover != "" and edges().has(hover):
+		if hover_stairs != "":
+			remove_stairs(hover_stairs)
+			hover_stairs = ""
+		elif hover != "" and edges().has(hover):
 			remove(hover)
 		elif hover != "" and house_openings().has(hover):
 			set_opening(hover, str(house_openings()[hover])) # the same kind again takes it out
@@ -1954,6 +2906,7 @@ func from_editor(els: Array) -> void:
 		var k := key(int(roundf((p.x - STEP * 0.5) / STEP) * STEP), int(roundf(p.z / STEP) * STEP), true) if h \
 			else key(int(roundf(p.x / STEP) * STEP), int(roundf((p.z - STEP * 0.5) / STEP) * STEP), false)
 		d[k] = el["kind"]
+	d.merge(edges_above()) # the floors above the ground aren't in the world editor: they stay as they are
 	if d == edges():
 		return
 	_set_edges(d)

@@ -6,6 +6,8 @@ signal mode_selected(build: bool)
 signal expand_pressed
 signal color_chosen(cid: String) # a colour for the piece in her hands (furniture.gd set_color)
 signal fences_pressed # Build & Buy's Fences button: the pen builder (homestead.gd)
+signal level_step(d: int) # the Level row: one floor up (1) or down (-1) (house_builder.gd)
+signal stairs_turn # turn the next flight of stairs a quarter
 signal wall_tool_chosen(kind: String) # a kind in house_builder.gd's KINDS, "floor", "paint", or ""
 signal floor_kind_chosen(kind: String) # the Floor tool's list: a kind in house_builder.gd's FLOORS
 signal paint_kind_chosen(kind: String) # the Paint tool's list: a colour in house_builder.gd's PAINTS
@@ -254,6 +256,9 @@ var card_lock := Callable() # main.gd: why a Buildings card can't be used yet ("
 var cat_tabs := {} # the catalogue's room -> its tab button
 var wall_btns := {} # kind -> its toggle button in the Walls row (house_builder.gd KINDS)
 var wall_note: Label
+var level_label: Label # the floor the tools act on: "Ground", "Floor 2"...
+var level_down_btn: Button
+var level_up_btn: Button
 var graphics_btn: Button
 var render_scale_slider: HSlider
 var _render_scale_label: Label
@@ -1340,18 +1345,36 @@ func _build_catalog() -> void:
 	# walls and what goes in them, her house's own walls too (Alex, 2026-11-15 and 2026-11-17)
 	var wrow: HBoxContainer = tool_row.call("Walls")
 	toggle.call(wrow, "walls", "Build", "Pick a wall or an opening in the list, then click the 2 m grid: against your house, a wall you've built or a house of yours. Close a room and it gets a floor and roof. Wood pays when you have enough, else coins; the hint says which.",
-		func(): wall_tool_chosen.emit(HB.KINDS[wall_pick.selected] if wall_btns["walls"].button_pressed else ""))
+		func(): wall_tool_chosen.emit(HB.WALL_TOOLS[wall_pick.selected] if wall_btns["walls"].button_pressed else ""))
 	wall_pick = pick.call(wrow)
-	for kind in HB.KINDS:
+	for kind in HB.WALL_TOOLS:
 		var oc: Array = HB.opening_cost(kind)
 		var wc: Array = HB.wall_cost()
-		wall_pick.add_item("%s · %s" % [HB.label(kind), ("%dc / %d wood" % [wc[0], wc[1]]) if kind == "wall" else ("+%dc / %d wood" % [oc[0], oc[1]])])
+		var sc: Array = HB.stairs_cost()
+		wall_pick.add_item("%s · %s" % [HB.label(kind), ("%dc / %d wood" % [sc[0], sc[1]]) if kind == "stairs" else (("%dc / %d wood" % [wc[0], wc[1]]) if kind == "wall" else ("+%dc / %d wood" % [oc[0], oc[1]]))])
 	wall_pick.tooltip_text = "A wall's price, and what an opening adds to it (or costs by itself in a wall that already stands). Click it again to take it out: what you paid comes back, wood as wood and coins as coins."
-	wall_pick.item_selected.connect(func(i: int): wall_tool_chosen.emit(HB.KINDS[i]))
+	wall_pick.item_selected.connect(func(i: int): wall_tool_chosen.emit(HB.WALL_TOOLS[i]))
 	toggle.call(wrow, "deconstruct", "Take down", "Click a wall or opening you built, or a laid floor, to take it down. What you paid comes back in full, wood as wood and coins as coins.",
 		func(): wall_tool_chosen.emit("deconstruct" if wall_btns["deconstruct"].button_pressed else ""))
 	wall_btn = wall_btns["walls"]
 	door_btn = wall_btns["walls"]
+	# the floor the tools act on (Alex, 2026-12-05: building up without limit): walls, openings, floors and paint
+	# go on this level; a level above the ground needs a flight of stairs up to it
+	var lrow: HBoxContainer = tool_row.call("Level")
+	level_down_btn = _button("▼", func(): level_step.emit(-1))
+	level_down_btn.tooltip_text = "Down a floor: the walls, floors and paint go on the floor shown."
+	lrow.add_child(level_down_btn)
+	level_label = _label("Ground floor", 14, Color(0.95, 0.9, 0.8))
+	level_label.custom_minimum_size = Vector2(70, 0)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lrow.add_child(level_label)
+	level_up_btn = _button("▲", func(): level_step.emit(1))
+	level_up_btn.tooltip_text = "Up a floor. A floor above the ground opens once there are stairs up to it (Stairs in the Walls list), and its walls stand over a room below."
+	lrow.add_child(level_up_btn)
+	var turn_btn := _button("Turn stairs", func(): stairs_turn.emit())
+	turn_btn.tooltip_text = "Which way the next flight of stairs climbs (it turns by itself to fit if it can)."
+	lrow.add_child(turn_btn)
+	level_down_btn.disabled = true
 	# floors: carpet, tile or oak boards over a whole room at a click (Alex, 2026-11-17)
 	var frow: HBoxContainer = tool_row.call("Floor")
 	toggle.call(frow, "floor", "Lay", "Pick a floor in the list, then click a room (your house, one you've built, a company of yours) to lay it over the whole room. Paid per 2 m square, in wood if it has a wood price and you have enough, else coins. Plank boards take it up again and what you paid comes back.",
@@ -1418,7 +1441,7 @@ func _build_catalog() -> void:
 		sections.append([Catalog.BUILD_CAT, Catalog.BUILDINGS.duplicate()])
 	var scroll := ScrollContainer.new()
 	catalog_scroll = scroll
-	scroll.custom_minimum_size = Vector2(408, 276) # (300 until 2026-12-01: at a 16:9 window the panel reached up over the coin chip)
+	scroll.custom_minimum_size = Vector2(408, 270) # (300 until 2026-12-01: at a 16:9 window the panel reached up over the coin chip)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var stack := VBoxContainer.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1753,7 +1776,7 @@ func set_holding(on: bool, sell_value := 0, removable := false) -> void:
 
 ## Which wall tool is in hand ("" for none): lights its button.
 func set_wall_tool(t: String) -> void:
-	var kinds: Array = preload("res://scripts/house_builder.gd").KINDS
+	var kinds: Array = preload("res://scripts/house_builder.gd").WALL_TOOLS
 	for k in wall_btns:
 		(wall_btns[k] as Button).set_pressed_no_signal(t == k or (k == "walls" and kinds.has(t)))
 	if kinds.has(t) and wall_pick != null and wall_pick.selected != kinds.find(t):
@@ -1763,6 +1786,15 @@ func set_wall_tool(t: String) -> void:
 
 
 const WALL_NOTE := "Wood pays for walls, openings and oak floors on buildings you have when you have enough, else coins. New buildings and pieces are coins only. On a plot from Gary the first wall lays a new house's foundations (+%dc), or buy a whole one under Buildings."
+
+
+## The Level row: the floor the tools act on, and whether there's one below and one above to step to.
+func set_level_text(text: String, can_down: bool, can_up: bool) -> void:
+	if level_label == null:
+		return
+	level_label.text = text
+	level_down_btn.disabled = not can_down
+	level_up_btn.disabled = not can_up
 
 
 ## What a wall would cost (or why it can't go) on the edge under the pointer.
@@ -2179,7 +2211,9 @@ func _fit_banner() -> void:
 		_place(goal_panel, 0.5, 0.0, Vector2(0, 16))
 	_banner_build = build
 	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > room else TextServer.AUTOWRAP_OFF
-	goal_label.custom_minimum_size.x = room if w > room else 0.0
+	# a label that trims with "..." has no minimum width of its own, so give it its text's width,
+	# or it shrinks to nothing and the banner shows empty (Alex, 2026-12-05)
+	goal_label.custom_minimum_size.x = room if w > room else ceilf(w) + 2.0
 	goal_panel.reset_size.call_deferred()
 
 
@@ -2952,6 +2986,11 @@ func show_hint(id: String, keys: Array, text: String) -> void:
 	_hint_keys.visible = not keys.is_empty()
 	_hint_label.text = text
 	hint_panel.reset_size()
+	# sit a clear gap above the need bars, however tall they are (Alex, 2026-12-05: it overlapped them)
+	var above := 96.0
+	if needs_panel != null and needs_panel.visible:
+		above = maxf(above, 14.0 + needs_panel.size.y + 14.0)
+	_place(hint_panel, 0.0, 1.0, Vector2(20, above))
 	hint_panel.visible = true
 	hint_panel.modulate.a = 0.0
 	click("ui_open")

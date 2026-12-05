@@ -230,6 +230,37 @@ func run(m: Node) -> void:
 	w.tag()
 	await m._wait(0.5)
 	await m._shot("87_winter_town.png")
+	# a bush close up: frost, not a lid of white paper (Alex, 2026-12-05)
+	var bush_at := Vector3.INF
+	for mmi in m.nature.find_children("*", "MultiMeshInstance3D", true, false):
+		var nm := str(mmi.name).to_lower()
+		if ("bush" in nm or "hedge" in nm) and mmi.visible and mmi.multimesh != null:
+			var home: Vector3 = keep["pos"]
+			for i in mmi.multimesh.instance_count:
+				var xf: Transform3D = mmi.multimesh.get_instance_transform(i)
+				if xf.basis.get_scale().x < 0.05: # cut or cleared
+					continue
+				var p: Vector3 = mmi.global_transform * xf.origin
+				if bush_at == Vector3.INF or p.distance_to(home) < bush_at.distance_to(home):
+					bush_at = p
+	if bush_at != Vector3.INF:
+		m.player.position = bush_at + Vector3(2.0, 0, 2.0)
+		m.cam_target = bush_at
+		m.cam_dist = 6.0
+		await m._wait(1.5)
+		w._gather_t = 0.0
+		w.tag()
+		await m._wait(0.5)
+		await m._shot("87_winter_bush.png")
+		var g: GeometryInstance3D = null
+		for mmi in m.nature.find_children("*", "MultiMeshInstance3D", true, false):
+			if ("bush" in str(mmi.name).to_lower()) and mmi.material_overlay != null:
+				g = mmi
+				break
+		m._check("weather: a bush near the camera wears frost, not the snow overlay", g != null and (g.material_overlay as ShaderMaterial).shader == preload("res://shaders/frost_overlay.gdshader"))
+		m.player.position = town_at
+		m.cam_target = town_at
+		m.cam_dist = 22.0
 	w._gather_t = 0.0
 	t0 = Time.get_ticks_usec()
 	w.tag()

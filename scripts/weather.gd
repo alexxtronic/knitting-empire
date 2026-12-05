@@ -23,6 +23,10 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 const Town = preload("res://scripts/town.gd")
 const OVERLAY := preload("res://shaders/snow_overlay.gdshader")
+const FROST := preload("res://shaders/frost_overlay.gdshader")
+## Leafy things that get frost (frost_overlay.gdshader) instead of a lid of snow, by kind or
+## piece id (Alex, 2026-12-05: snow on the bushes looked like paper).
+const FROST_KINDS := ["bush", "hedge", "shrub", "berry", "arborvitae", "red_shrub", "hydrangea", "rose", "mallow", "hollyhock", "sunflower", "boxwood", "topiary", "plant"]
 ## Custom shaders that don't move their points or draw snow themselves: fine under the overlay.
 const STILL_SHADERS := ["res://shaders/woolcore.gdshader", "res://shaders/paving.gdshader", "res://shaders/cobble_painted.gdshader"]
 
@@ -36,6 +40,7 @@ var hold_cover := -1.0 # a check holds the snow's cover (0..1), -1 lets the seas
 var data := {}
 var _flakes: CPUParticles3D
 var _mat: ShaderMaterial
+var _frost: ShaderMaterial
 var _tagged: Array = [] # weak refs to the meshes wearing the overlay
 var _t := 0.0
 var _tag_t := 0.0
@@ -47,6 +52,8 @@ func _ready() -> void:
 	data = Data.load_json("weather")
 	_mat = ShaderMaterial.new()
 	_mat.shader = OVERLAY
+	_frost = ShaderMaterial.new()
+	_frost.shader = FROST
 	_flakes = CPUParticles3D.new()
 	_flakes.name = "Snowfall"
 	_flakes.amount = int(data.get("flakes", 900))
@@ -294,7 +301,7 @@ func tag() -> void:
 		for w in _tagged:
 			var was = (w as WeakRef).get_ref()
 			if was != null and is_instance_valid(was) and not seen.has(was.get_instance_id()):
-				if (was as GeometryInstance3D).material_overlay == _mat:
+				if (was as GeometryInstance3D).material_overlay in [_mat, _frost]:
 					(was as GeometryInstance3D).material_overlay = null
 				was.remove_meta("snowed")
 	var at: Vector3 = main.cam_target
@@ -310,13 +317,13 @@ func tag() -> void:
 			c = g.global_transform * g.get_aabb().get_center()
 		var d := Vector2(c.x - at.x, c.z - at.z).length() - (30.0 if g is MultiMeshInstance3D else 0.0)
 		if n.has_meta("snowed"):
-			if d > FAR and g.material_overlay == _mat:
+			if d > FAR and g.material_overlay in [_mat, _frost]:
 				g.material_overlay = null
 				n.remove_meta("snowed")
 			elif d <= FAR and g.material_overlay == null:
-				g.material_overlay = _mat # something else borrowed the overlay and gave it back (the world editor's ghost)
+				g.material_overlay = _overlay_for(g) # something else borrowed the overlay and gave it back (the world editor's ghost)
 		elif d < NEAR and g.material_overlay == null:
-			g.material_overlay = _mat
+			g.material_overlay = _overlay_for(g)
 			n.set_meta("snowed", true)
 			_tagged.append(w)
 	_candidates = still
@@ -327,7 +334,7 @@ func untag() -> void:
 	for w in _tagged:
 		var n = (w as WeakRef).get_ref()
 		if n != null and is_instance_valid(n):
-			if (n as GeometryInstance3D).material_overlay == _mat:
+			if (n as GeometryInstance3D).material_overlay in [_mat, _frost]:
 				(n as GeometryInstance3D).material_overlay = null
 			n.remove_meta("snowed")
 	_tagged.clear()
@@ -336,6 +343,24 @@ func untag() -> void:
 
 ## A mesh the overlay suits: a mesh or a MultiMesh with a built-in material (custom shaders sway or
 ## glow or draw snow themselves), not skinned, not see-through, not a sprite or particles.
+## Frost for a leafy thing, snow for the rest.
+func _overlay_for(g: Node) -> ShaderMaterial:
+	var names := [str(g.name).to_lower()]
+	var p: Node = g
+	for i in 4:
+		if p == null:
+			break
+		if p.has_meta("item_id"):
+			names.append(str(p.get_meta("item_id")).to_lower())
+		names.append(str(p.name).to_lower())
+		p = p.get_parent()
+	for nm in names:
+		for k in FROST_KINDS:
+			if k in nm:
+				return _frost
+	return _mat
+
+
 func _plain(n: Node) -> bool:
 	var mesh: Mesh = null
 	if n is MeshInstance3D:
