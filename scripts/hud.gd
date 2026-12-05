@@ -1473,7 +1473,10 @@ func _build_catalog() -> void:
 		town_page = tgrid
 		_cat_pages = pages
 	vb.add_child(scroll)
-	vb.add_child(_label("New pieces are bought with coins; a few super-rare ones take wood too. Wood builds walls on buildings you have.\nR and T turn (Shift: quarter turns) · + and - resize for a small fee · right-click cancels · click a placed item to move or sell it", 11, Color(0.85, 0.8, 0.7)))
+	var foot := _label("A few super-rare pieces take wood as well as coins.\nR/T turn (Shift: quarter turns) · +/- resize for a small fee · right-click cancels · click a placed piece to move or sell it", 11, Color(0.85, 0.8, 0.7))
+	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	foot.custom_minimum_size = Vector2(408, 0)
+	vb.add_child(foot)
 	catalog_panel.add_child(vb)
 	catalog_panel.visible = false
 	root.add_child(catalog_panel)
