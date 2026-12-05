@@ -241,7 +241,7 @@ func run(m: Node) -> void:
 	var d := Sweaters.design(made)
 	m._check("pattern: the next sweater is knitted in it (%s, \"%s\", %d stars for a %s knit), hangs in her wardrobe, stays out of the Lookbook's count (%d to %d) and sets the pattern (editable %s)" % [made, str(d.get("name", "")), int(d.get("stars", 0)), Game.stars(q), looks0, Game.wardrobe.size(), Patterns.editable(pid)],
 		made == pid and str(d.get("name", "")) == "Check diamond" and int(d.get("stars", 0)) >= 1 and Game.stored().has(pid)
-		and WardrobePanel.entries().any(func(e): return str(e["id"]) == pid) and Game.wardrobe.size() == looks0 and not Patterns.editable(pid))
+		and WardrobePanel.entries().any(func(e): return str(e["id"]) == pid) and Game.wardrobe.size() == looks0 and int(Patterns.pattern(pid).get("knit", 0)) > 0)
 	# used up by that one knit: the chair's row is plain again and the knit after is one of the town's
 	var used: bool = Patterns.chosen() == ""
 	var row_after := ""
@@ -274,8 +274,8 @@ func run(m: Node) -> void:
 	await m._wait(0.4)
 	var sw2 := m.player.body.skeleton.get_node_or_null(Sweaters.NODE) as MeshInstance3D
 	var tex2: Variant = (sw2.material_override as ShaderMaterial).get_shader_parameter("design") if sw2 and sw2.material_override is ShaderMaterial else null
-	m._check("pattern: after a save and a load she still wears it (%s, off in between %s), in a colour map painted again from the saved chart, and it's still queued for her next knit (%s) and still set" % [Sweaters.worn(m.player.body), off_between, Patterns.chosen()],
-		off_between and Game.worn_design == pid and Sweaters.worn(m.player.body) == pid and tex2 is ImageTexture and tex2 == Patterns.texture(pid) and Patterns.chosen() == pid and not Patterns.editable(pid)
+	m._check("pattern: after a save and a load she still wears it (%s, off in between %s), in a colour map painted again from the saved chart, and it's still queued for her next knit (%s) and still counted as knitted" % [Sweaters.worn(m.player.body), off_between, Patterns.chosen()],
+		off_between and Game.worn_design == pid and Sweaters.worn(m.player.body) == pid and tex2 is ImageTexture and tex2 == Patterns.texture(pid) and Patterns.chosen() == pid and int(Patterns.pattern(pid).get("knit", 0)) > 0
 		and str(Patterns.pattern(pid).get("name", "")) == "Check diamond")
 	m.player.position = Vector3(8.0, 0, 12.0) # out in the yard, in the light
 	await m._wait(0.6)
@@ -298,10 +298,41 @@ func run(m: Node) -> void:
 		c2.queue_free()
 		m.cam.current = true
 		Game.set_flag("npc_sweaters", bought0)
+	# --- a knitted pattern can be edited and thrown away, and the sweaters made in it keep their look
+	var old_img: PackedByteArray = Patterns.image(Patterns.pattern(pid)).get_data()
+	var old_name := str(Patterns.pattern(pid).get("name", ""))
+	page.show_pattern(pid)
+	var was_locked: bool = page.locked()
+	page.draw_at(2, 2, 0 if Patterns.cell(page.pat, 2, 2) != 0 else 1)
+	var pid2: String = page.save()
+	var frozen := Patterns.pattern(pid)
+	var edit_ok: bool = not was_locked and pid2 != "" and pid2 != pid and str(Patterns.pattern(pid2).get("name", "")) == old_name \
+		and Patterns.ids().has(pid2) and not Patterns.ids().has(pid) and bool(frozen.get("hidden", false)) and Patterns.chosen() == pid2 \
+		and Patterns.image(frozen).get_data() == old_img and Patterns.image(Patterns.pattern(pid2)).get_data() != old_img and int(Patterns.pattern(pid2).get("knit", 0)) == 0
+	m._check("pattern: a knitted pattern can be edited (%s): the edit carries on as %s with the same name, the old chart is frozen and hidden, and the queue follows (%s)" % [was_locked, pid2, Patterns.chosen()], edit_ok)
+	var villager_ok: bool = steve != null and Sweaters.worn(steve.body) == pid and Patterns.texture(pid) != null and not Sweaters.design(pid).is_empty()
+	var after_edit_img: PackedByteArray = (Patterns.texture(pid).get_image().get_data()) if Patterns.texture(pid) else PackedByteArray()
+	m._check("pattern: the sweater already made keeps its look after the edit (Steve in %s, its colour map unchanged %s)" % [Sweaters.worn(steve.body) if steve else "", after_edit_img == old_img], villager_ok and after_edit_img == old_img)
+	Game.knit_sweater(3)
+	var third: String = str(Game.sweater_designs[-1])
+	m._check("pattern: the next knit uses the edited version (%s, wanted %s)" % [third, pid2], third == pid2)
+	# thrown away after being knitted: gone from the book, its sweater still renders
+	page.show_pattern(pid2)
+	page.delete()
+	var gone: bool = not Patterns.ids().has(pid2) and bool(Patterns.pattern(pid2).get("hidden", false)) and Patterns.chosen() == "" and Patterns.texture(pid2) != null and not Sweaters.design(pid2).is_empty() and Sweaters.material(pid2) != null
+	m._check("pattern: a knitted pattern can be thrown away (out of the book, queue empty), and its sweater still renders (%s)" % [Patterns.texture(pid2) != null], gone)
+	page.new_pattern()
+	page.draw_at(0, 0, page.add_colour("#c0392b"))
+	var temp: String = page.save()
+	page.delete()
+	m._check("pattern: a pattern never knitted is erased outright when thrown away", temp != "" and not Patterns.all().has(temp))
+	page.close()
 	# --- a save
+	var queued_id: String = Patterns.keep(Patterns.pattern(Patterns.ids()[0]) if not Patterns.ids().is_empty() else Patterns.blank())
+	Patterns.choose(queued_id)
 	var saved: Dictionary = Game.to_dict()
 	var flags_saved: Variant = saved.get("flags", {})
-	var in_save: bool = flags_saved is Dictionary and (flags_saved as Dictionary).get("patterns", {}) is Dictionary and ((flags_saved as Dictionary)["patterns"] as Dictionary).has(pid) and str((flags_saved as Dictionary).get("knit_design", "")) == pid
+	var in_save: bool = flags_saved is Dictionary and (flags_saved as Dictionary).get("patterns", {}) is Dictionary and ((flags_saved as Dictionary)["patterns"] as Dictionary).has(pid) and ((flags_saved as Dictionary)["patterns"] as Dictionary).has(pid2) and str((flags_saved as Dictionary).get("knit_design", "")) == queued_id
 	m._check("pattern: her book and the pattern queued for her next knit are in the save", in_save)
 	# as it was
 	Game.flags = keep["flags"]

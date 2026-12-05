@@ -356,8 +356,11 @@ func show_pattern(pid: String) -> void:
 	_refresh()
 
 
+## Nothing in her book is locked any more (Alex, 2026-12-05): a knitted pattern can be edited, and
+## the sweaters made in it keep their look (see patterns.gd). Only the page's own record of a hidden
+## one would be, and show_pattern never opens those.
 func locked() -> bool:
-	return not Patterns.editable(id)
+	return id != "" and not Patterns.editable(id)
 
 
 ## Draws the stitch at (x, y) in colour c (and its mirror image, with Mirror on).
@@ -605,7 +608,7 @@ func delete() -> void:
 		new_pattern()
 		return
 	if not Patterns.remove(id):
-		hud.show_toast("You've knitted this one: it stays in the book.")
+		hud.show_toast("That pattern can't be thrown away.")
 		return
 	var rest := Patterns.ids()
 	if rest.is_empty():

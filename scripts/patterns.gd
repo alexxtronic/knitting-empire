@@ -13,8 +13,11 @@ extends RefCounted
 ## so a sweater in one of her patterns is worn, hung, sold and put on a villager like any other. The
 ## one her NEXT sweater is knitted in is Game.flags["knit_design"] ("" or missing: one of the fifty,
 ## as before); Game.knit_sweater() clears it, so it is used once (Alex, 2026-12-01).
-## A pattern she has knitted can't be changed (the sweaters already made would change with it):
-## she copies it and changes the copy.
+## A pattern she has knitted can still be edited or thrown away (Alex, 2026-12-05) without changing the
+## sweaters already made: the sweaters keep the old id, which stays in the book as a frozen, hidden
+## entry ("hidden": true, never listed, chosen or edited), and the edit carries on under a fresh id
+## with the same name (keep() returns it; the queued pattern follows). A pattern thrown away after
+## being knitted is hidden the same way; one never knitted is erased.
 ##
 ## image() paints the fitted sweater's colour map from a pattern the way
 ## art/world_assets/sweater/build.py's design_map() does for the fifty: each stitch a block of `px`
@@ -52,7 +55,10 @@ static func pattern(id: String) -> Dictionary:
 
 ## Her patterns' ids, in the order she made them.
 static func ids() -> Array:
-	var out: Array = all().keys()
+	var out: Array = []
+	for k in all().keys():
+		if not bool(pattern(str(k)).get("hidden", false)):
+			out.append(k)
 	out.sort_custom(func(a, b): return int(str(a).trim_prefix(PREFIX)) < int(str(b).trim_prefix(PREFIX)))
 	return out
 
@@ -158,11 +164,22 @@ static func resized(p: Dictionary, w: int, h: int) -> Dictionary:
 static func keep(p: Dictionary, id := "") -> String:
 	var book: Dictionary = all().duplicate()
 	if id == "":
-		if book.size() >= max_count():
+		if ids().size() >= max_count():
 			return ""
-		var n := int(Game.flags.get("pattern_seq", 0)) + 1
-		Game.flags["pattern_seq"] = n
-		id = PREFIX + str(n)
+		id = _next_id()
+	elif int(pattern(id).get("knit", 0)) > 0 and not _same_chart(pattern(id), p):
+		# Sweaters are already knitted in it: they keep this id and its chart as it was; the edit goes
+		# on under a new id (queued, if it was queued).
+		var old := id
+		var frozen: Dictionary = (book[old] as Dictionary).duplicate(true)
+		frozen["hidden"] = true
+		book[old] = frozen
+		id = _next_id()
+		p = p.duplicate(true)
+		p["knit"] = 0
+		p.erase("hidden")
+		if str(Game.flags.get("knit_design", "")) == old:
+			Game.flags["knit_design"] = id
 	var q := p.duplicate(true)
 	if str(q.get("name", "")).strip_edges() == "":
 		q["name"] = "My pattern %s" % id.trim_prefix(PREFIX)
@@ -173,15 +190,39 @@ static func keep(p: Dictionary, id := "") -> String:
 	return id
 
 
-## Whether a pattern may still be changed or thrown away: not once she has knitted it.
+static func _next_id() -> String:
+	var n := int(Game.flags.get("pattern_seq", 0)) + 1
+	Game.flags["pattern_seq"] = n
+	return PREFIX + str(n)
+
+
+## Whether two patterns draw the same sweater (the name and the count knitted aside).
+static func _same_chart(a: Dictionary, b: Dictionary) -> bool:
+	for k in ["w", "h", "cells", "colours", "place", "ribs"]:
+		if str(a.get(k, "")) != str(b.get(k, "")):
+			return false
+	return true
+
+
+## Every pattern in her book may be changed or thrown away, knitted or not (see the header).
 static func editable(id: String) -> bool:
-	return id == "" or int(pattern(id).get("knit", 0)) <= 0
+	return id == "" or (all().has(id) and not bool(pattern(id).get("hidden", false)))
 
 
+## Throws a pattern away. One she has knitted stays in her save, hidden, so those sweaters look as
+## they did; one she never knitted is erased.
 static func remove(id: String) -> bool:
 	if not all().has(id) or not editable(id):
 		return false
 	var book: Dictionary = all().duplicate()
+	if int(pattern(id).get("knit", 0)) > 0:
+		var frozen: Dictionary = (book[id] as Dictionary).duplicate(true)
+		frozen["hidden"] = true
+		book[id] = frozen
+		Game.flags["patterns"] = book
+		if str(Game.flags.get("knit_design", "")) == id:
+			Game.flags.erase("knit_design")
+		return true
 	book.erase(id)
 	Game.flags["patterns"] = book
 	if str(Game.flags.get("knit_design", "")) == id:
@@ -193,11 +234,11 @@ static func remove(id: String) -> bool:
 ## The pattern her next sweater is knitted in ("" for one of the fifty designs).
 static func chosen() -> String:
 	var id := str(Game.flags.get("knit_design", ""))
-	return id if id != "" and all().has(id) else ""
+	return id if id != "" and editable(id) and all().has(id) else ""
 
 
 static func choose(id: String) -> void:
-	if id == "" or not all().has(id):
+	if id == "" or not all().has(id) or not editable(id):
 		Game.flags.erase("knit_design")
 	else:
 		Game.flags["knit_design"] = id
