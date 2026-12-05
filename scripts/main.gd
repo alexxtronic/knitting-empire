@@ -9375,6 +9375,31 @@ const GOD_TEST_LAYOUT := "user://autotest_layout.json"
 
 
 ## Points the camera at a spot for the world editor's checks.
+## A picture of the Place menu open with a nested submenu showing (Furniture, then a room).
+func _god_menu_shot() -> void:
+	god._search.text = ""
+	god._fill_place_pick()
+	var root: PopupMenu = god._place_btn.get_popup()
+	var at := Vector2i(god._place_btn.get_screen_position()) + Vector2i(0, int(god._place_btn.size.y))
+	root.popup(Rect2i(at, Vector2i.ZERO))
+	await get_tree().process_frame
+	var furn: PopupMenu = null
+	for i in root.item_count:
+		if root.get_item_text(i).begins_with("Furniture"):
+			furn = root.get_item_submenu_node(i)
+	if furn != null:
+		furn.popup(Rect2i(at + Vector2i(root.size.x, 0), Vector2i.ZERO))
+		await get_tree().process_frame
+		var room: PopupMenu = furn.get_item_submenu_node(0)
+		if room != null:
+			room.popup(Rect2i(at + Vector2i(root.size.x + furn.size.x, 0), Vector2i.ZERO))
+	await get_tree().process_frame
+	await _shot("60_god_place_menu.png")
+	root.hide()
+	if furn != null:
+		furn.hide()
+
+
 func _god_look(p: Vector3, dist := 16.0) -> void:
 	cam_target = Vector3(p.x, 0, p.z)
 	cam_dist = dist
@@ -9741,15 +9766,39 @@ func _god_checks() -> void:
 	# the Place tool: pick anything from the list and set it down one at a time
 	var options: Array = god.place_options()
 	var ids: Array = options.map(func(o): return o[0])
-	_check("god mode: the Place list is in categories (%d of them, %d things) with a search box, and choosing a thing picks its category" % [god._cat_pick.item_count - 1, options.size()],
-		god._cat_pick.item_count >= 8 and god._search != null and god.choose_place("scenery:leaf_yellow") and god._place_pick.get_item_text(god._place_pick.selected) != ""
-		and str(god._cat_pick.get_item_metadata(god._cat_pick.selected)) == "Plants & flowers" and god._place_pick.item_count < options.size() / 2)
+	var place_pop: PopupMenu = god._place_btn.get_popup()
+	var top_names: Array = []
+	for i in place_pop.item_count:
+		top_names.append(place_pop.get_item_text(i))
+	var nested: bool = true
+	for i in place_pop.item_count:
+		nested = nested and place_pop.get_item_submenu_node(i) != null
+	var furn_menu: PopupMenu = null
+	for i in place_pop.item_count:
+		if place_pop.get_item_text(i).begins_with("Furniture"):
+			furn_menu = place_pop.get_item_submenu_node(i)
+	_check("god mode: the Place list is one nested menu (%d categories, %d things), Furniture nesting by room, and choosing a thing sets Place: <name>" % [place_pop.item_count, options.size()],
+		god._place_btn != null and place_pop.item_count >= 8 and nested and furn_menu != null and furn_menu.item_count >= 3 and god._search != null
+		and god.choose_place("scenery:leaf_yellow") and god._place_btn.text.begins_with("Place: ") and god.place_id == "scenery:leaf_yellow")
+	var in_menu := 0
+	var stack: Array = [god._place_btn.get_popup()]
+	while not stack.is_empty():
+		var m: PopupMenu = stack.pop_back()
+		for i in m.item_count:
+			var sm: PopupMenu = m.get_item_submenu_node(i)
+			if sm != null:
+				stack.append(sm)
+			else:
+				in_menu += 1
+	_check("god mode: every Place option is in the menu exactly once (%d of %d)" % [in_menu, options.size()], in_menu == options.size())
 	god._search.text = "oak"
 	god._fill_place_pick()
-	var oaks: int = god._place_pick.item_count
+	var oak_menu: PopupMenu = god._place_btn.get_popup().get_item_submenu_node(0)
+	var oaks: int = oak_menu.item_count if oak_menu != null else -1
+	await _god_menu_shot()
 	god._search.text = ""
 	god.choose_place("scenery:leaf_yellow")
-	_check("god mode: the Place list's search narrows the chosen category (%d match 'oak')" % oaks, oaks < god._place_all.size())
+	_check("god mode: the Place menu's search lists the matches first (%d match 'oak')" % oaks, oaks > 0 and oaks < god._place_all.size())
 	var leaf_spot := Vector3(30.0, 0, 15.0)
 	# the chosen thing follows the pointer, outlined in green, before it is set down
 	god.move(cam.unproject_position(leaf_spot))

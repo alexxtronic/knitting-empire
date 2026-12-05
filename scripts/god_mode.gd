@@ -183,8 +183,7 @@ var _line_rect := Rect2()
 var _pen_at := Vector3.ZERO
 var _pen_place := Rect2()
 var _pond: El
-var _place_pick: OptionButton
-var _cat_pick: OptionButton # the Place list's categories
+var _place_btn: MenuButton # the Place list: one nested menu, categories as submenus
 var _search: LineEdit
 var _place_all: Array = []
 var _road_pick: OptionButton
@@ -1524,39 +1523,81 @@ func _ensure_kind(kind: String) -> bool:
 	return true
 
 
-## The things in the Place list's chosen category (and matching the search box).
-func _fill_place_pick() -> void:
-	var cat := str(_cat_pick.get_item_metadata(_cat_pick.selected)) if _cat_pick != null and _cat_pick.selected >= 0 else ""
-	var q := _search.text.strip_edges().to_lower() if _search != null else ""
-	_place_pick.clear()
-	var shown := -1
+## The Place menu (Alex, 2026-12-05: nested categories, not two drop-downs): the button's popup lists the
+## categories as submenus (Furniture nests a level further, by room); with text in the search box a
+## "Matches" submenu of every thing that fits comes first. Submenus scroll past MENU_MAX_H.
+const MENU_MAX_H := 520
+
+
+func _place_name(id: String) -> String:
 	for o in _place_all:
-		if cat != "" and str(o[2]) != cat:
+		if str(o[0]) == id:
+			return str(o[1])
+	return ""
+
+
+func _menu_items(menu: PopupMenu, items: Array) -> void:
+	menu.max_size = Vector2i(340, MENU_MAX_H)
+	for o in items:
+		menu.add_item(str(o[1]), _place_all.find(o))
+	menu.id_pressed.connect(func(i: int):
+		place_id = str((_place_all[i] as Array)[0])
+		_fill_place_pick()
+		set_tool("place"))
+
+
+func _sub_menu(parent: PopupMenu, title: String, items: Array) -> PopupMenu:
+	var sub := PopupMenu.new()
+	sub.name = "sub_%d" % parent.get_child_count()
+	_menu_items(sub, items)
+	parent.add_child(sub)
+	parent.add_submenu_node_item("%s (%d)" % [title, items.size()], sub)
+	return sub
+
+
+func _fill_place_pick() -> void:
+	if _place_btn == null:
+		return
+	var pop := _place_btn.get_popup()
+	for c in pop.get_children():
+		c.queue_free()
+	pop.clear()
+	pop.max_size = Vector2i(340, MENU_MAX_H)
+	var q := _search.text.strip_edges().to_lower() if _search != null else ""
+	if q != "":
+		var hits: Array = _place_all.filter(func(o): return str(o[1]).to_lower().contains(q))
+		_sub_menu(pop, "Matches for '%s'" % q, hits)
+	var furniture: Array = []
+	for c in PLACE_CATS:
+		var items: Array = _place_all.filter(func(o): return str(o[2]) == c)
+		if items.is_empty():
 			continue
-		if q != "" and not str(o[1]).to_lower().contains(q):
-			continue
-		_place_pick.add_item(str(o[1]))
-		_place_pick.set_item_metadata(_place_pick.item_count - 1, str(o[0]))
-		if str(o[0]) == place_id:
-			shown = _place_pick.item_count - 1
-	_place_pick.select(shown) # -1 leaves it blank when the chosen thing isn't in this category
+		if c.begins_with("Furniture: "):
+			furniture.append([c.trim_prefix("Furniture: "), items])
+		else:
+			_sub_menu(pop, c, items)
+		if c == "Buildings" or c == "Rocks":
+			pass
+	if not furniture.is_empty():
+		var fm := PopupMenu.new()
+		fm.name = "furniture"
+		fm.max_size = Vector2i(340, MENU_MAX_H)
+		var total := 0
+		for f in furniture:
+			_sub_menu(fm, str(f[0]), f[1])
+			total += (f[1] as Array).size()
+		pop.add_child(fm)
+		pop.add_submenu_node_item("Furniture (%d)" % total, fm)
+	var nm := _place_name(place_id)
+	_place_btn.text = "Place: %s" % (nm if nm != "" else "choose...")
 
 
 ## Chooses what to place by its Place id from outside the list's own clicks: the category and search
 ## that hold it, then the item (checks, and anything that wants to start the Place tool on a thing).
 func choose_place(id: String) -> bool:
-	if _place_pick == null:
-		return false
-	var group := ""
-	for o in _place_all:
-		if str(o[0]) == id:
-			group = str(o[2])
-	if group == "":
+	if _place_btn == null or _place_name(id) == "":
 		return false
 	_search.text = ""
-	for i in _cat_pick.item_count:
-		if str(_cat_pick.get_item_metadata(i)) == group:
-			_cat_pick.select(i)
 	place_id = id
 	_fill_place_pick()
 	set_tool("place")
@@ -2453,38 +2494,20 @@ func _build_ui() -> void:
 			# what the Place tool sets down: everything in the world, by category (Alex, 2026-12-04: one long
 			# alphabetical list was no way to find anything), with a search box
 			_place_all = place_options()
-			_cat_pick = OptionButton.new()
-			_cat_pick.focus_mode = Control.FOCUS_NONE
-			_cat_pick.custom_minimum_size = Vector2(150, 0)
-			_cat_pick.fit_to_longest_item = false
-			_cat_pick.add_item("All (%d)" % _place_all.size())
-			_cat_pick.set_item_metadata(0, "")
-			for c in PLACE_CATS:
-				var n := 0
-				for o in _place_all:
-					if str(o[2]) == c:
-						n += 1
-				if n > 0:
-					_cat_pick.add_item("%s (%d)" % [c, n])
-					_cat_pick.set_item_metadata(_cat_pick.item_count - 1, c)
-			_cat_pick.item_selected.connect(func(_i: int): _fill_place_pick())
-			row.add_child(_cat_pick)
 			_search = LineEdit.new()
 			_search.placeholder_text = "Search"
 			_search.custom_minimum_size = Vector2(110, 0)
 			_search.clear_button_enabled = true
 			_search.text_changed.connect(func(_t: String): _fill_place_pick())
+			_search.text_submitted.connect(func(_t: String):
+				_place_btn.get_popup().popup(Rect2i(Vector2i(_place_btn.get_screen_position()) + Vector2i(0, int(_place_btn.size.y)), Vector2i.ZERO)))
+			_place_btn = MenuButton.new()
+			_place_btn.focus_mode = Control.FOCUS_NONE
+			_place_btn.flat = false
+			_place_btn.custom_minimum_size = Vector2(230, 0)
+			_place_btn.clip_text = true
+			row.add_child(_place_btn)
 			row.add_child(_search)
-			_place_pick = OptionButton.new()
-			_place_pick.focus_mode = Control.FOCUS_NONE
-			_place_pick.custom_minimum_size = Vector2(190, 0)
-			_place_pick.fit_to_longest_item = false
-			_place_pick.clip_text = true
-			_place_pick.get_popup().max_size = Vector2i(320, 520)
-			_place_pick.item_selected.connect(func(i: int):
-				place_id = str(_place_pick.get_item_metadata(i))
-				set_tool("place"))
-			row.add_child(_place_pick)
 			_fill_place_pick()
 		if id == "road":
 			# which surface the brush lays
