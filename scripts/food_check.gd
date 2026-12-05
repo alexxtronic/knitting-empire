@@ -194,8 +194,25 @@ func run(main: Node) -> void:
 	food.crate_action("crate_put")
 	m._check("food: the crate holds no more than %d (%d inside, %d turnips left in the bag)" % [food.cap(), food.stored_n(), Game.count("turnip")], food.stored_n() == food.cap() and food.cap() == 100 and Game.count("turnip") == 119)
 	var full_rows: Array = m._actions_for(crate)
-	m._check("food: full, it says so and lists what's inside (%s)" % ", ".join(full_rows.map(func(r): return str(r["label"]))), not bool(full_rows[0]["enabled"]) and full_rows.any(func(r): return str(r["id"]) == "crate_take:pumpkin"))
-	food.crate_action("crate_take:pumpkin")
+	var take_rows: Array = full_rows.filter(func(r): return str(r["id"]).begins_with("crate_take:"))
+	m._check("food: full, it says so and has ONE 'Take out food…' row, not one a kind (%s)" % ", ".join(full_rows.map(func(r): return str(r["label"]))),
+		not bool(full_rows[0]["enabled"]) and take_rows.is_empty() and full_rows.filter(func(r): return str(r["id"]) == "crate_menu").size() == 1)
+	var pump0: int = Game.count("pumpkin")
+	var sm = m.shop_menu
+	m.player.position = crate.stand_point()
+	m._perform(crate, "crate_menu") # the ring's click, once she's there
+	await m._wait(0.4)
+	var cards: Dictionary = sm.cards()
+	var pumpkin_card = cards.get("crate_take:pumpkin")
+	m._check("food: it opens a build-style panel with a card a kind, each with a picture and its count (%s; pumpkin: %s)" % [", ".join(cards.keys()), str(pumpkin_card.text).replace("\n", " / ") if pumpkin_card else "-"],
+		sm.visible and sm.provider == food and cards.size() >= 2 and pumpkin_card != null and pumpkin_card.icon != null and str(pumpkin_card.text).contains("inside"))
+	await m._shot("92_food_take_menu.png")
+	sm.buy("crate_take:pumpkin")
+	m._check("food: a click on a card takes out one piece (pumpkins %d -> %d, %d in the crate)" % [pump0, Game.count("pumpkin"), food.stored_n("pumpkin")], Game.count("pumpkin") == pump0 + 1)
+	sm.buy("crate_take:pumpkin", 5)
+	m._check("food: shift-click takes up to five, here the last two (pumpkins now %d, %d left in the crate)" % [Game.count("pumpkin"), food.stored_n("pumpkin")], Game.count("pumpkin") == pump0 + 3 and food.stored_n("pumpkin") == 0) # three were inside: one, then the other two
+	sm.buy("crate_take:pumpkin", 50)
+	sm.close()
 	m._check("food: she takes the pumpkins back out (%d in the bag, %d in the crate)" % [Game.count("pumpkin"), food.stored_n("pumpkin")], Game.count("pumpkin") == 3 and food.stored_n("pumpkin") == 0)
 	await m._cast_frame(crate.global_position, 1.6, 5.0, m.CAM_PITCH_LOW)
 	await m._shot("92_food_crate.png")

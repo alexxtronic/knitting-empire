@@ -86,10 +86,51 @@ func why_not() -> String:
 	return ""
 
 
+## What an errand takes, in the order she'd hand it over: its item, then (with "bakery": true) any of
+## Giorgio's goods, so a cinnamon roll does for "a pastry" (Alex, 2026-12-05).
+func accepted(e: Dictionary) -> Array:
+	var out: Array = [str(e.get("item", ""))]
+	if bool(e.get("bakery", false)) and main != null:
+		for id in main.bakery_goods():
+			if not out.has(str(id)):
+				out.append(str(id))
+	return out
+
+
+## How many of what it takes she carries, all kinds together.
+func have_n(e: Dictionary) -> int:
+	var n := 0
+	for id in accepted(e):
+		n += Game.count(str(id))
+	return n
+
+
+## The kind she'd hand over: the first she carries, else the errand's own item.
+func held_item(e: Dictionary) -> String:
+	for id in accepted(e):
+		if Game.count(str(id)) > 0:
+			return str(id)
+	return str(e.get("item", ""))
+
+
 func what(e: Dictionary) -> String:
 	var n := int(e.get("n", 1))
-	var item_name: String = Hud.Slot.item_name(str(e.get("item", "")))
+	var item_name: String = Hud.Slot.item_name(held_item(e))
 	return ("a " + item_name.to_lower()) if n == 1 else "%d %s" % [n, item_name.to_lower()]
+
+
+## Takes the errand's n from her bag (the kinds in order). False, taking nothing, if she's short.
+func take_for(e: Dictionary) -> bool:
+	var need := int(e.get("n", 1))
+	if have_n(e) < need:
+		return false
+	for id in accepted(e):
+		var k := mini(Game.count(str(id)), need)
+		if k > 0 and Game.take_item(str(id), k):
+			need -= k
+		if need <= 0:
+			break
+	return true
 
 
 ## Her rows, after the keeper's own (hamlets.actions()).
@@ -99,7 +140,7 @@ func rows(_k) -> Array:
 	var e := current()
 	if not e.is_empty():
 		var n := int(e.get("n", 1))
-		var have := Game.count(str(e.get("item", "")))
+		var have := have_n(e)
 		return [{"id": "witch_give", "label": "Give her %s  (you have %d)" % [what(e), have], "enabled": have >= n}]
 	var why := why_not()
 	if why == "":
@@ -131,9 +172,7 @@ func action(k, id: String) -> String:
 			var e := current()
 			if e.is_empty():
 				return ""
-			var item := str(e.get("item", ""))
-			var n := int(e.get("n", 1))
-			if not Game.take_item(item, n):
+			if not take_for(e):
 				return _line("waiting").format({"what": what(e), "where": str(e.get("where", "town"))})
 			Game.add_item(POTION)
 			var s := st()
@@ -191,7 +230,7 @@ func objective() -> Dictionary:
 	var e := current()
 	if e.is_empty() or WinterSpirit.cursed():
 		return {}
-	var short := Game.count(str(e.get("item", ""))) < int(e.get("n", 1))
+	var short := have_n(e) < int(e.get("n", 1))
 	var t: Variant = null
 	if short and main:
 		t = main._villager(str(e.get("from", "")))

@@ -277,10 +277,12 @@ func put_all() -> int:
 	return went
 
 
-## Takes every one of `item` she's free to take back out (what's been promised to someone stays).
-func take_out(item: String) -> int:
+## Takes every one of `item` (or at most `most`) she's free to take back out (what's been promised to someone stays).
+func take_out(item: String, most := 0) -> int:
 	var d: Dictionary = stored().duplicate()
 	var n := int(d.get(item, 0)) - promised(item)
+	if most > 0:
+		n = mini(n, most)
 	if n <= 0:
 		return 0
 	d[item] = int(d.get(item, 0)) - n
@@ -302,23 +304,46 @@ func crate_rows() -> Array:
 	elif room <= 0:
 		put["label"] = "Put your food in  (the crate is full)"
 	rows.append(put)
-	var d := stored()
-	for id in CROPS:
-		var n := int(d.get(id, 0))
-		if n <= 0:
-			continue
-		var free := n - promised(str(id))
-		var row := {"id": "crate_take:" + str(id), "label": "Take out the %s  (%d inside · %dc each)" % [str(CROPS[id]["name"]).to_lower(), n, price(str(id))], "enabled": free > 0}
-		if d.size() > 3:
-			row["group"] = "Take out"
-		rows.append(row)
+	if held > 0: # one row opens the cards (shop_menu.gd), not one row a kind (Alex, 2026-12-05)
+		rows.append({"id": "crate_menu", "label": "Take out food…  (%d inside)" % held, "enabled": true})
+	else:
+		rows.append({"id": "noop", "label": "Take out food…  (nothing inside)", "enabled": false})
 	for o in orders():
 		rows.append({"id": "noop", "label": "%s is coming for %d %s  (%dc)" % [str(o["name"]), int(o["n"]), _some(str(o["item"]), int(o["n"])), int(o["pay"])], "enabled": false})
 	rows.append({"id": "noop", "label": "Holds %d of %d  (worth %dc in town)" % [held, cap(), worth()] if held > 0 else "Empty. Holds %d pieces of food to sell in town." % cap(), "enabled": false})
 	return rows
 
 
+## The cards of the "Take out food…" panel: a card a kind inside, with its picture and count.
+func shop_rows() -> Array:
+	var rows: Array = []
+	var d := stored()
+	for id in CROPS:
+		var n := int(d.get(id, 0))
+		if n <= 0:
+			continue
+		var free := n - promised(str(id))
+		var extra := "%d inside · %dc each" % [n, price(str(id))]
+		if free < n:
+			extra += " · %d promised" % (n - free)
+		rows.append({"id": "crate_take:" + str(id), "label": "%s  (%s)" % [str(CROPS[id]["name"]), extra], "enabled": free > 0,
+			"shop": "Food", "item": str(id), "price": -1})
+	return rows
+
+
+## One piece out of the crate for the panel's click. Returns how many came out.
+func shop_take(id: String) -> int:
+	var item := id.trim_prefix("crate_take:")
+	var n := take_out(item, 1)
+	if n > 0:
+		main.hud.click("ui_open")
+	return n
+
+
 func crate_action(id: String) -> void:
+	if id == "crate_menu":
+		main.shop_menu.open_provider(self, crate, "Take out food")
+		return
 	if id == "crate_put":
 		var n := put_all()
 		if n > 0:

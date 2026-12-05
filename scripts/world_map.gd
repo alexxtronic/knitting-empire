@@ -121,7 +121,11 @@ func close() -> void:
 func open_land(l) -> bool:
 	if active:
 		close()
+	if main != null and main.fps.active and not main.fps.locked: # open() refuses from her eyes: Gary's "Buy land" did nothing (Alex, 2026-12-05)
+		main.fps.leave()
 	if not open():
+		if main != null:
+			main.hud.show_toast("The map can't open just now.")
 		return false
 	land_mode = l
 	land_spot = null

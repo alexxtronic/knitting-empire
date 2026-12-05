@@ -87,15 +87,26 @@ func needle_floor() -> int:
 	return clampi(maxi(bought, Explore.found_floor()), 1, 5) # or a pair she found out in the world (explore.gd)
 
 
-## Rosa's rows: the next pair up, or what she already knits with.
+## Rosa's rows: every pair in order (Alex, 2026-12-05: at least four at rising prices). What she
+## has is greyed "you have them", the next pair up is the one to buy ("buy_needles"), and the ones
+## after it wait greyed until the one before is hers.
 func needle_rows() -> Array:
 	var defs := needle_defs()
-	var next := needle_rank() + 1
-	if next >= defs.size():
-		return [main._act("noop", "%s  (the best there are)" % needle_name(), false)]
-	var d: Dictionary = defs[next]
-	var price := int(d.get("price", 0))
-	return [main._act("buy_needles", "Buy %s  (%dc · the knitting game %s)" % [str(d.get("name", "needles")).to_lower(), price, KnitCraft.ease_text(int(d.get("floor", 1)))], Game.coins >= price)]
+	var rank := needle_rank()
+	var rows: Array = []
+	for i in defs.size():
+		var d: Dictionary = defs[i]
+		var nm := str(d.get("name", "needles"))
+		var price := int(d.get("price", 0))
+		if i <= rank:
+			rows.append(main._act("noop", "%s  (you have them)" % nm, false))
+		elif i == rank + 1:
+			rows.append(main._act("buy_needles", "%s  (%dc · game %s)" % [nm, price, KnitCraft.ease_text(int(d.get("floor", 1)))], Game.coins >= price))
+		else:
+			rows.append(main._act("noop", "%s  (after the %s)" % [nm, str(defs[i - 1].get("name", "last pair")).to_lower()], false))
+	if rank + 1 >= defs.size():
+		rows.append(main._act("noop", "%s  (the best there are)" % needle_name(), false))
+	return rows
 
 
 func buy_needles(v) -> bool:

@@ -12,12 +12,14 @@
 class_name ShopMenu
 extends PanelContainer
 
+const Data = preload("res://scripts/data.gd")
 const SHIFT_BUY := 5
 const REACH := 6.0 # metres from the seller before it closes by itself
 
 var hud
 var main
 var seller = null # the villager whose rows these are
+var provider = null # not a seller: something with shop_rows() and shop_take(id) (the food crate's "Take out food…", food.gd)
 var front = null # who she's buying from (a company's keeper sells their villager's goods), or the seller
 var exclude: Array = [] # row ids or tabs left out (a keeper never sells a sheep)
 var tab := ""
@@ -86,6 +88,8 @@ static func seller_name(v) -> String:
 
 func open(v, who = null, leave_out: Array = []) -> void:
 	seller = v
+	provider = null
+	_note.text = "Click to buy one · Shift-click buys up to %d · Esc closes" % SHIFT_BUY
 	front = who if who != null else v
 	exclude = leave_out
 	var tabs := _tab_names()
@@ -100,17 +104,45 @@ func open(v, who = null, leave_out: Array = []) -> void:
 	hud.click("ui_open")
 
 
+## The food crate's panel (food.gd): the same cards, one tab of what's inside, a click takes one piece out.
+func open_provider(p, at, title: String) -> void:
+	provider = p
+	seller = null
+	_note.text = "Click to take one out · Shift-click takes up to %d · Esc closes" % SHIFT_BUY
+	front = at
+	exclude = []
+	tab = ""
+	var tabs := _tab_names()
+	if tabs.is_empty():
+		provider = null
+		return
+	tab = tabs[0]
+	_title.text = title
+	_sig = ""
+	visible = true
+	_refresh()
+	hud.click("ui_open")
+
+
 func close() -> void:
 	visible = false
 	seller = null
+	provider = null
 	front = null
 
 
 ## The seller's marked rows, today's, less the ones left out.
 func rows() -> Array:
+	if provider != null:
+		return provider.shop_rows()
 	if seller == null:
 		return []
-	return main._villager_actions(seller).filter(func(a): return (a as Dictionary).has("shop") and not exclude.has(str(a["id"])) and not exclude.has(str(a["shop"])))
+	var out: Array = main._villager_actions(seller).filter(func(a): return (a as Dictionary).has("shop") and not exclude.has(str(a["id"])) and not exclude.has(str(a["shop"])))
+	if main.land != null and not main.land.rows_for(seller).is_empty() and not exclude.has("land_buy") and not exclude.has("Land"):
+		var lc: Dictionary = Data.economy().get("land_sales", {})
+		out.append({"id": "land_buy", "shop": "Land", "item": "", "price": -1, "enabled": true,
+			"label": "Buy land  (opens the map · %sc + %sc a m²)" % [str(lc.get("fee", 40)), str(lc.get("per_m2", 1.5))]})
+	return out
 
 
 func _tab_names() -> Array:
@@ -134,6 +166,18 @@ func show_tab(t: String) -> void:
 ## Buys a row the way the ring would have: the seller's own purchase code. `times` > 1 repeats it
 ## while the row stays open (shift-click).
 func buy(id: String, times := 1) -> void:
+	if provider != null: # a crate: one piece a click, five on shift, until it runs out
+		for i in times:
+			if provider.shop_take(id) <= 0:
+				break
+		_sig = ""
+		_refresh()
+		return
+	if id == "land_buy": # one click: the shop shuts and the map opens in land mode (land.gd)
+		var gary = seller
+		close()
+		main._villager_action(gary, "land_buy")
+		return
 	for i in times:
 		var row: Dictionary = {}
 		for a in rows():
@@ -156,9 +200,17 @@ static func why(a: Dictionary) -> String:
 	if bool(a.get("enabled", true)) and str(a["id"]) != "noop":
 		return ""
 	var p := int(a.get("price", -1))
+	if p <= 0 and str(a["id"]) != "noop": # a row sold without its price: read it from the label ("(500c · ...")
+		var rx := RegEx.new()
+		rx.compile("\\(([0-9,]+)c")
+		var mt := rx.search(str(a.get("label", "")))
+		if mt != null:
+			p = int(mt.get_string(1).replace(",", ""))
 	if p > 0 and Game.coins < p:
 		return "Need %dc more" % (p - Game.coins)
 	var l := str(a.get("label", ""))
+	if l.contains("promised") and str(a["id"]).begins_with("crate_take:"):
+		return "All promised"
 	var i := l.find("(")
 	return l.substr(i + 1).trim_suffix(")") if i >= 0 and str(a["id"]) == "noop" else ("Not enough coins" if p > 0 or l.contains("c)") else "Not now")
 
@@ -180,7 +232,7 @@ static func card_text(a: Dictionary) -> Array:
 func _process(dt: float) -> void:
 	if not visible:
 		return
-	if seller == null or not is_instance_valid(seller) or main.story.is_playing() or main.sleeping \
+	if (provider == null and (seller == null or not is_instance_valid(seller))) or main.story.is_playing() or main.sleeping \
 			or (front != null and is_instance_valid(front) and main.player.position.distance_to(front.global_position) > REACH):
 		close()
 		return
@@ -225,21 +277,23 @@ func _card(a: Dictionary) -> Button:
 	var txt := card_text(a)
 	var reason := why(a)
 	var lines: Array = [txt[0]]
-	if txt[1] != "":
-		lines.append(txt[1])
+	for part in str(txt[1]).split(" · "): # one short line each, so a long card wraps inside its box
+		if part != "":
+			lines.append(part)
 	if reason != "" and not str(txt[1]).contains(reason):
 		lines.append(reason)
 	var id := str(a["id"])
 	var b := Button.new()
 	b.text = "\n".join(lines)
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(128, 150)
+	b.custom_minimum_size = Vector2(128, 168)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.expand_icon = true
-	b.add_theme_constant_override("icon_max_width", 84)
+	b.add_theme_constant_override("icon_max_width", 64)
 	b.add_theme_font_size_override("font_size", 12)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = true
 	b.tooltip_text = str(a.get("label", ""))
 	var item := str(a.get("item", ""))
 	if item != "":
@@ -261,3 +315,8 @@ func cards() -> Dictionary:
 		if not c.is_queued_for_deletion():
 			out[str(c.get_meta("row", ""))] = c
 	return out
+
+
+## Every card on the open tab in order (greyed ones that share the id "noop" included).
+func card_list() -> Array:
+	return _grid.get_children().filter(func(c): return not c.is_queued_for_deletion())

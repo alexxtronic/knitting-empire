@@ -1,5 +1,5 @@
 {
-  "_about": "The witch of Hexwood Hollow (scripts/witch.gd, 2026-12-01): Thistle, the hamlet's keeper (data/hamlets.json 'witch': true), in Alex's Hyper3D witch model (data/characters.json 'witch'). Besides buying a sweater a day like any keeper, she sends Nora on one errand at a time into Maple Grove: 'errands' in order, round again after the last. Each wants 'n' of a bag item ('item'), got from the villager 'from' (the Objectives list points there while Nora is short, then back to the witch). Done, she gives a 'witch_potion' for the bag; drunk from the hand, it keeps all six needs full for 'potion_days' game days. So it can't be farmed: no errands before 'from_flag'; none while Nora carries a potion or one is working; and the next errand waits 'rest_days' game days after she hands one over; a second potion is never drunk on top of the first. Every line and number is a DRAFT until Alex approves it.",
+  "_about": "The witch of Hexwood Hollow (scripts/witch.gd, 2026-12-01): Thistle, the hamlet's keeper (data/hamlets.json 'witch': true), in Alex's Hyper3D witch model (data/characters.json 'witch'). Besides buying a sweater a day like any keeper, she sends Nora on one errand at a time into Maple Grove: 'errands' in order, round again after the last. Each wants 'n' of a bag item ('item'; with 'bakery': true any of Giorgio's goods in data/economy.json 'bakery' does too, and her row names the one she'd take), got from the villager 'from' (the Objectives list points there while Nora is short, then back to the witch). Done, she gives a 'witch_potion' for the bag; drunk from the hand, it keeps all six needs full for 'potion_days' game days. So it can't be farmed: no errands before 'from_flag'; none while Nora carries a potion or one is working; and the next errand waits 'rest_days' game days after she hands one over; a second potion is never drunk on top of the first. Every line and number is a DRAFT until Alex approves it.",
   "from_flag": "act1_done",
   "potion_days": 7,
   "rest_days": 9,
@@ -7,6 +7,7 @@
     {
       "id": "pastry",
       "item": "pastry",
+      "bakery": true,
       "n": 1,
       "from": "giorgio",
       "where": "Heart Bakery",

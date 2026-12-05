@@ -74,9 +74,46 @@ func run(main: Node) -> void:
 	var why_in: String = m.homestead.edge_problem(inside)
 	m._check("land: before buying, a pen there is refused (%s)" % why_in, why_in.contains("not your land"))
 	# --- Steve's map
+	# the real click path: the ring's rows (as the pie menu shows them), then the click's own walk and arrival
+	var ring_ids: Array = m.ring_rows(steve).map(func(a): return str(a["id"]))
+	m._check("land: Gary's ring has one Buy land row (%s)" % str(ring_ids), ring_ids.count("land_buy") == 1)
+	var ring_labels: Array = m.ring_rows(steve).map(func(a): return str(a["label"]))
+	m._check("land: and no other land rows beside it (%s)" % str(ring_labels), ring_labels.filter(func(l): return l.to_lower().contains("land")).size() == 1)
+	m.player.position = steve.position + Vector3(0.0, 0.0, 2.5)
+	var wm = m.world_map
+	# from her eyes first (Alex's play-test: the row did nothing in first person, where the map refuses to open)
+	m.fps.enter()
+	await m._wait(0.4)
+	m._check("land: she is in first person for the click (%s)" % str(m.fps.active), m.fps.active)
+	m._do_action(steve, "land_buy")
+	var tf := 0.0
+	while not wm.active and tf < 12.0:
+		await m._wait(0.25)
+		tf += 0.25
+	m._check("land: Buy land in Gary's ring opens the map even from first person (%.1fs, first person now %s)" % [tf, str(m.fps.active)], wm.active and wm.land_mode == land)
+	wm.close()
+	if m.fps.active:
+		m.fps.leave()
+	await m._wait(0.3)
+	m._do_action(steve, "land_buy")
+	var tw := 0.0
+	while not wm.active and tw < 12.0:
+		await m._wait(0.25)
+		tw += 0.25
+	m._check("land: clicking Buy land in Gary's ring walks to him and opens the map (%.1fs)" % tw, wm.active and wm.land_mode == land)
+	await m._shot("97_land_ring_map.png")
+	wm.close()
+	# his shop menu has it too: the same row, run from the card
+	m.shop_menu.open(steve)
+	await m._wait(0.3)
+	var card_ids: Array = m.shop_menu.rows().map(func(a): return str(a["id"]))
+	m._check("land: Gary's shop menu has a Buy land card (%s)" % str(card_ids), card_ids.has("land_buy"))
+	m.shop_menu.buy("land_buy")
+	await m._wait(0.5)
+	m._check("land: the card opens the map in land mode and closes the shop", wm.active and wm.land_mode == land and not m.shop_menu.visible)
+	wm.close()
 	m._villager_action(steve, "land_buy")
 	await m._wait(0.5)
-	var wm = m.world_map
 	m._check("land: Buy land opens the map in land mode", wm.active and wm.land_mode == land)
 	var t0 := 0.0
 	while wm.is_drawing() and t0 < 25.0:

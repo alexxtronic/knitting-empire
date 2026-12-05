@@ -82,12 +82,18 @@ func run(main: Node) -> void:
 		listed = listed or str(it["id"]).begins_with("witch:")
 	m._check("and it's on the Objectives list", listed)
 	Game.take_item("pastry", Game.count("pastry"))
-	Game.add_item("pastry")
+	var accepts: Array = w.accepted(e)
+	m._check("any of Giorgio's goods does for her pastry (%s)" % str(accepts), accepts.has("pastry") and m.bakery_goods().keys().all(func(k): return accepts.has(str(k))))
+	Game.add_item("cinnamon_roll") # a cinnamon roll from Heart Bakery, no plain pastry (Alex's play-test: it said "you have 0")
+	var give2: Array = th.ke_actions().filter(func(r): return str(r["id"]) == "witch_give")
+	m._check("carrying only a cinnamon roll her row is live and names it (%s)" % (str(give2[0]["label"]) if give2.size() == 1 else "no row"),
+		give2.size() == 1 and give2[0]["enabled"] == true and str(give2[0]["label"]).contains("cinnamon roll") and str(give2[0]["label"]).contains("you have 1"))
+	await m._shot("92_witch_bakery_good.png")
 	o = w.objective()
-	m._check("with a pastry in the bag it points at the witch", o.get("target") == th)
+	m._check("with it in the bag the Objectives point at the witch", o.get("target") == th)
 	th.ke_action("witch_give")
-	m._check("handed over: a potion in the bag, the errand done (%d potion, %d pastry)" % [Game.count(Witch.POTION), Game.count("pastry")],
-		Game.count(Witch.POTION) == 1 and Game.count("pastry") == 0 and w.current().is_empty() and w.objective().is_empty())
+	m._check("handed over: a potion in the bag, the roll gone, the errand done (%d potion, %d roll, %d pastry)" % [Game.count(Witch.POTION), Game.count("cinnamon_roll"), Game.count("pastry")],
+		Game.count(Witch.POTION) == 1 and Game.count("cinnamon_roll") == 0 and w.current().is_empty() and w.objective().is_empty())
 	m.hud.hide_dialogue()
 	ids = th.ke_actions().map(func(r): return str(r["id"]))
 	m._check("no new errand while she carries it (%s)" % str(ids), not ids.has("witch_ask") and w.why_not() != "")

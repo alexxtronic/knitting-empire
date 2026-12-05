@@ -125,6 +125,47 @@ func run(main: Node) -> void:
 	m._check("Rosa's wool through her own sale (wool %d -> %d, packs left %d -> %d)" % [wl0, Game.count("wool"), packs, m._wool_packs_left()],
 		packs <= 0 or (Game.count("wool") == wl0 + 3 and m._wool_packs_left() == packs - 1))
 	m._check("Rosa's tabs (%s)" % ", ".join(sm.tab_names()), sm.tab_names().has("Yarn") and sm.tab_names().has("Needles"))
+	# Rosa's needles: four pairs at rising prices, a card each that fits its box
+	var nflag = Game.flag("needles", null)
+	Game.flags.erase("needles")
+	Game.coins = 56 # broke: the longest card text (the reason line is added)
+	sm._sig = ""
+	sm.show_tab("Needles")
+	await m._wait(0.4)
+	var ncards: Array = sm.card_list()
+	var defs: Array = m.empire.needle_defs()
+	var prices: Array = defs.map(func(d): return int(d["price"]))
+	var rising: bool = prices.size() >= 4 and range(1, prices.size()).all(func(i): return prices[i] > prices[i - 1])
+	m._check("Rosa sells at least four needles at rising prices (%s) and the Needles tab has a card each (%d)" % [str(prices), ncards.size()], rising and ncards.size() >= prices.size())
+	var fits := true
+	var worst := ""
+	for b in ncards:
+		var font: Font = b.get_theme_font("font")
+		var th: float = font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, b.custom_minimum_size.x - 16.0, 12).y # wrapped at the card's inner width
+		if th + 64.0 + 12.0 > b.custom_minimum_size.y: # the icon (64) and the button's own padding
+			fits = false
+			worst = "%s = %.0f px of text" % [b.text.replace("\n", " / "), th]
+	m._check("every needles card's text fits its box (%s)" % ("yes" if fits else worst), fits)
+	await m._shot("97_shop_rosa_needles_broke.png")
+	Game.coins = 2000
+	sm._sig = ""
+	sm._refresh()
+	var steel_n: int = Game.coins
+	sm.buy("buy_needles")
+	await m._wait(0.3)
+	m._check("buying takes the first pair up (steel: %s, -%dc) and the next card is now the live one" % [str(Game.flag("needles", "")), steel_n - Game.coins],
+		str(Game.flag("needles", "")) == str(defs[0]["id"]) and steel_n - Game.coins == int(defs[0]["price"]) and sm.cards().has("buy_needles"))
+	await m._shot("97_shop_rosa_needles.png")
+	if nflag == null:
+		Game.flags.erase("needles")
+	else:
+		Game.flags["needles"] = nflag
+	# Gary: land is one card that opens the map
+	var gary = m._villager("gary")
+	await _open(gary)
+	m._check("Gary's shop has a Land tab with one Buy land card and no old listings (%s)" % ", ".join(sm.tab_names()),
+		sm.tab_names().has("Land") and sm.rows().filter(func(a): return str(a["shop"]) == "Land").size() == 1 and sm.rows().filter(func(a): return str(a.get("group", "")) == "Land for sale").is_empty())
+	sm.close()
 	# Sabrina: coffee is hers to sell
 	var sab = m._villager("sabrina")
 	await _open(sab)
