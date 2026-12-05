@@ -66,6 +66,9 @@ func run(main: Node) -> void:
 	var t2 := Story.find_trigger("talk", "rowan")
 	Game.set_flag("seen_" + t2)
 	Game.day += 1
+	# the farm may have set these during the waits (an earlier check's penned animal in the full run): they come next, one at a time
+	Game.flags.erase("rowan_tip_pen_due")
+	Game.flags.erase("rowan_tip_wild_due")
 	var t_none := Story.find_trigger("talk", "rowan")
 	Game.set_flag("rowan_tip_pen_due")
 	var t3 := Story.find_trigger("talk", "rowan")

@@ -8010,7 +8010,19 @@ func _autotest() -> void:
 	_cancel_ghost()
 
 	Game.coins += 1000
+	# Alex's layout (2026-12-05) stands the bed, nightstand and cabinet where the new room goes, and the
+	# game rightly refuses to build over furniture: step them aside, grow the house, then set them back
+	var grow_area := Rect2(-0.6, _zmin() - 4.6, HOUSE_W + 1.2, 4.6)
+	var stepped: Array = []
+	for f in furniture:
+		if f.footprint().intersects(grow_area):
+			stepped.append([f, f.position])
+			f.position.z += 12.0
 	_expand_house()
+	for pair in stepped:
+		pair[0].position = pair[1]
+	if not stepped.is_empty():
+		_rebuild_grid()
 	_check("expanded house (level=%d)" % Game.house_level, Game.house_level == 1)
 	set_mode(Mode.LIVE)
 	_set_cam_lock(false)
@@ -15466,6 +15478,7 @@ func _legacy_door_checks() -> void:
 	Game.flags.erase("legacy_doors")
 	Game.flags.erase("built_walls")
 	builder.refresh_world()
+	set_mode(Mode.LIVE) # it came in through build mode: leave the next checks the game as they found it
 
 
 func _paint_checks() -> void:
