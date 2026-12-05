@@ -128,6 +128,9 @@ func enter() -> void:
 	main.hud.game_menu.visible = false
 	_hide_head(true)
 	_layer.visible = true
+	# under the objective banner, not over it (Alex, 2026-12-05: the two were drawn on top of each other)
+	var gp: Control = main.hud.goal_panel
+	_hint.offset_top = (gp.get_global_rect().end.y + 8.0) if gp != null and gp.is_visible_in_tree() else 14.0
 	_hint.visible = true
 	get_tree().create_timer(6.0).timeout.connect(func(): _hint.visible = false)
 	_mouse(Input.MOUSE_MODE_CAPTURED)
