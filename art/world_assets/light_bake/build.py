@@ -97,6 +97,7 @@ PROPS = {
     "rocking_chair": (0.8, True),
     "rug_red": (0.4, True),
     "scarecrow": (0.6, True),
+    "seed_tin": (0.3, True),
     "shop_counter": (0.8, True),
     "single_bed": (0.8, True),
     "sofa": (0.8, True),
