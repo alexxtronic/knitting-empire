@@ -381,31 +381,35 @@ func metric(g: Dictionary) -> int:
 			return maxi(int(ledger().get("best", 0)), sum(ledger()["today"]))
 		"computer": # a computer stands in her house (online_store.gd owns()): her online shop is open
 			return 1 if main and main.store and main.store.owns() else 0
-		"planted": # beds with a crop in them (counted: one more than when the goal showed)
-			return main.plots.filter(func(pl): return str(pl.crop) != "").size() if main else 0
-		"harvested": # crops in her bag (counted)
+		# The mechanic-teaching goals below are lifetime, not counted from when the goal shows (2026-12-05:
+		# "kept telling me to plant a seed even after I did it"): the beds were already full when the goal
+		# came on, so a count from then could never rise. A lifetime count (EmpireGoals.note() at the
+		# action) plus what she has now, so a save from before the counters, or a bed planted earlier, counts.
+		"planted":
+			return maxi(stat("planted"), main.plots.filter(func(pl): return str(pl.crop) != "").size() if main else 0)
+		"harvested":
 			var crops := 0
 			for cid in Data.crops():
 				crops += Game.count(str(cid))
-			return crops
-		"bakery": # Giorgio's goods in her bag (counted)
+			return maxi(stat("harvested"), crops)
+		"bakery":
 			var bites := 0
 			for bid in ["pastry", "bread_loaf", "cinnamon_roll", "muffin", "pie_slice"]:
 				bites += Game.count(bid)
-			return bites
-		"trees_felled": # felled trees that haven't grown back (Game.flags["cut"]: "kind@x,z" -> day; counted)
+			return maxi(stat("bakery"), bites)
+		"trees_felled": # a felled tree grows back next morning, so the count is kept at the axe
 			var felled := 0
 			for key in (Game.flags.get("cut", {}) as Dictionary):
 				var kind := str(key).get_slice("@", 0)
 				if kind.get_slice("-", kind.get_slice_count("-") - 1).begins_with("tree_"):
 					felled += 1
-			return felled
-		"mail_coins": # coins mail orders have brought in, the ledger's running total (counted)
+			return maxi(stat("trees_felled"), felled)
+		"mail_coins": # coins mail orders have brought in, the ledger's running total (lifetime: she did it, whenever)
 			return int((ledger().get("total", {}) as Dictionary).get("mail", 0))
 		"stall_sales": # sweaters sold over the market stall's counter (market_stall.gd; counted)
 			var st: Variant = Game.flags.get("stall", {})
 			return int((st as Dictionary).get("sold", 0)) if st is Dictionary else 0
-		"star_penned": # penned animals of at least the goal's "stars" (counted)
+		"star_penned": # penned animals of at least the goal's "stars" (lifetime: she did it, whenever)
 			var good := 0
 			for e in Game.flag("penned", []):
 				if e is Dictionary and int((e as Dictionary).get("stars", 1)) >= int(g.get("stars", 3)):
@@ -433,7 +437,7 @@ func metric(g: Dictionary) -> int:
 
 ## Counted checks count from when the goal first showed.
 func _counted(g: Dictionary) -> bool:
-	return str(g.get("check", "")) in ["caught", "penned", "combed", "fibre_knits", "face_sales", "requests", "planted", "harvested", "bakery", "trees_felled", "mail_coins", "stall_sales", "star_penned", "books_done"]
+	return str(g.get("check", "")) in ["caught", "penned", "combed", "fibre_knits", "face_sales", "requests"]
 
 
 func met(g: Dictionary) -> bool:

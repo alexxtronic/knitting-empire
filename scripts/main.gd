@@ -4081,6 +4081,7 @@ func _finish_cook(kind: String) -> void:
 
 func _finish_plant(p, crop: String) -> void:
 	p.plant(crop)
+	EmpireGoals.note("planted") # the goal list's lifetime count (empire_goals.gd)
 	Game.add_need("fitness", 1.5)
 	hud.show_toast("Planted %s. Don't forget to water them!" % Plot.CROPS[crop]["name"].to_lower())
 	_story_event_soon("planted") # Act 1: her first turnips
@@ -4097,6 +4098,7 @@ func _finish_harvest(p) -> void:
 	var crop: String = p.crop
 	var n := int(Plot.CROPS[crop].get("yield", 1))
 	Game.add_item(crop, n)
+	EmpireGoals.note("harvested")
 	p.clear_crop()
 	Game.add_need("fitness", 1.5)
 	Game.add_need("happiness", 3.0)
@@ -14114,6 +14116,7 @@ func _buy_bake(v, id: String) -> void:
 	if g.is_empty() or Game.count(id) >= int(pastry().get("max", 6)) or not Game.spend(_bake_price(id)):
 		return
 	Game.add_item(id)
+	EmpireGoals.note("bakery")
 	var said: Array = g.get("lines", ["Fresh this morning."])
 	_say(v, str(said[(Game.day + int(Game.friend(v.vid)["n"])) % maxi(1, said.size())]))
 	hud.show_toast("%s, wrapped for later (%d in your bag). Click it in your hand to eat it." % [str(g.get("name", id)), Game.count(id)])
@@ -14573,6 +14576,7 @@ func _villager_action(v, id: String) -> void:
 		"buy_pastry":
 			if Game.count("pastry") < int(pastry().get("max", 6)) and Game.spend(_pastry_price()):
 				Game.add_item("pastry")
+				EmpireGoals.note("bakery")
 				var said: Array = ["Still warm. Wrap it up, eat it when the day gets long.", "Out of the oven at six, like every day. Some things you can count on.", "You're too thin, cara. Take it for later. Take two."]
 				_say(v, said[(Game.day + int(f["n"])) % said.size()])
 				hud.show_toast("A pastry, wrapped for later (%d in your bag). Click it in your hand to eat it." % Game.count("pastry"))

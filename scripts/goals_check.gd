@@ -9,6 +9,7 @@ extends RefCounted
 
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Lookbook = preload("res://scripts/lookbook.gd")
+const Forage = preload("res://scripts/forage.gd")
 
 var m: Node
 
@@ -24,6 +25,9 @@ func run(main: Node) -> void:
 		"wardrobe": Game.wardrobe.duplicate(), "inv": Game.inv.duplicate(true), "pos": m.player.position}
 	Game.time_running = false
 	Game.hour = 11.0
+	var beds_start: Array = m.plots.map(func(pl): return str(pl.crop)) # bare beds, so "Plant a seed" is still to do (put back at the end)
+	for pl in m.plots:
+		pl.crop = ""
 	m.hud.hide_dialogue()
 	m.hud.tip_panel.visible = false
 	EmpireGoals.on = true
@@ -219,6 +223,71 @@ func run(main: Node) -> void:
 		if m.objectives.goal_target(by_id[k]) == null:
 			lost_t.append(k)
 	m._check("each new goal has somewhere to point (none missing: %s)" % str(lost_t), lost_t.is_empty())
+	# --- the same goals through the real game actions (Alex, 2026-12-05: "kept telling me to plant a seed
+	# even after I did it": the beds were full when the goal showed, so a count from then never rose)
+	var stats0: Variant = Game.flags.get("empire_stats", null)
+	var beds_was: Array = m.plots.map(func(pl): return str(pl.crop))
+	var growth_was: Array = m.plots.map(func(pl): return float(pl.growth))
+	Game.flags["empire_stats"] = {}
+	Game.flags["cut"] = {}
+	Game.take_item("pastry", Game.count("pastry"))
+	Game.take_item("turnip", Game.count("turnip"))
+	for pl in m.plots:
+		pl.crop = ""
+	var full_goals := ["plant", "harvest", "bakery", "fell"]
+	var met_before: Array = full_goals.filter(func(k): return g.met(by_id[k]))
+	m._check("with empty beds and nothing done, planting, harvest, bakery and felling are not met (%s)" % str(met_before), met_before.is_empty())
+	Game.give_tools()
+	Game.energy = 90.0
+	Game.add_item("turnip_seeds", 2)
+	var bed: Node3D = m.plots[0]
+	m.player.position = bed.position + Vector3(0, 0, 0.9)
+	m._perform(bed, "plant_turnip")
+	await m._tool_wait(func(): return bed.crop != "", 20.0)
+	m._check("planting through the real action (%s) ticks 'Plant a seed' at once (metric %d)" % [bed.crop, int(g.metric(by_id["plant"]))], bed.crop == "turnip" and g.met(by_id["plant"]))
+	bed.crop = ""
+	m._check("and it stays done after the bed is dug up or harvested (stat %d)" % EmpireGoals.stat("planted"), g.met(by_id["plant"]))
+	bed.plant("turnip")
+	bed.growth = bed.hours_needed()
+	bed.refresh()
+	m._finish_harvest(bed)
+	Game.take_item("turnip", Game.count("turnip"))
+	m._check("harvesting through the real finish ticks 'Harvest a crop' and sticks once the crop is eaten or sold (stat %d)" % EmpireGoals.stat("harvested"), g.met(by_id["harvest"]))
+	Game.coins = maxi(Game.coins, 200)
+	var giorgio: Node = m._villager("giorgio")
+	if giorgio != null:
+		m._buy_bake(giorgio, "bread_loaf")
+		Game.take_item("bread_loaf", Game.count("bread_loaf"))
+	m._check("buying from Giorgio's bakery ticks its goal and sticks once eaten (giorgio %s, stat %d)" % [str(giorgio != null), EmpireGoals.stat("bakery")], giorgio != null and g.met(by_id["bakery"]))
+	var felled_tree = null
+	for el in m.god.els:
+		if Forage.is_tree(str(el.kind)) and not el.deleted and not el.cut and m.forage.fell_problem(el) == "":
+			felled_tree = el
+			break
+	if felled_tree != null:
+		m._finish_chop(felled_tree)
+		Game.flags["cut"] = {} # it grows back at dawn: the goal must not need the tree to stay down
+		m._check("felling through the real finish ticks 'Fell a tree' and sticks once it has grown back (stat %d)" % EmpireGoals.stat("trees_felled"), g.met(by_id["fell"]))
+	else:
+		m._check("found a tree to fell", false)
+	# she had planted beds already when the goal first showed: they count too, so it is never stuck
+	Game.flags["empire_stats"] = {}
+	for pl in m.plots:
+		pl.crop = "turnip"
+	m._check("beds planted before the goal showed count (full beds, no counter: met %s)" % str(g.met(by_id["plant"])), g.met(by_id["plant"]))
+	if stats0 == null:
+		Game.flags.erase("empire_stats")
+	else:
+		Game.flags["empire_stats"] = stats0
+	for i in m.plots.size():
+		m.plots[i].crop = str(beds_was[i])
+		m.plots[i].growth = float(growth_was[i])
+		m.plots[i].refresh()
+	if cut0 == null:
+		Game.flags.erase("cut")
+	else:
+		Game.flags["cut"] = cut0
+	m.forage.apply()
 	plot0.crop = crop0
 	Game.take_item("pastry", 1)
 	Game.take_item("turnip", 1)
@@ -242,6 +311,9 @@ func run(main: Node) -> void:
 	m._check("with every other goal done, 'Ready for the next chapter' sets act_ready (%s) and pays nothing (%d)" % [str(Game.flags.get("act_ready")), Game.coins - c2],
 		int(Game.flags.get("act_ready", 0)) == 1 and g.is_done("ready") and g.window().is_empty() and Game.coins == c2)
 	# put it all back
+	for i in m.plots.size():
+		m.plots[i].crop = str(beds_start[i])
+		m.plots[i].refresh()
 	m.wildlife.clear()
 	g._card.visible = false
 	g._card_t = 0.0

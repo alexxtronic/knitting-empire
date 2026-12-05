@@ -106,6 +106,7 @@ func fell(el) -> int:
 	_record(el)
 	_set_cut(el, true)
 	sync_stumps() # its stump stands where it stood
+	main.goals.note("trees_felled") # (instance call: forage.gd and empire_goals.gd must not name each other) the goal list's lifetime count: a felled tree grows back next day
 	main._rebuild_grid() # its trunk no longer stands in the way (its stump does)
 	return Game.add_wood(int(econ("tree_wood", 5))) # only what her bag still holds
 
