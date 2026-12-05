@@ -3205,6 +3205,8 @@ func _actions_for(t) -> Array:
 			"sofa":
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)"), _act("read_book", "Read a book…")]
 			"bench", "bench_short":
+				if townsfolk != null and townsfolk.nora_seat(t) == null: # someone's on every place (townsfolk.gd)
+					return [_act("rest", "Someone's sitting there", false)]
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)")]
 			"bed":
 				return [_act("sleep", "Sleep until morning"), _act("nap", "Take a nap  (1 hour)")] + act_frame.bed_rows()
@@ -3400,13 +3402,20 @@ func _perform(t, id: String) -> void:
 				_knit_from_menu = false
 				_begin_knit(t, 10.0)
 		"rest":
-			var seat = _seat_point(t) if t is Furniture else null
+			var seat = (townsfolk.nora_seat(t) if townsfolk != null else _seat_point(t)) if t is Furniture else null
+			if seat == null and t is Furniture: # a bench someone is on
+				hud.show_toast("Someone's sitting there.")
+				return
 			player.start_activity("Resting", 4.0, _finish_rest, seat, t.rotation.y)
 		"nap":
 			if t is Furniture and t.item_id == "bed":
 				player.lie_in_bed(t, "Napping", 5.0, _finish_nap)
 			else:
-				player.start_activity("Napping", 5.0, _finish_nap, _seat_point(t), t.rotation.y)
+				var nap_seat = townsfolk.nora_seat(t) if townsfolk != null and t is Furniture else _seat_point(t)
+				if nap_seat == null:
+					hud.show_toast("Someone's sitting there.")
+					return
+				player.start_activity("Napping", 5.0, _finish_nap, nap_seat, t.rotation.y)
 				player.nap_eyes(true) # nodding off in a chair: eyes shut till she wakes
 		"sleep":
 			if t is Furniture and t.item_id == "bed":
@@ -6216,9 +6225,8 @@ func _cast_checks() -> void:
 		await _shot("51_cast_sabrina.png")
 	# Gary's listings
 	var land: Array = _villager_actions(_villager("gary")).filter(func(a): return str(a.get("group", "")) == "Land for sale")
-	var land_n: int = (Data.economy().get("land", []) as Array).size() # Eastfield Acres went to "building" "plots" (2026-11-24)
-	_check("Gary lists his %d plots of land, all out of reach (%s)" % [land_n, ", ".join(land.map(func(a): return a["label"]))],
-		land_n > 0 and land.size() == land_n and land.all(func(a): return not a["enabled"]))
+	var land_ring: Array = ring_rows(_villager("gary")).filter(func(a): return str(a["id"]) == "land_buy")
+	_check("Gary has no old 'Land for sale' listings (%d) and one 'Buy land' row in his ring (%d)" % [land.size(), land_ring.size()], land.is_empty() and land_ring.size() == 1)
 	# Lars, by his barn next door, and the barn's rent
 	var lars := _villager("lars")
 	var by_barn := _spot_at(_villager_def("lars")["at"])
@@ -9015,11 +9023,11 @@ func _bench_checks() -> void:
 			continue
 		var b: Furniture = of_kind[0]
 		player.position = b.global_position + b.front() * 1.4
+		var seat: Vector3 = townsfolk.nora_seat(b) if townsfolk != null else _seat_point(b) # worked out before she sits (it's taken after)
 		_perform(b, "rest")
 		cam_target = b.global_position
 		cam_dist = 6.5
 		await _wait(1.6)
-		var seat: Vector3 = _seat_point(b)
 		_check("she rests on the %s, on its boards (%s, %.2f m from the seat)" % [id, player.body.current(), player.position.distance_to(seat)],
 			player.busy and player.body.current() == "SitIdle" and player.position.distance_to(seat) < 0.05)
 		await _shot("43_%s.png" % id)
@@ -14014,10 +14022,7 @@ func _villager_actions(v) -> Array:
 					row = _act("buy_plot:" + pid, "Buy a plot: %s, %s  (%sc)" % [pl["name"], pl["where"], _thousands(pp)], Game.coins >= pp)
 				row["group"] = "Building plots"
 				acts.append(_shop(row, "Plots", "", -1 if builder.owns(pid) else builder.plot_price(pl)))
-			for l in land_plots(): # his listings: out of reach for now, and not for sale yet
-				var row := _act("noop", "%s, %s  (%sc)" % [l["name"], l["where"], _thousands(int(l["price"]))], false)
-				row["group"] = "Land for sale"
-				acts.append(_shop(row, "Land"))
+			# land is one entry now: "Buy land…" (land.rows_for, below) opens the map; his old "Land for sale" listings are gone (Alex, 2026-12-05)
 		"lars": # he rents her the barn's stalls for her flock (homestead.gd)
 			if homestead.barn_rent_on():
 				var owed := homestead.barn_rent_owed()
@@ -15051,7 +15056,7 @@ func _interior_takedown_checks(room: Array) -> void:
 	_check("roofs: a room's eaves are cut off on the sides that lie against the house or another room (%s)" % str(trim.keys()), not trim.is_empty())
 	# a 4 x 4 room at the back, its ridge running into the house like Alex's: its roof from inside
 	builder.set_tool("wall")
-	var back_room := ["2,-4,h", "4,-4,h", "2,-4,v", "6,-4,v", "2,-2,v", "6,-2,v"]
+	var back_room := ["2,-2,v", "6,-2,v", "2,-4,v", "6,-4,v", "2,-4,h", "4,-4,h"]
 	var back_why := []
 	for k in back_room:
 		var oc := builder.check(k)
@@ -15108,9 +15113,9 @@ func _roof_join_shots(tag: String, from_room: Vector3, from_house: Vector3, yaw:
 	await _wait(0.3)
 	player.position = Vector3(10.5, 0, 7.5)
 	_set_cam_lock(false)
-	cam_target = from_room
-	cam_dist = 14.0
-	await _wait(0.8)
+	cam_target = (from_room + from_house) * 0.5
+	cam_dist = 26.0
+	await _wait(1.6)
 	await _shot("62_roof_join_%s_above.png" % tag)
 	Game.time_running = was_running
 

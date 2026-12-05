@@ -61,6 +61,8 @@ func run(main: Node) -> void:
 	Game.flags["built_walls"] = {"4,-2,v": "wall", "4,-4,h": "wall", "4,-4,v": "wall", "6,-4,h": "wall", "8,-2,v": "hdoor", "8,-4,v": "wall"}
 	Game.flags.erase("house_openings")
 	b.refresh_world()
+	Game.flags["legacy_doors"] = b.shared_house.duplicate() # Alex's save is from before the door was her choice: its doorway is kept
+	b.refresh_world()
 	await m._wait(0.5)
 	var back: Array = b.doors.filter(func(d): return str(d["kind"]) == "hdoor" and absf((d["at"] as Vector2).y) < 0.3)
 	m._check("notes: the doorway the room opens in the house's back wall has a hinged door of its own (%d rooms, %d doors, %d in the back wall at %s)" % [b.rooms.size(), b.doors.size(), back.size(), str(back[0]["at"]) if not back.is_empty() else "-"],
@@ -95,6 +97,7 @@ func run(main: Node) -> void:
 	b.hover_at(null)
 	Game.flags["built_walls"] = {"4,-2,v": "wall", "4,-4,h": "wall", "4,-4,v": "wall", "6,-4,h": "wall", "8,-2,v": "hdoor", "8,-4,v": "wall"}
 	b.refresh_world()
+	Game.flags.erase("legacy_doors")
 	await m._wait(0.4)
 
 	# --- nothing grows in a building

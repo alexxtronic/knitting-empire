@@ -74,7 +74,8 @@ var hover_ok := false
 var hover_note := ""
 var rooms: Array = [] # {"cells": Array of Vector2i, "rects": Array of Rect2, "joined": bool, "plot": String}
 var room_cells := {} # Vector2i -> index in rooms
-var open_house := {} # house edges a joined room opens (edge key -> true)
+var open_house := {} # house edges a joined room opens by itself (edge key -> true): only rooms from saves made before the door was her choice (Game.flags["legacy_doors"])
+var shared_house := {} # every house edge a joined room shares (edge key -> true), doorway or not
 var wall_nodes: Array = [] # Node3D per built edge (meta "edge", "kind"), for the world editor
 var wall_rects: Array = [] # the ground each built wall stands on
 var _ghost: MeshInstance3D
@@ -299,29 +300,29 @@ const FRONT_DOOR := "8,2,v"
 ## and along z for the sides. A doorway opens in the middle of each.
 func house_spans() -> Dictionary:
 	var out := {"back": [], "front": [], "left": [], "right": []}
-	if open_house.is_empty():
+	if shared_house.is_empty():
 		return out
 	var z0: int = int(main._zmin())
 	var lines := {"back": [], "front": [], "left": [], "right": []}
-	for k in open_house:
+	for k in shared_house:
 		var p := str(k).split(",")
 		var x := int(p[0])
 		var z := int(p[1])
 		if p[2] == "h":
-			lines["back" if z == z0 else "front"].append(x)
+			lines["back" if z == z0 else "front"].append([x, open_house.has(k)])
 		else:
-			lines["left" if x == 0 else "right"].append(z)
+			lines["left" if x == 0 else "right"].append([z, open_house.has(k)])
 	for side in lines:
 		var ts: Array = lines[side]
-		ts.sort()
+		ts.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
 		var run: Array = []
 		for t in ts:
-			if not run.is_empty() and int(run[1]) == int(t):
-				run[1] = int(t) + STEP
+			if not run.is_empty() and int(run[1]) == int(t[0]) and bool(run[2]) == bool(t[1]):
+				run[1] = int(t[0]) + STEP
 			else:
 				if not run.is_empty():
 					out[side].append(run)
-				run = [int(t), int(t) + STEP]
+				run = [int(t[0]), int(t[0]) + STEP, bool(t[1])]
 		if not run.is_empty():
 			out[side].append(run)
 	return out
@@ -335,8 +336,13 @@ func compute() -> void:
 	rooms.clear()
 	room_cells.clear()
 	open_house.clear()
+	shared_house.clear()
 	var built := edges()
 	if built.is_empty():
+		if not Game.flags.has("doors_v2"):
+			Game.set_flag("doors_v2", 1) # rooms closed from now on get no doorway of their own: she chooses where the door goes
+		Game.flags.erase("legacy_doors")
+		Game.flags.erase("door_pending")
 		return
 	var walls := house_edges()
 	walls.merge(built, true)
@@ -385,13 +391,113 @@ func compute() -> void:
 					if not walls.has(a[0]):
 						q.append(a[1])
 			var joined := false
+			var shared: Array = []
+			var low := cells[0] as Vector2i
 			for d in cells:
+				low = Vector2i(mini(low.x, d.x), mini(low.y, d.y))
 				for a in around(d):
 					if hc.has(a[1]) and str(a[0]) != FRONT_DOOR and str(walls.get(a[0], "")) == "house":
-						open_house[a[0]] = true
+						shared_house[a[0]] = true
+						shared.append(a[0])
 						joined = true
 			var centre := cell_rect(cells[0]).get_center()
-			rooms.append({"cells": cells, "rects": _rects(cells), "joined": joined, "plot": plot_at(centre)})
+			rooms.append({"cells": cells, "rects": _rects(cells), "joined": joined, "plot": plot_at(centre), "shared": shared, "key": "%d,%d" % [low.x, low.y]})
+	_doors_after_compute()
+
+
+## Which joined rooms open to the house by themselves, and which still wait for her to choose a door.
+## A save made before the door was her choice keeps the doorways it had (Game.flags["legacy_doors"],
+## taken from the rooms standing when it first loads); every room closed after that has none until
+## she puts a door in one of its walls (the first is free: Game.flags["door_pending"], room key -> true).
+func _doors_after_compute() -> void:
+	if not Game.flags.has("doors_v2"):
+		Game.set_flag("doors_v2", 1)
+		if not shared_house.is_empty():
+			Game.set_flag("legacy_doors", shared_house.duplicate())
+	var legacy: Dictionary = Game.flag("legacy_doors", {})
+	if not legacy.is_empty():
+		var keep := {}
+		for k in legacy:
+			if shared_house.has(k):
+				keep[k] = true
+				open_house[k] = true
+		if keep.size() != legacy.size():
+			if keep.is_empty():
+				Game.flags.erase("legacy_doors")
+			else:
+				Game.set_flag("legacy_doors", keep)
+	var pend: Dictionary = Game.flag("door_pending", {})
+	if not pend.is_empty():
+		var kept := {}
+		for rm in rooms:
+			if pend.has(rm["key"]) and bool(rm["joined"]) and not room_has_door(rm):
+				kept[rm["key"]] = true
+		if kept.size() != pend.size():
+			if kept.is_empty():
+				Game.flags.erase("door_pending")
+			else:
+				Game.set_flag("door_pending", kept)
+
+
+## Whether any wall of the room has a doorway, door or sliding doors in it (or a legacy opening to the house).
+func room_has_door(rm: Dictionary) -> bool:
+	for c in rm["cells"]:
+		for a in around(c):
+			var k := str(a[0])
+			if GAPS.has(str(edges().get(k, ""))) or GAPS.has(str(house_openings().get(k, ""))) or open_house.has(k) or (shared_house.has(k) and house_gone().has(k)):
+				return true
+	return false
+
+
+## The key of the new room (waiting for its door) that a door of `kind` on edge k would be the first of, or "".
+func free_door_room(k: String, kind: String) -> String:
+	if not GAPS.has(kind):
+		return ""
+	var pend: Dictionary = Game.flag("door_pending", {})
+	if pend.is_empty():
+		return ""
+	for s in sides(k):
+		if room_cells.has(s):
+			var rm: Dictionary = rooms[int(room_cells[s])]
+			if pend.has(rm["key"]):
+				return str(rm["key"])
+	return ""
+
+
+## Which sides of a roof over `rr` lie against the house or a room: {"xn", "xp", "zn", "zp": true}.
+## Its eaves are cut off there (main._house_roof), or they would hang into the next roof's rooms.
+func roof_trim(rr: Rect2) -> Dictionary:
+	var out := {}
+	var hc := house_cells()
+	var x0 := roundi(rr.position.x / STEP)
+	var x1 := x0 + roundi(rr.size.x / STEP)
+	var z0 := roundi(rr.position.y / STEP)
+	var z1 := z0 + roundi(rr.size.y / STEP)
+	for z in range(z0, z1):
+		for pair in [["xn", Vector2i(x0 - 1, z)], ["xp", Vector2i(x1, z)]]:
+			if hc.has(pair[1]) or room_cells.has(pair[1]):
+				out[pair[0]] = true
+	for x in range(x0, x1):
+		for pair in [["zn", Vector2i(x, z0 - 1)], ["zp", Vector2i(x, z1)]]:
+			if hc.has(pair[1]) or room_cells.has(pair[1]):
+				out[pair[0]] = true
+	return out
+
+
+## The same for the house's own roof: the sides a room she built stands against.
+func house_roof_trim() -> Dictionary:
+	var out := {}
+	var hc := house_cells()
+	for c in room_cells:
+		if hc.has(c + Vector2i(1, 0)):
+			out["xn"] = true
+		if hc.has(c + Vector2i(-1, 0)):
+			out["xp"] = true
+		if hc.has(c + Vector2i(0, 1)):
+			out["zn"] = true
+		if hc.has(c + Vector2i(0, -1)):
+			out["zp"] = true
+	return out
 
 
 ## Cells as a few rectangles (in metres): rows of cells, then rows stacked where they match.
@@ -477,7 +583,7 @@ func build_into() -> void:
 			var rr := r as Rect2
 			Catalog.box(main.house_root, Vector3(rr.size.x + 0.3, 0.1, rr.size.y + 0.3), Vector3(rr.get_center().x, -0.04, rr.get_center().y), Catalog.STONE)
 			main._plank_floor(rr, 11 + i * 7 + int(rr.position.x * 3.0 + rr.position.y), "house")
-			main._house_roof(rr, rr.size.y >= rr.size.x, group)
+			main._house_roof(rr, rr.size.y >= rr.size.x, group, roof_trim(rr))
 	_draw_floors()
 	_draw_plots()
 
@@ -644,8 +750,17 @@ func _place(k: String, kind := "wall") -> bool:
 	refresh_world()
 	var what := "wall" if kind == "wall" else "wall with a %s" % label(kind).to_lower()
 	if rooms.size() > rooms_before:
-		var joined: bool = _room_by(k).get("joined", false)
-		main.hud.show_toast("The room's closed in! Floor and roof are on%s." % (", and a doorway joins it to the house" if joined else ""))
+		var rm := _room_by(k)
+		var joined: bool = rm.get("joined", false)
+		if joined and not rm.is_empty() and not room_has_door(rm):
+			# she chooses where the door goes (Alex, 2026-12-05: the auto doorway landed in a useless spot)
+			var pend: Dictionary = (Game.flag("door_pending", {}) as Dictionary).duplicate()
+			pend[rm["key"]] = true
+			Game.set_flag("door_pending", pend)
+			main.hud.show_toast("The room's closed in! Floor and roof are on. Click a wall of the new room to put its door (the first one is free).")
+			set_tool("hdoor")
+		else:
+			main.hud.show_toast("The room's closed in! Floor and roof are on.")
 	elif int(c["fee"]) > 0:
 		main.hud.show_toast("Foundations laid for a new house, and the first %s is up (%s)." % [what, _paid_text(paid, int(c["fee"]))])
 	else:
@@ -713,6 +828,8 @@ func opening_check(k: String, kind: String) -> Dictionary:
 	if edges().has(k):
 		out["now"] = str(edges()[k])
 	elif house_edges().has(k):
+		if house_gone().has(k):
+			return {}
 		out["house"] = true
 		out["now"] = str(house_openings().get(k, "wall"))
 		if k == FRONT_DOOR:
@@ -765,7 +882,8 @@ func _set_opening(k: String, kind: String) -> bool:
 		return false
 	var now := str(c["now"])
 	var to := "wall" if bool(c["undo"]) else kind
-	if to != "wall" and not _can_pay({"open": opening_cost(to)}, 0):
+	var free_room := "" if to == "wall" else free_door_room(k, to) # the first door of a new room costs nothing
+	if to != "wall" and free_room == "" and not _can_pay({"open": opening_cost(to)}, 0):
 		main.hud.show_toast("Not enough: a %s costs %s." % [label(to).to_lower(), _cost_text({"open": opening_cost(to)}, 0)])
 		return false
 	var back := [0, 0]
@@ -773,7 +891,10 @@ func _set_opening(k: String, kind: String) -> bool:
 		back = _refund(_paid_part(k, "open", now))
 		_set_paid(k, "open", null)
 	var paid := {}
-	if to != "wall":
+	if to != "wall" and free_room != "":
+		paid = {"open": [0, 0]}
+		_set_paid(k, "open", [0, 0])
+	elif to != "wall":
 		paid = _pay({"open": opening_cost(to)}, 0)
 		_set_paid(k, "open", paid.get("open", null))
 	if bool(c["house"]):
@@ -796,7 +917,7 @@ func _set_opening(k: String, kind: String) -> bool:
 	elif now != "wall":
 		main.hud.show_toast("Swapped the %s for a %s (%s, %s back)." % [label(now).to_lower(), label(to).to_lower(), _paid_text(paid, 0), _back_text(back)])
 	else:
-		main.hud.show_toast("Put a %s in (%s)." % [label(to).to_lower(), _paid_text(paid, 0)])
+		main.hud.show_toast("Put a %s in (%s)." % [label(to).to_lower(), "free: the new room's first door" if free_room != "" else _paid_text(paid, 0)])
 	return true
 
 
@@ -815,6 +936,81 @@ func prune_house() -> void:
 		Game.flags.erase("house_openings")
 	else:
 		Game.set_flag("house_openings", h)
+	var gone: Dictionary = house_gone().duplicate()
+	for k in gone.keys():
+		if not he.has(k):
+			gone.erase(k)
+	if gone.size() != house_gone().size():
+		if gone.is_empty():
+			Game.flags.erase("house_gone")
+		else:
+			Game.set_flag("house_gone", gone)
+
+
+## The house's own walls she took down (edge key -> true; Alex, 2026-12-05: Take down works on any piece
+## of wall but the front door's). They're drawn as nothing (main._wall_line, kind "gone") and don't block.
+func house_gone() -> Dictionary:
+	return Game.flag("house_gone", {})
+
+
+## Whether Take down can bring down the house's own wall on edge k.
+func house_removable(k: String) -> bool:
+	return house_edges().has(k) and k != FRONT_DOOR and not house_gone().has(k)
+
+
+func _record_house_restore(k: String) -> void:
+	var before := _snap()
+	if _restore_house(k):
+		_record(before, "restore_house")
+
+
+## remove_house, remembered for undo.
+func remove_house(k: String) -> bool:
+	var before := _snap()
+	var ok: bool = _remove_house(k)
+	if ok:
+		_record(before, "remove_house")
+	return ok
+
+
+## Takes one of the house's own 2 m walls down (nothing back: it came with the house). What was in it
+## (a door she put there) comes out first, paid back as always.
+func _remove_house(k: String) -> bool:
+	if not house_removable(k):
+		return false
+	if house_openings().has(k):
+		return _set_opening(k, str(house_openings()[k]))
+	var g: Dictionary = house_gone().duplicate()
+	g[k] = true
+	Game.set_flag("house_gone", g)
+	var legacy: Dictionary = (Game.flag("legacy_doors", {}) as Dictionary).duplicate()
+	if legacy.erase(k): # a doorway an older save's room opened here goes with the wall (so the wall's gap is drawn as nothing)
+		if legacy.is_empty():
+			Game.flags.erase("legacy_doors")
+		else:
+			Game.set_flag("legacy_doors", legacy)
+	refresh_world()
+	main.hud.show_toast("Took the house wall down (nothing back: it came with the house).")
+	return true
+
+
+## Puts a house wall she took down back (the Wall tool on its gap): free.
+func _restore_house(k: String) -> bool:
+	var g: Dictionary = house_gone().duplicate()
+	if not g.has(k):
+		return false
+	var why := _blocked(edge_rect(k))
+	if why != "":
+		main.hud.show_toast(why)
+		return false
+	g.erase(k)
+	if g.is_empty():
+		Game.flags.erase("house_gone")
+	else:
+		Game.set_flag("house_gone", g)
+	refresh_world()
+	main.hud.show_toast("Put the house wall back.")
+	return true
 
 
 ## The openings in the house's own wall line on `side` ("back", "front", "left", "right"):
@@ -823,9 +1019,12 @@ func line_edits(side: String) -> Dictionary:
 	var out := {}
 	var he := house_edges()
 	var z0: int = int(main._zmin())
-	var h := house_openings()
+	var h: Dictionary = house_openings().duplicate()
+	for k in house_gone():
+		if he.has(k) and not h.has(k):
+			h[k] = "gone"
 	for k in h:
-		if not he.has(k) or str(k) == FRONT_DOOR or open_house.has(k):
+		if not he.has(k) or str(k) == FRONT_DOOR or (open_house.has(k) and str(h[k]) != "gone"):
 			continue
 		var e := ends(str(k))
 		var a: Vector2 = e[0]
@@ -837,7 +1036,7 @@ func line_edits(side: String) -> Dictionary:
 
 # --- undo ------------------------------------------------------------------------------------------
 
-const UNDO_FLAGS := ["built_walls", "built_paid", "house_openings", "floors", "floors_paid", "wall_paint"]
+const UNDO_FLAGS := ["built_walls", "built_paid", "house_openings", "floors", "floors_paid", "wall_paint", "house_gone", "door_pending", "legacy_doors"]
 
 
 ## What undo needs to put a build action back: the flags the tools write, and her coins and wood.
@@ -1542,7 +1741,11 @@ func hover_at(g: Variant) -> void:
 	_ghost.position = Vector3(mid.x, main.WALL_H * 0.5, mid.y)
 	_ghost.visible = true
 	var mat := "bad"
-	if tool == "wall" and edges().has(hover):
+	if tool == "wall" and house_gone().has(hover):
+		hover_ok = true
+		hover_note = "Click to put the house wall back (free)."
+		mat = "down"
+	elif tool == "wall" and edges().has(hover):
 		var kind := str(edges()[hover])
 		var back := [0, 0]
 		for part in ["wall", "open"]:
@@ -1554,7 +1757,7 @@ func hover_at(g: Variant) -> void:
 		hover_ok = false
 		hover_note = "Click to take this wall down (%s back)." % _back_text(back)
 		mat = "down"
-	elif tool != "wall" and (edges().has(hover) or house_edges().has(hover)):
+	elif tool != "wall" and (edges().has(hover) or (house_edges().has(hover) and not house_gone().has(hover))):
 		var c := opening_check(hover, tool)
 		hover_ok = bool(c["ok"])
 		if not hover_ok:
@@ -1565,7 +1768,7 @@ func hover_at(g: Variant) -> void:
 			hover_note = "Click to take the %s out (%s back)." % [label(tool).to_lower(), _back_text([int(round(int(p[0]) * share)), int(p[1])])]
 			mat = "down"
 		else:
-			hover_note = "%s here: %s%s" % [label(tool), cost_line({"open": opening_cost(tool)}, 0), " (the %s comes out: what you paid for it comes back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
+			hover_note = "%s here: %s%s" % [label(tool), "free: the new room's first door" if free_door_room(hover, tool) != "" else cost_line({"open": opening_cost(tool)}, 0), " (the %s comes out: what you paid for it comes back)" % label(str(c["now"])).to_lower() if str(c["now"]) != "wall" else ""]
 			mat = "ok"
 	else:
 		var c := check(hover, tool)
@@ -1588,16 +1791,14 @@ func hover_at(g: Variant) -> void:
 func aim(g: Variant, from: Vector3, dir: Vector3) -> Variant:
 	if tool != "deconstruct" or main == null:
 		return g
+	# a wall between the camera and the ground point is what she's pointing at (Alex, 2026-12-05: Take
+	# down didn't work on interior walls: the ground behind a partition lies on another edge of hers, so
+	# the old "is the ground point's edge hers?" test took the wrong one); the ground point stands only
+	# when the ray reaches the ground before any wall, or the wall is further off than it
+	var reach := INF
 	if g != null:
-		var k0 := edge_at(g)
-		if edges().has(k0) or house_openings().has(k0):
-			return g
-		var cells := floor_cells_at(Vector2((g as Vector3).x, (g as Vector3).z))
-		if not cells.is_empty() and _floor_now(cells[0]) != "planks" and not _ray_wall(from, dir, (g as Vector3).distance_to(from)).is_empty():
-			pass # a wall stands in front of that laid floor: the wall is what she's pointing at
-		elif not cells.is_empty() and _floor_now(cells[0]) != "planks":
-			return g
-	var hit := _ray_wall(from, dir, INF)
+		reach = (g as Vector3).distance_to(from) + 0.35
+	var hit := _ray_wall(from, dir, reach)
 	if hit.is_empty():
 		return g
 	var e := ends(str(hit["k"]))
@@ -1605,13 +1806,32 @@ func aim(g: Variant, from: Vector3, dir: Vector3) -> Variant:
 	return Vector3(mid.x, 0.0, mid.y)
 
 
+## Every edge Take down can act on: her walls, her openings, and the house's own walls but the front door's.
+func takedown_keys() -> Array:
+	var out: Array = edges().keys() + house_openings().keys()
+	for k in house_edges():
+		if house_removable(str(k)) and not out.has(k):
+			out.append(k)
+	return out
+
+
+## How tall a wall's standing part is now: a wall cut down toward the camera (or its roof lifted) is
+## only a stub, so a ray through the air above it isn't pointing at it.
+func _stand_h(mid: Vector2) -> float:
+	for w in main.walls:
+		var t: Node3D = w["tall"]
+		if w.has("rect") and (w["rect"] as Rect2).grow(0.05).has_point(mid) and is_instance_valid(t) and t.is_inside_tree() and not t.visible:
+			return 0.4
+	return float(main.WALL_H)
+
+
 ## The nearest wall or opening of hers a ray meets within `reach`: {"k", "d"}, or {}.
 func _ray_wall(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best := {}
-	var keys: Array = edges().keys() + house_openings().keys()
-	for k in keys:
+	for k in takedown_keys():
 		var r := edge_rect(str(k), 0.24)
-		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, float(main.WALL_H), r.size.y))
+		var h := _stand_h(r.get_center())
+		var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, h, r.size.y))
 		var p: Variant = box.intersects_ray(from, dir)
 		if p == null:
 			continue
@@ -1642,6 +1862,13 @@ func _hover_deconstruct(g: Variant) -> void:
 	elif house_openings().has(k):
 		what = "the %s" % label(str(house_openings()[k])).to_lower()
 		back = _refund_preview(_paid_part(k, "open", str(house_openings()[k])))
+	elif house_removable(k) and edge_rect(k, 0.7).has_point(q): # the house's own wall only when she points at its foot
+		what = "the house's own wall"
+	elif k == FRONT_DOOR and edge_rect(k, 0.7).has_point(q):
+		hover_ok = false
+		hover_note = "That's your front door: it stays."
+		main.hud.set_wall_note(hover_note)
+		return
 	if what != "":
 		hover = k
 		var e := ends(k)
@@ -1652,7 +1879,7 @@ func _hover_deconstruct(g: Variant) -> void:
 		_ghost.material_override = _mats["down"]
 		_ghost.visible = true
 		hover_ok = true
-		hover_note = "Click to take down %s (%s back)." % [what, _back_text(back)]
+		hover_note = "Click to take down %s (%s back)." % [what, _back_text(back)] if not house_removable(k) or house_openings().has(k) else "Click to take down %s (nothing back: it came with the house)." % what
 	else:
 		var cells := floor_cells_at(q)
 		if not cells.is_empty() and _floor_now(cells[0]) != "planks":
@@ -1687,6 +1914,8 @@ func click(g: Variant) -> void:
 			remove(hover)
 		elif hover != "" and house_openings().has(hover):
 			set_opening(hover, str(house_openings()[hover])) # the same kind again takes it out
+		elif hover != "" and house_removable(hover):
+			remove_house(hover) # one of the house's own walls
 		elif not hover_cells.is_empty():
 			lay_floor(hover_cells, "planks")
 		else:
@@ -1697,9 +1926,11 @@ func click(g: Variant) -> void:
 		hover_cells = []
 	elif tool == "paint":
 		paint(hover_paint, paint_kind)
+	elif tool == "wall" and house_gone().has(hover):
+		_record_house_restore(hover)
 	elif tool == "wall" and edges().has(hover):
 		remove(hover)
-	elif tool != "wall" and (edges().has(hover) or house_edges().has(hover)):
+	elif tool != "wall" and (edges().has(hover) or (house_edges().has(hover) and not house_gone().has(hover))):
 		set_opening(hover, tool)
 	else:
 		place(hover, tool)
