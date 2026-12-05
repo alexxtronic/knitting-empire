@@ -266,3 +266,24 @@ aisle. So the Run plays about 1.3 times its keyed speed at her pace.
   because Tripo's head is not quite symmetric, and a faint dark mark is left above it at the mask's edge.
   Accepted: it reads as an eye at the game's distance. Not changed: the ears' bake (noted above).
   The fennec borrows this model, so it is mended too.
+
+## Every animal's eyes reviewed (2026-12-05)
+
+- Alex: "The raccoon's eye looks bad: review every animal's eyes and fix the bad ones." Close front and
+  three-quarter renders of every animal (`eye_fix/heads.py`) showed Tripo's paint is broken on the animal's
+  right eye (the left of a front view) of nine models, and the furry raccoon's left eye is also a pink swirl:
+  raccoon (right eye a sliver, left reddish), beaver (right eye missing under fur), beaver_shorn, chinchilla
+  (a wink line), chinchilla_shorn, lynx_shorn (a glossy smear), mink (missing), mink_shorn (black blob),
+  rabbit_shorn (grey smudge). OK as they were: fox and fox_shorn (mended 2026-12-02), rabbit, raccoon_shorn,
+  coyote and coyote_shorn, lynx, sable and sable_shorn, the three wolves, the cashmere goat, the horse, both
+  sheep and the dog.
+- Fix, texture only (rig, loops and meshes untouched): `eye_fix/posbake.py` (Blender) renders a flat front
+  view of the head and bakes each texel's world position; `compose.py` copies the good eye's pixels from that
+  render over the bad eye's texels (mirrored; the raccoon's two eyes come from `raccoon_shorn`'s), flattens the
+  normal map under it, and `inject.py` swaps the new JPEGs into the GLB's buffer. `eyes.json` holds each eye's
+  place (px in the 700 px, 0.5 m head render), size and source. Not a rebuild: the GLB's bones, skin and
+  animations are byte for byte as they were.
+- Realism pass: each animal's two eyes now match in size, colour and highlight, set where a real one's would
+  be (forward, either side of the muzzle). Limits: the raccoon's right-of-animal eye is foreshortened because
+  Tripo yawed its head (the eye sits in a crease beside the nose), and the furry beaver's and mink's copies are
+  seen partly under fur from the front.
