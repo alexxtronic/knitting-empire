@@ -31,7 +31,9 @@ func run(main: Node) -> void:
 	var seeds: Dictionary = m._store().get("seeds", {})
 	var whole := crops.keys().all(func(id): return Food.is_food(id) and Food.price(id) > 0 and seeds.has(id) and int(crops[id].get("yield", 0)) >= 1)
 	m._check("food: ten crops, each one food with a price, a yield and a seed packet at Steve's (%d: %s)" % [crops.size(), ", ".join(crops.keys())], crops.size() >= 10 and whole)
-	m._check("food: a turnip sells for 5c and a pumpkin for 15c (%d, %d)" % [Food.price("turnip"), Food.price("pumpkin")], Food.price("turnip") == 5 and Food.price("pumpkin") == 15)
+	m._check("food: a turnip and a pumpkin sell for more than the old 5c and 15c now they take days to grow (%d, %d)" % [Food.price("turnip"), Food.price("pumpkin")], Food.price("turnip") > 5 and Food.price("pumpkin") > 15)
+	var hrs: Array = crops.keys().map(func(id): return float(crops[id]["hours"]))
+	m._check("food: growing times run from one day (24 h) to ten days (240 h): turnip %.0f h, honey melon %.0f h" % [float(crops["turnip"]["hours"]), float(crops["honey_melon"]["hours"])], is_equal_approx(hrs.min(), 24.0) and is_equal_approx(hrs.max(), 240.0))
 	var by_price: Array = crops.keys()
 	by_price.sort_custom(func(a, b): return Food.price(a) < Food.price(b))
 	var rising := true
@@ -157,6 +159,8 @@ func run(main: Node) -> void:
 		m.plots[i].growth = float(was[i][1])
 		m.plots[i].refresh()
 
+	await _water_checks()
+
 	# --- the crate
 	Game.flags.erase("crate")
 	Game.flags.erase("crate_orders")
@@ -189,7 +193,7 @@ func run(main: Node) -> void:
 	await m._shot("92_food_crate_empty.png")
 	food._show_food()
 	m._check("food: her food goes in (%d inside, worth %dc; %d turnips left in the bag; '%s')" % [food.stored_n(), food.worth(), Game.count("turnip"), m.hud.toast_label.text],
-		food.stored_n() == 19 and food.worth() == 14 * 5 + 3 * 15 + 2 * 35 and Game.count("turnip") == 0 and Game.count("strawberry") == 0)
+		food.stored_n() == 19 and food.worth() == 14 * Food.price("turnip") + 3 * Food.price("pumpkin") + 2 * Food.price("strawberry") and Game.count("turnip") == 0 and Game.count("strawberry") == 0)
 	Game.inv["turnip"] = 200
 	food.crate_action("crate_put")
 	m._check("food: the crate holds no more than %d (%d inside, %d turnips left in the bag)" % [food.cap(), food.stored_n(), Game.count("turnip")], food.stored_n() == food.cap() and food.cap() == 100 and Game.count("turnip") == 119)
@@ -327,3 +331,79 @@ func _coffee_checks(keep: Dictionary) -> void:
 	m._check("food: a tool in her hand is put away while she eats (shown %s)" % str(m._tool_hand != null and m._tool_hand.visible), m._tool_hand == null or not m._tool_hand.visible)
 	m._check("food: eating from her bag plays it too (%d munches)" % (int(m.audio.played.get("munch", 0)) - munch0), int(m.audio.played.get("munch", 0)) == munch0 + 2 and m.eat_anim.active())
 	m.eat_anim.stop()
+
+
+## Watering (Alex, 2026-12-05): one watering is 24 game hours of growth, a dry bed doesn't grow, rain
+## waters, a small drop floats over a dry planted bed. Plot._process is driven by hand, an hour at a time.
+func _water_checks() -> void:
+	var wb = m.plots[0]
+	var keep: Array = [wb.crop, wb.growth, wb.water_left]
+	wb.crop = "carrot"
+	wb.growth = 0.0
+	wb.water_left = 0.0
+	wb.refresh()
+	var hour_s: float = Game.hour_seconds()
+	var was_running: bool = Game.time_running
+	Game.time_running = true
+	wb._process(hour_s)
+	var dry_growth: float = wb.growth
+	var drop_dry: bool = wb._drop != null and wb._drop.visible and wb.needs_water()
+	wb.water()
+	for i in 5:
+		wb._process(hour_s)
+	var after5: float = wb.growth
+	var left5: float = wb.water_left
+	for i in 30:
+		wb._process(hour_s)
+	var after30: float = wb.growth
+	var dry_again: bool = not wb.watered and wb.needs_water()
+	Game.time_running = was_running
+	m._check("water: a dry bed doesn't grow (%.1f h) and a drop floats over it (%s)" % [dry_growth, drop_dry], dry_growth == 0.0 and drop_dry)
+	m._check("water: a watered bed grows an hour per game hour and the water runs down (%.1f h grown, %.1f h of water left)" % [after5, left5], is_equal_approx(after5, 5.0) and is_equal_approx(left5, 19.0))
+	m._check("water: one watering lasts 24 game hours, then it stops growing and is dry again (grown %.1f)" % after30, is_equal_approx(after30, Plot.WATER_HOURS) and dry_again)
+	m.rain_on_beds()
+	m._check("water: rain waters a dry planted bed (%.0f h of water)" % wb.water_left, wb.watered and is_equal_approx(wb.water_left, Plot.WATER_HOURS))
+	var d: Dictionary = wb.to_dict()
+	var held: float = wb.water_left
+	wb.water_left = 0.0
+	wb.from_dict(d)
+	m._check("water: the water left is kept by a save (%.1f of %.1f)" % [wb.water_left, held], is_equal_approx(wb.water_left, held))
+	# a picture: four dry growing beds, each with its drop
+	var was: Array = []
+	var mid := Vector3.ZERO
+	var n := mini(4, m.plots.size())
+	for i in n:
+		var p = m.plots[i]
+		was.append([p.crop, p.growth, p.water_left])
+		p.crop = ["carrot", "tomato", "corn", "turnip"][i]
+		p.growth = p.hours_needed() * 0.4
+		p.water_left = 0.0 if i != 2 else 10.0
+		p.refresh()
+		mid += p.position / float(n)
+	Plot.show_drops = true
+	await m._wait(0.5)
+	await m._cast_frame(mid, 4.0, 7.0, m.CAM_PITCH_LOW)
+	await m._shot("97_water_drops.png")
+	for i in n:
+		var p = m.plots[i]
+		p.crop = str(was[i][0])
+		p.growth = float(was[i][1])
+		p.water_left = float(was[i][2])
+		p.refresh()
+	wb.crop = str(keep[0])
+	wb.growth = float(keep[1])
+	wb.water_left = float(keep[2])
+	wb.refresh()
+	# tilling: the ground ring offers it with the hoe and by hand without one (Alex, 2026-12-05)
+	var hoes: int = Game.count("hoe")
+	var near: Vector3 = wb.position + Vector3(0, 0, 3.0)
+	Game.inv["hoe"] = maxi(hoes, 1)
+	var with_hoe: Array = m.ground_actions(near).filter(func(a): return a["id"] == "dig").map(func(a): return str(a["label"]))
+	Game.inv.erase("hoe")
+	var by_hand: Array = m.ground_actions(near).filter(func(a): return a["id"] == "dig").map(func(a): return str(a["label"]))
+	if hoes > 0:
+		Game.inv["hoe"] = hoes
+	else:
+		Game.inv.erase("hoe")
+	m._check("till: the ground ring offers 'Till the land' with a hoe and 'by hand' without (%s / %s)" % [str(with_hoe), str(by_hand)],
+		with_hoe.size() == 1 and with_hoe[0] == "Till the land" and by_hand.size() == 1 and by_hand[0].contains("by hand"))

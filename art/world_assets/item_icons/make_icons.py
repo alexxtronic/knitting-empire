@@ -519,6 +519,23 @@ def coffee():
     K.cyl("spout", 0.012, 0.014, 0.012, (0.05, 0, 0.276), lid, verts=12)
 
 
+def matches():
+    """Steve's matchbook-sized box (main.gd buy_matches): a cardboard drawer half open, a red striker
+    strip on its side and a few matches with red heads lying across it."""
+    card = K.plain("match_box", "#e7c78a", rough=0.8)
+    red = K.plain("match_red", "#b0281e", rough=0.7)
+    strip = K.plain("match_strip", "#5a2a1a", rough=0.9)
+    stick = K.plain("match_stick", "#d9b46e", rough=0.7)
+    W, D, H = 0.16, 0.1, 0.045
+    K.box("tray", (W, D, H * 0.7), (0, 0, H * 0.35), card, bevel=0.003)
+    K.box("sleeve", (W * 0.62, D * 1.04, H), (W * 0.2, 0, H / 2 + 0.002), red, bevel=0.003)
+    K.box("striker", (W * 0.5, D * 0.5, 0.002), (W * 0.2, 0, H + 0.004), strip)
+    for i, dy in enumerate((-0.03, -0.01, 0.012, 0.03)):
+        x = -W * 0.52
+        K.box("stick", (0.105, 0.0065, 0.0065), (x, dy - 0.075, 0.0065 + 0.001), stick, rot=(0, 0, 8 - i * 6))
+        K.ball("head", 0.0072, (x - 0.052, dy - 0.075 - 0.0, 0.0075), red, u=10, v=8)
+
+
 def needles_for(item):
     def build():
         mat = K.plain(item, NEEDLES[item], rough=0.4 if item != "bone_needles" else 0.55)
@@ -532,7 +549,7 @@ ITEMS = {
     "wood": wood, "hay": hay, "leaves": leaves, "gate": gate, "gran_note": gran_note, "lantern": lantern,
     "bread_loaf": bread_loaf, "cinnamon_roll": cinnamon_roll, "muffin": muffin, "pie_slice": pie_slice,
     "pastry": pastry, "sweater": sweater, "waders": waders, "tent": tent, "witch_potion": witch_potion,
-    "coffee": coffee,
+    "coffee": coffee, "matches": matches,
 }
 for nid in NEEDLES:
     ITEMS[nid] = needles_for(nid)

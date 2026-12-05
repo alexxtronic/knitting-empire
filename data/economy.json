@@ -209,6 +209,7 @@
     "tools": {"hoe": 25, "watering_can": 40, "shovel": 45, "scythe": 60, "axe": 80},
     "seeds": {"turnip": [5, 25], "carrot": [5, 30], "potato": [4, 30], "cabbage": [4, 30], "pumpkin": [3, 30], "tomato": [3, 45], "corn": [3, 50], "strawberry": [3, 70], "ember_pepper": [2, 90], "honey_melon": [2, 120]},
     "wool_packs_a_day": 2,
+    "matches": [20, 30],
     "seed_tin": {"turnip": 6, "pumpkin": 2}
   },
   "_about_pastry": "Heart Bakery's pastries (Giorgio; Alex, 2026-11-17): she buys them over his counter into her bag and eats one whenever she likes (click it on the hotbar when it's already in her hand, or press its number key again). Each gives 'energy', 'food' (her Hunger bar) and 'happiness' points out of 100. 'price' is before Giorgio's friendship discount (5% a heart). 'max' is how many her bag holds. The price is a draft.",
@@ -235,8 +236,9 @@
   },
   "_about_forage": "Her axe and shears out in the world (scripts/forage.gd): a felled tree gives 'tree_wood' and grows back after 'tree_regrow_days'; a trimmed plant gives 'leaves' by kind (the start of its model name) and grows back after 'plant_regrow_days'. 'mulch_leaves' leaves mulch a growing bed, bringing it on by 'mulch_growth' of its whole growing time. Trees in Maple Grove itself aren't hers to fell. Felling takes 'chop_secs' with 'chop_swings' one-handed swings of the axe and a chop sound at each blow (scripts/chop_pose.gd; Alex, 2026-12-03: 3 chops, faster; drafts).",
   "bonfire": {
-    "_about": "Bonfires (scripts/bonfire.gd, Alex 2026-11-17): she lights one on open ground from dusk (from_hour) to dawn for half a tree's wood (forage tree_wood 8 / 2). It burns until the next dawn. While one burns, midnight doesn't put her to sleep: the night goes on until morning. Within warm_radius metres her warmth heads for at least `warmth`; light_range is how far its light reaches; warm_up is what 'Warm up by the fire' gives. 'Sleep by the fire' sleeps her there till 6:00 like bed but gives back only sleep_rest energy (half a night's rest), so she needn't walk home to bed. Numbers are drafts.",
-    "wood": 4,
+    "_about": "Bonfires (scripts/bonfire.gd, Alex 2026-11-17): she lights one on open ground from dusk (from_hour) to dawn for 'wood' wood (10) and 'matches' match (Alex, 2026-12-05; Steve sells a pack of matches, 'store' 'matches': [count, price]). It burns until the next dawn. While one burns, midnight doesn't put her to sleep: the night goes on until morning. Within warm_radius metres her warmth heads for at least `warmth`; light_range is how far its light reaches; warm_up is what 'Warm up by the fire' gives. 'Sleep by the fire' sleeps her there till 6:00 like bed but gives back only sleep_rest energy (half a night's rest), so she needn't walk home to bed. Numbers are drafts.",
+    "wood": 10,
+    "matches": 1,
     "from_hour": 18.0,
     "warm_radius": 7.0,
     "warmth": 78.0,

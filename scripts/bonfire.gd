@@ -2,7 +2,7 @@ extends Node
 ## Bonfires (Alex, 2026-11-17: "Costs 1/2 tree to start a bonfire that lasts through the night.
 ## This allows her to keep exploring through the night and catching animals.")
 ##
-## From dusk she can start one on open ground: the ground ring's "Start a bonfire" row (main.gd's
+## From dusk she can start one on open ground: the ground ring's "Make a bonfire" row (main.gd's
 ## ground_actions()) walks her there and takes half a felled tree's wood (data/economy.json
 ## "bonfire" "wood": a tree gives "forage" "tree_wood" 8, so 4). It burns until the next dawn and
 ## then goes out by itself.
@@ -53,7 +53,12 @@ func econ(key: String, fallback):
 
 
 func wood_cost() -> int:
-	return int(econ("wood", 4))
+	return int(econ("wood", 10))
+
+
+## Matches one fire takes (Steve sells a pack, data/economy.json "store" "matches").
+func match_cost() -> int:
+	return int(econ("matches", 1))
 
 
 ## The game's clock in hours since day 1 began: it runs on across midnight and sleep.
@@ -81,7 +86,9 @@ func problem_at(g: Vector3) -> String:
 	if not is_evening():
 		return "From 6 PM: a bonfire burns till dawn, and you can sleep beside it."
 	if Game.count("wood") < wood_cost():
-		return "You need %d wood (half a tree). Fell one with the axe, or buy wood from Steve." % wood_cost()
+		return "You need %d wood. Fell trees with the axe, or buy wood from Steve." % wood_cost()
+	if Game.count("matches") < match_cost():
+		return "You need a match. Steve sells them."
 	if Town.TOWN.has_point(q):
 		return "Not in the middle of town."
 	if main.building_at(g) or Interiors.inside_of(g) != "":
@@ -99,7 +106,7 @@ func rows_for(g: Vector3) -> Array:
 	# by day the row is there too, greyed, so she learns a fire is something she can make (Alex,
 	# 2026-12-01: "make it more clear on how to make a bonfire to sleep while exploring")
 	var why := problem_at(g)
-	var row: Dictionary = main._act("bonfire", "Start a bonfire  (%d wood · warm till dawn, sleep beside it)" % wood_cost(), why == "")
+	var row: Dictionary = main._act("bonfire", "Make a bonfire  (%d wood and a match · warm till dawn, sleep beside it)" % wood_cost(), why == "")
 	if why != "":
 		row["hint"] = why
 	return [row]
@@ -122,7 +129,7 @@ func start(g: Vector3) -> bool:
 
 
 func _finish(g: Vector3) -> void:
-	if problem_at(g) != "" or not Game.take_item("wood", wood_cost()):
+	if problem_at(g) != "" or not Game.take_item("wood", wood_cost()) or not Game.take_item("matches", match_cost()):
 		main.hud.show_toast(problem_at(g))
 		return
 	light(g)
@@ -448,10 +455,10 @@ func checks() -> void:
 	for f in fires.duplicate():
 		put_out(f)
 	Game.energy = 100.0
-	var tree_wood := int(m.forage.econ("tree_wood", 8))
-	m._check("a bonfire costs half a felled tree's wood (%d of a tree's %d)" % [wood_cost(), tree_wood], wood_cost() * 2 == tree_wood)
+	m._check("a bonfire costs 10 wood and a match (%d wood, %d match)" % [wood_cost(), match_cost()], wood_cost() == 10 and match_cost() == 1)
 	Game.hour = 21.0
 	Game.add_item("wood", wood_cost() + 1)
+	Game.add_item("matches", 2)
 	var spot := _test_spot(Vector3(-9.0, 0, 2.0))
 	Game.hour = 12.0
 	var day_rows := rows_for(spot)
@@ -462,10 +469,22 @@ func checks() -> void:
 	m._check("after dark without wood the row is there but greyed ('%s')" % str(rows[0].get("hint", "")) if not rows.is_empty() else "after dark without wood: no row!",
 		rows.size() == 1 and not bool(rows[0]["enabled"]))
 	Game.add_item("wood", wood_cost() + 1)
+	Game.inv.erase("matches")
+	var no_match := problem_at(spot)
+	m._check("with wood but no match the row is greyed ('%s')" % no_match, no_match.contains("match"))
+	var steve = m._villager("steve")
+	var mrow: Array = m._villager_actions(steve).filter(func(a): return a["id"] == "buy_matches")
+	var coins_m := Game.coins
+	Game.coins = 500
+	m._villager_action(steve, "buy_matches")
+	m._check("Steve sells a pack of matches (%d row, +%d matches for %dc)" % [mrow.size(), Game.count("matches"), 500 - Game.coins], mrow.size() == 1 and Game.count("matches") == 20 and Game.coins == 470)
+	Game.coins = coins_m
+	Game.inv.erase("matches")
+	Game.add_item("matches", 2)
 	var hc: Vector2 = m.house_rect().get_center()
 	var labels: Array = m.ground_actions(spot).map(func(a): return a["label"])
 	m._check("with wood, the ground ring offers it (%s); not indoors ('%s') nor in the town square ('%s')" % [str(labels), problem_at(Vector3(hc.x, 0, hc.y)), problem_at(Vector3(53, 0, -1))],
-		labels.any(func(l): return str(l).begins_with("Start a bonfire")) and problem_at(Vector3(hc.x, 0, hc.y)) != "" and problem_at(Vector3(53, 0, -1)) != "")
+		labels.any(func(l): return str(l).begins_with("Make a bonfire")) and problem_at(Vector3(hc.x, 0, hc.y)) != "" and problem_at(Vector3(53, 0, -1)) != "")
 	# she lights one through the ground ring
 	m.player.position = spot + Vector3(3.0, 0, 0)
 	m._ground_action("bonfire", spot, spot)
@@ -480,7 +499,7 @@ func checks() -> void:
 			if c is MeshInstance3D and c.has_meta("flame"):
 				flames += 1
 	m._check("she walks over and builds it (%.1f s): %d wood left, three sheets of flame (%d), coals, sparks and a warm light in the light budget, saved in the game" % [waited, Game.count("wood"), flames],
-		f != null and Game.count("wood") == 1 and flames == 3 and f.find_child("Sparks", false, false) != null
+		f != null and Game.count("wood") == 1 and Game.count("matches") == 1 and flames == 3 and f.find_child("Sparks", false, false) != null
 		and f.light != null and f.light.is_in_group("lamp_shadow") and f.light.omni_range >= 12.0
 		and (Game.flag("bonfires", []) as Array).size() == 1)
 	if f == null:

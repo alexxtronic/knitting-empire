@@ -18,7 +18,19 @@ const CROP_MODEL := "res://assets/props/crop_%s_%d.glb"
 
 var crop := ""
 var growth := 0.0 # in-game hours of growth
-var watered := false
+## One watering keeps a crop growing for this many game hours (Alex, 2026-12-05); a dry bed doesn't grow.
+const WATER_HOURS := 24.0
+## The drop over a bed that needs water; main.gd hides them (story scene, title, photo camera).
+static var show_drops := true
+static var _drop_tex: ImageTexture
+var water_left := 0.0 # game hours of water left in the soil
+var watered: bool:
+	get:
+		return water_left > 0.0
+	set(v):
+		water_left = WATER_HOURS if v else 0.0
+var _was_wet := false
+var _drop: Sprite3D
 var tilled := false # dug with the hoe (main.gd), so saved with its place; the shovel can remove it
 var soil: MeshInstance3D
 var crop_root: Node3D
@@ -63,6 +75,15 @@ func _ready() -> void:
 	body.add_child(cs)
 	body.set_meta("target", self)
 	add_child(body)
+	_drop = Sprite3D.new()
+	_drop.texture = _drop_texture()
+	_drop.pixel_size = 0.0045
+	_drop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_drop.shaded = false
+	_drop.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_drop.position = Vector3(0, 1.05, 0)
+	_drop.visible = false
+	add_child(_drop)
 	refresh()
 
 
@@ -115,17 +136,52 @@ func clear_crop() -> void:
 
 
 func on_new_day() -> void:
-	if crop != "" and watered:
-		growth += 8.0 # crops keep growing overnight if they were watered
-	watered = false
+	if crop != "" and watered and not is_ready():
+		var night := minf(8.0, water_left) # crops keep growing overnight while the water lasts
+		growth += night
+		water_left -= night
 	refresh()
+
+
+## A blue water drop, drawn once (no art file needed).
+static func _drop_texture() -> ImageTexture:
+	if _drop_tex != null:
+		return _drop_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var fx := (x - 31.5) / 20.0
+			var fy := (y - 38.0) / 20.0
+			var inside := false
+			if fy >= 0.0:
+				inside = fx * fx + fy * fy <= 1.0 # round belly
+			else:
+				inside = absf(fx) <= 1.0 * (1.0 + fy / 1.9) and fy > -1.9 # point on top
+			if inside:
+				var shine := 1.0 if (fx + 0.45) * (fx + 0.45) + (fy - 0.15) * (fy - 0.15) < 0.06 else 0.0
+				img.set_pixel(x, y, Color(0.25 + 0.5 * shine, 0.6 + 0.3 * shine, 0.95, 0.95))
+			elif fy >= 0.0 and fx * fx + fy * fy <= 1.2:
+				img.set_pixel(x, y, Color(0.08, 0.25, 0.5, 0.9)) # dark rim
+	_drop_tex = ImageTexture.create_from_image(img)
+	return _drop_tex
+
+
+func needs_water() -> bool:
+	return crop != "" and not is_ready() and not watered
 
 
 func _process(delta: float) -> void:
 	if crop != "" and watered and not is_ready() and Game.time_running:
-		growth += delta / Game.hour_seconds()
-	if stage() != _stage:
+		var dh := delta / Game.hour_seconds()
+		growth += dh
+		water_left = maxf(0.0, water_left - dh)
+	if stage() != _stage or watered != _was_wet:
 		refresh()
+	if _drop != null:
+		_drop.visible = show_drops and needs_water()
+		if _drop.visible:
+			_drop.position.y = 1.05 + 0.04 * sin(Time.get_ticks_msec() / 400.0)
 	if is_ready():
 		_bob += delta
 		crop_root.position.y = 0.02 * sin(_bob * 3.0)
@@ -150,6 +206,7 @@ static func crop_model_for(id: String, at_stage: int) -> Array:
 
 func refresh() -> void:
 	_stage = stage()
+	_was_wet = watered
 	if soil:
 		soil.material_override = Catalog.mat(WET if watered else DRY)
 	for slot in _soil_slots:
@@ -200,7 +257,7 @@ func refresh() -> void:
 
 
 func to_dict() -> Dictionary:
-	var d := {"crop": crop, "growth": growth, "watered": watered}
+	var d := {"crop": crop, "growth": growth, "watered": watered, "water_left": water_left}
 	if tilled:
 		d["tilled"] = [position.x, position.z]
 	return d
@@ -209,5 +266,8 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	crop = str(d.get("crop", ""))
 	growth = float(d.get("growth", 0.0))
-	watered = bool(d.get("watered", false))
+	if d.has("water_left"):
+		water_left = float(d["water_left"])
+	else:
+		watered = bool(d.get("watered", false)) # a save from before: a day's water
 	refresh()
