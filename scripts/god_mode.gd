@@ -184,6 +184,9 @@ var _pen_at := Vector3.ZERO
 var _pen_place := Rect2()
 var _pond: El
 var _place_pick: OptionButton
+var _cat_pick: OptionButton # the Place list's categories
+var _search: LineEdit
+var _place_all: Array = []
 var _road_pick: OptionButton
 var road_kind := "dirt" # what the Paint road button lays: one of ROADS
 var _ghost: Node3D # the Place tool's preview: the thing itself under the pointer, outlined in green
@@ -1521,6 +1524,45 @@ func _ensure_kind(kind: String) -> bool:
 	return true
 
 
+## The things in the Place list's chosen category (and matching the search box).
+func _fill_place_pick() -> void:
+	var cat := str(_cat_pick.get_item_metadata(_cat_pick.selected)) if _cat_pick != null and _cat_pick.selected >= 0 else ""
+	var q := _search.text.strip_edges().to_lower() if _search != null else ""
+	_place_pick.clear()
+	var shown := -1
+	for o in _place_all:
+		if cat != "" and str(o[2]) != cat:
+			continue
+		if q != "" and not str(o[1]).to_lower().contains(q):
+			continue
+		_place_pick.add_item(str(o[1]))
+		_place_pick.set_item_metadata(_place_pick.item_count - 1, str(o[0]))
+		if str(o[0]) == place_id:
+			shown = _place_pick.item_count - 1
+	_place_pick.select(shown) # -1 leaves it blank when the chosen thing isn't in this category
+
+
+## Chooses what to place by its Place id from outside the list's own clicks: the category and search
+## that hold it, then the item (checks, and anything that wants to start the Place tool on a thing).
+func choose_place(id: String) -> bool:
+	if _place_pick == null:
+		return false
+	var group := ""
+	for o in _place_all:
+		if str(o[0]) == id:
+			group = str(o[2])
+	if group == "":
+		return false
+	_search.text = ""
+	for i in _cat_pick.item_count:
+		if str(_cat_pick.get_item_metadata(i)) == group:
+			_cat_pick.select(i)
+	place_id = id
+	_fill_place_pick()
+	set_tool("place")
+	return true
+
+
 ## Everything the Place tool can set down, as [id, name, group]: every kind of scenery and every
 ## model in assets/props ("scenery:<model>"), and every catalog piece ("decor:<id>").
 func place_options() -> Array:
@@ -1539,9 +1581,9 @@ func place_options() -> Array:
 	var out: Array = []
 	var names: Array = models.keys()
 	names.sort()
-	for group in [["Trees", ["tree_", "maple_"]], ["Rocks", ["rock_"]], ["Plants", ["bush_", "tuft_", "flowers_", "clover"]], ["Leaves", ["leaf_"]], ["Hedges and fences", ["hedge", "fence_"]]]:
+	for group in PLACE_SCENERY:
 		for m in names:
-			if _starts(m, group[1]):
+			if _starts(m, group[1]) and models.has(m):
 				out.append(["scenery:" + m, TITLES.get(m, str(m).capitalize()), group[0]])
 				models.erase(m)
 				for small in SMALL_OPTIONS:
@@ -1550,13 +1592,63 @@ func place_options() -> Array:
 	var decor: Array = []
 	for id in Catalog.ITEMS:
 		if Catalog.has_builder(id) and Catalog.ITEMS[id].get("world", false) != true:
-			decor.append(["decor:" + str(id), str(Catalog.ITEMS[id]["name"]), "Furniture and decor"])
+			decor.append(["decor:" + str(id), str(Catalog.ITEMS[id]["name"]), decor_category(str(id))])
 	decor.sort_custom(func(a, b): return str(a[1]) < str(b[1]))
 	out.append_array(decor)
 	for m in names:
 		if models.has(m):
-			out.append(["scenery:" + m, TITLES.get(m, str(m).capitalize()), "Other models"])
-	return out
+			out.append(["scenery:" + m, TITLES.get(m, str(m).capitalize()), model_category(str(m))])
+	# grouped by category, in the list's order, each alphabetical (decor was sorted by name above)
+	var rank := {}
+	for c in PLACE_CATS:
+		rank[c] = rank.size()
+	var keyed: Array = []
+	for k in out.size():
+		keyed.append([int(rank.get(str(out[k][2]), 99)), k, out[k]])
+	keyed.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return keyed.map(func(e): return e[2])
+
+
+## The Place list's categories (Alex, 2026-12-04: "one long alphabetical dropdown": a category list and the
+## things in it). Furniture is by room, the catalogue's own tabs.
+const PLACE_CATS := ["Trees", "Plants & flowers", "Rocks", "Buildings", "Furniture: Living", "Furniture: Kitchen", "Furniture: Bed & Study",
+	"Furniture: Crafts", "Furniture: Other", "Lights", "Garden & yard", "Farm", "Town & signs", "Other"]
+const PLACE_SCENERY := [["Trees", ["tree_", "maple_"]], ["Rocks", ["rock_"]],
+	["Plants & flowers", ["bush_", "tuft_", "flowers_", "clover", "leaf_", "hedge", "arborvitae", "red_shrub", "cactus_"]], ["Farm", ["fence_"]]]
+
+
+## The Place list's category of a catalogue piece.
+static func decor_category(id: String) -> String:
+	var info: Dictionary = Catalog.ITEMS.get(id, {})
+	if info.has("light") or id.contains("lamp") or id.contains("lantern") or id.contains("candle") or id.contains("chandelier"):
+		return "Lights"
+	match str(info.get("cat", "")):
+		"Living", "Kitchen", "Bed & Study", "Crafts":
+			return "Furniture: " + str(info["cat"])
+		"Garden":
+			return "Plants & flowers" if id.contains("flower") or id.contains("bush") or id.contains("shrub") or id.contains("bed_") or id.contains("hedge") or id.contains("rose") or id.contains("sunflower") or id.contains("mallow") or id.contains("hollyhock") or id.contains("hydrangea") else "Garden & yard"
+		"Farm":
+			return "Farm"
+	if str(info.get("where", "")) == "out":
+		return "Town & signs" if id.contains("sign") or id.contains("stall") or id.contains("mailbox") else "Garden & yard"
+	return "Furniture: Other"
+
+
+## The Place list's category of one of assets/props' models that isn't a catalogue piece.
+static func model_category(m: String) -> String:
+	if m.begins_with("building_") or m == "barn" or m.begins_with("suburb_"):
+		return "Buildings"
+	if m.begins_with("sign_") or m.contains("sign") or m.contains("mailbox") or m.contains("bus") or m.contains("fountain") or m.contains("bakery_stall") or m.contains("post"):
+		return "Town & signs"
+	if m.begins_with("tree") or m.begins_with("palm"):
+		return "Trees"
+	if m.contains("lamp") or m.contains("lantern") or m.contains("candle"):
+		return "Lights"
+	if m.contains("hay") or m.contains("scarecrow") or m.contains("fence") or m.contains("crop") or m.contains("milk") or m.contains("barn") or m.contains("plot") or m.contains("pen_"):
+		return "Farm"
+	if m.contains("chair") or m.contains("table") or m.contains("sofa") or m.contains("bed") or m.contains("rug") or m.contains("shelf"):
+		return "Furniture: Living"
+	return "Other"
 
 
 ## Sets one of the chosen thing down at a spot on the ground (the Place tool), and selects it.
@@ -2358,24 +2450,42 @@ func _build_ui() -> void:
 		_tool_btns[id] = b
 		row.add_child(b)
 		if id == "place":
-			# what the Place tool sets down: everything in the world, grouped
+			# what the Place tool sets down: everything in the world, by category (Alex, 2026-12-04: one long
+			# alphabetical list was no way to find anything), with a search box
+			_place_all = place_options()
+			_cat_pick = OptionButton.new()
+			_cat_pick.focus_mode = Control.FOCUS_NONE
+			_cat_pick.custom_minimum_size = Vector2(150, 0)
+			_cat_pick.fit_to_longest_item = false
+			_cat_pick.add_item("All (%d)" % _place_all.size())
+			_cat_pick.set_item_metadata(0, "")
+			for c in PLACE_CATS:
+				var n := 0
+				for o in _place_all:
+					if str(o[2]) == c:
+						n += 1
+				if n > 0:
+					_cat_pick.add_item("%s (%d)" % [c, n])
+					_cat_pick.set_item_metadata(_cat_pick.item_count - 1, c)
+			_cat_pick.item_selected.connect(func(_i: int): _fill_place_pick())
+			row.add_child(_cat_pick)
+			_search = LineEdit.new()
+			_search.placeholder_text = "Search"
+			_search.custom_minimum_size = Vector2(110, 0)
+			_search.clear_button_enabled = true
+			_search.text_changed.connect(func(_t: String): _fill_place_pick())
+			row.add_child(_search)
 			_place_pick = OptionButton.new()
 			_place_pick.focus_mode = Control.FOCUS_NONE
 			_place_pick.custom_minimum_size = Vector2(190, 0)
 			_place_pick.fit_to_longest_item = false
 			_place_pick.clip_text = true
-			var group := ""
-			for o in place_options():
-				if str(o[2]) != group:
-					group = str(o[2])
-					_place_pick.add_separator(group)
-				_place_pick.add_item(str(o[1]))
-				_place_pick.set_item_metadata(_place_pick.item_count - 1, str(o[0]))
 			_place_pick.get_popup().max_size = Vector2i(320, 520)
 			_place_pick.item_selected.connect(func(i: int):
 				place_id = str(_place_pick.get_item_metadata(i))
 				set_tool("place"))
 			row.add_child(_place_pick)
+			_fill_place_pick()
 		if id == "road":
 			# which surface the brush lays
 			_road_pick = OptionButton.new()

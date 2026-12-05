@@ -20,6 +20,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Town = preload("res://scripts/town.gd")
 const Forage = preload("res://scripts/forage.gd")
 const GodMode = preload("res://scripts/god_mode.gd")
+const Furniture = preload("res://scripts/furniture.gd")
 
 const LAYOUT := "res://data/world_layout.json"
 
@@ -525,6 +526,7 @@ func run(main_node: Node) -> void:
 	else:
 		_check("found a rock on her farm", false)
 
+	await _hold_checks()
 	await _town_checks(furn0)
 
 	# leave it all as it was
@@ -545,6 +547,238 @@ func run(main_node: Node) -> void:
 	var bytes1 := FileAccess.get_file_as_bytes(LAYOUT)
 	_check("data/world_layout.json untouched (%d bytes, same %s), god mode's layout, undo and unsaved as before (%s, %d, %s)" % [bytes1.size(), bytes1 == bytes0, JSON.stringify(god.layout()) == lay0, god.undo_stack.size(), god.unsaved],
 		bytes1 == bytes0 and JSON.stringify(god.layout()) == lay0 and god.undo_stack.size() == undo0 and god.unsaved == unsaved0)
+
+
+## A free spot inside her house for a piece (a 0.5 m search over the house's floor), Vector3.INF if none.
+func _free_spot(id: String) -> Vector3:
+	var r: Rect2 = m.interior_rect()
+	var x := r.position.x + 1.0
+	while x < r.end.x - 1.0:
+		var z := r.position.y + 1.0
+		while z < r.end.y - 1.0:
+			if _valid_at(id, Vector3(x, 0, z)):
+				return Vector3(x, 0, z)
+			z += 0.5
+		x += 0.5
+	return Vector3.INF
+
+
+func _mouse_over(p: Vector3) -> Vector2:
+	var sp: Vector2 = m.cam.unproject_position(p)
+	m._last_mouse = sp
+	return sp
+
+
+## Alex's play-test of 2026-12-04: pictures snap flush to a wall facing out, a rug lies above the floor
+## boards, small pieces stand on a desk, a held piece turns in fine steps and is resized for a small
+## fee, and the seed tin is a piece she can move.
+func _hold_checks() -> void:
+	Game.coins = 5000
+	m.set_mode(m.Mode.LIVE)
+	var r: Rect2 = m.interior_rect()
+	var mid := r.get_center()
+	await _look(Vector3(mid.x, 0, mid.y), 9.0)
+	# a painting near the west wall: back flush on it, turned to face the room; the north wall too
+	for case in [["west", Vector3(r.position.x + 0.4, 0, mid.y + 0.8), 90.0, "x", r.position.x], ["north", Vector3(mid.x + 1.3, 0, r.position.y + 0.4), 0.0, "z", r.position.y]]:
+		m._begin_place("painting_modern")
+		var g: Vector3 = case[1]
+		m._update_ghost(_mouse_over(g))
+		var gh = m.ghost
+		var depth: float = float((Catalog.ITEMS["painting_modern"]["size"] as Vector2).y)
+		var off: float = (gh.position.x - float(case[4])) if str(case[3]) == "x" else (gh.position.z - float(case[4]))
+		var yaw: float = fposmod(rad_to_deg(gh.rotation.y), 360.0)
+		var fits: bool = gh.footprint().position.x >= r.position.x - 0.001 and gh.footprint().position.y >= r.position.y - 0.001
+		_check("a painting near the %s wall snaps its back flush on it (%.3f m off the face, depth %.2f), turned out into the room (yaw %.0f), valid %s" % [case[0], off, depth, yaw, m.ghost_valid],
+			absf(off - (depth * 0.5 + 0.004)) < 0.01 and absf(yaw - float(case[2])) < 0.5 and m.ghost_valid and fits)
+		var n0: int = m.furniture.size()
+		m._build_click(m._last_mouse, false)
+		_check("the %s-wall painting goes down there (%d pieces)" % [case[0], m.furniture.size()], m.furniture.size() == n0 + 1)
+		m._cancel_ghost()
+	await m._wait(0.3)
+	await m._shot("71_buildplus_wall_snap.png")
+	# the Rainbow Arch Rug was invisible: thinner than the floor boards. Lifted clear of them now
+	var rug_ids := ["rug_arch", "rug_scallop", "rug_checker"]
+	var rug_ok := true
+	var rug_note := []
+	for rid in rug_ids:
+		var rf := Furniture.new()
+		m.furniture_root.add_child(rf)
+		rf.setup(rid, 0)
+		rf.position = Vector3(mid.x, 0, mid.y)
+		var lo := 99.0
+		var hi := -99.0
+		for mi in rf.find_children("*", "MeshInstance3D", true, false):
+			var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			lo = minf(lo, bb.position.y)
+			hi = maxf(hi, bb.end.y)
+		rug_note.append("%s %.3f..%.3f" % [rid, lo, hi])
+		rug_ok = rug_ok and lo > 0.02 and hi > 0.035
+		rf.queue_free()
+	_check("a thin rug's mesh sits above the floor boards' top (0.02 m): %s" % str(rug_note), rug_ok)
+	# a lamp on a desk
+	var desk_at := _free_spot("office_desk")
+	if desk_at == Vector3.INF:
+		_check("found room for a desk in her house", false)
+	else:
+		var desk = m._spawn_furniture("office_desk", desk_at, 0)
+		m._rebuild_grid()
+		var top: float = desk.surface_top()
+		await _look(desk_at, 6.0)
+		m._begin_place("dome_lamp")
+		m._update_ghost(_mouse_over(desk_at + Vector3(0.1, top, 0.0)))
+		var on_desk: bool = absf(m.ghost.position.y - top) < 0.01 and desk.footprint().encloses(m.ghost.footprint())
+		_check("a dome lamp over a desk stands on its top (y %.2f of %.2f), valid %s" % [m.ghost.position.y, top, m.ghost_valid], on_desk and m.ghost_valid)
+		var coins_before: int = Game.coins
+		m._build_click(m._last_mouse, false)
+		var lamp = null
+		for f in m.furniture:
+			if f.item_id == "dome_lamp" and absf(f.position.y - top) < 0.01:
+				lamp = f
+		var e: Dictionary = m.furniture_entry(lamp) if lamp != null else {}
+		_check("the lamp is set down on the desk and paid for (%dc), its height saved (y %s)" % [coins_before - Game.coins, str(e.get("y", ""))],
+			lamp != null and coins_before - Game.coins == int(Catalog.ITEMS["dome_lamp"]["price"]) and absf(float(e.get("y", 0.0)) - top) < 0.01)
+		m._cancel_ghost()
+		# off the desk, the same lamp goes back to the floor
+		var floor_at := _free_spot("dome_lamp")
+		m._begin_place("dome_lamp")
+		m._update_ghost(_mouse_over(floor_at if floor_at != Vector3.INF else desk_at + Vector3(3, 0, 0)))
+		_check("away from every surface the lamp stands on the floor (y %.2f)" % m.ghost.position.y, m.ghost.position.y < 0.01)
+		m._cancel_ghost()
+		# a book can't hang in the air: a stray y that no surface holds is refused
+		if lamp != null:
+			var carried: Array = m.carried_of(desk)
+			var lx0: float = lamp.position.x
+			desk.position += Vector3(0.5, 0, 0)
+			m.carry_apply(desk, carried)
+			_check("what stands on a desk goes with it (%d on it, lamp moved %.2f m, still at y %.2f)" % [carried.size(), lamp.position.x - lx0, lamp.position.y], carried.size() == 1 and absf(lamp.position.x - lx0 - 0.5) < 0.01 and absf(lamp.position.y - top) < 0.01)
+			var bad: Vector3 = lamp.position
+			lamp.position.y = 0.5
+			_check("a lamp hanging in the air over nothing isn't a valid place (valid %s)" % m._placement_valid(lamp, lamp.position), not m._placement_valid(lamp, Vector3(lamp.position.x, 0.5, lamp.position.z + 3.0)))
+			lamp.position = bad
+	# fine turns: 15 degree steps, Shift to the next quarter, any angle kept in her save
+	m.set_mode(m.Mode.LIVE)
+	var spot := _free_spot("sofa")
+	m._begin_place("sofa")
+	var quarter: Vector2 = m.ghost.size_rotated()
+	m._rotate_ghost()
+	var d15: float = rad_to_deg(m.ghost.rotation.y)
+	var s15: Vector2 = m.ghost.size_rotated()
+	m.hud.turn_right_pressed.emit()
+	m.hud.turn_right_pressed.emit()
+	var dneg: float = rad_to_deg(m.ghost.rotation.y)
+	m._turn_ghost(15.0)
+	m._turn_ghost(15.0)
+	var d30: float = fposmod(rad_to_deg(m.ghost.rotation.y), 360.0)
+	m._turn_ghost(15.0, true)
+	var dq: float = fposmod(rad_to_deg(m.ghost.rotation.y), 360.0)
+	_check("R turns a held piece 15 degrees at a time (%.0f), T back (%.0f), Shift to the next quarter turn (%.0f -> %.0f, rot %d), and a turned footprint is the box round it (%.2f x %.2f against %.2f x %.2f)" % [d15, dneg, d30, dq, m.ghost.rot, s15.x, s15.y, quarter.x, quarter.y],
+		absf(d15 - 15.0) < 0.1 and absf(dneg + 15.0) < 0.1 and absf(d30 - 15.0) < 0.1 and absf(dq - 90.0) < 0.1 and m.ghost.rot == 1 and s15.x > quarter.x and s15.y > quarter.y)
+	m._turn_ghost(-60.0) # 30 degrees
+	if spot != Vector3.INF:
+		m._update_ghost(_mouse_over(spot))
+		var placed = m.ghost
+		var sofa_yaw: float = rad_to_deg(placed.rotation.y)
+		m._build_click(m._last_mouse, false)
+		var entry: Dictionary = m.furniture_entry(placed)
+		var back = m._spawn_furniture("sofa", Vector3(spot.x, 0, spot.z), 0)
+		back.set_yaw_deg(float(entry.get("yaw", 0.0)))
+		_check("a piece set down at %.0f degrees keeps it in her save (yaw %s) and comes back at it (%.1f)" % [sofa_yaw, str(entry.get("yaw", "")), rad_to_deg(back.rotation.y)],
+			absf(float(entry.get("yaw", 0.0)) - 30.0) < 0.1 and absf(rad_to_deg(back.rotation.y) - 30.0) < 0.1)
+		m.furniture.erase(back)
+		back.queue_free()
+	m._cancel_ghost()
+	# resizing for a small fee, paid as it goes down, never refunded
+	var rid := "coffee_table_oak"
+	var rprice := int(Catalog.ITEMS[rid]["price"])
+	var rs: Dictionary = bp_econ().get("resize", {})
+	var per := maxi(int(rs.get("min_fee", 5)), int(round(rprice * float(rs.get("share", 0.05)))))
+	var rspot := _free_spot(rid)
+	m._begin_place(rid)
+	var base: Vector2 = m.ghost.size_rotated()
+	m.hud.resize_pressed.emit(1)
+	m._resize_ghost(1)
+	var bigger: Vector2 = m.ghost.size_rotated()
+	var k: float = m.ghost.scale.x
+	var note: String = m.hud.size_note.text
+	if rspot != Vector3.INF:
+		m._update_ghost(_mouse_over(rspot))
+		var c0: int = Game.coins
+		m._build_click(m._last_mouse, false)
+		var got = _piece_at(rid, rspot)
+		var rentry: Dictionary = m.furniture_entry(got) if got != null else {}
+		_check("a piece made a step bigger twice (x%.2f, footprint %.2f -> %.2f) costs its price %dc plus %dc a step (paid %dc), the size saved (s %s), the bar says '%s'" % [k, base.x, bigger.x, rprice, per, c0 - Game.coins, str(rentry.get("s", "")), note],
+			got != null and absf(k - 1.21) < 0.001 and bigger.x > base.x * 1.2 and c0 - Game.coins == rprice + 2 * per and absf(float(rentry.get("s", 0.0)) - 1.21) < 0.002 and note.contains("%dc" % per))
+		if got != null:
+			_check("selling it back gives the catalogue price (%dc), never more than she paid with the resize (%dc)" % [m.buildplus.sell_value(got), c0 - Game.coins],
+				m.buildplus.sell_value(got) == rprice and m.buildplus.sell_value(got) < c0 - Game.coins)
+			# the walking grid blocks the bigger footprint
+			var fp: Rect2 = got.footprint()
+			_check("its blocked ground grew with it (%.2f x %.2f)" % [fp.size.x, fp.size.y], absf(fp.size.x - (Catalog.ITEMS[rid]["size"] as Vector2).x * 1.21) < 0.01)
+		m._cancel_ghost()
+		# short of the fee: it goes down at its own size, nothing but the price is paid
+		m._begin_place(rid)
+		m._resize_ghost(1)
+		m._resize_ghost(1)
+		var spot2 := Vector3.INF # somewhere the bigger piece fits
+		var ir: Rect2 = m.interior_rect()
+		var sx := ir.position.x + 1.0
+		while sx < ir.end.x - 1.0 and spot2 == Vector3.INF:
+			var sz := ir.position.y + 1.0
+			while sz < ir.end.y - 1.0 and spot2 == Vector3.INF:
+				m._update_ghost(_mouse_over(Vector3(sx, 0, sz))) # where the pointer really lands it, snapped
+				if m.ghost_valid:
+					spot2 = Vector3(sx, 0, sz)
+				sz += 0.5
+			sx += 0.5
+		Game.coins = rprice + 1
+		m._update_ghost(_mouse_over(spot2 if spot2 != Vector3.INF else rspot + Vector3(2, 0, 0)))
+		var valid2: bool = m.ghost_valid
+		var scale2: float = m.ghost.scale.x
+		m._build_click(m._last_mouse, false)
+		_check("without the fee she can still place it, at its own size, paying only its price (coins left %d of %d; spot %s valid %s, held at x%.2f, '%s')" % [Game.coins, rprice + 1, str(spot2), valid2, scale2, m.hud.toast_label.text],
+			Game.coins == 1 and m.ghost == null)
+		Game.coins = 5000
+	else:
+		m._cancel_ghost()
+	# the limit: it won't grow past "resize" "max"
+	m._begin_place(rid)
+	for i in 12:
+		m._resize_ghost(1)
+	var cap: float = m.ghost.scale.x
+	for i in 30:
+		m._resize_ghost(-1)
+	var floor_k: float = m.ghost.scale.x
+	_check("a held piece stops at the resize limits (%.2f to %.2f against %s)" % [floor_k, cap, str(rs)], cap <= float(rs.get("max", 2.0)) + 0.001 and floor_k >= float(rs.get("min", 0.5)) - 0.001 and cap > 1.5 and floor_k < 0.7)
+	m._cancel_ghost()
+	# Gran's seed tin is a piece of furniture now, so build mode and god mode can move it
+	var was_done: bool = Game.flag("act1_done") == true
+	var was_story: bool = Game.flag("story_farm") == true
+	Game.set_flag("act1_done")
+	Game.set_flag("story_farm")
+	Game.flags.erase("seed_tin_opened")
+	m.homestead._place_seed_tin()
+	var tin = m.homestead.seed_tin
+	var tin_listed := false
+	if tin != null:
+		m.god.sync_home()
+		tin_listed = m.god._home.has(tin)
+	_check("Gran's seed tin is a Furniture on the counter that god mode lists to move (%s, listed %s) and build mode can hold" % [tin != null and tin is Furniture, tin_listed],
+		tin != null and tin is Furniture and tin_listed and m.furniture.has(tin) and tin.is_tabletop())
+	if tin != null:
+		var from: Vector3 = tin.position
+		tin.position += Vector3(0.1, 0, 0)
+		m.homestead._place_seed_tin()
+		_check("moving it sticks: the farm doesn't put it back (%s)" % [tin.position.distance_to(from + Vector3(0.1, 0, 0)) < 0.001], tin.position.distance_to(from + Vector3(0.1, 0, 0)) < 0.001)
+	if not was_story:
+		Game.flags.erase("story_farm")
+	if not was_done:
+		Game.flags.erase("act1_done")
+	m.homestead._place_seed_tin()
+	m.set_mode(m.Mode.LIVE)
+
+
+func bp_econ() -> Dictionary:
+	return m.buildplus.econ()
 
 
 ## What's never for sale ("build_prices" "exclude"): the crops, tools, lantern and needles as props,

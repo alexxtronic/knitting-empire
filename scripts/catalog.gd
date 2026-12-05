@@ -90,7 +90,7 @@ static func affordable(id: String, coins: int, wood: int) -> bool:
 const BUILDERS := ["rocking_chair", "armchair", "sofa", "bed", "kitchen", "coffee_table", "dining_table",
 	"bookshelf", "wardrobe", "fireplace", "spinning_wheel", "lamp", "yarn_basket", "rug_red", "rug_round",
 	"plant", "flower_pot", "sunflowers", "fence", "bench", "scarecrow", "lantern", "hay_bale", "computer",
-	"partition_wall", "partition_door"]
+	"partition_wall", "partition_door", "seed_tin"]
 
 static var _mats := {}
 
@@ -366,6 +366,10 @@ static func has_builder(id: String) -> bool:
 	return id in BUILDERS or ITEMS.get(id, {}).has("kit") or ResourceLoader.exists(str(ITEMS.get(id, {}).get("model", "")))
 
 
+const THIN_RUG := 0.05 # a flat piece under this thick is lifted clear of the floor boards
+const RUG_LIFT := 0.025
+
+
 static func build(id: String, r: Node3D) -> void:
 	if ITEMS.get(id, {}).has("kit"): # a starter house or a farm, shown as it will stand (buildings.gd)
 		_kit(r, ITEMS[id])
@@ -384,6 +388,8 @@ static func build(id: String, r: Node3D) -> void:
 			BuildingSkin.reskin(inst, ITEMS[id]["skin"])
 		if ITEMS.get(id, {}).has("hang"): # a painting: hung on the wall at this height, wherever it's placed
 			inst.position.y += float(ITEMS[id]["hang"])
+		elif ITEMS.get(id, {}).get("flat", false) == true and float(ITEMS[id].get("height", 1.0)) < THIN_RUG:
+			inst.position.y += RUG_LIFT # a rug thinner than the house's plank floor (its top is at 0.02 m) lay under it and was invisible
 		if id == "lantern": # the lamp post model is just the iron and glass; the candle is added here
 			_lantern_candle(r, inst)
 		elif id == "bakery_stall": # its lantern hangs off the right front post (art/world_assets/bakery_stall)
@@ -429,6 +435,7 @@ static func build(id: String, r: Node3D) -> void:
 		"rug_round": _rug_round(r)
 		"plant": _plant(r)
 		"flower_pot": _flower_pot(r)
+		"seed_tin": _seed_tin(r)
 		"sunflowers": _sunflowers(r)
 		"fence": _fence(r)
 		"bench": _bench(r)
@@ -941,6 +948,14 @@ static func _flower_pot(r: Node3D) -> void:
 		cyl(r, 0.01, 0.01, 0.25, p + Vector3(0, 0.37, 0), LEAF.darkened(0.2))
 		ball(r, 0.06, p + Vector3(0, 0.5, 0), cols[i])
 	ball(r, 0.1, Vector3(0, 0.3, 0), LEAF, Vector3(1.4, 0.6, 1.4))
+
+
+## Gran's seed tin (homestead.gd): a green tin with a cream lid and a paper label. A STAND-IN built from
+## plain shapes until it has a model (Alex, 2026-12-04: it must be movable, so it is a piece of furniture).
+static func _seed_tin(r: Node3D) -> void:
+	box(r, Vector3(0.2, 0.12, 0.14), Vector3(0, 0.06, 0), Color(0.42, 0.56, 0.36))
+	box(r, Vector3(0.21, 0.025, 0.15), Vector3(0, 0.13, 0), Color(0.78, 0.66, 0.4))
+	box(r, Vector3(0.12, 0.05, 0.004), Vector3(0, 0.07, 0.072), Color(0.96, 0.92, 0.8)) # its paper label
 
 
 static func _sunflowers(r: Node3D) -> void:

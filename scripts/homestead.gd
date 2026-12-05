@@ -1136,10 +1136,20 @@ func _place_note_and_tin() -> void:
 ## end of Act 1 (Alex, 2026-11-16): the opening teaches buying seed from Steve with her first coins.
 func _place_seed_tin() -> void:
 	var opened: bool = Game.flag("seed_tin_opened") == true
+	var have = null # the tin is a piece of furniture now (Alex, 2026-12-04: it must move in god mode and build mode)
+	for f in main.furniture:
+		if is_instance_valid(f) and f.item_id == "seed_tin":
+			have = f
+			break
 	if opened or not story_farm() or Game.flag("act1_done") != true:
-		if seed_tin and is_instance_valid(seed_tin):
-			seed_tin.queue_free()
+		if have != null:
+			main.furniture.erase(have)
+			have.queue_free()
+			main._rebuild_grid()
 		seed_tin = null
+		return
+	if have != null: # where she or Alex has put it stays
+		seed_tin = have
 		return
 	var kitchen = null
 	for f in main.furniture:
@@ -1148,18 +1158,11 @@ func _place_seed_tin() -> void:
 			break
 	if kitchen == null:
 		return
-	if seed_tin == null or not is_instance_valid(seed_tin):
-		seed_tin = _Pickable.new()
-		seed_tin.home = self
-		seed_tin.kind = "seeds"
-		main.add_child(seed_tin)
-		Catalog.box(seed_tin, Vector3(0.2, 0.12, 0.14), Vector3(0, 0.06, 0), Color(0.42, 0.56, 0.36))
-		Catalog.box(seed_tin, Vector3(0.21, 0.025, 0.15), Vector3(0, 0.13, 0), Color(0.78, 0.66, 0.4))
-		Catalog.box(seed_tin, Vector3(0.12, 0.05, 0.004), Vector3(0, 0.07, 0.072), Color(0.96, 0.92, 0.8)) # its paper label
-		seed_tin.add_hitbox(Vector3(0.5, 0.5, 0.5))
-	var h := float(Data.furniture().get(kitchen.item_id, {}).get("height", 1.1))
-	seed_tin.position = kitchen.position + Vector3(0, h - 0.18, 0) + kitchen.basis * Vector3(0.35, 0, 0.0)
-	seed_tin.rotation.y = kitchen.rotation.y
+	var h: float = kitchen.surface_top()
+	var at: Vector3 = kitchen.position + kitchen.basis * Vector3(0.35, 0, 0.0)
+	var tin = main._spawn_furniture("seed_tin", Vector3(at.x, h, at.z), kitchen.rot)
+	seed_tin = tin
+	main._rebuild_grid()
 
 
 ## She opens Gran's seed tin: its seeds are hers, and Gran's note inside tells her what to do with them.

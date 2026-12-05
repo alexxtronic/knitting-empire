@@ -54,14 +54,51 @@ func is_flat() -> bool:
 	return bool(info().get("flat", false))
 
 
+## A picture, clock, mirror or shelf that hangs on a wall (furniture.json "hang"; a hanging lamp has a "light" and isn't one).
+func is_wall() -> bool:
+	return info().has("hang") and not info().has("light")
+
+
+## A small piece that can stand on a desk, table, counter or shelf (furniture.json "tabletop").
+func is_tabletop() -> bool:
+	return bool(info().get("tabletop", false))
+
+
+## The height of the top of this piece if things can stand on it (furniture.json "surface", "surface_h"), else 0.
+func surface_top() -> float:
+	if not bool(info().get("surface", false)):
+		return 0.0
+	return float(info().get("surface_h", info().get("height", 1.0))) * scale.x
+
+
 func set_rot(r: int) -> void:
 	rot = posmod(r, 4)
 	rotation.y = rot * PI * 0.5
 
 
+## Its footprint size on the ground as it stands: turned by any angle (build mode's fine turns, god
+## mode's) and at any size, the box round the turned footprint. A quarter turn at full size is exactly
+## the old swapped size.
 func size_rotated() -> Vector2:
 	var s: Vector2 = info()["size"]
-	return Vector2(s.y, s.x) if rot % 2 == 1 else s
+	var k: float = scale.x
+	var c := absf(cos(rotation.y))
+	var sn := absf(sin(rotation.y))
+	if sn < 0.0005:
+		c = 1.0
+		sn = 0.0
+	elif c < 0.0005:
+		c = 0.0
+		sn = 1.0
+	if not is_zero_approx(k - 1.0) and k > 0.0:
+		s *= k
+	return Vector2(s.x * c + s.y * sn, s.x * sn + s.y * c)
+
+
+## Turns it to any angle in degrees (the nearest quarter turn is kept in `rot` for the code that wants one).
+func set_yaw_deg(deg: float) -> void:
+	rot = posmod(int(roundf(deg / 90.0)), 4)
+	rotation.y = deg_to_rad(deg)
 
 
 func footprint_at(p: Vector3) -> Rect2:

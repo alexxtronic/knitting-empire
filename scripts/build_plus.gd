@@ -704,8 +704,14 @@ func undo() -> void:
 			if f == null:
 				main.hud.show_toast("That piece isn't there any more.")
 				return
+			var carried: Array = main.carried_of(f)
 			f.position = u["pos"]
 			f.set_rot(int(u["rot"]))
+			if u.has("yaw"):
+				f.rotation.y = float(u["yaw"])
+			if u.has("scale"):
+				f.scale = Vector3.ONE * float(u["scale"])
+			main.carry_apply(f, carried)
 			main._rebuild_grid()
 			main.hud.show_toast("Moved the %s back." % f.display_name().to_lower())
 		"sell":
@@ -739,6 +745,139 @@ func undo() -> void:
 				main.hud.show_toast("Undid the %s." % {"place": "wall", "remove": "wall coming down", "set_opening": "opening", "lay_floor": "floor", "paint": "paint"}.get(str(u["what"]), "build"))
 			else:
 				undo_stack.append(u)
+
+
+# --- walls, tabletops and resizing (Alex's play-test, 2026-12-04) --------------------------------
+
+const WALL_REACH := 0.9 # how far from a wall face a picture's back snaps to it
+const WALL_GAP := 0.004 # the picture's back stands this far off the face, so it never counts as inside the wall
+
+
+## Every wall face a picture can hang on, each {"a", "b" (the ends, on the ground), "n" (the way it
+## faces, into the room)}: the inside of her house, the cottage's, her companies' rooms and the rooms she
+## built (their wall pieces' two sides). Marcus's house isn't furnished from Build & Buy yet.
+func wall_faces() -> Array:
+	var out: Array = []
+	var rooms: Array = [main.interior_rect()]
+	if main.cottage_owned():
+		rooms.append(main.cottage_interior())
+	if main.towngrowth != null:
+		for c in main.towngrowth.opened:
+			if is_instance_valid(c):
+				rooms.append(main.towngrowth.room_world(c))
+	for r in rooms:
+		var rr: Rect2 = r
+		if rr.size.x <= 0.0 or rr.size.y <= 0.0:
+			continue
+		out.append({"a": rr.position, "b": Vector2(rr.position.x, rr.end.y), "n": Vector2(1, 0)})
+		out.append({"a": Vector2(rr.end.x, rr.position.y), "b": rr.end, "n": Vector2(-1, 0)})
+		out.append({"a": rr.position, "b": Vector2(rr.end.x, rr.position.y), "n": Vector2(0, 1)})
+		out.append({"a": Vector2(rr.position.x, rr.end.y), "b": rr.end, "n": Vector2(0, -1)})
+	for w in main.builder.wall_rects:
+		var wr: Rect2 = w
+		if maxf(wr.size.x, wr.size.y) < 0.6:
+			continue # a post at a corner
+		if wr.size.x >= wr.size.y:
+			out.append({"a": wr.position, "b": Vector2(wr.end.x, wr.position.y), "n": Vector2(0, -1)})
+			out.append({"a": Vector2(wr.position.x, wr.end.y), "b": wr.end, "n": Vector2(0, 1)})
+		else:
+			out.append({"a": wr.position, "b": Vector2(wr.position.x, wr.end.y), "n": Vector2(-1, 0)})
+			out.append({"a": Vector2(wr.end.x, wr.position.y), "b": wr.end, "n": Vector2(1, 0)})
+	return out
+
+
+## Where a hung piece (a painting, clock, mirror or shelf) goes with the pointer at ground point `g`: its
+## back flush on the nearest wall face within WALL_REACH, turned to face out. {} when no wall is near.
+## {"pos": Vector3, "yaw_deg": float, "face": the face}.
+func wall_snap(f, g: Vector3) -> Dictionary:
+	var gp := Vector2(g.x, g.z)
+	var best: Dictionary = {}
+	var best_d := INF
+	for face in wall_faces():
+		var a: Vector2 = face["a"]
+		var b: Vector2 = face["b"]
+		var n: Vector2 = face["n"]
+		var ln := a.distance_to(b)
+		if ln < 0.2:
+			continue
+		var dir := (b - a) / ln
+		var d := (gp - a).dot(n)
+		var u := (gp - a).dot(dir)
+		if d < -0.15 or d > WALL_REACH or u < -0.25 or u > ln + 0.25:
+			continue
+		if absf(d) < best_d:
+			best_d = absf(d)
+			best = face
+	if best.is_empty():
+		return {}
+	var a2: Vector2 = best["a"]
+	var b2: Vector2 = best["b"]
+	var n2: Vector2 = best["n"]
+	var ln2 := a2.distance_to(b2)
+	var dir2 := (b2 - a2) / ln2
+	var half_w: float = float((f.info()["size"] as Vector2).x) * f.scale.x * 0.5
+	var depth: float = float((f.info()["size"] as Vector2).y) * f.scale.x
+	var along := clampf((gp - a2).dot(dir2), half_w, maxf(half_w, ln2 - half_w)) if ln2 > half_w * 2.0 else ln2 * 0.5
+	along = snappedf(along, 0.05)
+	var pt := a2 + dir2 * along + n2 * (depth * 0.5 + WALL_GAP)
+	return {"pos": Vector3(pt.x, 0.0, pt.y), "yaw_deg": rad_to_deg(atan2(n2.x, n2.y)), "face": best}
+
+
+## Where a small piece (furniture.json "tabletop") would stand with the pointer's ray (`o`, `d`) over a
+## desk, table, counter or shelf of hers ("surface"): on its top, at its height, kept inside it.
+## {"pos": Vector3, "host": the piece}, or {} when the ray misses every surface.
+func surface_under(f, o: Vector3, d: Vector3) -> Dictionary:
+	if d.y > -0.0001:
+		return {}
+	var best: Dictionary = {}
+	var best_t := INF
+	for h in main.furniture:
+		if h == f or not is_instance_valid(h) or h.position.y > 0.05:
+			continue
+		var top: float = h.surface_top()
+		if top <= 0.0:
+			continue
+		var t := (top - o.y) / d.y
+		if t < 0.0 or t >= best_t:
+			continue
+		var hit := o + d * t
+		if (h.footprint() as Rect2).grow(0.02).has_point(Vector2(hit.x, hit.z)):
+			best_t = t
+			best = {"host": h, "top": top, "hit": hit}
+	if best.is_empty():
+		return {}
+	var hr: Rect2 = (best["host"] as Node3D).call("footprint")
+	var half: Vector2 = f.size_rotated() * 0.5
+	var hit2: Vector3 = best["hit"]
+	var x := clampf(hit2.x, hr.position.x + half.x, hr.end.x - half.x) if hr.size.x > half.x * 2.0 else hr.get_center().x
+	var z := clampf(hit2.z, hr.position.y + half.y, hr.end.y - half.y) if hr.size.y > half.y * 2.0 else hr.get_center().y
+	return {"pos": Vector3(snappedf(x, 0.05), float(best["top"]), snappedf(z, 0.05)), "host": best["host"]}
+
+
+## Whether a piece standing above the floor (y over a few centimetres) really stands on a surface of
+## hers that holds all of its footprint.
+func on_surface(f, r: Rect2) -> bool:
+	for h in main.furniture:
+		if h == f or not is_instance_valid(h) or h.position.y > 0.05:
+			continue
+		var top: float = h.surface_top()
+		if top > 0.0 and absf(top - f.position.y) < 0.03 and (h.footprint() as Rect2).grow(0.02).encloses(r):
+			return true
+	return false
+
+
+## What resizing costs (Alex, 2026-12-04: "yes resize for small coin price any piece"): per step of the
+## held piece from the size it was picked up (or bought) at, the larger of "resize" "min_fee" and
+## "resize" "share" of its price. Paid when it goes down, like a recolour; never refunded (selling back
+## pays the catalogue price, so a resize can't be turned into coins). 0 at its own size.
+func resize_fee(f) -> int:
+	var steps := int(f.get_meta("size_steps", 0))
+	if steps == 0:
+		return 0
+	var rs: Dictionary = econ().get("resize", {})
+	var price := float(Catalog.ITEMS.get(f.item_id, {}).get("price", 0))
+	var per := maxi(int(rs.get("min_fee", 5)), int(round(price * float(rs.get("share", 0.05)))))
+	return per * absi(steps)
 
 
 ## The piece an undo record is about, if it's still hers.
