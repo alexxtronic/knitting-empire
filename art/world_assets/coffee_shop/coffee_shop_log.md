@@ -55,3 +55,17 @@ Alex: "make the cafe 2x larger both inside and out, this will be the main hangou
 - Terrace: an oval 7 m out to the sides and 4 m deep, four bistro tables, the barrel and the big pot at the corners, the A-frame menu out by the path. `data/interiors.json` "cafe" "outside" blocks round each.
 - Room: Godot x -5.9..5.9, z -7..3 (centre z -2). Review renders: `review/round5_*` (`review.py` now hides the `_low` walls, which the game shows only from inside, and renders every part).
 - The world layout's town post box (`decor_mailbox@57.00,6.60`) now stands on the terrace, about x -1.8, z 4.3 in the café's own space: the bistro tables sit either side of it (x ±3.2 and ±5.6, 1.6 m out).
+
+## 2026-12-05: the A-frame sign out front, rebuilt
+
+Alex (play-test note 12): "Fix the sign out front of the café". The terrace's A-frame (`terrace()`, `CHALK`) was wrong:
+both boards leaned the wrong way (their legs met at the bottom instead of the top), only one board carried a slate
+face, the other was bare legs and a rail, and the reference crop of the face included a strip of its own orange frame.
+
+- Now a real sandwich board: two framed boards (stiles, top and bottom rails, an inset slate face, a chalk ledge)
+  hinged at the top on an iron rod, leaning apart 13 degrees to stand on the ground, a chain each side holding them,
+  1.0 m to the hinge. The chalk cup picture is on both outer faces (the second mirrored so it reads from outside) and
+  its UVs crop to the slate part of the reference (0.47 x 0.78 m slate).
+- Same place (`CHALK`), same footprint roughly (0.7 m wide, about 0.45 m deep at the feet) so `interiors.json` "outside" still covers it.
+- Realism pass: checked from front, back, side and low three-quarter in Blender. Verdict: reads as a pub A-board; the
+  chain is thin (6 mm links as a rod, a stand-in for a chain); chalk is the reference's flat picture, no smudges.

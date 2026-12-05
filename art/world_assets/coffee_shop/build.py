@@ -1018,20 +1018,43 @@ def terrace(M):
             K.ball("lav_spike", 0.035, (px, py, 0.32 + h), M["lavender"], u=6, v=5, scale=(1, 1, 3.0))
     K.lathe("pot", [(0.22, 0.0), (0.3, 0.38), (0.33, 0.44)], M["pot"], steps=16, loc=(BIG_POT[0], BIG_POT[1], 0))
     blooms(M, (BIG_POT[0], BIG_POT[1], 0.5), 0.36, 8, 55)
-    # the A-frame chalkboard (x 1075..1240), its face from the reference
+    # the A-frame chalkboard: two boards hinged at the top (z = HT), leaning apart, a chain between
+    # them, the chalk picture on both outer faces (2026-12-05: the old one leaned both boards the
+    # wrong way, so the legs met at the bottom, and only one side had a board)
     cx_, cy_ = CHALK
-    fw, fh = 0.62, 0.82
-    for sy, tilt in ((-1, 12), (1, -12)):
-        leg_y = cy_ + sy * 0.14
+    HT, ang = 1.0, math.radians(13)
+    fw, fh = 0.47, 0.78  # slate size (the slate part of the reference crop, clear of its slanted frame edge)
+    PW, PT = fw + 0.12, 0.04  # panel frame width and thickness
+    PL = HT / math.cos(ang)  # panel length along its slope
+
+    def on_panel(sy, lx, ly, lz):
+        """A point in the panel's own space (lz up the slope from its middle, ly out through its face)
+        in the model: the panel's middle is half way down from the hinge."""
+        th = sy * ang
+        mid_y = cy_ + sy * (HT / 2) * math.tan(ang)
+        return (cx_ + lx, mid_y + ly * math.cos(th) - lz * math.sin(th), HT / 2 + ly * math.sin(th) + lz * math.cos(th))
+
+    for sy in (-1, 1):
+        rot = (math.degrees(sy * ang), 0, 0)
+        out = sy * (PT / 2)  # the outer face's side
         for sx in (-1, 1):
-            K.box("chalk_leg", (0.05, 0.05, 1.1), (cx_ + sx * (fw / 2 + 0.03), leg_y, 0.55), M["chalkframe"], bevel=0.01, rot=(tilt, 0, 0))
-        K.box("chalk_rail", (fw + 0.1, 0.05, 0.06), (cx_, leg_y + sy * 0.08, 1.02), M["chalkframe"], bevel=0.01, rot=(tilt, 0, 0))
-    face = K.box("chalk_face", (fw, 0.03, fh), (cx_, cy_ - 0.14, 0.58), M["chalk"], bevel=0.0, rot=(12, 0, 0))
-    lay = (face.data.uv_layers.active or face.data.uv_layers.new(name="UVMap")).data
-    for poly in face.data.polygons:
-        for li in poly.loop_indices:
-            co = face.data.vertices[face.data.loops[li].vertex_index].co
-            lay[li].uv = (co.x / fw + 0.5, co.z / fh + 0.5)
+            K.box("chalk_stile", (0.055, PT, PL), on_panel(sy, sx * (PW / 2 - 0.0275), 0, 0), M["chalkframe"], bevel=0.008, rot=rot)
+        for lz in (PL / 2 - 0.035, -PL / 2 + 0.035):
+            K.box("chalk_rail", (PW, PT, 0.07), on_panel(sy, 0, 0, lz), M["chalkframe"], bevel=0.008, rot=rot)
+        face = K.box("chalk_face", (fw, 0.016, fh), on_panel(sy, 0, out * 0.4, 0.0), M["chalk"], bevel=0.0, rot=rot)
+        lay = (face.data.uv_layers.active or face.data.uv_layers.new(name="UVMap")).data
+        for poly in face.data.polygons:
+            for li in poly.loop_indices:
+                co = face.data.vertices[face.data.loops[li].vertex_index].co
+                lay[li].uv = (0.02 + 0.72 * (0.5 - sy * co.x / fw), 0.02 + 0.96 * (co.z / fh + 0.5))
+        # a little chalk ledge across the bottom of the slate
+        K.box("chalk_ledge", (fw, 0.03, 0.025), on_panel(sy, 0, out * 1.5, -fh / 2 - 0.01), M["chalkframe"], bevel=0.006, rot=rot)
+    # the hinge: a rod across the apex, and a chain each side holding the boards apart
+    K.cyl("chalk_hinge", 0.017, 0.017, PW + 0.04, (cx_, cy_, HT), M["iron"], verts=8, rot=(0, 90, 0))
+    hz = 0.42
+    reach = (HT - hz) * math.tan(ang)
+    for sx in (-1, 1):
+        K.cyl("chalk_chain", 0.006, 0.006, 2 * reach / math.cos(ang) * 0.97, (cx_ + sx * 0.2, cy_, hz), M["iron"], verts=5, rot=(90, 0, 0))
     # fallen maple leaves on the ground
     rng = np.random.default_rng(71)
     for k in range(26):

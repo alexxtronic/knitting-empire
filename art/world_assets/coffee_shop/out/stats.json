@@ -2,7 +2,7 @@
   "name": "building_cafe",
   "parts": {
     "base": {
-      "triangles": 18642,
+      "triangles": 19146,
       "materials": [
         "cafe_floor",
         "cafe_stone",
@@ -145,6 +145,6 @@
       ]
     }
   },
-  "triangles": 73420,
-  "glb_bytes": 6205216
+  "triangles": 73924,
+  "glb_bytes": 6234936
 }
