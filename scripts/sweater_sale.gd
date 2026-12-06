@@ -351,7 +351,11 @@ func open_guided(villager) -> void:
 ## The villager's menu rows: ask, haggle again, or why not today.
 func rows_for(villager) -> Array:
 	if Game.count("sweater") == 0:
-		return []
+		# Alex, 2026-12-06: "literally no one had the option to sell a sweater". The row used to vanish
+		# with no sweater in her bag; once she has knitted one it stays, greyed, saying why.
+		if Game.knit_xp <= 0 and Game.flag("act1_sold") != true:
+			return []
+		return [{"id": "noop", "label": "Offer them a sweater", "hint": "No sweater in your bag: knit one at the rocking chair", "enabled": false, "group": GROUP}]
 	var vid: String = villager.vid
 	var row: Dictionary
 	var a := asked(vid)
