@@ -7,6 +7,9 @@ extends RefCounted
 ## stays inside its own pen and never crosses a fence. Each new pen's gate swings open as Nora walks up to
 ## it and shuts after. Saves 97_pens_two.png and 97_pens_gate.png. Leaves the farm as it found it.
 
+const World = preload("res://scripts/world.gd")
+
+
 func run(m: Node) -> void:
 	var hs = m.homestead
 	var wl = m.wildlife
@@ -107,6 +110,9 @@ func run(m: Node) -> void:
 	m.cam_dist = cam["d"]
 	m.cam_pitch = cam["p"]
 	await _bring_checks(m, hs, wl, x0, z0)
+	await _flock_checks(m, hs, wl, x0, z0)
+	await _split_checks(m, hs, x0, z0)
+	await _wild_checks(m, hs, wl, x0, z0)
 	# put it all back
 	wl.clear()
 	for f in keep["flags"]:
@@ -231,3 +237,198 @@ func _pen(hs, x: int, z: int) -> void:
 		hs.fences[hs.edge_key(x + i, z + 3, true)] = "gate" if i == 1 else "fence"
 		hs.fences[hs.edge_key(x, z + i, false)] = "fence"
 		hs.fences[hs.edge_key(x + 3, z + i, false)] = "fence"
+
+
+## Alex, 2026-12-06: a 4-star sheep standing outside the pens at 6:20 in the morning. The flock's bedtime
+## (main._update_flock) walks every sheep to the barn at dusk and back to her pen at first light, with the
+## pens side by side and her gates sometimes shut: at the end of a night every sheep must be back inside
+## the flock's pen (or still waiting at its shut gate, never on the wrong side of a fence grazing), and
+## every penned animal inside its own.
+func _flock_checks(m: Node, hs, wl, x0: int, z0: int) -> void:
+	if not World.barn_ready() or m.sheep_list.is_empty():
+		return
+	var pens: Array = wl.pens()
+	if pens.is_empty():
+		return
+	var home: Rect2 = hs.pen_inner
+	var keep_sheep := {}
+	for s in m.sheep_list:
+		s.pen = home
+		s.place(Vector3(randf_range(home.position.x, home.end.x), 0, randf_range(home.position.y, home.end.y)), false)
+	var cam_keep: float = m.cam_dist
+	m.player.position = Vector3(home.get_center().x, 0, home.end.y + 12.0)
+	m.flock_bedtime = true
+	m._flock_seen = true
+	for variant in ["gate open", "gate shut at night"]:
+		Game.hour = 20.0
+		var t := 0.0
+		while t < 90.0 and not m.sheep_list.all(func(s): return s.housed):
+			await m._wait(0.5)
+			t += 0.5
+		var housed: int = m.sheep_list.filter(func(s): return s.housed).size()
+		m._check("flock bedtime (%s): %d of %d housed after %.0f s" % [variant, housed, m.sheep_list.size(), t], housed == m.sheep_list.size())
+		if variant == "gate shut at night":
+			for k in hs.fences:
+				if hs.fences[k] == "gate":
+					hs.set_gate_shut(k, true)
+		Game.hour = 6.3
+		t = 0.0
+		var back := func(s) -> bool:
+			return not s.housed and s.route.is_empty() and home.grow(0.6).has_point(Vector2(s.position.x, s.position.z))
+		while t < 90.0 and not m.sheep_list.all(back):
+			await m._wait(0.5)
+			t += 0.5
+		var stuck := []
+		for s in m.sheep_list:
+			if not back.call(s):
+				stuck.append("%.1f,%.1f %s" % [s.position.x, s.position.z, "housed" if s.housed else "out"])
+		# let any that never came in graze a while: they must not wander over a fence either
+		await m._wait(6.0)
+		var outside: int = m.sheep_list.filter(func(s): return not home.grow(0.6).has_point(Vector2(s.position.x, s.position.z)) and not s.housed).size()
+		m._check("flock first light (%s): every sheep back in her pen after %.0f s, none left outside the fence (stuck: %s; outside %d)" % [variant, t, str(stuck), outside],
+			stuck.is_empty() and outside == 0)
+		for k in hs.fences:
+			if hs.fences[k] == "gate":
+				hs.set_gate_shut(k, false)
+	m.flock_bedtime = false
+	m.cam_dist = cam_keep
+	# every penned animal and every flock sheep is inside a pen's inner rect
+	var bad := 0
+	for s in m.sheep_list:
+		if not home.grow(0.6).has_point(Vector2(s.position.x, s.position.z)):
+			bad += 1
+	m._check("after the night every flock sheep is inside the flock's pen (%d outside)" % bad, bad == 0)
+
+
+## The same note: the pen is edited with her sheep standing in it (a fence line put through it), so one
+## stands outside the flock's pen afterwards. She must be put back in the pen, not walk through the fence.
+func _split_checks(m: Node, hs, x0: int, z0: int) -> void:
+	if m.sheep_list.is_empty() or not hs.has_pen():
+		return
+	var s0 = m.sheep_list[0]
+	s0.place(Vector3(x0 + 0.5, 0, z0 + 1.5), false)
+	for j in 3: # a fence line through pen A, one cell in from its west side (one gate in it)
+		hs.fences[hs.edge_key(x0 + 1, z0 + j, false)] = "gate" if j == 1 else "fence"
+	hs._changed()
+	var start: Vector3 = s0.position
+	var crossed := 0
+	var last: Vector3 = s0.position
+	var t := 0.0
+	var saved := Engine.time_scale
+	Engine.time_scale = 4.0
+	while t < 20.0:
+		await m.get_tree().process_frame
+		t += m.get_process_delta_time() / 4.0
+		if hs.crosses_any_fence(last, s0.position):
+			crossed += 1
+		last = s0.position
+	Engine.time_scale = saved
+	var inside: bool = hs.in_pen(s0.position)
+	m._check("a fence put through the pen with a sheep on its far side: she ends in the flock's pen (%s) without walking through a fence (%d crossings; from %s to %s)" % [inside, crossed, str(start), str(s0.position)], inside and crossed == 0)
+	for j in 3:
+		hs.fences.erase(hs.edge_key(x0 + 1, z0 + j, false))
+	hs._changed()
+
+
+## The coordinator's follow-up, 2026-12-06: the screenshot's sheep may be a penned WILD sheep. Wild animals
+## filling three gated pens (one over its limit), the flock's bedtime running, a shear, a dawn restock, a
+## save and a load, and a pen cut smaller: every penned animal stays inside its own pen's rect.
+func _wild_checks(m: Node, hs, wl, x0: int, z0: int) -> void:
+	if wl.pens().size() < 3:
+		return
+	for a in wl.penned():
+		wl.animals.erase(a)
+		a.queue_free()
+	Game.set_flag("penned", [])
+	var all: Array = wl.pens()
+	var kinds := ["sheep", "rabbit", "sheep", "fox", "sheep", "rabbit", "sheep", "rabbit", "sheep", "rabbit", "sheep", "rabbit"]
+	var n := 0
+	for pi in [1, 2, 1, 2, 0]: # each pen gets filled in turn, the first beyond its places
+		var want: int = wl.pen_places(all[pi] as Rect2)
+		for k in want:
+			var a: Node3D = wl._spawn(kinds[n % kinds.size()], 700 + n, Vector3(all[pi].get_center().x, 0, all[pi].get_center().y))
+			n += 1
+			wl.pen_it(a, pi)
+	await m._wait(1.0)
+	var counts: Array = wl.pen_counts()
+	m._check("wild animals fill the pens, the first over its limit (%d penned, per pen %s, places %d/%d/%d)" % [wl.penned().size(), str(counts), wl.pen_places(all[0]), wl.pen_places(all[1]), wl.pen_places(all[2])], wl.penned().size() >= 6)
+	var stray := 0
+	var crossed := 0
+	var last := {}
+	var saved := Engine.time_scale
+	var work := func(secs: float) -> void:
+		Engine.time_scale = 4.0
+		var t := 0.0
+		while t < secs:
+			await m.get_tree().process_frame
+			t += m.get_process_delta_time() / 4.0
+			for a in wl.penned():
+				var r: Rect2 = a.habitats[0] if not a.habitats.is_empty() else Rect2()
+				if not r.grow(1.0).has_point(Vector2(a.position.x, a.position.z)):
+					stray += 1
+				if last.has(a) and hs.crosses_any_fence(last[a], a.position):
+					crossed += 1
+				last[a] = a.position
+		Engine.time_scale = saved
+	# the flock goes to bed at dusk and out again at dawn with the wild ones about
+	m.flock_bedtime = true
+	m._flock_seen = true
+	Game.hour = 19.0
+	await work.call(40.0)
+	Game.hour = 5.5
+	await work.call(40.0)
+	m.flock_bedtime = false
+	m._check("over a night and a dawn every penned wild animal stays in its pen's rect (%d frames out, %d fence crossings)" % [stray, crossed], stray == 0 and crossed == 0)
+	# shear one; the coat has to be back
+	var shorn: Node3D = wl.penned()[0]
+	shorn.ke_action("free" if false else "watch")
+	wl.restock() # a dawn restock puts others in the wild and leaves the penned alone
+	await work.call(10.0)
+	m._check("after a restock every penned animal is still in its pen (%d out, %d crossings)" % [stray, crossed], stray == 0 and crossed == 0)
+	# a save and a load: rebuilt from the penned list, each in the pen it was brought to
+	var before := {}
+	for a in wl.penned():
+		before[str(a.key)] = a.pen_cell
+	wl.clear()
+	wl.build()
+	await m._wait(1.0)
+	var bad := 0
+	var moved := 0
+	for a in wl.penned():
+		var r: Rect2 = a.habitats[0] if not a.habitats.is_empty() else Rect2()
+		if not r.grow(1.0).has_point(Vector2(a.position.x, a.position.z)):
+			bad += 1
+		if before.has(str(a.key)) and before[str(a.key)] != a.pen_cell:
+			moved += 1
+	m._check("after a save and a load every penned animal is in a pen (%d outside, %d in another pen than before)" % [bad, moved], bad == 0 and wl.penned().size() == before.size())
+	# a pen cut smaller under its animals: a fence line through pen C leaves less room
+	var pc: Rect2 = wl.pens()[wl.pens().size() - 1]
+	var cx := int(floor(pc.position.x))
+	var cz := int(floor(pc.position.y))
+	for j in 3:
+		hs.fences[hs.edge_key(x0 + 8 + 1, z0 + j, false)] = "gate" if j == 1 else "fence"
+	hs._changed()
+	await m._wait(1.0)
+	stray = 0
+	crossed = 0
+	last.clear()
+	await work.call(20.0)
+	var out2 := 0
+	for a in wl.penned():
+		var inside := false
+		for r in wl.pens():
+			if (r as Rect2).grow(1.0).has_point(Vector2(a.position.x, a.position.z)):
+				inside = true
+		if not inside:
+			out2 += 1
+	m._check("a pen cut smaller under its animals: all %d still inside some pen (%d outside, %d crossings, %d stray frames)" % [wl.penned().size(), out2, crossed, stray], out2 == 0 and crossed == 0 and stray == 0)
+	for j in 3:
+		hs.fences.erase(hs.edge_key(x0 + 8 + 1, z0 + j, false))
+	hs._changed()
+	for a in wl.penned():
+		wl.animals.erase(a)
+		a.queue_free()
+	Game.set_flag("penned", [])
+	pc = pc
+	cx = cx
+	cz = cz

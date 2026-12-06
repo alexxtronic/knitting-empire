@@ -591,6 +591,10 @@ func _after_pen_change() -> void:
 		main.pen_rect = pen_inner.grow(0.6)
 		for s in main.sheep_list:
 			s.pen = pen_inner
+			# the pen was edited under her (a fence line through it, a panel taken up): a sheep left outside
+			# the flock's pen is set back in it, not walked straight through the fence (Alex, 2026-12-06)
+			if not s.housed and not s.heading_in and s.route.is_empty() and not s.has_meta("loose") and not in_pen(s.position):
+				_put_in_pen(s)
 	elif story_farm():
 		main.pen_rect = Rect2(-100, -100, 1, 1)
 
