@@ -4,8 +4,19 @@ extends Node
 ## hang out by our pens and shear the animals when they're ready and bring the yarn to the grannies").
 ## Every number and line is data/workers.json, all drafts.
 ##
-## From Act 2 (Game.unlocked("workers")) one granny and one kid ("downtown") stroll Maple Grove by day,
-## name tags showing, waiting to be asked. Hire one and the next turns up: there are always more.
+## Once Nora has knitted `unlock_knits` (30) sweaters herself after Act 1's guided part (Alex, 2026-12-06:
+## "set up the hired granny and kids mechanic and tutorial to happen when player has made over 30 total
+## sweaters. the gran will appear on a park bench"; it was Act 2), the first granny sits on a park bench
+## in Maple Grove with the first kid standing beside it, and tutorial.gd's "helpers" lesson walks her
+## through hiring both. After that one granny and one kid ("downtown") stroll Maple Grove by day, name
+## tags showing, waiting to be asked. Hire one and the next turns up: there are always more.
+##
+## Automation starts slow and ramps up (Alex, the same day: "small profit, large upfront cost but higher
+## profit margins after scaling and upgrading"; "automation" in data/workers.json, all drafts): each hire
+## has a fee up front; a new granny takes a big share and knits slowly (`slow_start`); every sweater she
+## finishes makes her a little quicker (`xp_speed`, up to `xp_max`); upgrades bought on her menu
+## (`levels`) make her quicker and cut her share; and each other granny in the circle cuts every share a
+## little more (`circle_cut`, up to `circle_max`). share_now() and knit_hours() are the whole of it.
 ##
 ## A granny: asked, she names her share of what her sweaters sell for (rolled per granny). She knits
 ## indoors (Alex, 2026-11-30: "when i said the gran's need shelter i meant space within a house of some
@@ -54,6 +65,7 @@ const TICK := 0.5
 const CULL := 60.0
 const SEAT_IDS := ["rocking_chair"] # what a granny will knit in: a knitting chair, as Nora does (Alex, 2026-11-30)
 const METER_W := 0.5 # the hunger meter's width, m
+const BENCH_SIDE := 0.7 # the first kid stands this far past the bench's end
 
 static var on := true
 var _carry_stars := {} # kid id -> the stars of what it carries (a stars.gd ledger; like `carry`, not saved)
@@ -64,6 +76,7 @@ var people := {} # id -> Worker
 var _chairs := {} # granny id -> the Furniture she knits in (worked out from the house each tick; her record's "seat" is where it stood, for a load)
 var _tick := 0.0
 var _claimed := {} # animal instance id -> kid id
+var _bench_of := {} # the first granny's id -> [the bench, the end she sits at]; the first kid's -> [the bench, its far end]
 
 
 func _ready() -> void:
@@ -133,7 +146,7 @@ func record(id: String) -> Dictionary:
 ## The ids waiting downtown now: the next "downtown" of each kind not yet hired.
 func candidates() -> Array:
 	var out: Array = []
-	if not Game.unlocked("workers"):
+	if not unlocked():
 		return out
 	var h: Array = data.get("hours", [7.0, 20.0])
 	if Game.hour < float(h[0]) or Game.hour >= float(h[1]):
@@ -144,6 +157,31 @@ func candidates() -> Array:
 		for i in int(down.get(kind, 1)):
 			out.append("wk_%s_%d" % [kind, n0 + i])
 	return out
+
+
+## Whether hired hands are about: `unlock_knits` sweaters of her own knitted after Act 1's guided part, once
+## and for good (`met`), or anyone ever hired (a save from when it was Act 2).
+func unlocked() -> bool:
+	var s := st()
+	if s.get("met", false) == true:
+		return true
+	var nx: Dictionary = s["next"]
+	if int(nx.get("granny", 0)) > 0 or int(nx.get("kid", 0)) > 0 or not grannies().is_empty() or not kids().is_empty():
+		s["met"] = true
+		return true
+	if Game.flag("act1_done") == true and Game.knit_xp >= unlock_knits():
+		s["met"] = true
+		return true
+	return false
+
+
+func unlock_knits() -> int:
+	return int(data.get("unlock_knits", 30))
+
+
+## The first of each kind waits on a park bench (the granny sitting, the kid beside it) for the lesson.
+static func on_bench(id: String) -> bool:
+	return index_of(id) == 0
 
 
 static func kind_of(id: String) -> String:
@@ -187,6 +225,86 @@ func skill_of(id: String) -> int:
 
 func wage() -> int:
 	return int(cfg("kid", "wage", 30))
+
+
+# --- automation: fees, levels, the circle ---------------------------------------------------------
+
+func auto(key: String, default: Variant) -> Variant:
+	return (data.get("automation", {}) as Dictionary).get(key, default)
+
+
+## What hiring one costs up front ("hire_fee"): the granny's on top of her chair and needles, the kid's on top of the first day's wage.
+func hire_fee(kind: String) -> int:
+	return int((auto("hire_fee", {}) as Dictionary).get(kind, 0))
+
+
+func levels() -> Array:
+	var l: Array = auto("levels", [])
+	return l if not l.is_empty() else [{"price": 0, "share_cut": 0.0, "speed": 1.0}]
+
+
+## Her level, 0 for a new hire.
+func level_of(g: Dictionary) -> int:
+	return clampi(int(g.get("level", 0)), 0, levels().size() - 1)
+
+
+## Coins for her next upgrade, or -1 at the top.
+func upgrade_price(g: Dictionary) -> int:
+	var l := level_of(g) + 1
+	return int((levels()[l] as Dictionary).get("price", 0)) if l < levels().size() else -1
+
+
+## The cut every granny's share takes for each other granny she knits beside (the circle shares tips).
+func circle_cut() -> float:
+	return minf(float(auto("circle_cut", 0.02)) * float(maxi(0, grannies().size() - 1)), float(auto("circle_max", 0.08)))
+
+
+## Her share now: what she asked for, less her level's cut and the circle's, never under the floor.
+func share_now(g: Dictionary) -> float:
+	var base := float(g.get("share", 0.4))
+	var cut := float((levels()[level_of(g)] as Dictionary).get("share_cut", 0.0)) + circle_cut()
+	return snappedf(maxf(float(auto("share_floor", 0.1)), base - cut), 0.01)
+
+
+## How much quicker she is than a new hire: her level times what her own sweaters have taught her.
+func speed_of(g: Dictionary) -> float:
+	var lv := float((levels()[level_of(g)] as Dictionary).get("speed", 1.0))
+	var xp := minf(float(auto("xp_speed", 0.01)) * float(int(g.get("made_n", 0))), float(auto("xp_max", 0.2)))
+	return lv * (1.0 + xp)
+
+
+func upgrade(id: String) -> bool:
+	var g := record(id)
+	var price := upgrade_price(g) if not g.is_empty() else -1
+	if price < 0 or not Game.spend(price):
+		return false
+	g["level"] = level_of(g) + 1
+	st()["upgrades"] = int(st().get("upgrades", 0)) + price
+	var k: Dictionary = g.get("knit", {})
+	if not k.is_empty(): # the sweater on her needles speeds up too
+		var left := maxf(0.0, float(k["until"]) - now_h())
+		var was := float((levels()[level_of(g) - 1] as Dictionary).get("speed", 1.0))
+		var now := float((levels()[level_of(g)] as Dictionary).get("speed", 1.0))
+		k["until"] = now_h() + left * was / maxf(now, 0.01)
+	main.hud.show_toast("Granny %s is now level %d: she knits faster and takes %d%% of her sweaters' sales." % [str(g["name"]), level_of(g) + 1, int(roundf(share_now(g) * 100.0))])
+	return true
+
+
+## What one granny brings in a day, by the data's own estimate ("estimate": a plain sweater's price, the
+## hours she knits): {"sweaters", "gross", "hers", "net"} at level `lv` with `made` sweaters behind her and
+## `n` grannies in the circle. The checks and the lesson's words read it.
+func estimate(lv: int, made: int, n: int, share := -1.0) -> Dictionary:
+	var e: Dictionary = auto("estimate", {})
+	var sr: Array = cfg("granny", "share", [0.4, 0.5])
+	var g := {"share": share if share >= 0.0 else lerpf(float(sr[0]), float(sr[1]), 0.5), "level": lv, "made_n": made}
+	var per := knit_hours("", g)
+	var sw := float(e.get("hours", 20.0)) / maxf(per, 0.01)
+	var gross := sw * float(e.get("sweater_coins", 110))
+	var cut := minf(float(auto("circle_cut", 0.02)) * float(maxi(0, n - 1)), float(auto("circle_max", 0.08)))
+	var lvd: Dictionary = levels()[clampi(lv, 0, levels().size() - 1)]
+	var sh := maxf(float(auto("share_floor", 0.1)), float(g["share"]) - float(lvd.get("share_cut", 0.0)) - cut)
+	var eat := float(e.get("food_coins", 0)) * 24.0 / float(food("hours", 48))
+	return {"sweaters": sw, "gross": gross, "hers": gross * sh, "net": gross * (1.0 - sh) - eat, "share": sh, "hours": per}
 
 
 # --- a chair of her own, indoors -------------------------------------------------------------------
@@ -368,12 +486,14 @@ func sync() -> void:
 		if not want.has(id) or not is_instance_valid(people[id]):
 			if is_instance_valid(people[id]):
 				_release(people[id])
+				_unbench(people[id])
 				people[id].queue_free()
 			people.erase(id)
 	for id in want:
 		if not people.has(id):
 			people[id] = _spawn(id, want[id])
 		elif want[id] and not people[id].hired: # hired while standing downtown
+			_unbench(people[id])
 			people[id].hired = true
 
 
@@ -401,7 +521,94 @@ func _spawn(id: String, hired: bool):
 	else:
 		w.roam = Vector2(2.5, 2.5)
 		w.wander_at = _secs() + randf_range(25.0, 60.0)
+		if on_bench(id):
+			_keep_on_bench(w)
 	return w
+
+
+# --- the park bench (the first granny and kid, for the lesson) -------------------------------------
+
+## The bench the first granny waits on: a long bench in Maple Grove, the one nearest the town's middle
+## with an end nobody else has; null with no bench (she then strolls like the rest).
+func meet_bench() -> Array:
+	var tf = main.townsfolk
+	if tf == null:
+		return []
+	for id in _bench_of:
+		var b: Array = _bench_of[id]
+		if kind_of(str(id)) == "granny" and b[0] != null and is_instance_valid(b[0]):
+			return b
+	var mid: Vector2 = Town.TOWN.get_center()
+	var best: Array = []
+	var bd := INF
+	for f in tf.benches():
+		var ends: Array = tf.bench_ends(f)
+		if ends.size() < 2:
+			continue
+		for e in ends:
+			var who = tf._benches.get(tf._bench_key(f, float(e)))
+			if who != null and is_instance_valid(who) and not (who in people.values()):
+				continue
+			var d := Vector2(f.global_position.x, f.global_position.z).distance_to(mid)
+			if d < bd:
+				bd = d
+				best = [f, float(e)]
+			break
+	return best
+
+
+## Sits the first granny on the bench (or stands the first kid beside it), and keeps her there.
+func _keep_on_bench(w) -> void:
+	var b := meet_bench()
+	if b.is_empty():
+		_bench_of.erase(w.vid)
+		return
+	var f = b[0]
+	var end := float(b[1])
+	var tf = main.townsfolk
+	var side: Vector3 = f.front().cross(Vector3.UP).normalized()
+	var fr: Vector3 = f.front()
+	if w.kind == "granny":
+		_bench_of[w.vid] = [f, end]
+		tf._benches[tf._bench_key(f, end)] = w
+		var seat: Vector3 = tf.bench_seat(f, end)
+		if w.state != "bench" or w.global_position.distance_to(seat) > 0.05:
+			w.settle_at(seat)
+			w.rotation.y = atan2(fr.x, fr.z)
+			w.rest_yaw = atan2(fr.x, fr.z)
+			w.anim_override = "SitIdle"
+			w.state = "bench"
+	else:
+		_bench_of[w.vid] = [f, -end]
+		var at: Vector3 = f.global_position + side * (-end / absf(end) if end != 0.0 else 1.0) * (float(f.info().get("size", [1.6, 0.6])[0]) * 0.5 + BENCH_SIDE) + fr * 0.6
+		at = main._open_near(Vector3(at.x, 0, at.z), 2.0)
+		if w.state != "bench" or Vector2(w.position.x - at.x, w.position.z - at.z).length() > 0.3:
+			w.settle_at(at)
+			var to: Vector3 = tf.bench_seat(f, end) - at
+			w.rotation.y = atan2(to.x, to.z)
+			w.rest_yaw = atan2(to.x, to.z)
+			w.state = "bench"
+
+
+## Up off the bench: the seat is free again and she stands in front of it, on open ground.
+func _unbench(w) -> void:
+	if w == null or not is_instance_valid(w) or not _bench_of.has(w.vid):
+		return
+	var b: Array = _bench_of[w.vid]
+	_bench_of.erase(w.vid)
+	var tf = main.townsfolk
+	if tf != null:
+		for k in tf._benches.keys():
+			if tf._benches[k] == w:
+				tf._benches.erase(k)
+	if w.state == "bench":
+		if w.anim_override == "SitIdle":
+			w.anim_override = ""
+		if w.kind == "granny" and b[0] != null and is_instance_valid(b[0]) and tf != null:
+			w.settle_at(tf.bench_stand(b[0], float(b[1])))
+		w.position.y = 0.0
+		w.rest_yaw = null
+		w.state = "idle"
 
 
 func _secs() -> float:
@@ -409,6 +616,9 @@ func _secs() -> float:
 
 
 func _wander(w) -> void:
+	if _bench_of.has(w.vid):
+		_keep_on_bench(w)
+		return
 	if _secs() < w.wander_at or main.story.is_playing():
 		return
 	w.wander_at = _secs() + randf_range(40.0, 90.0)
@@ -478,15 +688,23 @@ func actions(w) -> Array:
 				rows.append(_row("ask", "Ask her to knit for you"))
 			else:
 				var pct := int(roundf(share_of(w.vid) * 100.0))
-				if can_seat():
-					rows.append(_row("hire", "Hire %s  (%d%% of her sweaters' sales)" % [w.title, pct]))
-				else:
+				var fee := hire_fee("granny")
+				if not can_seat():
 					rows.append(_row("hire", "Hire %s  (she needs a knitting chair of her own in your house)" % w.title, false))
+				else:
+					var r := _row("hire", "Hire %s  (%dc up front, then %d%% of her sweaters' sales)" % [w.title, fee, pct], Game.coins >= fee)
+					if Game.coins < fee:
+						r["hint"] = "Need %dc more" % (fee - Game.coins)
+					rows.append(r)
 		else:
 			if not asked:
 				rows.append(_row("ask", "Ask %s to mind your animals" % w.title))
 			else:
-				rows.append(_row("hire", "Hire %s  (%dc a day, the first today)" % [w.title, wage()], Game.coins >= wage()))
+				var cost := hire_fee("kid") + wage()
+				var r2 := _row("hire", "Hire %s  (%dc up front with today's pay, then %dc a day)" % [w.title, cost, wage()], Game.coins >= cost)
+				if Game.coins < cost:
+					r2["hint"] = "Need %dc more" % (cost - Game.coins)
+				rows.append(r2)
 		return rows
 	if w.kind == "granny":
 		return _granny_rows(w)
@@ -520,6 +738,16 @@ func _granny_rows(w) -> Array:
 		rows.append(_row("noop", "No needles: she can't knit without a pair" if not has_needles(g) else "Out of yarn: give her 3 lamb wool", false))
 	if hungry(g):
 		rows[0] = _row("noop", "Too hungry to knit: bring her something to eat", false)
+	var lv := _row("noop", "Level %d of %d  ·  takes %d%%  ·  a lamb wool sweater every %.1f h" % [level_of(g) + 1, levels().size(), int(roundf(share_now(g) * 100.0)), knit_hours("", g)], false)
+	lv["hint"] = "Her share falls and she quickens as she levels up, knits, and works beside more grannies"
+	rows.append(lv)
+	var up := upgrade_price(g)
+	if up >= 0:
+		var nxt: Dictionary = levels()[level_of(g) + 1]
+		var ur := _row("upgrade", "Upgrade her to level %d  (%dc): %d%% quicker, a smaller share" % [level_of(g) + 2, up, int(roundf((float(nxt.get("speed", 1.0)) / float((levels()[level_of(g)] as Dictionary).get("speed", 1.0)) - 1.0) * 100.0))], Game.coins >= up)
+		if Game.coins < up:
+			ur["hint"] = "Need %dc more" % (up - Game.coins)
+		rows.append(ur)
 	if not has_needles(g):
 		rows.append(_row("needles", "Buy her a pair of needles  (%dc)" % needles_price(), Game.coins >= needles_price()))
 	rows.append_array(_feed_rows(w, g))
@@ -544,12 +772,14 @@ func _fibre_label(f: String) -> String:
 func action(w, id: String) -> void:
 	if w == null:
 		return
-	if w.state != "seated": # in her rocking chair she stays facing the way it does
+	if w.state != "seated" and w.state != "bench": # in her rocking chair (or on the bench) she stays facing the way it does
 		w.face_point(main.player.position, 6.0)
 	var who: String = w.look
 	match id:
 		"talk":
 			var key := "%s_%s" % [w.kind, "hello" if not w.hired else ("working" if w.kind == "kid" or not (record(w.vid).get("knit", {}) as Dictionary).is_empty() else "idle")]
+			if not w.hired and w.kind == "granny" and w.state == "bench":
+				key = "granny_bench"
 			if w.hired and hungry(record(w.vid)):
 				key = "%s_hungry" % w.kind
 			elif w.hired and w.kind == "granny" and not has_needles(record(w.vid)):
@@ -557,7 +787,7 @@ func action(w, id: String) -> void:
 			main.hud.show_dialogue(w.display_name(), -1, line(key), who)
 		"ask":
 			(st()["asked"] as Dictionary)[w.vid] = Game.day
-			var t := line("%s_fee" % w.kind).replace("{share}", str(int(roundf(share_of(w.vid) * 100.0)))).replace("{wage}", str(wage()))
+			var t := line("%s_fee" % w.kind).replace("{share}", str(int(roundf(share_of(w.vid) * 100.0)))).replace("{wage}", str(wage())).replace("{fee}", str(hire_fee(w.kind)))
 			main.hud.show_dialogue(w.display_name(), -1, t, who)
 		"hire":
 			if w.kind == "granny":
@@ -573,6 +803,8 @@ func action(w, id: String) -> void:
 		"dismiss":
 			main.hud.show_dialogue(w.display_name(), -1, line("%s_bye" % w.kind), who)
 			dismiss(w.vid)
+		"upgrade":
+			upgrade(w.vid)
 		"needles":
 			if give_needles(w.vid):
 				main.hud.show_dialogue(w.display_name(), -1, line("granny_needles"), who)
@@ -591,22 +823,30 @@ func hire_granny(id: String) -> bool:
 		return false
 	if not can_seat():
 		return false
+	if not Game.spend(hire_fee("granny")):
+		return false
+	st()["fees"] = int(st().get("fees", 0)) + hire_fee("granny")
+	if people.has(id):
+		_unbench(people[id])
 	grannies().append({"id": id, "name": name_of(id), "share": share_of(id), "skill": skill_of(id),
-		"wool": 0, "fibres": {}, "knit": {}, "done": [], "day": Game.day, "needles": false, "fed_at": now_h()})
+		"wool": 0, "fibres": {}, "knit": {}, "done": [], "day": Game.day, "needles": false, "fed_at": now_h(), "level": 0, "made_n": 0})
 	_next("granny")
 	sync()
 	var w = people.get(id)
 	if w:
 		w.hired = true
 	_place_grannies()
-	main.hud.show_toast("Granny %s will knit for you, in a knitting chair of her own in your house. She needs a pair of needles and lamb wool." % name_of(id))
+	main.hud.show_toast("Granny %s will knit for you (%dc paid), in a knitting chair of her own in your house. She needs a pair of needles and lamb wool." % [name_of(id), hire_fee("granny")])
 	return true
 
 
 func hire_kid(id: String) -> bool:
-	if not record(id).is_empty() or not Game.spend(wage()):
+	if not record(id).is_empty() or not Game.spend(wage() + hire_fee("kid")):
 		return false
 	st()["wages"] = int(st().get("wages", 0)) + wage()
+	st()["fees"] = int(st().get("fees", 0)) + hire_fee("kid")
+	if people.has(id):
+		_unbench(people[id])
 	kids().append({"id": id, "name": name_of(id), "look": look_of(id), "paid": Game.day, "day": Game.day, "fed_at": now_h()})
 	_next("kid")
 	sync()
@@ -706,10 +946,12 @@ func _yarn_text(g: Dictionary) -> String:
 	return "she has " + ", ".join(parts)
 
 
-func knit_hours(fibre: String) -> float:
+## Game hours a sweater of this fibre takes her: the data's hours for the fibre, times `slow_start`, over her speed (speed_of()).
+func knit_hours(fibre: String, g: Dictionary = {}) -> float:
 	var hrs: Dictionary = cfg("granny", "hours", {})
 	var key := "wool" if fibre == "" or fibre == "wool" else str(main.wildlife.knit_floor(fibre))
-	return float(hrs.get(key, 8))
+	var base := float(hrs.get(key, 8)) * float(auto("slow_start", 1.0))
+	return snappedf(base / maxf(speed_of(g), 0.01), 0.1) if not g.is_empty() else snappedf(base, 0.1)
 
 
 ## Finishes what's due and starts what she has the yarn for, for every granny.
@@ -762,7 +1004,7 @@ func _start(g: Dictionary) -> void:
 	var seq := int(g.get("knits", 0)) + 1
 	g["knits"] = seq
 	var tier := KnitCraft.roll_tier(KnitCraft.tier_odds(units), "granny:%s:%d" % [str(g["id"]), seq])
-	g["knit"] = {"fibre": best, "q": KnitCraft.stars_of(units), "tier": tier, "star": star, "from": now_h(), "until": now_h() + knit_hours(best)}
+	g["knit"] = {"fibre": best, "q": KnitCraft.stars_of(units), "tier": tier, "star": star, "from": now_h(), "until": now_h() + knit_hours(best, g)}
 
 
 ## The stars of the `n` plainest units of a stack of `total` in a ledger (plain ones are one star).
@@ -795,7 +1037,9 @@ func _deposit(g: Dictionary, d: Dictionary, quiet := false) -> void:
 	if fibre != "":
 		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = fibre
 	Game.wardrobe[design] = maxi(q, int(Game.wardrobe.get(design, 0)))
-	(st()["made"] as Array).append({"design": design, "q": q, "tier": tier, "fibre": fibre, "who": str(g["id"]), "share": float(g["share"])})
+	(st()["made"] as Array).append({"design": design, "q": q, "tier": tier, "fibre": fibre, "who": str(g["id"]), "share": share_now(g)})
+	g["made_n"] = int(g.get("made_n", 0)) + 1
+	st()["made_total"] = int(st().get("made_total", 0)) + 1
 	if not quiet:
 		main.audio.play("journal")
 		main.hud.show_toast("Granny %s finished a %s %s sweater. It's in your wardrobe (%d of %d)." % [str(g["name"]), Tiers.label(tier, q), _fibre_label(fibre), Game.sweaters.size(), capacity()])
@@ -1256,7 +1500,9 @@ func _arrived_xz(w, p: Vector3) -> bool:
 func clear() -> void:
 	for id in people:
 		if is_instance_valid(people[id]):
+			_unbench(people[id])
 			people[id].queue_free()
 	people.clear()
 	_chairs.clear()
 	_claimed.clear()
+	_bench_of.clear()

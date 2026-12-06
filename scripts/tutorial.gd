@@ -18,6 +18,7 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 const Keys = preload("res://scripts/keybinds.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
+const Catalog = preload("res://scripts/catalog.gd")
 
 ## Off in the autotest but for its own check (like Objectives.on): no lessons, no cards.
 static var on := true
@@ -26,6 +27,7 @@ var main: Node
 var data := {}
 var _t := 1.0
 var gap := 0.0 # seconds to leave after a lesson ends before the next card, so its closing words can be read
+var hold := 0.0 # seconds before the next step's card, so what someone just said (a granny's fee) can be read first
 
 
 func _ready() -> void:
@@ -175,7 +177,41 @@ func step_done(id: String) -> bool:
 			return _dsize("floors") > int(b.get("floors", 0))
 		"paint":
 			return _dsize("wall_paint") > int(b.get("paint", 0))
+		"w_meet":
+			var wk = main.workers
+			if wk == null:
+				return false
+			if not wk.grannies().is_empty():
+				return true
+			var g = waiting("granny")
+			return g != null and (wk.st()["asked"] as Dictionary).has(g.vid)
+		"w_chair":
+			return main.workers != null and (main.workers.can_seat() or not main.workers.grannies().is_empty())
+		"w_hire":
+			return main.workers != null and not main.workers.grannies().is_empty()
+		"w_needles":
+			return main.workers != null and main.workers.grannies().any(func(g): return main.workers.has_needles(g))
+		"w_wool":
+			return main.workers != null and main.workers.grannies().any(func(g): return int(g.get("wool", 0)) > 0 or not (g.get("knit", {}) as Dictionary).is_empty() or int(g.get("made_n", 0)) > 0)
+		"w_kid":
+			return main.workers != null and not main.workers.kids().is_empty()
+		"w_first":
+			return main.workers != null and main.workers.grannies().any(func(g): return int(g.get("made_n", 0)) > 0)
 	return false
+
+
+## The hired hand of this kind waiting to be asked (the bench's first), or the first hired one when `hired`.
+func waiting(kind: String, hired := false):
+	var wk = main.workers
+	if wk == null:
+		return null
+	var best = null
+	for id in wk.people:
+		var w = wk.people[id]
+		if is_instance_valid(w) and w.kind == kind and bool(w.hired) == hired:
+			if best == null or wk.index_of(str(id)) < wk.index_of(str(best.vid)):
+				best = w
+	return best
 
 
 func _knit_menu_open() -> bool:
@@ -192,6 +228,8 @@ func _may_start(l: Dictionary) -> bool:
 			return main.bonfire != null and main.bonfire.is_evening()
 		"ripe":
 			return _plot_has(func(p): return p.is_ready())
+		"workers": # hired hands are about (30 sweaters of her own) and the first granny is there to meet
+			return main.workers != null and main.workers.on and main.workers.unlocked() and (waiting("granny") != null or not main.workers.grannies().is_empty())
 	return true
 
 
@@ -210,6 +248,8 @@ func _learnt(l: Dictionary) -> bool:
 		return _built_walls().size() >= int(d["walls_at_least"])
 	if d.has("flag"):
 		return Game.flag(str(d["flag"])) == true
+	if d.has("workers_hired"): # a save that already has a granny and a kid
+		return main.workers != null and not main.workers.grannies().is_empty() and not main.workers.kids().is_empty()
 	return false
 
 
@@ -219,6 +259,7 @@ func _process(delta: float) -> void:
 	if main == null:
 		return
 	gap = maxf(0.0, gap - delta)
+	hold = maxf(0.0, hold - delta)
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -262,10 +303,12 @@ func tick() -> void:
 		if not done:
 			break
 		s["step"] = step_index() + 1
+		hold = float(current().get("step_hold", 0.0))
 		if step_index() >= (current().get("steps", []) as Array).size():
 			_finish(str(s["lesson"]), true)
 			return
-	_speak()
+	if hold <= 0.0:
+		_speak()
 
 
 func _begin(id: String) -> void:
@@ -362,9 +405,50 @@ func _fill(t: String) -> String:
 		"{match_price}": str(int(matches[1])),
 		"{tree_wood}": str(int((eco.get("forage", {}) as Dictionary).get("tree_wood", 8))),
 	}
+	if main != null and main.workers != null and t.contains("{"):
+		tokens.merge(_worker_tokens())
 	for k in tokens:
 		t = t.replace(k, str(tokens[k]))
 	return t
+
+
+## The hired-hands lesson's numbers, from workers.gd and data/workers.json, so the words follow the data.
+func _worker_tokens() -> Dictionary:
+	var wk = main.workers
+	var g = waiting("granny")
+	if g == null:
+		g = waiting("granny", true)
+	var k = waiting("kid")
+	if k == null:
+		k = waiting("kid", true)
+	var gid: String = g.vid if g != null else "wk_granny_0"
+	var share: float = wk.share_of(gid)
+	var rec: Dictionary = wk.record(gid)
+	if not rec.is_empty():
+		share = float(rec.get("share", share))
+	var lv: Array = wk.levels()
+	var day1: Dictionary = wk.estimate(0, 0, 1, share)
+	var top: Dictionary = wk.estimate(lv.size() - 1, 20, 5, share)
+	var chair := int((Catalog.ITEMS.get("rocking_chair", {}) as Dictionary).get("price", 210))
+	var start: int = wk.hire_fee("granny") + chair + wk.needles_price()
+	return {
+		"{granny}": "Granny " + wk.name_of(gid),
+		"{kid}": wk.name_of(k.vid if k != null else "wk_kid_0"),
+		"{hire_fee}": str(wk.hire_fee("granny")),
+		"{kid_fee}": str(wk.hire_fee("kid") + wk.wage()),
+		"{wage}": str(wk.wage()),
+		"{share}": str(int(roundf(share * 100.0))),
+		"{needles_c}": str(wk.needles_price()),
+		"{chair_c}": str(chair),
+		"{start_cost}": str(start),
+		"{h0}": str(int(roundf(float(day1["hours"])))),
+		"{day1_net}": str(int(roundf(float(day1["net"]) / 5.0) * 5)),
+		"{top_net}": str(int(roundf(float(top["net"]) / 5.0) * 5)),
+		"{top_share}": str(int(roundf(float(top["share"]) * 100.0))),
+		"{up_c}": str(int((lv[1] as Dictionary).get("price", 0)) if lv.size() > 1 else 0),
+		"{payback}": str(ceili(float(start) / maxf(1.0, float(day1["net"])))),
+		"{knits}": str(wk.unlock_knits()),
+	}
 
 
 # --- the objective -----------------------------------------------------------------------------------
@@ -412,6 +496,14 @@ func target_for(id: String) -> Variant:
 			return Vector3(hr.get_center().x, 0, hr.end.y + 7.0)
 		"open", "tool", "wall1", "room", "door", "floor", "paint":
 			return Vector3(hr.end.x + 1.5, 0, hr.get_center().y)
+		"w_meet", "w_hire":
+			return waiting("granny")
+		"w_chair":
+			return Vector3(hr.get_center().x, 0, hr.get_center().y)
+		"w_needles", "w_wool", "w_first":
+			return waiting("granny", true)
+		"w_kid":
+			return waiting("kid")
 	return null
 
 

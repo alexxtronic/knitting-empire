@@ -7745,6 +7745,12 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	if "--only=helpers" in OS.get_cmdline_user_args(): # the hired-hands lesson at 30 sweaters and the automation ramp (helpers_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/helpers_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
 	if "--only=workers" in OS.get_cmdline_user_args(): # hired grannies and kids: shelters, knitting, wardrobes, shearing (workers_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/workers_check.gd").new().run(self)

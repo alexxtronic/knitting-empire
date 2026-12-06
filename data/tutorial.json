@@ -5,8 +5,16 @@
     {
       "id": "crops",
       "title": "Crops",
-      "speaker": ["steve", "Steve"],
-      "skip_if": {"stat_at_least": ["harvested", 6]},
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "skip_if": {
+        "stat_at_least": [
+          "harvested",
+          6
+        ]
+      },
       "outro": "That's the farming loop: seed, bed, water, wait, harvest. Anything you grow can be eaten, or put in the storage crate by your front door and sold to the townsfolk who ask for it.",
       "steps": [
         {
@@ -29,8 +37,13 @@
     {
       "id": "knits",
       "title": "Knitting",
-      "speaker": ["rosa", "Rosa"],
-      "skip_if": {"knit_at_least": 8},
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "skip_if": {
+        "knit_at_least": 8
+      },
       "outro": "That's the knitting loop: yarn in, sweater out. Rarer yarn and more stars are what make a sweater worth real money, so keep an eye out for fibre from wild animals.",
       "steps": [
         {
@@ -59,8 +72,13 @@
       "id": "bonfire",
       "title": "Bonfires",
       "when": "evening",
-      "speaker": ["rowan", "Shepherd Rowan"],
-      "skip_if": {"flag": "tutorial_bonfire_lit"},
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "skip_if": {
+        "flag": "tutorial_bonfire_lit"
+      },
       "outro": "A fire burns until dawn. Stand near it to stay warm, click it to warm up or to sleep beside it for half a night's rest, and remember it keeps you up past midnight so you can herd in the small hours.",
       "steps": [
         {
@@ -78,8 +96,13 @@
     {
       "id": "build",
       "title": "Building",
-      "speaker": ["steve", "Steve"],
-      "skip_if": {"walls_at_least": 4},
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "skip_if": {
+        "walls_at_least": 4
+      },
       "outro": "You've built your first room. The same tools work on every wall you build. Tear a wall down with Take down and what you paid comes back, add more rooms, and when you're ready for more, look at the Level row and the Stairs.",
       "steps": [
         {
@@ -124,15 +147,76 @@
       "id": "harvest",
       "title": "Harvest",
       "when": "ripe",
-      "after": ["crops"],
-      "speaker": ["steve", "Steve"],
-      "skip_if": {"stat_at_least": ["harvested", 6]},
+      "after": [
+        "crops"
+      ],
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "skip_if": {
+        "stat_at_least": [
+          "harvested",
+          6
+        ]
+      },
       "outro": "Eat it for energy, or keep it in the crate by your front door and sell it to townsfolk who ask for it. Plant again soon: an empty bed earns nothing.",
       "steps": [
         {
           "id": "harvest",
           "text": "Harvest a ripe crop",
           "explain": "One of your crops is ripe. Click the bed and choose Harvest. Slow crops give the same few pieces as quick ones but sell for much more, so a bed of honey melons beats a bed of turnips if you can wait."
+        }
+      ]
+    },
+    {
+      "id": "helpers",
+      "title": "Hired hands",
+      "when": "workers",
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "skip_if": {
+        "workers_hired": true
+      },
+      "step_hold": 7.0,
+      "outro": "That's your first bit of automation, running while you're off doing other things. Here's how it grows: every sweater she knits makes her a little quicker, upgrades from her menu ({up_c}c for the first) make her quicker still and cut her share, and every granny you add cuts every granny's share a little more. Fully trained, in a circle of five, a granny brings you about {top_net}c a day where she started at {day1_net}c, and keeps {top_share}% instead of {share}%. Big costs first, big margins later.",
+      "steps": [
+        {
+          "id": "w_meet",
+          "text": "Meet {granny} on the park bench in Maple Grove",
+          "explain": "{knits} sweaters, Nora! Your hands can only knit so many. There's a granny on the park bench in the square, {granny}, who'd knit for you. That's automation: hands that work while you're off doing something else. It starts slow and costs you up front, but it grows. Go and ask her."
+        },
+        {
+          "id": "w_chair",
+          "text": "Put a second knitting chair in your house",
+          "explain": "A granny knits indoors, in a knitting chair of her own, and you keep yours. Press {key_build} for Build & Buy, buy a Knitting Chair ({chair_c}c) and set it down inside your house."
+        },
+        {
+          "id": "w_hire",
+          "text": "Hire {granny} ({hire_fee}c up front)",
+          "explain": "Hiring her costs {hire_fee}c up front, and she takes {share}% of every one of her sweaters you sell. She's slow at first: a lamb wool sweater every {h0} hours or so, about {day1_net}c a day for you once she's fed. With her chair and needles that's {start_cost}c, so she'll take around {payback} days to pay for herself. It gets better, I promise."
+        },
+        {
+          "id": "w_needles",
+          "text": "Buy {granny} a pair of needles ({needles_c}c)",
+          "explain": "She came without needles. Click her chair and buy her a pair for {needles_c}c."
+        },
+        {
+          "id": "w_wool",
+          "text": "Give {granny} lamb wool",
+          "explain": "Now yarn. Give her lamb wool from her menu, three to a sweater. She knits on her own, day and night, and her sweaters go into your wardrobe to sell like your own."
+        },
+        {
+          "id": "w_kid",
+          "text": "Hire {kid} by the park bench ({kid_fee}c, then {wage}c a day)",
+          "explain": "Carrying wool to her is still work. {kid}, by the bench, will shear your penned animals when their coats are back and take the wool straight to your grannies. {kid_fee}c to start, {wage}c each morning, and a snack every couple of days."
+        },
+        {
+          "id": "w_first",
+          "text": "Wait for {granny}'s first sweater",
+          "explain": "Now let them work. Feed them every couple of days from your bag, pastries or crops, or they stop. Her first sweater will hang in your wardrobe when it's done."
         }
       ]
     }

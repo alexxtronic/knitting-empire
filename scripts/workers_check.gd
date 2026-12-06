@@ -18,6 +18,7 @@ extends RefCounted
 const Workers = preload("res://scripts/workers.gd")
 
 const Catalog = preload("res://scripts/catalog.gd")
+const Town = preload("res://scripts/town.gd")
 var m: Node
 var _added: Array = [] # chairs the check put in her house
 var _parked := {} # her own extra chairs, set outside meanwhile -> where they stood
@@ -34,24 +35,31 @@ func run(main: Node) -> void:
 	var wk = m.workers
 	var keep := {"flags": Game.flags.duplicate(true), "inv": Game.inv.duplicate(true), "coins": Game.coins, "day": Game.day,
 		"hour": Game.hour, "clock": Game.time_running, "act": Game.act, "pos": m.player.position,
-		"sweaters": Game.sweaters.duplicate(), "designs": Game.sweater_designs.duplicate(), "fibres": Game.sweater_fibres.duplicate()}
+		"sweaters": Game.sweaters.duplicate(), "designs": Game.sweater_designs.duplicate(), "fibres": Game.sweater_fibres.duplicate(), "xp": Game.knit_xp}
 	Game.time_running = false
 	Game.hour = 10.0
 	m.hud.hide_dialogue()
 	Game.flags.erase("workers")
 	Workers.on = true
 
-	# --- nobody before Act 2
-	Game.act = 1
-	wk.sync()
-	m._check("no hired hands downtown in Act 1 (%d)" % wk.people.size(), wk.people.is_empty())
-
-	# --- Act 2: a granny and a kid downtown
+	# --- nobody before she has knitted 30 sweaters of her own (Alex, 2026-12-06; it was Act 2)
 	Game.act = 2
+	Game.flags["act1_done"] = true
+	Game.knit_xp = wk.unlock_knits() - 1
+	wk.sync()
+	m._check("no hired hands with %d sweaters knitted, even in Act 2 (%d)" % [Game.knit_xp, wk.people.size()], wk.people.is_empty())
+	Game.act = 1
+	Game.flags.erase("act1_done")
+	Game.knit_xp = wk.unlock_knits()
+	wk.sync()
+	m._check("none during Act 1's guided part, %d sweaters or not (%d)" % [Game.knit_xp, wk.people.size()], wk.people.is_empty())
+
+	# --- 30 sweaters, Act 1 done: the first granny on a park bench and the first kid beside it
+	Game.flags["act1_done"] = true
 	wk.sync()
 	var g = wk.people.get("wk_granny_0")
 	var k = wk.people.get("wk_kid_0")
-	m._check("in Act 2 a granny and a kid wait downtown (%s)" % str(wk.people.keys()), g != null and k != null and wk.people.size() == 2)
+	m._check("with %d sweaters knitted a granny and a kid are about, in Act 1 too (%s)" % [Game.knit_xp, str(wk.people.keys())], g != null and k != null and wk.people.size() == 2)
 	var loops_ok := true
 	for w in [g, k]:
 		if w == null or w.body == null or w.body.anim == null:
@@ -62,7 +70,14 @@ func run(main: Node) -> void:
 				loops_ok = false
 	m._check("each wears its own model with our loops (Idle, Walk, Talk, SitIdle, SitKnit, Work) and real eyes (%s, %s)" % [g.look if g else "-", k.look if k else "-"],
 		loops_ok and g.body.face != null and k.body.face != null)
-	m._check("both stand in town on open ground", g != null and m._walkable(m._cell(g.position)) and m._walkable(m._cell(k.position)))
+	var bench: Array = wk.meet_bench()
+	if not bench.is_empty():
+		var seat: Vector3 = m.townsfolk.bench_seat(bench[0], float(bench[1]))
+		m._check("the first granny sits on a park bench in Maple Grove (%s, %s, %.2f m off its seat) and the kid stands beside it on open ground (%.1f m)" % [g.state, g.anim_override, g.global_position.distance_to(seat), k.position.distance_to(bench[0].global_position)],
+			g.state == "bench" and g.anim_override == "SitIdle" and g.global_position.distance_to(seat) < 0.1 and k.state == "bench" and m._walkable(m._cell(k.position)) and k.position.distance_to(bench[0].global_position) < 4.5 and Town.TOWN.has_point(Vector2(bench[0].global_position.x, bench[0].global_position.z)))
+		m._check("the bench is hers: no townsperson is given her end (%s)" % str(m.townsfolk._benches.get(m.townsfolk._bench_key(bench[0], float(bench[1])))), m.townsfolk._benches.get(m.townsfolk._bench_key(bench[0], float(bench[1]))) == g)
+	else:
+		m._check("no bench in town: both stand in town on open ground", m._walkable(m._cell(g.position)) and m._walkable(m._cell(k.position)))
 	if g == null or k == null:
 		_restore(keep)
 		return
@@ -86,19 +101,25 @@ func run(main: Node) -> void:
 		f.position = Vector3(-30, 0, -30)
 	wk.sync()
 	m._check("asked, she names her share (%d%%); with only Nora's own chair indoors the hire row is greyed and says she needs one (%s)" % [int(share * 100), hire_row["label"]],
-		share >= 0.15 and share <= 0.3 and not bool(hire_row["enabled"]) and str(hire_row["label"]).contains("chair") and not wk.hire_granny("wk_granny_0"))
+		share >= 0.4 and share <= 0.5 and not bool(hire_row["enabled"]) and str(hire_row["label"]).contains("chair") and not wk.hire_granny("wk_granny_0"))
 	var ch: Node3D = m._spawn_furniture("rocking_chair", _indoor_spot([chairs0[0].global_position]), 0)
 	_added.append(ch)
 	m._rebuild_grid()
 	hire_row = wk.actions(g).filter(func(r): return r["id"] == "hire")[0]
+	var fee: int = wk.hire_fee("granny")
+	Game.coins = fee - 1
+	var broke_row: Dictionary = wk.actions(g).filter(func(r): return r["id"] == "hire")[0]
+	m._check("a second knitting chair put in her house, but %dc short of her %dc fee: greyed, saying so (%s)" % [1, fee, str(broke_row.get("hint", ""))],
+		not bool(broke_row["enabled"]) and str(broke_row.get("hint", "")).contains("1c") and not wk.hire_granny("wk_granny_0"))
 	Game.coins = 2000
-	m._check("a second knitting chair put in her house: the row offers her at her share, for nothing down (%s)" % hire_row["label"],
-		bool(hire_row["enabled"]) and str(hire_row["label"]).contains("%d%%" % int(roundf(share * 100))))
+	hire_row = wk.actions(g).filter(func(r): return r["id"] == "hire")[0]
+	m._check("with the coins: the row offers her for %dc up front and her share (%s)" % [fee, hire_row["label"]],
+		fee > 0 and bool(hire_row["enabled"]) and str(hire_row["label"]).contains("%d%%" % int(roundf(share * 100))) and str(hire_row["label"]).contains("%dc" % fee))
 	wk.action(g, "hire")
 	wk.sync()
 	var rec: Dictionary = wk.record("wk_granny_0")
-	m._check("hired: nothing paid, her record kept, the new chair hers and Gran's left for Nora (%d coins, %s)" % [Game.coins, str(rec.get("seat"))],
-		Game.coins == 2000 and not rec.is_empty() and wk.chair_of("wk_granny_0") == ch and wk.sitter(chairs0[0]) == null and wk.sitter(ch) == g)
+	m._check("hired: her fee paid, off the bench, her record kept, the new chair hers and Gran's left for Nora (%d coins, %s, %s)" % [Game.coins, str(rec.get("seat")), g.state],
+		Game.coins == 2000 - fee and g.state != "bench" and not wk._bench_of.has("wk_granny_0") and not rec.is_empty() and wk.chair_of("wk_granny_0") == ch and wk.sitter(chairs0[0]) == null and wk.sitter(ch) == g)
 	var nora_rows: Array = m._actions_for(chairs0[0]).map(func(r): return r["id"])
 	var her_rows: Array = m._actions_for(ch).map(func(r): return r["id"])
 	m._check("Nora's chair still knits for Nora; a click on the granny's opens the granny's menu (%s)" % str(her_rows), nora_rows.has("knit") and her_rows.has("give_wool") and not her_rows.has("knit"))
@@ -133,8 +154,8 @@ func run(main: Node) -> void:
 	m._check("without needles she holds the wool and doesn't start, and the Objectives list says so (%s, %s); a pair bought for %dc (%d -> %d) and the row is gone" % [no_start, str(asks), np, c_n, Game.coins],
 		no_start and asks == ["needles:wk_granny_0"] and wk.has_needles(rec) and Game.coins == c_n - np and not wk.actions(g).map(func(r): return r["id"]).has("needles") and wk.wants().is_empty())
 	var kn: Dictionary = rec.get("knit", {})
-	m._check("with needles, the 3 wool given start a sweater that takes the data's wool hours (%s)" % str(kn),
-		Game.count("wool") == 7 and not kn.is_empty() and is_equal_approx(float(kn["until"]) - float(kn["from"]), float(wk.cfg("granny", "hours", {})["wool"])))
+	m._check("with needles, the 3 wool given start a sweater that takes a new granny's hours: the data's wool hours times slow_start (%s)" % str(kn),
+		Game.count("wool") == 7 and not kn.is_empty() and absf(float(kn["until"]) - float(kn["from"]) - float(wk.cfg("granny", "hours", {})["wool"]) * float(wk.auto("slow_start", 1.0))) < 0.15)
 	await m._wait(0.6)
 	m._check("knitting, she plays SitKnit", g.anim_override == "SitKnit")
 	var props: Node3D = g.body.props
@@ -163,7 +184,7 @@ func run(main: Node) -> void:
 	m.cam_yaw_goal = yaw0
 	Game.coins += np # the rest of the check counts coins from before the needles
 	var n0 := Game.sweaters.size()
-	Game.hour += float(wk.cfg("granny", "hours", {})["wool"]) + 0.1
+	Game.hour += float(kn["until"]) - float(kn["from"]) + 0.1
 	wk._knit_all()
 	m._check("the hours passed, the sweater is in her wardrobe, knitted like the autopilot from plain wool (%d -> %d, %s %d★)" % [n0, Game.sweaters.size(), Game.tier_of(Game.sweaters.size() - 1) if Game.sweaters.size() > n0 else "", int(Game.sweaters[-1]) if Game.sweaters.size() > n0 else 0],
 		Game.sweaters.size() == n0 + 1 and int(Game.sweaters[-1]) == 1 and ["common", "rare"].has(Game.tier_of(Game.sweaters.size() - 1)) and (wk.st()["made"] as Array).size() == 1)
@@ -174,15 +195,16 @@ func run(main: Node) -> void:
 	wk._knit_all()
 	rec = wk.record("wk_granny_0")
 	kn = rec.get("knit", {})
-	var fibre_hours: float = wk.knit_hours("angora")
-	m._check("angora given: her next is an angora sweater that takes longer (%.0f h against %.0f), knitted like the autopilot (%s, %s★)" % [fibre_hours, wk.knit_hours(""), str(kn.get("tier", "")), str(kn.get("q", ""))],
-		not kn.is_empty() and str(kn["fibre"]) == "angora" and fibre_hours > wk.knit_hours("") and int(kn["q"]) >= 1 and preload("res://scripts/tiers.gd").IDS.has(str(kn.get("tier", ""))))
+	var fibre_hours: float = wk.knit_hours("angora", rec)
+	m._check("angora given: her next is an angora sweater that takes longer (%.0f h against %.0f), knitted like the autopilot (%s, %s★)" % [fibre_hours, wk.knit_hours("", rec), str(kn.get("tier", "")), str(kn.get("q", ""))],
+		not kn.is_empty() and str(kn["fibre"]) == "angora" and fibre_hours > wk.knit_hours("", rec) and int(kn["q"]) >= 1 and preload("res://scripts/tiers.gd").IDS.has(str(kn.get("tier", ""))))
 	Game.hour += fibre_hours + 0.1
 	wk._knit_all()
 	m._check("it comes out with its fibre, in the wardrobe (%s)" % str(Game.sweater_fibres[-1]), str(Game.sweater_fibres[-1]) == "angora")
 
 	# --- hunger: a belly lasts the data's hours; hungry, the sweater on her needles waits
 	var span: float = float(wk.food("hours", 48.0))
+	Game.hour = 10.0 # a new granny's slow knits above ran the clock on toward midnight: back to the morning, so nothing below crosses it
 	for f in ["turnip", "pumpkin", "pastry"]:
 		Game.inv[f] = 0
 	rec = wk.record("wk_granny_0")
@@ -289,7 +311,7 @@ func run(main: Node) -> void:
 	c0 = Game.coins
 	wk.action(k, "hire")
 	wk.sync()
-	m._check("a kid: asked, hired for %dc, paid today (%s)" % [wk.wage(), str(k_rows)], k_rows == ["talk", "ask"] and Game.coins == c0 - wk.wage() and not wk.record("wk_kid_0").is_empty())
+	m._check("a kid: asked, hired for %dc up front and %dc paid today (%s)" % [wk.hire_fee("kid"), wk.wage(), str(k_rows)], k_rows == ["talk", "ask"] and Game.coins == c0 - wk.wage() - wk.hire_fee("kid") and not wk.record("wk_kid_0").is_empty())
 	m._check("the next kid turns up downtown (%s)" % str(wk.people.keys()), wk.people.has("wk_kid_1"))
 	var spot: Vector3 = wk._kid_spot(k)
 	k.position = spot
@@ -360,7 +382,7 @@ func run(main: Node) -> void:
 	wk.dismiss("wk_granny_0")
 	wk.sync()
 	m._check("a granny let go: her yarn comes back and her chair is free again", wk.sitter(ch) == null and wk.can_seat() and Game.count("wool") >= 2)
-	Game.coins = 1000
+	Game.coins = 1000 + wk.hire_fee("granny")
 	var g1 = wk.people["wk_granny_1"]
 	wk.action(g1, "ask")
 	wk.action(g1, "hire")
@@ -454,6 +476,7 @@ func _restore(keep: Dictionary) -> void:
 	_parked.clear()
 	m._rebuild_grid()
 	Game.flags = keep["flags"]
+	Game.knit_xp = int(keep.get("xp", Game.knit_xp))
 	Game.inv = keep["inv"]
 	Game.coins = keep["coins"]
 	Game.day = keep["day"]

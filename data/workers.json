@@ -1,28 +1,81 @@
 {
-  "_about": "Hired hands (Alex, 2026-11-30): grannies who knit for her for a share of what their sweaters sell for, and kids who shear and comb her penned animals for a daily wage and carry the yarn to the grannies. scripts/workers.gd. From Act 2 (data/economy.json 'acts' 'unlocks' 'workers'), one of each kind (`downtown`) wanders Maple Grove waiting to be asked; hire one and another turns up. Every name, line and number here is a DRAFT until Alex approves it.",
-  "downtown": {"granny": 1, "kid": 1},
-  "hours": [7.0, 20.0],
+  "_about": "Hired hands (Alex, 2026-11-30): grannies who knit for her for a share of what their sweaters sell for, and kids who shear and comb her penned animals for a daily wage and carry the yarn to the grannies. scripts/workers.gd. Since 2026-12-06 (Alex: 'when player has made over 30 total sweaters. the gran will appear on a park bench') they come once she has knitted `unlock_knits` sweaters herself after Act 1's guided part (it was Act 2): the first granny sits on a park bench in Maple Grove with the first kid beside it, and tutorial.gd's 'helpers' lesson walks her through hiring them. After that one of each kind (`downtown`) wanders Maple Grove waiting to be asked; hire one and another turns up. Every name, line and number here is a DRAFT until Alex approves it.",
+  "unlock_knits": 30,
+  "downtown": {
+    "granny": 1,
+    "kid": 1
+  },
+  "hours": [
+    7.0,
+    20.0
+  ],
   "granny": {
-    "_about": "look: the character in data/characters.json. share: her fee, a share of each of her sweaters' sale, rolled per granny between the two and rounded to 5%. Where she knits isn't here: she needs a knitting chair (the rocking chair, the only chair anyone knits in) of her own inside a house of Nora's (workers.gd seats()), and there is no fee for it. skill: rolled per granny and kept, but it no longer sets anything (2026-12-03: she knits like the knit menu's autopilot, the stars the average of the three units, the rarity by data/knit.json 'craft'). yarn_cap: the most wool she'll hold. hours: game hours one sweater takes, by the fibre's knit floor (1..5; 'wool' for plain sheep's wool): the rarer the longer.",
+    "_about": "look: the character in data/characters.json. share: what she asks for, a share of each of her sweaters' sale, rolled per granny between the two and rounded to 5%; it falls with her level and the circle ('automation'). Where she knits isn't here: she needs a knitting chair (the rocking chair, the only chair anyone knits in) of her own inside a house of Nora's (workers.gd seats()), and there is no fee for it. skill: rolled per granny and kept, but it no longer sets anything (2026-12-03: she knits like the knit menu's autopilot, the stars the average of the three units, the rarity by data/knit.json 'craft'). yarn_cap: the most wool she'll hold. hours: game hours one sweater takes a fully trained granny's equal at speed 1, by the fibre's knit floor (1..5; 'wool' for plain lamb wool), times 'automation' 'slow_start' and over her speed: the rarer the longer.",
     "look": "granny",
     "scale": 0.9,
     "walk_speed": 0.75,
-    "share": [0.15, 0.3],
-    "skill": [1, 3],
+    "share": [
+      0.4,
+      0.5
+    ],
+    "skill": [
+      1,
+      3
+    ],
     "yarn_cap": 12,
-    "hours": {"wool": 4, "1": 5, "2": 7, "3": 9, "4": 12, "5": 16},
-    "names": ["Mabel", "Edith", "Agnes", "Hilda", "Winnie", "Maud", "Ida", "Elsie", "Peggy", "Ruth", "Opal", "Clover"],
+    "hours": {
+      "wool": 4,
+      "1": 5,
+      "2": 7,
+      "3": 9,
+      "4": 12,
+      "5": 16
+    },
+    "names": [
+      "Mabel",
+      "Edith",
+      "Agnes",
+      "Hilda",
+      "Winnie",
+      "Maud",
+      "Ida",
+      "Elsie",
+      "Peggy",
+      "Ruth",
+      "Opal",
+      "Clover"
+    ],
     "title": "Granny"
   },
   "kid": {
     "_about": "looks: the characters they take turns wearing (data/characters.json). wage: coins a day, paid the morning she hires them and every morning after; a morning she can't pay, they go home. spot: where they hang about, this far outside her biggest pen. work_secs: how long a shearing or combing takes them. carry: they take what they've shorn to the granny with the least yarn who has room, else into Nora's basket.",
-    "looks": ["kid_girl", "kid_boy"],
+    "looks": [
+      "kid_girl",
+      "kid_boy"
+    ],
     "scale": 0.68,
     "walk_speed": 0.9,
     "wage": 30,
     "spot": 1.6,
     "work_secs": 4.0,
-    "names": {"kid_girl": ["Tilly", "Rosie", "Mae", "Bea", "Nell", "Ivy"], "kid_boy": ["Sam", "Ollie", "Finn", "Alfie", "Jem", "Kit"]}
+    "names": {
+      "kid_girl": [
+        "Tilly",
+        "Rosie",
+        "Mae",
+        "Bea",
+        "Nell",
+        "Ivy"
+      ],
+      "kid_boy": [
+        "Sam",
+        "Ollie",
+        "Finn",
+        "Alfie",
+        "Jem",
+        "Kit"
+      ]
+    }
   },
   "needles": {
     "_about": "A granny knits only once Nora has bought her a pair of needles (a row on her menu); they show in her hands while she knits. price: coins a pair.",
@@ -31,7 +84,11 @@
   "food": {
     "_about": "Everyone hired gets hungry. hours: game hours a full belly lasts (48: fed once every two days). foods: what they'll take from Nora's bag and how much of a belly each fills. full_at: above this they don't want feeding. low: under this the meter over their head shows from any distance; nearer than meter_within metres it always shows. Hungry (0), a granny's sweater waits and a kid shears nothing.",
     "hours": 48,
-    "foods": {"pastry": 1.0, "pumpkin": 1.0, "turnip": 0.5},
+    "foods": {
+      "pastry": 1.0,
+      "pumpkin": 1.0,
+      "turnip": 0.5
+    },
     "full_at": 0.9,
     "low": 0.3,
     "meter_within": 22
@@ -41,24 +98,107 @@
     "holds": 10
   },
   "lines": {
-    "granny_hello": ["Oh, hello dear. My hands still want work, you know.", "Sixty years of knitting and nobody to knit for. Isn't that a shame?", "Are you the girl with the sheep? I've heard about you."],
-    "granny_fee": "I'll knit for you, dear. Give me a roof, a rocking chair and a pair of needles, keep me in yarn and something to eat now and then, and I'll take {share}% of whatever my sweaters sell for. Fair?",
+    "granny_hello": [
+      "Oh, hello dear. My hands still want work, you know.",
+      "Sixty years of knitting and nobody to knit for. Isn't that a shame?",
+      "Are you the girl with the sheep? I've heard about you."
+    ],
+    "granny_fee": "I'll knit for you, dear. It's {fee} coins to get me started, then {share}% of whatever my sweaters sell for. I'm slow to begin with, mind, but I quicken up with practice, and a little help. Give me a rocking chair in your house, a pair of needles, lamb wool and something to eat now and then. Fair?",
     "granny_hired": "Lovely. Bring me lamb wool when you can, and don't you worry about the rest.",
-    "granny_working": ["Mind the yarn, dear.", "Knit one, purl one... where was I?", "This one's coming along nicely."],
-    "granny_no_needles": ["I've a chair and a roof, dear, but nothing to knit with. A pair of needles and I'll start.", "My hands are ready. It's the needles I'm missing."],
+    "granny_working": [
+      "Mind the yarn, dear.",
+      "Knit one, purl one... where was I?",
+      "This one's coming along nicely."
+    ],
+    "granny_no_needles": [
+      "I've a chair and a roof, dear, but nothing to knit with. A pair of needles and I'll start.",
+      "My hands are ready. It's the needles I'm missing."
+    ],
     "granny_needles": "Oh, these are lovely. Now we're in business.",
-    "granny_hungry": ["I can't knit on an empty stomach, dear. A pastry would do it.", "My tummy's louder than my needles today."],
-    "granny_fed": ["Just what I needed. Back to work.", "Bless you, dear. That'll keep me going a good while."],
-    "kid_hungry": ["I'm starving. I can't even lift the shears.", "Is it lunch yet? It feels like it's been lunch for ages."],
-    "kid_fed": ["Thanks! I could shear a hundred sheep now.", "Yum. Okay. Back to it!"],
-    "granny_idle": ["I'm out of yarn, dear. Three lamb wool and I'll get going.", "My needles are getting lonely."],
+    "granny_hungry": [
+      "I can't knit on an empty stomach, dear. A pastry would do it.",
+      "My tummy's louder than my needles today."
+    ],
+    "granny_fed": [
+      "Just what I needed. Back to work.",
+      "Bless you, dear. That'll keep me going a good while."
+    ],
+    "kid_hungry": [
+      "I'm starving. I can't even lift the shears.",
+      "Is it lunch yet? It feels like it's been lunch for ages."
+    ],
+    "kid_fed": [
+      "Thanks! I could shear a hundred sheep now.",
+      "Yum. Okay. Back to it!"
+    ],
+    "granny_idle": [
+      "I'm out of yarn, dear. Three lamb wool and I'll get going.",
+      "My needles are getting lonely."
+    ],
     "granny_full": "It's done, but your wardrobes are full. Find me some room and it's yours.",
     "granny_bye": "Well, it was nice while it lasted. Look after yourself.",
-    "kid_hello": ["Hi! I'm really good with animals. Really really good.", "I'm saving up for a bike. Got any jobs?", "My mum says I need a summer job."],
-    "kid_fee": "I'll look after your animals! I shear them when they're ready and take the lamb wool to your grannies. {wage} coins a day, and a snack every couple of days. Deal?",
+    "kid_hello": [
+      "Hi! I'm really good with animals. Really really good.",
+      "I'm saving up for a bike. Got any jobs?",
+      "My mum says I need a summer job."
+    ],
+    "kid_fee": "I'll look after your animals! I shear them when they're ready and take the lamb wool to your grannies. {fee} coins to start, then {wage} coins a day and a snack every couple of days. Deal?",
     "kid_hired": "Yes! See you at the pens!",
-    "kid_working": ["Shhh, she's nearly ready.", "This one likes me best.", "I counted them twice. They're all here."],
+    "kid_working": [
+      "Shhh, she's nearly ready.",
+      "This one likes me best.",
+      "I counted them twice. They're all here."
+    ],
     "kid_quit": "{name} wasn't paid this morning and went home.",
-    "kid_bye": "Okay. Bye animals!"
+    "kid_bye": "Okay. Bye animals!",
+    "granny_bench": [
+      "Sit with me a while, dear. My hands get restless on this bench.",
+      "I hear you've knitted thirty sweaters. Thirty! Your hands must ache."
+    ]
+  },
+  "automation": {
+    "_about": "Automation starts slow and ramps up (Alex, 2026-12-06: 'make it so automation starts slow but ramps up over time (small profit, large upfront cost but higher profit margins after scaling and upgrading'). hire_fee: coins up front for each hire (the granny's on top of her knitting chair and needles, the kid's on top of the first day's wage). slow_start: a new granny's hours are the 'hours' above times this. levels: bought on her menu one at a time (price), each cutting her share by share_cut (from what she asked for) and knitting at speed times a new hire. xp_speed: every sweater she finishes makes her this much quicker, up to xp_max. circle_cut: each other granny hired cuts every granny's share by this, up to circle_max. share_floor: no share goes under it. estimate: what workers.estimate() assumes for a day's sums (a plain sweater's coins, the hours she knits, a meal's coins); the lesson's words and --only=workers read it. All drafts.",
+    "hire_fee": {
+      "granny": 600,
+      "kid": 120
+    },
+    "slow_start": 2.5,
+    "levels": [
+      {
+        "price": 0,
+        "share_cut": 0.0,
+        "speed": 1.0
+      },
+      {
+        "price": 350,
+        "share_cut": 0.06,
+        "speed": 1.25
+      },
+      {
+        "price": 800,
+        "share_cut": 0.12,
+        "speed": 1.55
+      },
+      {
+        "price": 1600,
+        "share_cut": 0.18,
+        "speed": 1.9
+      },
+      {
+        "price": 3200,
+        "share_cut": 0.25,
+        "speed": 2.4
+      }
+    ],
+    "xp_speed": 0.01,
+    "xp_max": 0.2,
+    "circle_cut": 0.02,
+    "circle_max": 0.08,
+    "share_floor": 0.1,
+    "estimate": {
+      "sweater_coins": 110,
+      "hours": 24,
+      "food_coins": 15
+    }
   }
 }
