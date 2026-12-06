@@ -311,7 +311,7 @@ func run(main_node: Node) -> void:
 			if Vector2(q.x - pspot.x, q.z - pspot.z).length() < 7.0 or Vector2(q.x - poor.x, q.z - poor.z).length() < 7.0:
 				continue
 			var ok := true
-			for d in [Vector3.ZERO, Vector3(3, 0, 0), Vector3(1.5, 0, -1.5), Vector3(1.5, 0, 1.5)]:
+			for d in [Vector3.ZERO, Vector3(1.5, 0, 0), Vector3(3, 0, 0), Vector3(1.5, 0, -1.5), Vector3(1.5, 0, 1.5)]: # (1.5, 0) is where the grass is measured
 				var w: Vector3 = q + d
 				if bp._why_not(w) != "" or god.road_at(w.x, w.z) != "" or m.grass.grass_at(w.x, w.z) < 0.5:
 					ok = false
@@ -356,7 +356,8 @@ func run(main_node: Node) -> void:
 	m.hud.build_undo_btn.pressed.emit() # the Paint row's Undo: the dirt goes too
 	await m._wait(0.6)
 	var s3: Dictionary = snap.call()
-	_check("a second undo (the Undo button) takes the dirt back too: map, layer, cleared tufts (%d were cleared, %d now), grass (%.2f, was %.2f, %.2f painted) and every coin as before (%d/%d)" % [s1["tufts"], s3["tufts"], s3["grass"], s0["grass"], s1["grass"], s3["coins"], s0["coins"]],
+	print("BUILDPLUS UNDO2 found %s at %s road %s paint %s cleared %s tufts %d/%d/%d grass %.2f/%.2f coins %d/%d road_at '%s'" % [found_u, u, s3["road"] == s0["road"], s3["paint"] == s0["paint"], s3["cleared"] == s0["cleared"], s0["tufts"], s1["tufts"], s3["tufts"], s3["grass"], s0["grass"], s3["coins"], s0["coins"], god.road_at(u.x + 1.5, u.z)])
+	_check("a second undo (the Undo button) takes the dirt back too: map, layer, cleared tufts (%d before, %d cleared, %d now), grass (%.2f, was %.2f, %.2f painted) and every coin as before (%d/%d)" % [s0["tufts"], s1["tufts"], s3["tufts"], s3["grass"], s0["grass"], s1["grass"], s3["coins"], s0["coins"]],
 		s3["road"] == s0["road"] and s3["paint"] == s0["paint"] and s3["cleared"] == s0["cleared"] and s3["tufts"] == s0["tufts"] and s3["coins"] == s0["coins"] and absf(float(s3["grass"]) - float(s0["grass"])) < 0.02 and float(s1["grass"]) < float(s0["grass"]) - 0.3 and god.road_at(u.x + 1.5, u.z) == "")
 	await m._shot("71_buildplus_undo_after.png")
 	m.builder.set_tool("")
@@ -852,10 +853,15 @@ func _town_checks(furn0: Array) -> void:
 	var lr: Rect2 = b.plot_rect(large)
 	var edit_ok := true
 	var edit_why := ""
+	# hers once bought: Alex's layout stands a Bretton Oaks house on Eastfield Acres (AGENTS.md), so the
+	# plot's middle reads as Bretton Oaks until she owns it; owned, plot_at() comes first
+	var owned_before: Array = (Game.flag("plots_owned", []) as Array).duplicate()
+	Game.set_flag("plots_owned", owned_before + [str(large["id"])])
 	for k in [Vector2(0.5, 0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(-0.5, -0.5), Vector2.ZERO]:
 		if b.can_edit_at(_corner(large, k)) != "":
 			edit_ok = false
 			edit_why = "%s at %s" % [b.can_edit_at(_corner(large, k)), _corner(large, k)]
+	Game.set_flag("plots_owned", owned_before)
 	_check("a large plot is for sale (%s, %s, %dc), out past her farm and the town, clear of Bretton Oaks (every corner hers to edit: %s %s)" % [str(large.get("name", "-")), str(large.get("rect", [])), int(large.get("price", 0)), edit_ok, edit_why],
 		edit_ok and not lr.intersects(m.LOT) and not lr.intersects(Town.TOWN))
 	var lid := str(large["id"])
