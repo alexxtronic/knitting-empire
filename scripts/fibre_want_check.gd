@@ -77,9 +77,12 @@ func run(main: Node) -> void:
 		Game.remove_sweater(0)
 	# Alex, 2026-12-06: "literally no one had the option to sell a sweater": with none in her bag the row stays, greyed, saying why
 	var xp0 := Game.knit_xp
+	var inv0: int = Game.count("sweater") # the full run can leave the bag's count out of step with the list
 	Game.knit_xp = maxi(1, xp0)
+	Game.inv["sweater"] = 0
 	var none_rows: Array = m.sale.rows_for(wren)
 	Game.knit_xp = xp0
+	Game.inv["sweater"] = inv0
 	m._check("with no sweater in her bag, Wren's menu still offers a sweater, greyed and saying why (%s)" % (str(none_rows[0].get("hint", "")) if not none_rows.is_empty() else "no row"),
 		none_rows.size() == 1 and not bool(none_rows[0]["enabled"]) and str(none_rows[0].get("hint", "")).contains("knit"))
 	Game.add_sweater(3, "")
