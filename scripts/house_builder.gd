@@ -1026,25 +1026,49 @@ func _draw_stairs() -> void:
 		node.rotation.y = atan2(v.x, v.y)
 		root.add_child(node)
 		_stair_steps(node, false)
+		_stair_guard(s)
 
 
-## The steps of a flight in its own space (it climbs along +z from the origin, STAIR_W across): solid and oaken, or
-## (the placing ghost) plain boxes for a see-through material to be laid over.
+## The steps of a flight in its own space (it climbs along +z from the origin, STAIR_W across). The placing ghost is
+## plain boxes for a see-through material to be laid over; a real flight is StairParts' plank treads, side boards,
+## newels, balusters and sloped handrails (Alex, 2026-12-06), five meshes in all.
 func _stair_steps(node: Node3D, ghost: bool) -> void:
 	var tread := RUN / STAIR_STEPS
 	var rise := FLOOR_H / STAIR_STEPS
-	var hw := STAIR_W * 0.5
-	for i in STAIR_STEPS:
-		var hgt := rise * (i + 1)
-		var step := Catalog.box(node, Vector3(STAIR_W - 0.06, hgt, tread + 0.01), Vector3(0, hgt * 0.5, (i + 0.5) * tread), Catalog.WOOD)
-		if not ghost:
-			HouseSkin.oak(step, HouseSkin.LIGHT_OAK)
 	if ghost:
+		for i in STAIR_STEPS:
+			var hgt := rise * (i + 1)
+			Catalog.box(node, Vector3(STAIR_W - 0.06, hgt, tread + 0.01), Vector3(0, hgt * 0.5, (i + 0.5) * tread), Catalog.WOOD)
 		return
-	for sx in [-hw + 0.03, hw - 0.03]: # a stringer and a rail either side
-		for i in range(0, STAIR_STEPS, 4):
-			Catalog.box(node, Vector3(0.05, 0.9, 0.05), Vector3(sx, rise * (i + 1) + 0.45, (i + 0.5) * tread), Catalog.WOOD_DARK)
-		Catalog.box(node, Vector3(0.06, 0.06, 0.06), Vector3(sx, FLOOR_H + 0.9, RUN - 0.1), Catalog.WOOD_DARK)
+	var parts := StairParts.new(STAIR_STEPS, RUN, FLOOR_H, STAIR_W)
+	parts.build(node)
+	node.set_meta("parts", parts.parts)
+
+
+## The guard round a flight's stairwell on the floor above it, when that floor stands there: a rail either side and
+## one across the far end, so nobody walks into the hole from the side.
+func _stair_guard(s: Dictionary) -> void:
+	var l := int(s["l"]) + 1
+	var cells: Dictionary = lv_cells.get(l, {})
+	if cells.is_empty():
+		return
+	var st: Vector2 = s["start"]
+	var v: Vector2 = s["v"]
+	var side := Vector2(-v.y, v.x)
+	var need := [st + v * (RUN + 0.5), st + v * 1.5 + side * 0.9, st + v * 1.5 - side * 0.9]
+	for q in need:
+		if not cells.has(Vector2i(floori((q as Vector2).x / STEP), floori((q as Vector2).y / STEP))):
+			return
+	var q0 := st - v * 0.4 # behind the flight's far end: a rail across only where there is floor to stand it on
+	var closed := not cells.has(Vector2i(floori(q0.x / STEP), floori(q0.y / STEP)))
+	var node := Node3D.new()
+	node.name = "StairGuard"
+	node.position = Vector3(st.x, l * FLOOR_H, st.y)
+	node.rotation.y = atan2(v.x, v.y)
+	_level_root(l).add_child(node)
+	var parts := StairParts.new(STAIR_STEPS, RUN, FLOOR_H, STAIR_W)
+	parts.build_guard(node, not closed)
+	node.set_meta("parts", parts.parts)
 
 
 ## The solid part of every flight that starts on level l (nobody walks through the steps).

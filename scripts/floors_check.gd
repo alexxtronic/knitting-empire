@@ -23,8 +23,12 @@ func _check(label: String, ok: bool) -> void:
 func run(main: Node) -> void:
 	m = main
 	var layout0 := FileAccess.get_md5(LAYOUT)
+	if OS.get_cmdline_user_args().has("--stairslook"):
+		await _stairs_look()
+		return
 	await _build_up()
 	await _stairs_shape()
+	await _stairs_look()
 	await _upper_walls()
 	await _stress()
 	await _stress_house()
@@ -313,6 +317,108 @@ func _teardown() -> void:
 	m.forage.apply()
 	m.player.walk([])
 	m.player.position = Vector3(9.0, 0, 23.0)
+
+
+# --- Alex, 2026-12-06: "the stairs look bad": plank treads, side boards, newels, balusters and a handrail
+# --- from scripts/stair_parts.gd, no floating block at the top ------------------------------------------
+
+func _stairs_look() -> void:
+	var b = m.builder
+	_setup(BIG)
+	b.set_level(0)
+	b.set_tool("stairs")
+	b.place_stairs(Vector2i(4, 9), 0)
+	b.set_level(1)
+	b.set_tool("wall")
+	for w in BIG:
+		b.place(HouseBuilder.lkey(str(w[0]), 1), str(w[1]))
+	b.set_tool("")
+	m.set_mode(m.Mode.LIVE)
+	b.sel_level = 0
+	m.player.walk([])
+	m.player.position = Vector3(11.0, 0, 20.0)
+	await m._wait(0.5)
+	var fl: Node3D = null
+	for c in m.house_root.get_children():
+		if c.name == "Stairs":
+			fl = c
+	_check("a built flight has its Treads, Stringers, Balusters, Rails and Newels (%s)" % [str(fl.get_children().map(func(n): return n.name)) if fl != null else "none"],
+		fl != null and fl.get_child_count() == 5 and fl.has_node("Treads") and fl.has_node("Stringers") and fl.has_node("Balusters") and fl.has_node("Rails") and fl.has_node("Newels"))
+	var parts: Array = fl.get_meta("parts", []) if fl != null else []
+	var counts := {}
+	var top_y := 0.0
+	for pt in parts:
+		counts[pt["kind"]] = int(counts.get(pt["kind"], 0)) + 1
+		top_y = maxf(top_y, (pt["aabb"] as AABB).end.y)
+	_check("sixteen treads, two side boards, a baluster a step a side, a rail and two newels each side (%s)" % str(counts),
+		counts.get("tread", 0) == HouseBuilder.STAIR_STEPS and counts.get("stringer", 0) == 2 and counts.get("baluster", 0) == 2 * HouseBuilder.STAIR_STEPS and counts.get("rail", 0) == 2 and counts.get("newel_foot", 0) == 6 and counts.get("newel_top", 0) == 6)
+	_check("nothing stands above the top newel (%.2f m, limit %.2f): no block floating over the stairs" % [top_y, HouseBuilder.FLOOR_H + 1.1], top_y <= HouseBuilder.FLOOR_H + 1.1)
+	var floating := 0
+	for i in parts.size():
+		var a: AABB = (parts[i]["aabb"] as AABB).grow(0.02)
+		var touches := false
+		for j in parts.size():
+			if i != j and a.intersects(parts[j]["aabb"] as AABB):
+				touches = true
+				break
+		if not touches:
+			floating += 1
+	_check("every part touches another (%d of %d float)" % [floating, parts.size()], floating == 0 and parts.size() > 50)
+	var rails_ok := 0
+	var rails: Array = parts.filter(func(pt): return pt["kind"] == "rail")
+	for rl in rails:
+		var ra: AABB = (rl["aabb"] as AABB).grow(0.02)
+		var hits := 0
+		for pt in parts:
+			if str(pt["kind"]) in ["newel_foot", "newel_top"] and ra.intersects(pt["aabb"] as AABB):
+				hits += 1
+		if hits >= 2:
+			rails_ok += 1
+	_check("each handrail reaches the foot and the top newel (%d of %d)" % [rails_ok, rails.size()], rails.size() == 2 and rails_ok == 2)
+	var meshes := 0
+	var tris := 0
+	for c in fl.get_children():
+		if c is MeshInstance3D:
+			meshes += 1
+			tris += int((c as MeshInstance3D).mesh.get_faces().size() / 3)
+	_check("a flight is %d meshes of %d triangles" % [meshes, tris], meshes <= 6 and tris < 12000)
+	var guard: Node3D = null
+	for c in b._level_root(1).get_children():
+		if c.name == "StairGuard":
+			guard = c
+	var gp: Array = guard.get_meta("parts", []) if guard != null else []
+	var gtop := 0.0
+	for pt in gp:
+		gtop = maxf(gtop, (pt["aabb"] as AABB).end.y)
+	_check("a guard rail stands round the stairwell on the floor above (%d parts, %.2f m high)" % [gp.size(), gtop], guard != null and gp.size() > 10 and gtop <= 1.1)
+	# pictures: from the side, from the foot looking up, and from the top looking down
+	m.cam_yaw = deg_to_rad(-90.0)
+	m.cam_yaw_goal = m.cam_yaw
+	await _look(Vector3(9.0, 1.3, 19.5), 7.5)
+	await m._shot("99_stairs_side.png")
+	m.player.walk([])
+	m.player.position = Vector3(9.0, 0, 16.4)
+	await m._wait(0.3)
+	m.fps.enter()
+	await m._wait(0.3)
+	m.fps.yaw = PI
+	m.fps.pitch = 0.42
+	await m._wait(0.4)
+	await m._shot("99_stairs_fps_up.png")
+	m.fps.leave()
+	await m._wait(0.2)
+	m.player.position = Vector3(9.0, HouseBuilder.FLOOR_H, 21.5)
+	await m._wait(0.3)
+	m.fps.enter()
+	await m._wait(0.3)
+	m.fps.yaw = 0.0
+	m.fps.pitch = -0.55
+	await m._wait(0.4)
+	await m._shot("99_stairs_top.png")
+	m.fps.leave()
+	await m._wait(0.2)
+	_teardown()
+
 
 
 func _stairs_shape() -> void:
