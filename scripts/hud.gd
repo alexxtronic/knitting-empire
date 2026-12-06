@@ -1734,8 +1734,9 @@ func set_build_mode(on: bool) -> void:
 ## The colour swatches for the piece in her hands: [{"id", "name", "color"}], the one it has now
 ## ("" for its own), and what a new colour costs. An empty list hides them.
 func set_colors(opts: Array, current: String, price: int) -> void:
-	for c in color_row.get_children():
-		c.free()
+	for c in color_row.get_children(): # queue_free, not free: this runs inside the swatch's own press, and freeing the button that is still emitting `pressed` left the row half cleared (only the old pick showed)
+		color_row.remove_child(c)
+		c.queue_free()
 	color_btns.clear()
 	color_row.visible = not opts.is_empty() and holding_bar.visible
 	if opts.is_empty():

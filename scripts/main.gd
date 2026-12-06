@@ -1127,6 +1127,8 @@ func _zmin() -> float:
 ## What's underfoot at a spot, for footsteps: "wood" indoors (home or Rosewood Cottage), else "grass".
 func surface_at(p: Vector3) -> String:
 	var q := Vector2(p.x, p.z)
+	if p.y > 1.4 and builder.indoors_up(p): # a room on one of her upper floors
+		return "wood"
 	return "wood" if interior_rect().has_point(q) or builder.indoors(q) or (Town.COTTAGE_ON and Town.COTTAGE.has_point(q)) else "grass"
 
 
@@ -1793,9 +1795,18 @@ func _rebuild_grid() -> void:
 		rects.append_array(towngrowth.grid_rects()) # her companies' walls, as each stands (town_growth.gd)
 	rects.append_array(regions.trunk_blocks())
 	rects.append_array(builder.stair_blocks(0)) # the steps of a flight up from the ground floor (house_builder.gd)
+	var upper := {} # level -> Array of Rect2: her pieces on the floors above, for those floors' own walking grids
 	for f in furniture:
 		if not f.is_flat() and not (towngrowth != null and towngrowth.is_company(f)):
+			var fl: int = f.lv()
+			if fl > 0:
+				if f.rel_y() < 0.9: # a thing on a desk upstairs doesn't stop her walking
+					if not upper.has(fl):
+						upper[fl] = []
+					upper[fl].append(f.footprint())
+				continue
 			rects.append(f.footprint())
+	builder.set_upper_furniture(upper)
 	for r in rects:
 		_mark_rect((r as Rect2).grow(0.2))
 	regions.mark_relief() # only the faces too steep to climb: she walks over the hills and dunes (regions.gd)
@@ -2446,7 +2457,7 @@ func _ray_target(mpos: Vector2) -> Variant:
 
 
 func _ground_point(mpos: Vector2) -> Variant:
-	if mode == Mode.BUILD and builder.sel_level > 0 and builder.tool != "" and builder.tool != "ground": # building on a floor above: the pointer's on that floor's plane
+	if mode == Mode.BUILD and builder.sel_level > 0 and ((ghost != null and _ghost_level() > 0) or (ghost == null and builder.tool != "" and builder.tool != "ground")): # building or furnishing a floor above: the pointer's on that floor's plane
 		var bp: Variant = Plane(Vector3.UP, builder.sel_level * HouseBuilder.FLOOR_H).intersects_ray(cam.project_ray_origin(mpos), cam.project_ray_normal(mpos))
 		if bp != null:
 			return bp
@@ -4344,8 +4355,11 @@ func _update_ghost(mpos: Vector2) -> void:
 	if g == null:
 		return
 	var s: Vector2 = ghost.size_rotated()
-	ghost.position = Vector3(_snap(g.x, s.x), 0, _snap(g.z, s.y))
-	if buildings != null and buildings.is_kit(ghost): # a starter house or a farm: on the walls' or the fences' grid
+	var gl: int = _ghost_level()
+	ghost.position = Vector3(_snap(g.x, s.x), gl * HouseBuilder.FLOOR_H, _snap(g.z, s.y))
+	if gl > 0:
+		pass # a piece on an upper floor stands on that floor: no snapping to ground walls or desks
+	elif buildings != null and buildings.is_kit(ghost): # a starter house or a farm: on the walls' or the fences' grid
 		ghost.position = buildings.snap(ghost, g)
 	elif ghost.is_wall(): # a picture, clock, mirror or shelf: back flush on the nearest wall, facing out
 		var ws: Dictionary = buildplus.wall_snap(ghost, g)
@@ -4367,6 +4381,8 @@ func _update_ghost(mpos: Vector2) -> void:
 func _placement_valid(f, pos: Vector3) -> bool:
 	if buildings != null and buildings.is_kit(f): # a starter house or a farm: its own ground rule (buildings.gd)
 		return buildings.kit_ok(f, pos)
+	if Furniture.level_at_y(pos.y) > 0: # a floor above the ground: inside one of her rooms of that level, clear of its walls, stairs and other pieces
+		return _upper_placement_valid(f, pos)
 	var r: Rect2 = f.footprint_at(pos)
 	var in_cottage := cottage_owned() and cottage_interior().encloses(r)
 	var inside := interior_rect().encloses(r) or in_cottage or builder.encloses(r) # a room she built is indoors too
@@ -4400,8 +4416,8 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	if up and not buildplus.on_surface(f, r):
 		return false
 	for o in furniture:
-		if o == f or o.is_flat() != flat or o.is_wall() != f.is_wall():
-			continue # rugs may sit under furniture, and pictures hang over everything
+		if o == f or o.is_flat() != flat or o.is_wall() != f.is_wall() or o.is_ceiling() != f.is_ceiling():
+			continue # rugs may sit under furniture, and pictures and chandeliers hang over everything
 		if absf(o.position.y - f.position.y) > 0.05:
 			continue # one on a tabletop isn't in the way of the floor's, and the floor's isn't in its
 		if towngrowth != null and towngrowth.is_company(o): # a company: only a piece wholly inside its room is clear of it
@@ -4417,6 +4433,61 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	return true
 
 
+## Why a chandelier can't hang there ("" when it isn't the room's fault): it needs a room's ceiling over it.
+func _ceiling_why(f) -> String:
+	var r: Rect2 = f.footprint()
+	if f.lv() == 0 and not (interior_rect().encloses(r) or builder.encloses(r) or (cottage_owned() and cottage_interior().encloses(r))):
+		return "A chandelier hangs from a room's ceiling: put it indoors."
+	return ""
+
+
+## The floor the piece in her hands goes on: the Level row's in build mode, but outdoor pieces, kits and town
+## pieces are always for the ground (one rule for the ghost's height and for where the pointer lands).
+func _ghost_level() -> int:
+	if ghost == null or mode != Mode.BUILD:
+		return 0
+	if (buildings != null and buildings.is_kit(ghost)) or ghost.info().get("town", false) == true or str(ghost.info()["where"]) == "out":
+		return 0
+	return builder.sel_level
+
+
+## Why a piece can't stand on an upper floor of her house ("" when it can): it needs a room of that
+## level under all of its footprint (cells of the level's rooms, not over a stairwell, off its walls),
+## and a thing meant for outdoors, a wall hanging or a desk item isn't for these floors.
+func upper_why(f, pos: Vector3) -> String:
+	var l: int = Furniture.level_at_y(pos.y)
+	if str(f.info()["where"]) == "out" or f.info().get("town", false) == true:
+		return "That one belongs outdoors."
+	if f.is_wall() or f.is_tabletop():
+		return "Pictures and small things go on the ground floor's walls and desks for now."
+	var r: Rect2 = f.footprint_at(pos)
+	var xs := maxi(2, int(ceilf(r.size.x / 0.3)))
+	var zs := maxi(2, int(ceilf(r.size.y / 0.3)))
+	for i in xs + 1:
+		for j in zs + 1:
+			var q := Vector2(r.position.x + r.size.x * i / xs, r.position.y + r.size.y * j / zs)
+			if not builder.walk_ok(l, q, 0.0, false): # the room, walls and stairs; other pieces are tested apart
+				return "It needs the floor of a room on this level, clear of walls and stairs."
+	return ""
+
+
+func _upper_placement_valid(f, pos: Vector3) -> bool:
+	if upper_why(f, pos) != "":
+		return false
+	var r: Rect2 = f.footprint_at(pos)
+	var flat: bool = f.is_flat()
+	for o in furniture:
+		if o == f or o.is_flat() != flat or o.is_ceiling() != f.is_ceiling():
+			continue
+		if absf(o.position.y - pos.y) > 0.05:
+			continue
+		if o.footprint().intersects(r):
+			return false
+	if player.position.y > 1.4 and absf(player.position.y - pos.y) < 0.5 and not flat and r.grow(0.15).has_point(Vector2(player.position.x, player.position.z)):
+		return false
+	return true
+
+
 func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 	if ghost:
 		_update_ghost(mpos)
@@ -4425,7 +4496,9 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 				_cancel_ghost()
 			return
 		if not ghost_valid:
-			var why: String = builder.can_edit_at(ghost.position)
+			var why: String = upper_why(ghost, ghost.position) if ghost.lv() > 0 else builder.can_edit_at(ghost.position)
+			if why == "" and ghost.is_ceiling():
+				why = _ceiling_why(ghost)
 			if why == "" and towngrowth != null:
 				why = towngrowth.refusal(ghost) # a company with no road to town at its door
 			if why == "" and buildplus != null:
@@ -4473,6 +4546,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 	var t = _ray_target(mpos)
 	if t != null and t is Furniture and furniture.has(t):
 		furniture.erase(t)
+		if t.lv() != builder.sel_level and t.lv() <= builder.top_selectable():
+			builder.set_level(t.lv()) # a piece from another floor: the Level row follows it
 		ghost = t
 		ghost_from = {"pos": t.position, "rot": t.rot, "yaw": t.rotation.y, "scale": t.scale.x}
 		ghost_rot = t.rot
@@ -4597,9 +4672,9 @@ func carried_of(host) -> Array:
 	var hr: Rect2 = host.footprint()
 	var inv := Basis(Vector3.UP, -host.rotation.y)
 	for o in furniture:
-		if o == host or not is_instance_valid(o) or o.position.y < 0.04:
+		if o == host or not is_instance_valid(o) or o.position.y < 0.04 or o.lv() != host.lv():
 			continue
-		if absf(o.position.y - host.surface_top()) < 0.03 and hr.grow(0.02).has_point(Vector2(o.position.x, o.position.z)):
+		if absf(o.position.y - (host.position.y + host.surface_top())) < 0.03 and hr.grow(0.02).has_point(Vector2(o.position.x, o.position.z)):
 			var local: Vector3 = inv * (o.position - host.position)
 			out.append({"n": o, "off": local, "yaw": o.rotation.y - host.rotation.y, "s0": host.scale.x, "dy": o.position.y - host.position.y - host.surface_top()})
 	return out
@@ -7400,6 +7475,12 @@ func _autotest() -> void:
 	if "--only=cozy" in OS.get_cmdline_user_args(): # the thirty cozy furnishings and their colours (cozy_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/cozy_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=chandelier" in OS.get_cmdline_user_args(): # the five hanging chandeliers (chandelier_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/chandelier_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
@@ -15659,6 +15740,17 @@ func _recolor_checks() -> void:
 	var swatches := hud.color_btns.size()
 	var c0 := Game.coins
 	recolor_held("wine")
+	var spent_wine := c0 - Game.coins
+	# the swatches stay up after a pick, the chosen one marked, her own colour still offered (Alex, 2026-12-06)
+	await _wait(0.2) # the old buttons are freed at the end of the frame
+	var row_up: bool = hud.color_row.visible and hud.color_btns.size() == swatches and ghost == chair
+	var wine_on: bool = hud.color_btns.has("wine") and (hud.color_btns["wine"] as Button).button_pressed
+	var own_back: bool = hud.color_btns.has("")
+	(hud.color_btns["moss"] as Button).pressed.emit() # a second pick through the button itself, as a click does
+	await _wait(0.2)
+	var row_up2: bool = hud.color_row.visible and hud.color_btns.size() == swatches and ghost == chair and (hud.color_btns["moss"] as Button).button_pressed and not (hud.color_btns["wine"] as Button).button_pressed
+	_check("colours: after Wine the swatch row is still up (%s), Wine marked (%s) and her own colour offered (%s); a second pick, Moss, keeps it up with Moss marked (%s)" % [row_up, wine_on, own_back, row_up2], row_up and wine_on and own_back and row_up2 and ghost == chair)
+	recolor_held("wine")
 	var mats := 0
 	var tinted := 0
 	for m in chair.find_children("*", "MeshInstance3D", true, false):
@@ -15672,8 +15764,8 @@ func _recolor_checks() -> void:
 				tinted += 1
 	_cancel_ghost() # set back down where it was
 	var entry := furniture_entry(chair)
-	_check("colours: the rocking chair picked up in build mode (%s) offers %d colours; Wine costs %dc and tints its cushion's plaid only (%d of %d parts), and the save keeps it (%s)" % [held, swatches, c0 - Game.coins, tinted, mats, str(entry.get("c", ""))],
-		held and swatches == 7 and c0 - Game.coins == recolor_price() and tinted == 1 and mats > 2 and str(entry.get("c", "")) == "wine")
+	_check("colours: the rocking chair picked up in build mode (%s) offers %d colours; Wine costs %dc and tints its cushion's plaid only (%d of %d parts), and the save keeps it (%s)" % [held, swatches, spent_wine, tinted, mats, str(entry.get("c", ""))],
+		held and swatches == 7 and spent_wine == recolor_price() and tinted == 1 and mats > 2 and str(entry.get("c", "")) == "wine")
 	set_mode(Mode.LIVE)
 	cam_dist = 5.5
 	await _wait(1.0)

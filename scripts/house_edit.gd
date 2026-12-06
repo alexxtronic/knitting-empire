@@ -22,7 +22,7 @@ extends RefCounted
 ## basement when she's down there as the editor opens. Every change can be undone.
 
 const SNAP := 0.1
-const WIDTHS := {"open": 1.0, "door": 0.85, "slide": 1.8, "window": 1.2} # the width each kind of opening starts at
+const WIDTHS := {"open": 1.0, "door": 1.1, "slide": 1.8, "window": 1.2} # the width each kind of opening starts at
 const FLOORS := [["carpet_grey", "Grey carpet"], ["carpet_blue", "Blue carpet"], ["carpet_cream", "Cream carpet"], ["shag_green", "Green shag"],
 	["tile_beige", "Beige tile"], ["tile_black", "Black tile"], ["tile_white", "White tile"], ["cement", "Cement"], ["wood_oak", "Oak boards"]]
 const TOOLS := [["h_wall", "Wall"], ["h_door", "Door"], ["h_slide", "Sliding door"], ["h_window", "Window"], ["h_open", "Opening"], ["h_floor", "Floor"], ["h_step_add", "Step +"], ["h_step_del", "Step -"]]
@@ -291,7 +291,7 @@ func _opening(tool: String, q: Vector2, lv: String, under := -1) -> void:
 	for j in ops.size():
 		var o: Array = ops[j]
 		var ok := str(o[2]) if o.size() > 2 else "open"
-		if absf(float(o[0]) - t) <= float(o[1]) * 0.5 + 0.05:
+		if absf(float(o[0]) - t) <= h.door_w(o) * 0.5 + 0.05: # as wide as it is drawn (a hinged door is never under door_min_w)
 			ops.remove_at(j)
 			if ok != kind: # a different kind there: swap it for this one, the same width
 				ops.append([o[0], o[1], kind])
@@ -305,7 +305,7 @@ func _opening(tool: String, q: Vector2, lv: String, under := -1) -> void:
 		return
 	t = clampf(snappedf(t, SNAP * 0.5), lo + wd * 0.5 + 0.05, hi - wd * 0.5 - 0.05)
 	for o in ops:
-		if absf(float(o[0]) - t) < (float(o[1]) + wd) * 0.5:
+		if absf(float(o[0]) - t) < (h.door_w(o) + wd) * 0.5:
 			main.hud.show_toast("There's already an opening there.")
 			return
 	ops.append([t, wd, kind])

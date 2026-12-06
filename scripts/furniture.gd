@@ -35,7 +35,7 @@ func setup(id: String, r: int) -> void:
 	var h: float = maxf(0.12, float(info().get("height", 1.0)))
 	bs.size = Vector3(s.x, h, s.y)
 	cs.shape = bs
-	cs.position.y = h * 0.5
+	cs.position.y = float(info()["hang"]) - h * 0.5 if is_ceiling() else h * 0.5 # a chandelier's click box is up at its ceiling
 	body.add_child(cs)
 	body.set_meta("target", self)
 	add_child(body)
@@ -48,6 +48,29 @@ func info() -> Dictionary:
 
 func display_name() -> String:
 	return info()["name"]
+
+
+## The floor of her house it stands on: 0 for the ground, 1 and up for the levels above (house_builder.gd
+## FLOOR_H apart). Worked out from its height, so a save, an undo and a sale keep it with no field of their own;
+## a piece on a desk or table (up to about 1.3 m over its floor) is on that floor.
+func lv() -> int:
+	return level_at_y(position.y)
+
+
+## The floor a height belongs to (a wall hanging's y of up to 2 m or a tabletop's still counts as the ground).
+static func level_at_y(y: float) -> int:
+	return maxi(0, int(floorf((y + 0.6) / preload("res://scripts/house_builder.gd").FLOOR_H)))
+
+
+## How high it stands over its own floor (on a desk or table), 0 on the floor.
+func rel_y() -> float:
+	return position.y - lv() * preload("res://scripts/house_builder.gd").FLOOR_H
+
+
+## A chandelier or pendant hung from the room's ceiling (furniture.json "ceiling": its "hang" is the ceiling's height).
+## It is flat to the walking grid (she walks under it) but never in the way of a rug or another floor piece.
+func is_ceiling() -> bool:
+	return bool(info().get("ceiling", false))
 
 
 func is_flat() -> bool:

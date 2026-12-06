@@ -50,6 +50,7 @@ var hole: Array = [] # the basement's, for the ground's hole
 var bfoot: Array = [] # the basement's footprint (Rect2s): "basement_footprint", else the whole house's
 var open := 0.0 # the front door: 0 shut .. 1 swung in
 var split_x := 0.5
+var door_min_w := 1.1 # an interior door's opening is at least this wide (Alex, 2026-12-06: "make the door holes bigger"); data door_min_w, applied when the walls are built so a layout's narrower doors widen too
 var upper_y := 0.85
 var basement_y := -2.4
 var _floor_surfaces: Array = [] # [MeshInstance3D, surface index, its material]: the shell's plank floor
@@ -84,6 +85,9 @@ const DOOR_GLB := "res://assets/props/door_interior.glb"
 const SLIDE_GLB := "res://assets/props/sliding_door.glb"
 const DOOR_W := 0.85 # the door model's width
 const SLIDE_W := 1.8 # the sliding door model's width
+const CASING_W := 0.07 # the trim board round a door's opening
+const CASING_GAP := 0.012 # between the casing and the slab
+const DOOR_WOOD := Color("#6e4a2c") # the slab, a warm walnut: never the wall's colour
 const DOOR_HEAD := 2.06 # a door's head above its floor
 const WINDOW_SILL := 0.9
 const WINDOW_HEAD := 2.1
@@ -95,6 +99,7 @@ func build(m: Node, node: Node3D) -> void:
 	house = node
 	cfg = Data.load_json("split_house")
 	split_x = float(cfg.get("split_x", 0.5))
+	door_min_w = float(cfg.get("door_min_w", 1.1))
 	upper_y = float(cfg.get("upper_y", 0.85))
 	basement_y = float(cfg.get("basement_y", -2.4))
 	base_upper = upper_y
@@ -329,7 +334,7 @@ func _cut_shell() -> void:
 		for d in w["doors"]:
 			var kind := str(d[2]) if d.size() > 2 else "open"
 			var at := float(d[0])
-			var wd := float(d[1])
+			var wd := door_w(d)
 			var span := _window_span(lv, true, d)
 			var y0 := fl + span.x if kind == "window" else fl
 			var y1 := fl + span.y if kind == "window" else fl + DOOR_HEAD + 0.06
@@ -513,7 +518,7 @@ func _opening(lv: String, a: Vector2, b: Vector2, d: Array, y0: float, y1: float
 		return
 	var along_x := absf(b.x - a.x) > absf(b.y - a.y)
 	var at := float(d[0])
-	var wd := float(d[1])
+	var wd := door_w(d)
 	var p0 := Vector2(at - wd * 0.5, a.y) if along_x else Vector2(a.x, at - wd * 0.5)
 	var p1 := Vector2(at + wd * 0.5, a.y) if along_x else Vector2(a.x, at + wd * 0.5)
 	var c := p0.lerp(p1, 0.5)
@@ -557,16 +562,33 @@ func _opening(lv: String, a: Vector2, b: Vector2, d: Array, y0: float, y1: float
 	var part: Node3D = pivot
 	if kind == "door":
 		# hinged on the gap's low end, the slab along the wall
-		pivot.position = Vector3(p0.x, fl + 0.045, p0.y)
+		# the slab sits inside a casing: a trim board down each side and across the head, a gap of
+		# CASING_GAP round the slab, so a door reads as a door and not a panel in the wall
+		var slab_w := wd - 2.0 * (CASING_W + CASING_GAP)
+		var slab_h := DOOR_HEAD - CASING_W - CASING_GAP - 0.045
+		var along := Vector2(1, 0) if along_x else Vector2(0, 1)
+		var hinge := p0 + along * (CASING_W + CASING_GAP)
+		pivot.position = Vector3(hinge.x, fl + 0.045, hinge.y)
 		pivot.rotation.y = rot
 		var holder := Node3D.new()
-		holder.scale = Vector3(wd / DOOR_W, 1, 1)
+		holder.scale = Vector3(slab_w / DOOR_W, slab_h / 2.03, 1)
 		pivot.add_child(holder)
 		if ResourceLoader.exists(DOOR_GLB):
-			holder.add_child((load(DOOR_GLB) as PackedScene).instantiate())
+			var dm: Node3D = (load(DOOR_GLB) as PackedScene).instantiate()
+			holder.add_child(dm)
+			skin_door(dm)
 		else:
-			_box(holder, Vector3(DOOR_W, 2.02, 0.04), Vector3(DOOR_W * 0.5, 1.01, 0), _flat_mat(Color("#f4f1ea")))
+			_box(holder, Vector3(DOOR_W, 2.03, 0.04), Vector3(DOOR_W * 0.5, 1.015, 0), _flat_mat(DOOR_WOOD))
 			_box(holder, Vector3(0.06, 0.06, 0.12), Vector3(DOOR_W - 0.08, 0.95, 0), _flat_mat(Color("#c9a24a")))
+		var trim := _flat_mat(Color("#f6f3ec"))
+		var depth := WALL_T + 0.05
+		var cy0 := fl + 0.0
+		var ch := DOOR_HEAD - 0.0
+		for side in [-1.0, 1.0]:
+			var cc: Vector2 = c + along * side * (wd * 0.5 - CASING_W * 0.5)
+			_built.append(_box(roots[lv], Vector3(CASING_W if along_x else depth, ch, depth if along_x else CASING_W), Vector3(cc.x, cy0 + ch * 0.5, cc.y), trim))
+		var hb2 := _box(roots[lv], Vector3(wd if along_x else depth, CASING_W, depth if along_x else wd), Vector3(c.x, fl + DOOR_HEAD - CASING_W * 0.5, c.y), trim)
+		_built.append(hb2)
 	else:
 		pivot.position = Vector3(c.x, fl + 0.045, c.y)
 		pivot.rotation.y = rot
@@ -785,6 +807,29 @@ func _window_span(lv: String, liner: bool, d: Array) -> Vector2:
 	return Vector2(sill, head)
 
 
+## A door model painted like a door: its white-painted slab and panels become walnut, the brass knob and
+## hinges stay brass (the model's own surfaces are named for what they are).
+static func skin_door(m: Node3D) -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = DOOR_WOOD
+	wood.roughness = 0.55
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for si in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(si)
+			var n := str(mat.resource_name).to_lower() if mat != null else ""
+			if "brass" in n or "metal" in n or "glass" in n:
+				continue
+			(mi as MeshInstance3D).set_surface_override_material(si, wood)
+
+
+## An opening's width: hinged doors (and plain gaps are left as drawn) are never narrower than door_min_w.
+func door_w(d: Array) -> float:
+	var w := float(d[1])
+	var kind := str(d[2]) if d.size() > 2 else "open"
+	return maxf(w, door_min_w) if kind == "door" else w
+
+
 ## A wall's centre line cut at its doors: [[from, to], ...].
 func _pieces(a: Vector2, b: Vector2, doors: Array) -> Array:
 	var along_x := absf(b.x - a.x) > absf(b.y - a.y)
@@ -792,7 +837,8 @@ func _pieces(a: Vector2, b: Vector2, doors: Array) -> Array:
 	var hi := maxf(a.x, b.x) if along_x else maxf(a.y, b.y)
 	var cuts := []
 	for d in doors:
-		cuts.append([float(d[0]) - float(d[1]) * 0.5, float(d[0]) + float(d[1]) * 0.5])
+		var dw := door_w(d)
+		cuts.append([float(d[0]) - dw * 0.5, float(d[0]) + dw * 0.5])
 	cuts.sort_custom(func(p, q): return p[0] < q[0])
 	var out := []
 	var t := lo

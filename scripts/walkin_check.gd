@@ -153,6 +153,9 @@ func run(m: Node) -> void:
 	ok = await _walk(Vector3(-2.5, 0, 5.2))
 	Game.hour = 12.0
 	main.suburb.update_lights(true)
+	await _fps_stairs_checks(false)
+	await _fps_stairs_checks(true)
+	await _door_checks()
 	await _editor_checks()
 	await _stair_checks()
 	main.player.position = nora0
@@ -161,6 +164,66 @@ func run(m: Node) -> void:
 	Game.hour = hour0
 	main.cam_glide = {}
 	main._set_cam_lock(true)
+
+
+## First person up the half flight, down the long flight to the basement and back (2026-12-06: she
+## froze on the steps). With `own_floors` she also owns a house with upper floors (builder.max_level),
+## whose steer_ok once refused every step off the ground floor, Marcus's stairs included.
+## Walks with W held (fps.key_down) toward each waypoint of the house's space; false if she ever stays
+## put for a second or fails to arrive.
+func _fps_to(to: Vector3, label: String) -> bool:
+	var w: Vector3 = wi.house.global_transform * Vector3(to.x, 0, to.z)
+	var still := 0
+	var last: Vector3 = main.player.position
+	var t := 0.0
+	while t < 14.0:
+		var d: Vector3 = w - main.player.position
+		d.y = 0
+		if d.length() < 0.25:
+			break
+		main.fps.yaw = atan2(-d.x, -d.z)
+		main.fps.key_down[KEY_W] = true
+		await main._wait(0.1)
+		t += 0.1
+		still = still + 1 if main.player.position.distance_to(last) < 0.015 else 0
+		last = main.player.position
+		if still >= 10:
+			print("WALKIN fps %s: stuck for a second at %s (y %.2f)" % [label, wi.local(main.player.position), main.player.position.y])
+			break
+	main.fps.key_down.clear()
+	await main._wait(0.2)
+	var dd: Vector3 = w - main.player.position
+	dd.y = 0
+	return dd.length() < 0.35
+
+
+func _fps_stairs_checks(own_floors: bool) -> void:
+	var tag := " (owning an upper floor)" if own_floors else ""
+	var lv0: int = main.builder.max_level
+	if own_floors:
+		main.builder.max_level = 1
+	var up_foot := Vector3(0.1, 0, 1.3)
+	main.player.position = wi.house.global_transform * up_foot
+	await main._wait(0.3)
+	main.fps.enter()
+	await main._wait(0.5)
+	var ok: bool = await _fps_to(Vector3(2.4, 0, 1.3), "up")
+	main._check("first person: W up the half flight to the bedroom floor%s (at %.2f m)" % [tag, main.player.position.y], ok and absf(main.player.position.y - wi.upper_y) < 0.06)
+	await main._shot("67_walkin_fps_stairs_up%s.png" % ("_own" if own_floors else ""))
+	ok = await _fps_to(Vector3(0.1, 0, 1.3), "up back")
+	main._check("first person: and back down the half flight%s (at %.2f m)" % [tag, main.player.position.y], ok and absf(main.player.position.y) < 0.06)
+	main.player.position = wi.house.global_transform * Vector3(0.1, 0, 2.7)
+	await main._wait(0.3)
+	ok = await _fps_to(Vector3(2.5, 0, 2.7), "down")
+	main._check("first person: W down the long flight into the basement%s (level %d, at %.2f m)" % [tag, wi.level, main.player.position.y], ok and wi.level == wi.BASEMENT and absf(main.player.position.y - wi.basement_y) < 0.06)
+	await main._shot("67_walkin_fps_stairs_down%s.png" % ("_own" if own_floors else ""))
+	ok = await _fps_to(Vector3(0.1, 0, 2.7), "down back")
+	main._check("first person: and back up the long flight%s (at %.2f m)" % [tag, main.player.position.y], ok and absf(main.player.position.y) < 0.06)
+	if own_floors:
+		main._check("(the builder still had its upper floor all through that walk: max_level %d)" % main.builder.max_level, main.builder.max_level == 1)
+	main.fps.leave()
+	main.builder.max_level = lv0
+	await main._wait(0.4)
 
 
 ## Walks her to `to` (the house's space) and waits; true if she got there.
@@ -180,6 +243,61 @@ func _walk(to: Vector3, limit := 40.0) -> bool:
 	if d > 0.8:
 		print("WALKIN stopped %.2f m short of %s at %s" % [d, to, wi.local(at)])
 	return d <= 0.8
+
+
+## Doors read as doors (Alex, 2026-12-06: they blended into the wall, the knob stuck out of flat wall):
+## every hinged door's opening is at least door_min_w wide, its slab is not the wall's colour, and a
+## casing stands round it. Pictures: 67_walkin_doors.png (first person in the upstairs hall, facing
+## the doors) and 67_walkin_doors_side.png.
+## Whether any blocking wall of the main floor covers the point (x, -0.5) of the house's space.
+func _wall_blocks(x: float) -> bool:
+	for ww in wi.walls:
+		if str(ww["level"]) == "main" and bool(ww.get("block", true)) and (wi._wall_strip(ww["a"], ww["b"]) as Rect2).has_point(Vector2(x, -0.5)):
+			return true
+	return false
+
+
+func _door_checks() -> void:
+	var narrow := 0
+	var same := 0
+	var count := 0
+	for w in wi.cfg["walls"]:
+		for d in w.get("doors", []):
+			if str(d[2]) == "door" and wi.door_w(d) < wi.door_min_w - 0.001:
+				narrow += 1
+	for d in wi.doors:
+		if str(d["kind"]) != "door":
+			continue
+		count += 1
+		var slab_col := Color(0, 0, 0, 0)
+		for mi in (d["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var m: Material = (mi as MeshInstance3D).get_surface_override_material(0)
+			if m is StandardMaterial3D:
+				slab_col = (m as StandardMaterial3D).albedo_color
+				break
+		var wall_col: Color = wi._wall_colour((d["c"] as Vector2), str(d["lv"]))
+		var dist := absf(slab_col.r - wall_col.r) + absf(slab_col.g - wall_col.g) + absf(slab_col.b - wall_col.b)
+		if slab_col.a == 0.0 or dist < 0.25:
+			same += 1
+			print("WALKIN door at %s: slab %s against wall %s" % [d["c"], slab_col, wall_col])
+	main._check("every interior door's opening is at least %.2f m wide (%d too narrow)" % [wi.door_min_w, narrow], count > 0 and narrow == 0)
+	main._check("every door slab (%d) is a different colour from the wall it stands in (%d the same)" % [count, same], count > 0 and same == 0)
+	var cas := 0
+	for n in (wi.roots["upper"] as Node3D).get_children():
+		if n is MeshInstance3D and (n.material_override is StandardMaterial3D) and (n.material_override as StandardMaterial3D).albedo_color == Color("#f6f3ec"):
+			cas += 1
+	main._check("a casing (%d boards) stands round the upstairs doors" % cas, cas >= 3 * 5)
+	main.player.position = wi.house.global_transform * Vector3(1.9, 0, 0.78)
+	await main._wait(0.4)
+	main.fps.enter()
+	var dir: Vector3 = wi.house.global_transform.basis * Vector3(1, 0, 0)
+	main.fps.yaw = atan2(-dir.x, -dir.z)
+	main.fps.pitch = 0.0
+	await main._wait(0.6)
+	await main._shot("67_walkin_doors.png")
+	main.fps.leave()
+	await main._wait(0.3)
+	await _picture(Vector3(3.4, 0.85, 0.78), 5.0, 28.0, "67_walkin_doors_side.png")
 
 
 func _picture(local_at: Vector3, dist: float, pitch: float, fname: String, yaw := 10.0) -> void:
@@ -223,10 +341,14 @@ func _editor_checks() -> void:
 		ht.release()
 	var ops: Array = wi.cfg["walls"][walls0]["doors"] if drew else []
 	var kinds := ops.map(func(o): return str(o[2]))
-	var door_cell: Vector2i = main._cell(wi.house.global_transform * Vector3(-5.8, 0, -0.5))
-	var win_cell: Vector2i = main._cell(wi.house.global_transform * Vector3(-4.6, 0, -0.5))
-	main._check("house editor: a door, a window and sliding doors in it (%s; %d doors built), the door's way open (%s) and the window's shut (%s)" % [kinds, wi.doors.size(), main._walkable(door_cell), not main._walkable(win_cell)],
-		kinds == ["door", "window", "slide"] and main._walkable(door_cell) and not main._walkable(win_cell) and wi.doors.size() >= 5)
+	await main._wait(0.4) # the grid is made again a moment after the last click
+	var door_at: float = float(ops[0][0]) if ops.size() > 0 else -5.8
+	var win_at: float = float(ops[1][0]) if ops.size() > 1 else -4.6
+	# by the walls themselves (the kitchen's furniture stands in the doorway cell, so the grid can't say)
+	var door_open: bool = not _wall_blocks(door_at)
+	var win_shut: bool = _wall_blocks(win_at)
+	main._check("house editor: a door, a window and sliding doors in it (%s; %d doors built), the door's way open (%s) and the window's shut (%s)" % [kinds, wi.doors.size(), door_open, win_shut],
+		kinds == ["door", "window", "slide"] and door_open and win_shut and wi.doors.size() >= 5)
 	god.set_tool("h_floor")
 	ht.floor_kind = "wood_oak"
 	await _drag_at("h_floor", Vector3(-6.0, 0, -3.8), Vector3(-4.0, 0, -2.0))

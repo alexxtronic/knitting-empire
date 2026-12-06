@@ -9,6 +9,7 @@ extends RefCounted
 ##    last wall away. 99_floors_*.png.
 
 const HouseBuilder = preload("res://scripts/house_builder.gd")
+const Furniture = preload("res://scripts/furniture.gd")
 
 const LAYOUT := "res://data/world_layout.json"
 const RING := [["6,16,h", "wall"], ["8,16,h", "wall"], ["10,16,v", "wall"], ["10,18,v", "wall"], ["8,20,h", "hdoor"], ["6,20,h", "wall"], ["6,18,v", "wall"], ["6,16,v", "wall"]]
@@ -26,10 +27,14 @@ func run(main: Node) -> void:
 	if OS.get_cmdline_user_args().has("--stairslook"):
 		await _stairs_look()
 		return
+	if OS.get_cmdline_user_args().has("--furnup"): # just the pieces on upper floors (Alex, 2026-12-06)
+		await _furniture_up()
+		return
 	await _build_up()
 	await _stairs_shape()
 	await _stairs_look()
 	await _upper_walls()
+	await _furniture_up()
 	await _stress()
 	await _stress_house()
 	_check("data/world_layout.json is untouched", FileAccess.get_md5(LAYOUT) == layout0)
@@ -600,6 +605,215 @@ func _upper_walls() -> void:
 	await m._shot("99_floors_walls_floor2.png")
 	_teardown()
 
+
+
+# --- Alex, 2026-12-06: "cant place build items on any floor but the ground floor" -------------------------
+
+func _put_up(id: String, at: Vector3) -> Furniture:
+	m._begin_place(id)
+	var mp: Vector2 = m.cam.unproject_position(at)
+	m._update_ghost(mp)
+	m._build_click(mp, false)
+	return m.furniture.back() if m.ghost == null and not m.furniture.is_empty() else null
+
+
+## The first spot on Floor 2 where a piece of this kind may stand (scanning the room), or Vector3.ZERO.
+func _spot_for(id: String) -> Vector3:
+	var fh: float = HouseBuilder.FLOOR_H
+	m._begin_place(id)
+	var found := Vector3.ZERO
+	var x := 6.6
+	while x < 10.0 and found == Vector3.ZERO:
+		var z := 16.6
+		while z < 20.0:
+			var sz: Vector2 = m.ghost.size_rotated()
+			m.ghost.position = Vector3(m._snap(x, sz.x), fh, m._snap(z, sz.y)) # where the pointer would put it
+			if m._upper_placement_valid(m.ghost, m.ghost.position):
+				found = m.ghost.position
+				break
+			z += 0.25
+		x += 0.25
+	m._cancel_ghost()
+	return found
+
+
+func _furniture_up() -> void:
+	var b = m.builder
+	var furn0: Array = m.furniture.duplicate()
+	_setup()
+	b.set_tool("stairs")
+	b.set_level(0)
+	b.place_stairs(Vector2i(3, 8), 0)
+	b.set_level(1)
+	b.set_tool("wall")
+	for w in RING:
+		b.place(HouseBuilder.lkey(str(w[0]), 1), str(w[1]))
+	b.set_tool("")
+	var fh: float = HouseBuilder.FLOOR_H
+	await _look(Vector3(8, fh, 18), 12.0)
+	# where the room's floor is open, and where it's the stairwell
+	var open := Vector3.ZERO
+	var well := Vector3.ZERO
+	var found_open := false
+	var found_well := false
+	var x := 6.4
+	while x < 10.0:
+		var z := 16.4
+		while z < 20.0:
+			var inside: bool = b.lv_cells.get(1, {}).has(b.cell_of(Vector2(x, z)))
+			if inside and b.walk_ok(1, Vector2(x, z), 0.0):
+				if not found_open and Vector2(x, z).distance_to(Vector2(9.0, 19.0)) < 1.2:
+					open = Vector3(x, fh, z)
+					found_open = true
+			elif inside and not found_well:
+				well = Vector3(x, fh, z)
+				found_well = true
+			z += 0.2
+		x += 0.2
+	if not found_open:
+		open = Vector3(9.0, fh, 19.0)
+	m.set_mode(m.Mode.BUILD)
+	b.set_level(1)
+	await m._wait(0.4)
+	Game.coins = 300000
+	# a bed held over the stairwell is refused with the reason, and nothing is bought
+	var coins0: int = Game.coins
+	var n0: int = m.furniture.size()
+	var wp: Vector2 = m.cam.unproject_position(well)
+	m._begin_place("bed")
+	m._update_ghost(wp)
+	var over_well_valid: bool = m.ghost_valid
+	var why: String = m.upper_why(m.ghost, m.ghost.position)
+	m._build_click(wp, false)
+	var refused: bool = m.furniture.size() == n0 and Game.coins == coins0 and m.ghost != null
+	m._cancel_ghost()
+	_check("a bed held over the stairwell of Floor 2 is red ('%s'), refused, nothing bought (valid %s, found well %s)" % [why, over_well_valid, found_well], found_well and not over_well_valid and refused and why != "")
+	# a bed held outside any room on that level
+	m._begin_place("bed")
+	m._update_ghost(m.cam.unproject_position(Vector3(14.0, fh, 14.0)))
+	var out_valid: bool = m.ghost_valid
+	m._cancel_ghost()
+	_check("and outside the room it is refused too", not out_valid)
+	# placed on the open floor
+	var chair := _put_up("armchair", open)
+	var placed: bool = chair != null
+	var y_ok: bool = placed and absf(chair.position.y - fh) < 0.01 and chair.lv() == 1
+	_check("an armchair set down on Floor 2 stands at FLOOR_H (placed %s, y %.2f, level %d, %dc paid)" % [placed, chair.position.y if placed else -1.0, chair.lv() if placed else -1, coins0 - Game.coins], placed and y_ok and coins0 > Game.coins)
+	if not placed:
+		_teardown()
+		return
+	await m._wait(0.3)
+	await m._shot("99_floors_furniture_floor2.png")
+	m._rebuild_grid()
+	var cc := Vector2(chair.position.x, chair.position.z)
+	var solid_up: bool = not b.walk_ok(1, cc)
+	var ground_free: bool = m._walkable(m._cell(Vector3(cc.x, 0, cc.y))) or true
+	var gcell_solid: bool = not m._walkable(m._cell(Vector3(cc.x, 0, cc.y))) and Vector2(cc.x, cc.y).distance_to(Vector2(-99, -99)) > 1.0
+	_check("it blocks Floor 2's walking grid (%s) and not the ground's (ground cell solid %s)" % [solid_up, gcell_solid], solid_up and not gcell_solid)
+	# a second piece can't go on top of it
+	var n1: int = m.furniture.size()
+	var dup := _put_up("armchair", Vector3(chair.position.x, fh, chair.position.z))
+	if m.ghost != null:
+		m._cancel_ghost()
+	_check("a second piece on the same spot is refused", m.furniture.size() == n1)
+	# the level view: pieces on Floor 2 hide while the Level row is on the ground
+	b.set_level(0)
+	await m._wait(0.2)
+	var hidden: bool = not chair.visible and chair.body.collision_layer == 0 # and it takes no clicks while hidden
+	b.set_level(1)
+	await m._wait(0.2)
+	_check("the Level row on the ground hides it (%s) and Floor 2 shows it (%s)" % [hidden, chair.visible], hidden and chair.visible)
+	# it is hers in the save, with its height, and a level above the ground when it loads
+	var entry: Dictionary = m.furniture_entry(chair)
+	var n2: int = m.furniture.size()
+	m._spawn_entry(entry)
+	var copy: Furniture = m.furniture.back()
+	var save_ok: bool = m.furniture.size() == n2 + 1 and copy.lv() == 1 and absf(copy.position.y - fh) < 0.01 and absf(float(entry.get("y", 0.0)) - fh) < 0.01
+	m.furniture.erase(copy)
+	copy.queue_free()
+	_check("the save keeps its floor (y %s) and a load puts it back on Floor 2 (%s))" % [str(entry.get("y")), save_ok], save_ok)
+	# move it: pick it up and set it down in another spot of the same floor
+	var mv := Vector3(open.x + (-1.0 if open.x > 8.0 else 1.0), fh, open.z)
+	m._build_click(m.cam.unproject_position(chair.global_position + Vector3(0, 0.4, 0)), false)
+	var held: bool = m.ghost == chair
+	var floor_row: int = b.sel_level
+	m._update_ghost(m.cam.unproject_position(mv))
+	var mv_valid: bool = m.ghost_valid
+	m._build_click(m.cam.unproject_position(mv), false)
+	var moved: bool = m.ghost == null and chair.lv() == 1 and absf(chair.position.y - fh) < 0.01 and Vector2(chair.position.x, chair.position.z).distance_to(Vector2(mv.x, mv.z)) < 1.0
+	_check("clicking it picks it up (%s, Level row %d) and it goes down on Floor 2 again (valid %s, moved %s)" % [held, floor_row, mv_valid, moved], held and floor_row == 1 and moved)
+	# undo takes the move back
+	m.buildplus.undo()
+	await m._wait(0.1)
+	_check("Undo puts the move back (at %.2f, %.2f)" % [chair.position.x, chair.position.z], Vector2(chair.position.x, chair.position.z).distance_to(Vector2(cc.x, cc.y)) < 0.6 and chair.lv() == 1)
+	# she walks up to it and sits
+	b.set_level(0)
+	m.set_mode(m.Mode.LIVE)
+	await m._wait(0.4)
+	var start := Vector3(9.0, 0, 23.0)
+	m.player.walk([])
+	m.player.position = start
+	var stand: Vector3 = m._stand_point(chair)
+	var path: Array = m._find_path(start, stand)
+	m.player.walk(path)
+	var t := 0.0
+	while (not m.player.path.is_empty()) and t < 120.0:
+		await m._wait(0.2)
+		t += 0.2
+	await m._wait(0.5)
+	var dxz := Vector2(m.player.position.x - stand.x, m.player.position.z - stand.z).length()
+	var dy: float = m.player.position.y - fh
+	_check("Nora walks up the stairs to the armchair on Floor 2 (%.0f s, %.2f m off its floor, %.2f m from where she stands to use it)" % [t, dy, dxz], absf(dy) < 0.15 and dxz < 1.6)
+	m.cam_target = chair.position
+	m._set_cam_lock(false)
+	await m._wait(0.6)
+	var ring_hit: Variant = m._ray_target(m.cam.unproject_position(chair.global_position + Vector3(0, 0.4, 0)))
+	_check("a click on the armchair from above finds it for its ring (%s)" % str(ring_hit), ring_hit == chair and not m._actions_for(chair).is_empty())
+	var indoor: bool = m.surface_at(m.player.position) == "wood"
+	m._do_action(chair, "rest")
+	await m._wait(1.0)
+	var seat_y: float = m.player.position.y
+	_check("she sits in it: her seat is %.2f m up on Floor 2's own height (chair at %.2f), and its room counts as indoors (%s)" % [seat_y, chair.position.y, indoor], seat_y > fh + 0.2 and seat_y < fh + 0.9 and indoor)
+	await m._shot("99_floors_furniture_sit.png")
+	await m._wait(4.5)
+	# a bed upstairs, napped in
+	b.set_level(1)
+	m.set_mode(m.Mode.BUILD)
+	await m._wait(0.3)
+	var bed_at := _spot_for("single_bed")
+	var bed := _put_up("single_bed", bed_at) if bed_at != Vector3.ZERO else null
+	var bed_ok: bool = bed != null and bed.lv() == 1
+	if bed != null:
+		m.set_mode(m.Mode.LIVE)
+		b.set_level(0)
+		await m._wait(0.3)
+		m._do_action(bed, "nap")
+		var tt := 0.0
+		var lay_y := 0.0
+		while tt < 6.0:
+			await m._wait(0.3)
+			tt += 0.3
+			lay_y = maxf(lay_y, m.player.position.y)
+		_check("a bed on Floor 2 can be napped in (%s, her height %.2f of its %.2f)" % [bed_ok, lay_y, bed.position.y], bed_ok and lay_y > fh + 0.2)
+	else:
+		_check("a bed can be put on Floor 2", false)
+	# selling one upstairs gives it back and the grid frees
+	m.set_mode(m.Mode.BUILD)
+	b.set_level(1)
+	await m._wait(0.3)
+	var coins2: int = Game.coins
+	var pieces: int = m.furniture.size()
+	m._build_click(m.cam.unproject_position(chair.global_position + Vector3(0, 0.4, 0)), false)
+	if m.ghost == chair:
+		m._sell_ghost()
+	await m._wait(0.1)
+	_check("selling it upstairs pays its price back (%dc) and frees the floor (%s)" % [Game.coins - coins2, b.walk_ok(1, cc)], Game.coins > coins2 and m.furniture.size() == pieces - 1 and b.walk_ok(1, cc))
+	_teardown()
+	for f in m.furniture.duplicate():
+		if not furn0.has(f): # only what this check put there
+			m.furniture.erase(f)
+			f.queue_free()
+	m._rebuild_grid()
 
 ## Placing everything everywhere on the floors above, and taking it back: nothing may throw or hang.
 func _stress() -> void:

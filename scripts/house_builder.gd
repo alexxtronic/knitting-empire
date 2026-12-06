@@ -108,6 +108,7 @@ var hover_stairs := "" # the stairs the Take down tool is pointing at
 var lv_cells := {} # level (1 and up) -> {Vector2i: room index}: the rooms her upper walls close
 var lv_rooms := {} # level -> Array of {"cells", "rects"}
 var upper_rects := {} # level -> Array of Rect2: the ground each upper wall stands on (filled by main._wall)
+var upper_furn := {} # level -> Array of Rect2: her pieces standing on that level (main._rebuild_grid)
 var max_level := 0 # the highest level with a wall or a flight of stairs
 var _stairs: Array = [] # the flights, worked out from Game.flags["stairs"] (_parse_stairs)
 var _level_nodes := {} # level -> Node3D under main.house_root
@@ -1246,6 +1247,39 @@ func apply_level_view() -> void:
 	for l in _level_nodes:
 		if is_instance_valid(_level_nodes[l]):
 			(_level_nodes[l] as Node3D).visible = int(l) <= cap
+	_show_furniture(cap)
+
+
+## Her pieces on a floor above the one in view hide with it (the others are never touched).
+func _show_furniture(cap: int) -> void:
+	for f in main.furniture:
+		if is_instance_valid(f) and f.lv() > 0:
+			var up_here: bool = f.lv() <= cap
+			(f as Node3D).visible = up_here
+			if f.body != null:
+				f.body.collision_layer = 2 if up_here else 0 # a hidden floor's pieces take no clicks
+
+
+## main._rebuild_grid hands over where her pieces stand on each upper level: they block that level's own
+## walking grid (walk_ok), which is made again when they changed.
+func set_upper_furniture(by_level: Dictionary) -> void:
+	var same := by_level.size() == upper_furn.size()
+	if same:
+		for l in by_level:
+			if not upper_furn.has(l) or str(upper_furn[l]) != str(by_level[l]):
+				same = false
+				break
+	if not same:
+		upper_furn = by_level
+		_build_level_grids()
+	_view_cap = -1
+	apply_level_view()
+
+
+## Whether a walker at p (on an upper floor) is inside one of her rooms of that level.
+func indoors_up(p: Vector3) -> bool:
+	var l := level_of(p.y)
+	return l > 0 and (lv_cells.get(l, {}) as Dictionary).has(cell_of(Vector2(p.x, p.z)))
 
 
 # --- walking up and down ---------------------------------------------------------------------------
@@ -1302,13 +1336,16 @@ func floor_hook(p: Vector3, prev: float) -> Variant:
 
 ## Whether level l's floor can be stood on at q (inside a room of the level, off its walls and its stairwell and
 ## clear of the steps).
-func walk_ok(l: int, q: Vector2, r := 0.2) -> bool:
+func walk_ok(l: int, q: Vector2, r := 0.2, furn := true) -> bool:
 	if l <= 0:
 		return true
 	if not (lv_cells.get(l, {}) as Dictionary).has(cell_of(q)):
 		return false
 	for w in upper_rects.get(l, []):
 		if (w as Rect2).grow(r).has_point(q):
+			return false
+	for fr in upper_furn.get(l, []) if furn else []:
+		if (fr as Rect2).grow(r).has_point(q):
 			return false
 	for s in _stairs:
 		var sl := int(s["l"])
@@ -1332,8 +1369,10 @@ func steer_ok(from: Vector3, p: Vector3) -> Variant:
 			if (absf(dy) < 0.7) if between else (dy > -0.4 and dy < 0.7):
 				return true # onto the foot of a flight from the side, along it, off its top
 	if between:
-		return false # partway up a flight: only along it
-	if l <= 0:
+		# partway up one of HER flights: only along it. Anyone else off the ground (Marcus's stairs, the café's
+		# loft, a hill) isn't ours: the ground's own rules decide (first person froze on Marcus's flights, 2026-12-06)
+		return false if not _flight_under(from).is_empty() else null
+	if l <= 0 or level_at(from) != l:
 		return null
 	return walk_ok(l, q)
 
@@ -2217,7 +2256,9 @@ func hang_door(tall: Node3D, kind: String, a: Vector2, b: Vector2) -> void:
 		pivot.position = -along * clear * 0.5 # hinged on the gap's low end
 		holder.scale = Vector3(clear / DOOR_W, 1, 1)
 		if ResourceLoader.exists(DOOR_GLB):
-			holder.add_child((load(DOOR_GLB) as PackedScene).instantiate())
+			var dm: Node3D = (load(DOOR_GLB) as PackedScene).instantiate()
+			holder.add_child(dm)
+			SplitHouse.skin_door(dm) # a walnut slab, not the wall's own white
 		else:
 			Catalog.box(holder, Vector3(DOOR_W, 2.02, 0.04), Vector3(DOOR_W * 0.5, 1.01, 0), Catalog.WOOD)
 	else:
