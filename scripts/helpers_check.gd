@@ -190,7 +190,7 @@ func run(mm: Node) -> void:
 	m._check("helpers: the ramp by the data: a small profit at first (%dc a day) on a big outlay (%dc), %.1f days to pay back" % [int(e0["net"]), start, payback],
 		float(e0["net"]) > 0.0 and payback >= 4.0 and payback <= 12.0)
 	m._check("helpers: trained and in a circle the margin is far better (she keeps %d%% against %d%%) and the day %.1f times the start (%dc against %dc)" % [int(roundf(top["share"] * 100)), int(roundf(e0["share"] * 100)), float(top["net"]) / maxf(1.0, float(e0["net"])), int(top["net"]), int(e0["net"])],
-		float(top["share"]) <= float(e0["share"]) - 0.25 and float(top["net"]) >= 3.0 * float(e0["net"]))
+		float(top["share"]) <= float(e0["share"]) - 0.25 and float(top["net"]) >= 2.5 * float(e0["net"]))
 	var e5: Dictionary = wk.estimate(0, 0, 5)
 	m._check("helpers: scaling alone (five grannies) cuts each share (%d%% against %d%%)" % [int(roundf(e5["share"] * 100)), int(roundf(e0["share"] * 100))], float(e5["share"]) < float(e0["share"]))
 
@@ -210,6 +210,74 @@ func run(mm: Node) -> void:
 		Game.coins == 0 and wk.level_of(rec) == 1 and wk.share_now(rec) < s0 and wk.knit_hours("", rec) < h0)
 	await _look(ch.global_position + Vector3(0, 0.8, 0), 4.5, 22.0)
 	await m._shot("99_helpers_granny.png")
+
+	# --- directing a kid, a day's limit, the crate as pantry, shipping every morning (Alex, 2026-12-06:
+	# "hiring 20+ grans and kids in a full farm automation with passive income ... direct the kids to collect from specific animals")
+	var krec: Dictionary = wk.record("wk_kid_0")
+	var k_rows: Array = wk.actions(k)
+	var collect: Array = k_rows.filter(func(r): return str(r.get("group", "")) == "Collect from…")
+	var bring: Array = k_rows.filter(func(r): return str(r.get("group", "")) == "Bring it to…")
+	m._check("helpers: a kid's menu sends her to one kind of animal and one granny (%s | %s)" % [str(collect.map(func(r): return r["label"])), str(bring.map(func(r): return r["label"]))],
+		collect.size() >= 2 and bring.size() == 2 and collect.any(func(r): return str(r["id"]) == "kid_only:sheep"))
+	wk.action(k, "kid_only:sheep")
+	wk.action(k, "kid_to:wk_granny_0")
+	var only_sheep: Array = wk._ready_animals("sheep")
+	var only_fox: Array = wk._ready_animals("fox")
+	m._check("helpers: sent to the sheep and to Granny Mabel (%s, %s): she looks only at sheep (%d ready) and at no fox (%d)" % [str(krec.get("only")), str(krec.get("to")), only_sheep.size(), only_fox.size()],
+		str(krec.get("only")) == "sheep" and str(krec.get("to")) == "wk_granny_0" and only_fox.is_empty() and only_sheep.all(func(a): return wk._kind_of_animal(a) == "sheep"))
+	krec["today"] = {"day": Game.day, "n": wk.shears_a_day()}
+	k.state = "idle"
+	k.position = wk._kid_spot(k)
+	wk._kid_step(k)
+	m._check("helpers: after %d animals in a day she's done till tomorrow (%s, '%s')" % [wk.shears_a_day(), k.state, str(wk.actions(k)[0]["label"])],
+		k.state == "idle" and str(wk.actions(k)[0]["label"]).begins_with("Done for today"))
+	Game.day += 1
+	m._check("helpers: the next day she starts again (%d shorn today)" % wk.shorn_today(krec), wk.shorn_today(krec) == 0)
+	Game.day -= 1
+	Game.set_flag("crate", {"turnip": 3})
+	rec = wk.record("wk_granny_0")
+	rec["fed_at"] = Workers.now_h() - float(wk.food("hours", 48.0)) * 0.9
+	wk._hunger_all()
+	m._check("helpers: hungry, she eats from the crate by herself (%.2f full, %s left in the crate)" % [wk.fullness(rec), str(Game.flag("crate", {}))],
+		wk.fullness(rec) > 0.5 and int((Game.flag("crate", {}) as Dictionary).get("turnip", 0)) == 2)
+	var comp: Node3D = m._spawn_furniture("computer", _indoor_spot([chairs0[0].global_position, ch.global_position]), 0)
+	_added.append(comp)
+	var ship_ids: Array = m.ship_rows().map(func(r): return str(r["id"]))
+	m._ship("ship_auto")
+	wk.st()["made"] = [] # the sweaters this check took out of her wardrobe above aren't hers to be paid for
+	wk.st()["pending"] = []
+	while Game.sweaters.size() > 0:
+		Game.remove_sweater(0)
+	Game.add_sweater(2, "", "common")
+	Game.add_sweater(2, "", "legendary")
+	Game.sync_sweaters()
+	var c1 := Game.coins
+	var worth: int = m.sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share")
+	m._on_day_started(Game.day)
+	m._check("helpers: with a computer the mailbox offers to ship every morning (%s); turned on, dawn ships the wardrobe (%d sweaters left, +%dc of %dc)" % [str(ship_ids), Game.sweaters.size(), Game.coins - c1, worth],
+		ship_ids.has("ship_auto") and Game.flag("auto_ship") == true and Game.sweaters.is_empty() and Game.coins - c1 == worth and worth > 0)
+	m._ship("ship_auto")
+	m._check("helpers: and off again", Game.flag("auto_ship") != true)
+
+	# --- the sums, by the data
+	for t in ["common", "rare", "ultra_rare", "legendary"]:
+		var a0: Dictionary = wk.estimate(0, 0, 1, -1.0, t)
+		var a4: Dictionary = wk.estimate(wk.levels().size() - 1, 20, 5, -1.0, t)
+		print("WORKERS granny %s: a sweater ships for %dc; new %.1f a day, %dc gross, %dc hers, %dc Nora's; trained %.1f a day, %dc gross, %dc hers, %dc Nora's" % [t, int(wk.ship_price(t)), a0["sweaters"], int(a0["gross"]), int(a0["hers"]), int(a0["net"]), a4["sweaters"], int(a4["gross"]), int(a4["hers"]), int(a4["net"])])
+	var leg0: Dictionary = wk.estimate(0, 0, 1, -1.0, "legendary")
+	var com0: Dictionary = wk.estimate(0, 0, 1, -1.0, "common")
+	m._check("helpers: rarer wool makes a granny's day worth more, shipped (legendary %dc against lamb wool %dc)" % [int(leg0["net"]), int(com0["net"])], float(leg0["net"]) > 2.0 * float(com0["net"]))
+	var farms := [
+		["a starter: 8 sheep, 1 granny, 1 kid", {"sheep": 8}, 1, 0, 1],
+		["Act 2: 20 sheep, 10 rabbits, 8 foxes, 6 grannies, 4 kids", {"sheep": 20, "rabbit": 10, "fox": 8}, 6, 1, 4],
+		["full: 60 sheep, 30 rabbits, 40 rare, 20 ultra, 8 legendary, 20 grannies, 20 kids", {"sheep": 60, "rabbit": 30, "fox": 20, "raccoon": 20, "beaver": 10, "mink": 10, "lynx": 4, "sable": 4}, 20, 4, 20]]
+	var full: Dictionary = {}
+	for f in farms:
+		var d: Dictionary = wk.farm_day(f[1], f[2], f[3], f[4])
+		print("WORKERS farm %s (level %d): %.0f shears a day (%d kids' worth), %.1f sweaters (%d grannies' worth), %dc gross, shares %dc, wages %dc, food %dc, net %dc a day" % [f[0], int(f[3]) + 1, d["shears"], d["kids_need"], d["sweaters"], d["grannies_need"], int(d["gross"]), int(d["shares"]), int(d["wages"]), int(d["food"]), int(d["net"])])
+		full = d
+	m._check("helpers: a full farm of 20 grannies and 20 kids keeps them all busy (%d kids', %d grannies' worth) and nets over 2,000c a day passively (%dc)" % [full["kids_need"], full["grannies_need"], int(full["net"])],
+		int(full["kids_need"]) >= 18 and int(full["grannies_need"]) >= 15 and float(full["net"]) > 2000.0)
 	_restore(keep)
 
 

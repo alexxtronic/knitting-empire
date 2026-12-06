@@ -181,7 +181,7 @@
         "workers_hired": true
       },
       "step_hold": 7.0,
-      "outro": "That's your first bit of automation, running while you're off doing other things. Here's how it grows: every sweater she knits makes her a little quicker, upgrades from her menu ({up_c}c for the first) make her quicker still and cut her share, and every granny you add cuts every granny's share a little more. Fully trained, in a circle of five, a granny brings you about {top_net}c a day where she started at {day1_net}c, and keeps {top_share}% instead of {share}%. Big costs first, big margins later.",
+      "outro": "That's your first bit of automation. To grow it: every sweater she knits makes her a little quicker, upgrades from her menu ({up_c}c for the first) make her quicker still and cut her share, and every granny you add cuts every granny's share a little more. Tell a kid which animals to collect from and which granny to bring it to: lamb wool makes plain sweaters, a fox's fluff a Rare one, a lynx's a Legendary one, so the rarer the animals, the more each granny earns. Fill the crate by your door with food and they'll feed themselves, and once you have a computer the mailbox can ship every sweater each morning. Big costs first, big margins later.",
       "steps": [
         {
           "id": "w_meet",
@@ -211,7 +211,7 @@
         {
           "id": "w_kid",
           "text": "Hire {kid} by the park bench ({kid_fee}c, then {wage}c a day)",
-          "explain": "Carrying wool to her is still work. {kid}, by the bench, will shear your penned animals when their coats are back and take the wool straight to your grannies. {kid_fee}c to start, {wage}c each morning, and a snack every couple of days."
+          "explain": "Carrying wool to her is still work. {kid}, by the bench, will shear your penned animals when their coats are back and take the wool straight to your grannies, up to {kid_shears} animals a day. {kid_fee}c to start, {wage}c each morning, and a snack every couple of days. Later you can send each kid to one kind of animal and one granny from her menu."
         },
         {
           "id": "w_first",

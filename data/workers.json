@@ -15,8 +15,8 @@
     "scale": 0.9,
     "walk_speed": 0.75,
     "share": [
-      0.4,
-      0.5
+      0.3,
+      0.4
     ],
     "skill": [
       1,
@@ -25,11 +25,11 @@
     "yarn_cap": 12,
     "hours": {
       "wool": 4,
-      "1": 5,
-      "2": 7,
-      "3": 9,
-      "4": 12,
-      "5": 16
+      "1": 4.5,
+      "2": 5,
+      "3": 6,
+      "4": 7,
+      "5": 8
     },
     "names": [
       "Mabel",
@@ -48,7 +48,7 @@
     "title": "Granny"
   },
   "kid": {
-    "_about": "looks: the characters they take turns wearing (data/characters.json). wage: coins a day, paid the morning she hires them and every morning after; a morning she can't pay, they go home. spot: where they hang about, this far outside her biggest pen. work_secs: how long a shearing or combing takes them. carry: they take what they've shorn to the granny with the least yarn who has room, else into Nora's basket.",
+    "_about": "looks: the characters they take turns wearing (data/characters.json). wage: coins a day, paid the morning she hires them and every morning after; a morning she can't pay, they go home. spot: where they hang about, this far outside her biggest pen. work_secs: how long a shearing or combing takes them. carry: they take what they've shorn to the granny with the least yarn who has room, else into Nora's basket. shears_a_day: the most animals one kid shears or combs a day (2026-12-06), so a bigger farm wants more kids. A kid can be told to collect from one kind of animal and to bring it to one granny (her menu's 'Collect from' and 'Bring it to').",
     "looks": [
       "kid_girl",
       "kid_boy"
@@ -75,14 +75,15 @@
         "Jem",
         "Kit"
       ]
-    }
+    },
+    "shears_a_day": 6
   },
   "needles": {
     "_about": "A granny knits only once Nora has bought her a pair of needles (a row on her menu); they show in her hands while she knits. price: coins a pair.",
     "price": 40
   },
   "food": {
-    "_about": "Everyone hired gets hungry. hours: game hours a full belly lasts (48: fed once every two days). foods: what they'll take from Nora's bag and how much of a belly each fills. full_at: above this they don't want feeding. low: under this the meter over their head shows from any distance; nearer than meter_within metres it always shows. Hungry (0), a granny's sweater waits and a kid shears nothing.",
+    "_about": "Everyone hired gets hungry. hours: game hours a full belly lasts (48: fed once every two days). foods: what they'll take from Nora's bag and how much of a belly each fills. full_at: above this they don't want feeding. low: under this the meter over their head shows from any distance; nearer than meter_within metres it always shows. Hungry (0), a granny's sweater waits and a kid shears nothing. pantry_at: under this, anyone hired eats one thing from the storage crate by her door by themselves (their foods first, else any crop at crop_fill), so a big crew runs without her (2026-12-06).",
     "hours": 48,
     "foods": {
       "pastry": 1.0,
@@ -91,7 +92,9 @@
     },
     "full_at": 0.9,
     "low": 0.3,
-    "meter_within": 22
+    "meter_within": 22,
+    "pantry_at": 0.35,
+    "crop_fill": 0.5
   },
   "wardrobe": {
     "_about": "Each wardrobe in her house holds this many sweaters (Game.sweaters, the ones she has now). A granny's finished sweater goes in only while there's room; with none she holds it and waits. Nora's own knitting isn't stopped by it.",
@@ -170,35 +173,44 @@
         "speed": 1.0
       },
       {
+        "price": 150,
+        "share_cut": 0.05,
+        "speed": 1.15
+      },
+      {
         "price": 350,
-        "share_cut": 0.06,
-        "speed": 1.25
+        "share_cut": 0.1,
+        "speed": 1.3
       },
       {
-        "price": 800,
-        "share_cut": 0.12,
-        "speed": 1.55
+        "price": 700,
+        "share_cut": 0.15,
+        "speed": 1.45
       },
       {
-        "price": 1600,
-        "share_cut": 0.18,
-        "speed": 1.9
-      },
-      {
-        "price": 3200,
-        "share_cut": 0.25,
-        "speed": 2.4
+        "price": 1400,
+        "share_cut": 0.2,
+        "speed": 1.6
       }
     ],
     "xp_speed": 0.01,
-    "xp_max": 0.2,
+    "xp_max": 0.15,
     "circle_cut": 0.02,
     "circle_max": 0.08,
-    "share_floor": 0.1,
+    "share_floor": 0.08,
     "estimate": {
-      "sweater_coins": 110,
+      "_about": "workers.estimate(): a day of one granny by the sweater's rarity. stars: the stars a granny's sweater usually has (her units' average). floor: each rarity's usual fibre's knit floor (the 'hours' key). Prices are data/economy.json's own (market_base sweater times star_price, times wants value), shipped at haggle ship_share or the plain sell price, whichever is more, as the mailbox pays.",
+      "stars": 2,
       "hours": 24,
-      "food_coins": 15
+      "food_coins": 15,
+      "floor": {
+        "common": "wool",
+        "rare": "3",
+        "ultra_rare": "4",
+        "legendary": "5",
+        "mythic": "5",
+        "fabled": "5"
+      }
     }
   }
 }

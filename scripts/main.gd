@@ -4165,11 +4165,21 @@ func ship_rows() -> Array:
 		locked["hint"] = "Needs a computer: sell in town or at the stall until then" # the pie menu's second line: short
 		return [locked]
 	# only sweaters (Alex, 2026-11-15: sweaters are the economy): crops are to eat, wool and wild fibre to knit
-	return [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share")], sw > 0)]
+	var rows := [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share")], sw > 0)]
+	if workers != null and (not workers.grannies().is_empty() or Game.flag("auto_ship") == true): # the automation's outlet: grannies' work ships itself
+		var on: bool = Game.flag("auto_ship") == true
+		var r := _act("ship_auto", "Stop shipping every morning" if on else "Ship every sweater each morning, by itself", true)
+		r["hint"] = "On: Barbara takes every sweater in your wardrobes at dawn" if on else "Passive income: at the mailbox's price, less than face to face"
+		rows.append(r)
+	return rows
 
 
 func _ship(kind: String) -> void:
 	var earned := 0
+	if kind == "ship_auto": # a standing order (Alex, 2026-12-06: "full farm automation with passive income")
+		Game.set_flag("auto_ship", Game.flag("auto_ship") != true)
+		hud.show_toast("Every sweater in your wardrobes will ship each morning at the mailbox's price." if Game.flag("auto_ship") == true else "Sweaters stay in your wardrobes until you sell or ship them.")
+		return
 	if kind == "ship_sweater" and not shipping_open():
 		hud.show_toast("You need a computer to sell online. Until then, sell in town or at the market stall.")
 		return
@@ -4225,10 +4235,15 @@ func _go_to_sleep(passed_out: bool, rest := -1.0) -> void: # rest >= 0: only tha
 
 func _on_day_started(_day: int) -> void:
 	_morning_note = ""
+	if Game.flag("auto_ship") == true and shipping_open() and Game.count("sweater") > 0: # the standing order: dawn's shipment
+		var n_sw := Game.count("sweater")
+		var c_was := Game.coins
+		_ship("ship_sweater")
+		_morning_note += "  Shipped overnight: %d sweaters, +%dc." % [n_sw, Game.coins - c_was]
 	var rent := _cottage_rent()
 	if rent > 0:
 		Game.coins += rent
-		_morning_note = "  Rent from Rosewood Cottage: +%dc." % rent
+		_morning_note += "  Rent from Rosewood Cottage: +%dc." % rent
 	_update_price_board()
 	if forage:
 		forage.apply() # what she cut a while ago grows back

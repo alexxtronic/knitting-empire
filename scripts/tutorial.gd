@@ -448,6 +448,7 @@ func _worker_tokens() -> Dictionary:
 		"{up_c}": str(int((lv[1] as Dictionary).get("price", 0)) if lv.size() > 1 else 0),
 		"{payback}": str(ceili(float(start) / maxf(1.0, float(day1["net"])))),
 		"{knits}": str(wk.unlock_knits()),
+		"{kid_shears}": str(wk.shears_a_day()),
 	}
 
 

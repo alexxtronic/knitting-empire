@@ -290,21 +290,87 @@ func upgrade(id: String) -> bool:
 	return true
 
 
-## What one granny brings in a day, by the data's own estimate ("estimate": a plain sweater's price, the
-## hours she knits): {"sweaters", "gross", "hers", "net"} at level `lv` with `made` sweaters behind her and
-## `n` grannies in the circle. The checks and the lesson's words read it.
-func estimate(lv: int, made: int, n: int, share := -1.0) -> Dictionary:
+## What one shipped sweater of this rarity fetches, by the data the mailbox uses: the plain price by its
+## stars, or haggle ship_share of its fair face-to-face price (market_base, star_price, wants value), the more.
+func ship_price(tier: String, stars := -1) -> float:
+	var eco: Dictionary = Data.economy()
 	var e: Dictionary = auto("estimate", {})
-	var sr: Array = cfg("granny", "share", [0.4, 0.5])
+	var st_n := clampi(stars if stars > 0 else int(e.get("stars", 2)), 1, 5)
+	var share := float((eco.get("star_price", [0.6, 0.8, 1.0, 1.5, 2.4]) as Array)[st_n - 1])
+	var plain := float((eco.get("sell_prices", {}) as Dictionary).get("sweater", 70)) * share
+	var fair := float((eco.get("market_base", {}) as Dictionary).get("sweater", 96)) * share * float(((eco.get("wants", {}) as Dictionary).get("value", {}) as Dictionary).get(tier, 1.0))
+	return maxf(plain, fair * float((eco.get("haggle", {}) as Dictionary).get("ship_share", 0.55))) if tier != "common" else plain
+
+
+## What one granny brings in a day, by the data's own estimate: {"sweaters", "gross", "hers", "net",
+## "share", "hours"} at level `lv` with `made` sweaters behind her, `n` grannies in the circle, knitting
+## sweaters of rarity `tier` (its usual fibre's hours), shipped. The checks and the lesson's words read it.
+func estimate(lv: int, made: int, n: int, share := -1.0, tier := "common") -> Dictionary:
+	var e: Dictionary = auto("estimate", {})
+	var sr: Array = cfg("granny", "share", [0.3, 0.4])
 	var g := {"share": share if share >= 0.0 else lerpf(float(sr[0]), float(sr[1]), 0.5), "level": lv, "made_n": made}
-	var per := knit_hours("", g)
-	var sw := float(e.get("hours", 20.0)) / maxf(per, 0.01)
-	var gross := sw * float(e.get("sweater_coins", 110))
+	var fl := str((e.get("floor", {}) as Dictionary).get(tier, "wool"))
+	var hrs: Dictionary = cfg("granny", "hours", {})
+	var per := float(hrs.get(fl, 4)) * float(auto("slow_start", 1.0)) / maxf(speed_of(g), 0.01)
+	var sw := float(e.get("hours", 24.0)) / maxf(per, 0.01)
+	var gross := sw * ship_price(tier)
 	var cut := minf(float(auto("circle_cut", 0.02)) * float(maxi(0, n - 1)), float(auto("circle_max", 0.08)))
 	var lvd: Dictionary = levels()[clampi(lv, 0, levels().size() - 1)]
 	var sh := maxf(float(auto("share_floor", 0.1)), float(g["share"]) - float(lvd.get("share_cut", 0.0)) - cut)
 	var eat := float(e.get("food_coins", 0)) * 24.0 / float(food("hours", 48))
 	return {"sweaters": sw, "gross": gross, "hers": gross * sh, "net": gross * (1.0 - sh) - eat, "share": sh, "hours": per}
+
+
+## A whole farm's day, shipped: `herd` {species: how many penned}, `grannies` at level `lv`, `kids`.
+## Each animal gives its yarn once its coat is back (regrow_days; a sheep two lamb wool), a kid shears
+## at most shears_a_day, a granny knits a fibre with two lamb wool (its rarity, 70% the fibre's) or
+## three lamb wool, and what she can't knit waits. Returns {"shears", "kids_need", "sweaters", "grannies_need", "gross", "shares", "wages", "food", "net", "by_tier"}.
+func farm_day(herd: Dictionary, n_grannies: int, lv: int, n_kids: int) -> Dictionary:
+	var animals: Dictionary = main.wildlife.data.get("animals", {}) if main.wildlife else {}
+	var shears := 0.0
+	var wool := 0.0
+	var fibre := {} # tier -> units a day
+	for sp in herd:
+		var info: Dictionary = animals.get(sp, {})
+		var per := float(herd[sp]) / maxf(1.0, float(info.get("regrow_days", 1)))
+		shears += per
+		var f := str(info.get("fibre", "wool"))
+		if f == "wool" or f == "":
+			wool += per * 2.0
+		else:
+			var t := str(info.get("tier", "common"))
+			fibre[t] = float(fibre.get(t, 0.0)) + per
+	var done := minf(1.0, float(n_kids * shears_a_day()) / maxf(shears, 0.01)) # what the kids get round to
+	wool *= done
+	var by_tier := {}
+	var count := 0.0
+	var hours_need := 0.0
+	var tiers: Array = Tiers.IDS.duplicate()
+	tiers.reverse()
+	for t in tiers: # the rarest fibre first, two lamb wool each
+		var u := minf(float(fibre.get(t, 0.0)) * done, wool / 2.0)
+		if u <= 0.0:
+			continue
+		wool -= u * 2.0
+		var lower: String = Tiers.IDS[maxi(0, Tiers.IDS.find(t) - 1)]
+		by_tier[t] = float(by_tier.get(t, 0.0)) + u * 0.7
+		by_tier[lower] = float(by_tier.get(lower, 0.0)) + u * 0.3
+		count += u
+		hours_need += u * float(estimate(lv, 20, n_grannies, -1.0, t)["hours"])
+	var plain := wool / 3.0
+	by_tier["common"] = float(by_tier.get("common", 0.0)) + plain
+	count += plain
+	hours_need += plain * float(estimate(lv, 20, n_grannies)["hours"])
+	var can := minf(1.0, float(n_grannies) * 24.0 / maxf(hours_need, 0.01)) # what the grannies get round to
+	var gross := 0.0
+	for t in by_tier:
+		gross += float(by_tier[t]) * can * ship_price(str(t))
+	var sh := float(estimate(lv, 20, n_grannies)["share"])
+	var e: Dictionary = auto("estimate", {})
+	var eat := float(n_grannies + n_kids) * float(e.get("food_coins", 0)) * 24.0 / float(food("hours", 48))
+	var wages := float(n_kids * wage())
+	return {"shears": shears, "kids_need": ceili(shears / float(shears_a_day())), "sweaters": count * can, "grannies_need": ceili(hours_need / 24.0),
+		"gross": gross, "shares": gross * sh, "wages": wages, "food": eat, "net": gross * (1.0 - sh) - wages - eat, "by_tier": by_tier}
 
 
 # --- a chair of her own, indoors -------------------------------------------------------------------
@@ -716,9 +782,75 @@ func actions(w) -> Array:
 			var g := record(w.for_granny)
 			status = "Taking yarn to %s" % ("Granny " + str(g.get("name", "")) if not g.is_empty() else "your basket")
 	var kr := record(w.vid)
+	if shorn_today(kr) >= shears_a_day():
+		status = "Done for today (%d of %d shorn)" % [shorn_today(kr), shears_a_day()]
 	if hungry(kr):
 		status = "Too hungry to work"
-	return [_row("noop", status, false)] + _feed_rows(w, kr) + [_row("talk", "Talk"), _row("dismiss", "Send %s home" % w.title)]
+	var st_row := _row("noop", status, false)
+	st_row["hint"] = "%d of %d shorn today · collects from %s · brings it to %s" % [shorn_today(kr), shears_a_day(), _only_label(str(kr.get("only", ""))), _to_label(str(kr.get("to", "")))]
+	return [st_row] + _feed_rows(w, kr) + _assign_rows(kr) + [_row("talk", "Talk"), _row("dismiss", "Send %s home" % w.title)]
+
+
+# --- directing a kid (Alex, 2026-12-06: "you can direct the kids to collect from specific animals") ----
+
+## The kinds of animal she has that a kid could be sent to: "sheep" for her flock (and penned wild sheep), else each penned species.
+func herd_kinds() -> Array:
+	var out: Array = []
+	if not main.sheep_list.is_empty():
+		out.append("sheep")
+	if main.wildlife:
+		for a in main.wildlife.penned():
+			if is_instance_valid(a) and not out.has(str(a.species)):
+				out.append(str(a.species))
+	return out
+
+
+func _kind_of_animal(a: Node3D) -> String:
+	return str(a.species) if "species" in a and str(a.species) != "" else "sheep"
+
+
+func _only_label(sp: String) -> String:
+	if sp == "":
+		return "any animal"
+	if sp == "sheep":
+		return "the sheep"
+	var info: Dictionary = (main.wildlife.data.get("animals", {}) as Dictionary).get(sp, {}) if main.wildlife else {}
+	return "the " + str(info.get("name", sp)).to_lower() + "s"
+
+
+func _to_label(gid: String) -> String:
+	if gid == "" or record(gid).is_empty():
+		return "whichever granny needs it"
+	return "Granny " + str(record(gid)["name"])
+
+
+func _assign_rows(kr: Dictionary) -> Array:
+	var rows: Array = []
+	var only := str(kr.get("only", ""))
+	for sp in [""] + herd_kinds():
+		var r := _row("kid_only:" + str(sp), "Collect from " + _only_label(str(sp)) + ("  (now)" if only == str(sp) else ""), only != str(sp))
+		r["group"] = "Collect from…"
+		rows.append(r)
+	var to := str(kr.get("to", ""))
+	for gid in [""] + grannies().map(func(g): return str(g["id"])):
+		var r2 := _row("kid_to:" + str(gid), "Bring it to " + _to_label(str(gid)) + ("  (now)" if to == str(gid) else ""), to != str(gid))
+		r2["group"] = "Bring it to…"
+		rows.append(r2)
+	return rows
+
+
+func shears_a_day() -> int:
+	return int(cfg("kid", "shears_a_day", 8))
+
+
+## How many animals this kid has shorn or combed today.
+func shorn_today(kr: Dictionary) -> int:
+	var t: Variant = kr.get("today", {})
+	return int((t as Dictionary).get("n", 0)) if t is Dictionary and int((t as Dictionary).get("day", -1)) == Game.day else 0
+
+
+func _count_shear(kr: Dictionary) -> void:
+	kr["today"] = {"day": Game.day, "n": shorn_today(kr) + 1}
 
 
 func _granny_rows(w) -> Array:
@@ -809,7 +941,13 @@ func action(w, id: String) -> void:
 			if give_needles(w.vid):
 				main.hud.show_dialogue(w.display_name(), -1, line("granny_needles"), who)
 		_:
-			if id.begins_with("feed:"):
+			if id.begins_with("kid_only:"):
+				record(w.vid)["only"] = id.get_slice(":", 1)
+				main.hud.show_toast("%s will collect from %s." % [w.title, _only_label(id.get_slice(":", 1))])
+			elif id.begins_with("kid_to:"):
+				record(w.vid)["to"] = id.get_slice(":", 1)
+				main.hud.show_toast("%s will bring it to %s." % [w.title, _to_label(id.get_slice(":", 1))])
+			elif id.begins_with("feed:"):
 				if feed(w.vid, id.get_slice(":", 1)):
 					main.hud.show_dialogue(w.display_name(), -1, line("%s_fed" % w.kind), who)
 			elif id.begins_with("give_fibre:"):
@@ -1144,8 +1282,41 @@ func _account(rec: Dictionary) -> void:
 func _hunger_all() -> void:
 	for g in grannies():
 		_account(g)
+		_pantry(g)
 	for k in kids():
 		_account(k)
+		_pantry(k)
+
+
+## The crate by her door is their pantry (Alex, 2026-12-06: "full farm automation with passive income"):
+## anyone hired whose belly is under `pantry_at` eats one thing from it by themselves, what she hasn't
+## promised a customer, their own foods first, else any crop (`crop_fill`). With an empty crate she feeds them by hand as before.
+func _pantry(rec: Dictionary) -> void:
+	if main.food == null or fullness(rec) >= float(food("pantry_at", 0.35)):
+		return
+	var d: Dictionary = (Game.flag("crate", {}) as Dictionary).duplicate()
+	var foods: Dictionary = food("foods", {})
+	var pick := ""
+	for f in foods:
+		if int(d.get(f, 0)) - main.food.promised(str(f)) > 0:
+			pick = str(f)
+			break
+	if pick == "":
+		for f in d:
+			if int(d[f]) - main.food.promised(str(f)) > 0:
+				pick = str(f)
+				break
+	if pick == "":
+		return
+	d[pick] = int(d[pick]) - 1
+	if int(d[pick]) <= 0:
+		d.erase(pick)
+	Game.set_flag("crate", d)
+	_account(rec)
+	var span := maxf(1.0, float(food("hours", 48.0)))
+	var full := minf(1.0, fullness(rec) + float(foods.get(pick, food("crop_fill", 0.5))))
+	rec["fed_at"] = now_h() - (1.0 - full) * span
+	st()["pantry"] = int(st().get("pantry", 0)) + 1
 
 
 ## What her hired hands are waiting on her for, for the Objectives list: [{"id", "text", "target"}].
@@ -1321,14 +1492,15 @@ func _kid_spot(w) -> Vector3:
 
 
 ## The farm sheep and penned animals whose coats are ready, that no other kid is on.
-func _ready_animals() -> Array:
+func _ready_animals(only := "") -> Array:
 	var out: Array = []
-	for s in main.sheep_list:
-		if is_instance_valid(s) and s.visible and s.is_woolly() and not _claimed.has(s.get_instance_id()):
-			out.append(s)
+	if only == "" or only == "sheep":
+		for s in main.sheep_list:
+			if is_instance_valid(s) and s.visible and s.is_woolly() and not _claimed.has(s.get_instance_id()):
+				out.append(s)
 	if main.wildlife:
 		for a in main.wildlife.penned():
-			if a.visible and a.has_fur() and not _claimed.has(a.get_instance_id()):
+			if a.visible and a.has_fur() and not _claimed.has(a.get_instance_id()) and (only == "" or _kind_of_animal(a) == only):
 				out.append(a)
 	return out
 
@@ -1354,9 +1526,9 @@ func _kid_step(w) -> void:
 				w.state = "returning"
 				_go(w, spot)
 				return
-			if hungry(record(w.vid)):
+			if hungry(record(w.vid)) or shorn_today(record(w.vid)) >= shears_a_day():
 				return
-			var list := _ready_animals()
+			var list := _ready_animals(str(record(w.vid).get("only", "")))
 			if list.is_empty():
 				return
 			list.sort_custom(func(a, b): return a.global_position.distance_to(w.position) < b.global_position.distance_to(w.position))
@@ -1396,6 +1568,7 @@ func _kid_step(w) -> void:
 			_release(w)
 			if a and is_instance_valid(a) and _coat_ready(a):
 				_shear(w, a)
+				_count_shear(record(w.vid))
 			_carry_on(w)
 		"carrying":
 			if _arrived(w):
@@ -1449,7 +1622,12 @@ func _unload_stars(vid: String, to: Dictionary) -> void:
 func _carry_on(w) -> void:
 	var cap := int(cfg("granny", "yarn_cap", 12))
 	var best := {}
+	var mine := record(str(record(w.vid).get("to", "")))
+	if not mine.is_empty() and has_needles(mine) and int(mine.get("wool", 0)) + int(w.carry.get("wool", 0)) <= cap:
+		best = mine # the granny she sent this kid to
 	for g in grannies():
+		if not best.is_empty() and best == mine:
+			break
 		if has_needles(g) and int(g.get("wool", 0)) + int(w.carry.get("wool", 0)) <= cap and (best.is_empty() or int(g.get("wool", 0)) < int(best.get("wool", 0))):
 			best = g
 	var gw = people.get(str(best["id"])) if not best.is_empty() else null
