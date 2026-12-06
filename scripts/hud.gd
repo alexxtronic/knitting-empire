@@ -1307,6 +1307,7 @@ func _build_catalog() -> void:
 	build_undo_btn.tooltip_text = "Take back the last thing you did here (Ctrl/Cmd+Z): a wall, floor or paint, a ground stroke, a piece or building placed, moved or taken up, a fence panel. Coins and wood come back with it."
 	head.add_child(build_undo_btn)
 	expand_btn = _button("Expand House", func(): expand_pressed.emit())
+	expand_btn.visible = false # Alex, 2026-12-06: "remove the expand house button" (houses grow wall by wall with Walls; main._expand_house() stays for old checks)
 	head.add_child(expand_btn)
 	vb.add_child(head)
 	# The tools, one category a line (Alex, 2026-12-01: "organize the screen a bit so theres more drop
