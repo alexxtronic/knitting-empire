@@ -87,9 +87,10 @@ func run(main: Node) -> void:
 	var price: int = EmpireGoals.computer_price()
 	var pins: Array = g.pinned().map(func(x): return str(x["id"]))
 	var win: Array = g.window().map(func(x): return str(x["id"]))
-	var text: String = g.label(g.pinned()[0]) if not g.pinned().is_empty() else ""
+	var pc_pin: Array = g.pinned().filter(func(x): return str(x["id"]) == "computer") # the horse is pinned beside it since 2026-12-05
+	var text: String = g.label(pc_pin[0]) if not pc_pin.is_empty() else ""
 	m._check("a pinned goal to save up for a computer, beside the three (%s; the three: %s), showing her coins against its price: \"%s\"" % [str(pins), str(win), text],
-		pins == ["computer"] and not win.has("computer") and text.contains("500c of %dc" % price) and price >= 1500)
+		pins.has("computer") and not win.has("computer") and text.contains("500c of %dc" % price) and price >= 1500)
 	g.check_now()
 	await m._wait(0.6)
 	var row_shown: bool = g._rows.get_children().any(func(c): return c is Label and (c as Label).text.contains("computer"))
@@ -111,7 +112,7 @@ func run(main: Node) -> void:
 	var plain: int = Game.sweater_worth(int(Game.SELL_PRICES["sweater"]))
 	m._ship("ship_sweater")
 	m._check("with a computer in the house the goal is done (%s) and the mailbox ships through her shop ('%s', +%dc, the ledger's mailbox channel %dc)" % [g.is_done("computer"), str(ship2["label"]), Game.coins - 500, _today("mailbox")],
-		g.is_done("computer") and g.pinned().is_empty() and bool(ship2["enabled"]) and str(ship2["label"]).contains(OnlineStore.SHOP_NAME)
+		g.is_done("computer") and not g.pinned().map(func(x): return str(x["id"])).has("computer") and bool(ship2["enabled"]) and str(ship2["label"]).contains(OnlineStore.SHOP_NAME)
 		and Game.coins == 500 + plain and plain > 0 and Game.count("sweater") == 0 and _today("mailbox") >= plain)
 	m.furniture.erase(pc)
 	pc.queue_free()

@@ -8,7 +8,8 @@ extends Control
 ## bus), and a panel over the game with the sweater itself in 3D in its own little world (a
 ## SubViewport), turning slowly; a drag turns it, the wheel looks closer. Its name, tier in the tier's
 ## colour, stars, yarn and what it sells for (sweater_sale.fair). "Wear it" puts it on (Game.wear);
-## "Put it in storage", Close, Esc, Enter and Space leave it in her wardrobe. The clock waits while it's
+## "Put it in storage", Close, Esc, Enter and Space leave it in her wardrobe; "List it on Nora's Knits"
+## (once she owns a computer, Alex 2026-12-07) puts it on her shop at a price she sets (online_store.gd). The clock waits while it's
 ## open. Better tiers get a soft glow (from "glow_from") and sparkles (from "sparkle_from") in the
 ## tier's colour. Every line and number is a draft in data/knit.json "reveal".
 
@@ -52,6 +53,8 @@ var _price: Label
 var _note: Label
 var _wear_btn: Button
 var _store_btn: Button
+var _list_btn: Button
+var _index := -1 # the sweater in her bag it shows, or -1 (a sweater put by for someone)
 var _box: SubViewportContainer
 var _vp: SubViewport
 var _cam: Camera3D
@@ -172,6 +175,8 @@ func setup(m: Node) -> void:
 	row.add_child(_wear_btn)
 	_store_btn = _button(_line("store", "Put it in storage"), store_it)
 	row.add_child(_store_btn)
+	_list_btn = _button(_line("list", "List it online"), list_it)
+	row.add_child(_list_btn)
 	v.add_child(_label(_line("hint", "Drag to turn it · wheel to look closer"), 13, DIM))
 
 
@@ -264,6 +269,8 @@ func show_sweater(i: int, fibre: String, put_by := "", pay := 0) -> void:
 	stars = clampi(int(Game.sweaters[i]), 1, 5)
 	tier = Tiers.norm(str(Game.sweater_tiers[i])) if i < Game.sweater_tiers.size() else "common"
 	_open(fibre, put_by, pay)
+	_index = i if put_by == "" else -1
+	_list_btn.visible = _index >= 0 and main != null and main.store != null and main.store.owns()
 
 
 ## Shows a sweater by its parts (the checks, and a sweater already put by for someone).
@@ -272,6 +279,8 @@ func show_parts(d: String, t: String, st: int, fibre: String, put_by := "", pay 
 	tier = Tiers.norm(t)
 	stars = clampi(st, 1, 5)
 	_open(fibre, put_by, pay)
+	_index = -1
+	_list_btn.visible = false
 
 
 func _open(fibre: String, put_by: String, pay: int) -> void:
@@ -330,6 +339,15 @@ func wear_it() -> void:
 	if ok and main != null and main.hud != null:
 		main.hud.show_toast("She puts on her new %s." % _name.text)
 	_close(ok)
+
+
+## Closes and opens the shop's price picker for it (online_store.gd): listed at her price, or left in
+## her wardrobe if she cancels.
+func list_it() -> void:
+	var i := _index
+	_close(false)
+	if i >= 0 and main != null and main.store != null:
+		main.store.ask_list(i)
 
 
 ## Leaves it in her wardrobe and closes.

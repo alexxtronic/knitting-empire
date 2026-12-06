@@ -2273,6 +2273,12 @@ func _input(e: InputEvent) -> void:
 	if _autotest_dir != "" and not e.has_meta("ke_test"):
 		get_viewport().set_input_as_handled()
 		return # the autotest presses its own keys (_key_tap); a real keyboard would only disturb it
+	if store != null and store.picker_open(): # the shop's price picker (online_store.gd) has every key
+		var pk := e as InputEventKey
+		if pk.pressed:
+			store.picker_key(pk.keycode if pk.keycode != KEY_NONE else pk.physical_keycode, pk.shift_pressed)
+		get_viewport().set_input_as_handled()
+		return
 	var k := e as InputEventKey
 	if not k.pressed or k.echo:
 		return
@@ -2440,7 +2446,7 @@ func panel_open() -> bool:
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible \
 		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) or (item_reveal != null and item_reveal.visible) \
 		or (world_map != null and world_map.visible) or (objectives != null and objectives.is_open()) \
-		or (towngrowth != null and towngrowth.naming_open())
+		or (towngrowth != null and towngrowth.naming_open()) or (store != null and store.picker_open())
 
 
 func _ray_target(mpos: Vector2) -> Variant:
@@ -3352,7 +3358,10 @@ func _actions_for(t) -> Array:
 					rows.append(_act("wardrobe_off", "Take off your sweater and hang it up"))
 				return rows + knitwear.wardrobe_rows() # her hat and gloves (knitwear.gd)
 			"computer":
-				return [_act("computer", "Use the computer…  (%d orders)" % store.orders().size() if store.started() else "Use the computer…")]
+				var shop := "Use the computer…"
+				if store.started() or not store.listings().is_empty():
+					shop += "  (%d listed%s)" % [store.listings().size(), (", %d to post" % store.sold().size()) if not store.sold().is_empty() else ""]
+				return [_act("computer", shop)]
 		return []
 	if t is Plot:
 		if t.crop == "":
@@ -4166,6 +4175,14 @@ func ship_rows() -> Array:
 		return [locked]
 	# only sweaters (Alex, 2026-11-15: sweaters are the economy): crops are to eat, wool and wild fibre to knit
 	var rows := [_act("ship_sweater", "Ship sweaters through %s (%d, %dc)" % [OnlineStore.SHOP_NAME, sw, sale.bulk_worth(int(Game.SELL_PRICES["sweater"]), "ship_share")], sw > 0)]
+	var sold: Array = store.sold() # sweaters bought on her shop (online_store.gd), waiting to be posted
+	if not sold.is_empty():
+		var due := 0
+		for o in sold:
+			due += int(o.get("price", 0))
+		var pr := _act("ship_store", "Post %d online order%s (%dc)" % [sold.size(), "" if sold.size() == 1 else "s", due], true)
+		pr["hint"] = "The coins come with the morning post"
+		rows.append(pr)
 	if workers != null and (not workers.grannies().is_empty() or Game.flag("auto_ship") == true): # the automation's outlet: grannies' work ships itself
 		var on: bool = Game.flag("auto_ship") == true
 		var r := _act("ship_auto", "Stop shipping every morning" if on else "Ship every sweater each morning, by itself", true)
@@ -4179,6 +4196,9 @@ func _ship(kind: String) -> void:
 	if kind == "ship_auto": # a standing order (Alex, 2026-12-06: "full farm automation with passive income")
 		Game.set_flag("auto_ship", Game.flag("auto_ship") != true)
 		hud.show_toast("Every sweater in your wardrobes will ship each morning at the mailbox's price." if Game.flag("auto_ship") == true else "Sweaters stay in your wardrobes until you sell or ship them.")
+		return
+	if kind == "ship_store": # her shop's sold sweaters, posted (online_store.gd)
+		store.ship_orders()
 		return
 	if kind == "ship_sweater" and not shipping_open():
 		hud.show_toast("You need a computer to sell online. Until then, sell in town or at the market stall.")
@@ -4235,6 +4255,9 @@ func _go_to_sleep(passed_out: bool, rest := -1.0) -> void: # rest >= 0: only tha
 
 func _on_day_started(_day: int) -> void:
 	_morning_note = ""
+	if Game.flag("auto_ship") == true and shipping_open() and not store.sold().is_empty(): # her shop's orders go too
+		var n_o: int = store.ship_orders(true)
+		_morning_note += "  Posted overnight: %d online order%s." % [n_o, "" if n_o == 1 else "s"]
 	if Game.flag("auto_ship") == true and shipping_open() and Game.count("sweater") > 0: # the standing order: dawn's shipment
 		var n_sw := Game.count("sweater")
 		var c_was := Game.coins
@@ -7541,7 +7564,7 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
-	if "--only=store" in OS.get_cmdline_user_args(): # just the computer and the online store (about thirty seconds)
+	if "--only=store" in OS.get_cmdline_user_args(): # just the computer and her shop on the web (store_check.gd, about thirty seconds)
 		await _wait(1.5)
 		await _store_checks()
 		print("AUTOTEST DONE")
@@ -15801,177 +15824,10 @@ func _recolor_checks() -> void:
 	_check("colours: its own colour back costs nothing (%dc), and a sofa takes the fabrics too (%s)" % [c1 - Game.coins, str(e2.get("c", ""))], c1 == Game.coins and str(e2.get("c", "")) == "denim")
 
 
-## The online store (online_store.gd, data/store_orders.json): the computer in the catalogue, no orders
-## until she owns one, then orders for wild-fibre sweaters; "Use the computer…" puts her at its screen in
-## first person; a knitted fox sweater remembers its fibre and fills a fox order, scoring five stars
-## sent at once and fewer sent late; an expired order costs her rating; a better rating brings orders
-## sooner and more at once; the coins come the next morning; the state keeps through a save. Saves
-## 63_store_screen.png, 63_store_sent.png and 63_store_after.png.
+## Nora's own shop on the web (online_store.gd, scripts/store_check.gd): listing from the reveal, the
+## wardrobe and the computer at her own price, buyers by the hour, posting from the mailbox.
 func _store_checks() -> void:
-	hud.tip_panel.visible = false
-	hud.hide_dialogue()
-	Game.hour = 11.0
-	var keep := {"coins": Game.coins, "s": Game.sweaters.duplicate(), "d": Game.sweater_designs.duplicate(),
-		"f": Game.sweater_fibres.duplicate(), "inv": Game.inv.duplicate(), "store": Game.flags.get("store", null),
-		"request": Game.flags.get("request", null), "day": Game.day, "hour": Game.hour,
-		"wq": Game.worn_quality, "wd": Game.worn_design, "w": Game.wardrobe.duplicate(), "xp": Game.knit_xp}
-	Game.flags.erase("store")
-	Game.flags.erase("request") # a local's fibre request would claim the fox sweater first
-	var info: Dictionary = Catalog.ITEMS.get("computer", {})
-	_check("the computer is a catalogue piece and a big purchase (%s, %dc, needles top out at 1500c)" % [str(info.get("cat", "?")), int(info.get("price", 0))],
-		str(info.get("shop", "")) == "indoors" and int(info.get("price", 0)) >= 2000 and Catalog.has_builder("computer"))
-	for f in furniture.filter(func(x): return is_instance_valid(x) and x.item_id == "computer"):
-		furniture.erase(f)
-		f.queue_free()
-	await _wait(0.2)
-	store.update()
-	_check("no computer, no orders (%s)" % str(Game.flags.get("store", {})), not store.started() and store.orders().is_empty())
-	var comp := _spawn_furniture("computer", Vector3(5.6, 0, 5.3), 2)
-	_rebuild_grid()
-	_check("the computer has a screen to look at", comp.find_child("screen", true, false) != null)
-	store.update()
-	var first: Array = store.orders()
-	var sane := true
-	for o in first:
-		sane = sane and wildlife.is_fibre(str(o["fibre"])) and int(o["pay"]) > 0 \
-			and int(o["stars"]) >= 1
-	_check("once it stands in her house, orders come in, each for a wild fibre's sweater (%s, rating %.1f)" % [str(first.map(func(o): return "%s %d★ %dc" % [o["fibre"], o["stars"], o["pay"]])), store.rating()],
-		store.started() and first.size() == maxi(int(store.data.get("seed_orders", 2)), store.min_open()) and sane and is_equal_approx(store.rating(), float(store.data.get("start_rating", 3.0))))
-	var acts := _actions_for(comp)
-	_check("its menu says 'Use the computer…' with the orders waiting (%s)" % str(acts.map(func(a): return a["label"])),
-		acts.size() == 1 and str(acts[0]["id"]) == "computer" and str(acts[0]["label"]).begins_with("Use the computer…"))
-	# a fox sweater knitted with its fibre remembers it; a plain one doesn't
-	Game.add_sweater(3, "")
-	Game.add_item("wool", 2)
-	Game.add_item("fox_fibre", 1)
-	_knit_fibre = "fox_fibre"
-	_finish_knit(3)
-	await _wait(1.0) # its knit_done event plays nothing outside Act 1
-	hud.hide_dialogue()
-	var fox_i: int = Game.sweater_fibres.find("fox_fibre")
-	_check("a sweater knitted with fox fluff is kept as a fox sweater in her bag (%s)" % str(Game.sweater_fibres),
-		fox_i >= 0 and Game.sweater_fibres.size() == Game.sweaters.size() and Game.sweater_fibres.count("fox_fibre") == 1)
-	var saved: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
-	_check("the save keeps which sweater was knitted with what", (saved.get("sweater_fibres", []) as Array).has("fox_fibre"))
-	var fox := store.place_order(-1.0, "fox_fibre", 2)
-	var lynx := store.place_order(-1.0, "lynx_fibre", 4)
-	_check("an order can ask for a fibre and stars (%s %d★, %s %d★)" % [fox["fibre"], fox["stars"], lynx["fibre"], lynx["stars"]],
-		str(fox["fibre"]) == "fox_fibre" and int(fox["stars"]) == 2 and store.sweater_for(fox) == fox_i and store.sweater_for(lynx) < 0)
-	# at the screen
-	player.walk([])
-	player.position = _stand_point(comp)
-	await _wait(0.3)
-	_perform(comp, "computer")
-	await _wait(1.2)
-	var r: Rect2 = store.screen_rect()
-	_check("'Use the computer…' puts her at its screen in first person, the page on it (active %s, first person %s, locked %s, page %s)" % [store.active, fps.active, fps.locked, str(r)],
-		store.active and fps.active and fps.locked and r.size.x >= 480.0 and absf(cam.fov - OnlineStore.FOV) < 0.5)
-	var k: int = store.orders().find(fox)
-	store.select(k)
-	await _wait(0.4)
-	await _shot("63_store_screen.png")
-	var coins0 := Game.coins
-	var n0: int = store.orders().size()
-	var nsw := Game.sweaters.size()
-	var want: int = store.pay_for(fox, int(Game.sweaters[fox_i]))
-	var rate0: float = store.rating()
-	store.handle_key(KEY_ENTER)
-	await _wait(0.4)
-	await _shot("63_store_sent.png")
-	_check("Enter sends the fox sweater for the fox order: gone from her bag and the list, five stars sent at once, %dc to come in the morning, none yet (rating %.2f -> %.2f)" % [store.coming(), rate0, store.rating()],
-		store.orders().size() == n0 - 1 and Game.sweaters.size() == nsw - 1 and Game.sweater_fibres.find("fox_fibre") < 0
-		and is_equal_approx(float(store.state().get("last_score", 0.0)), 5.0) and store.coming() == want and Game.coins == coins0 and store.rating() > rate0)
-	store.select(store.orders().find(lynx))
-	_check("she can't send the lynx order without a lynx sweater", not store.send_selected() and store.orders().find(lynx) >= 0)
-	# a late one scores less
-	Game.add_sweater(3, "", "rare")
-	Game.sweater_fibres[Game.sweater_fibres.size() - 1] = "fox_fibre"
-	var late := store.place_order(-1.0, "fox_fibre", 2)
-	late["placed"] = float(late["placed"]) - store.expire_hours(late) * 0.8
-	var late_score: float = store.score_for(late)
-	store.fill(store.orders().find(late))
-	_check("an order sent late scores fewer stars (%.1f after %.0f of %.0f h)" % [late_score, store.age(late), store.expire_hours(late)],
-		late_score < 3.0 and late_score > 1.0 and is_equal_approx(float(store.state().get("last_score", 0.0)), late_score))
-	# one left to expire lapses: no harm to her rating (the endless stream, 2026-12-01)
-	var rate1: float = store.rating()
-	var exp0 := int(store.state().get("expired", 0))
-	var old := store.place_order(-1.0, "angora", 0)
-	old["placed"] = float(old["placed"]) - store.expire_hours(old) - 0.5
-	store.update()
-	_check("an order left past its time lapses without lowering her rating (%.2f -> %.2f), and the list is topped up (%d, at least %d)" % [rate1, store.rating(), store.orders().size(), store.min_open()],
-		store.orders().find(old) < 0 and int(store.state().get("expired", 0)) == exp0 + 1 and is_equal_approx(store.rating(), rate1)
-		and store.orders().size() >= store.min_open() and store.min_open() >= 3)
-	# a better rating brings orders sooner and more of them at once
-	var sc0: Array = store.scores().duplicate()
-	store.state()["scores"] = [1.0]
-	var slow: float = store.interval()
-	var few: int = store.max_open()
-	store.state()["scores"] = [5.0]
-	var fast: float = store.interval()
-	var many: int = store.max_open()
-	_check("a five-star shop gets orders every %.0f h, up to %d open; a one-star shop every %.0f h, up to %d" % [fast, many, slow, few],
-		fast < slow and many > few)
-	store.state()["orders"] = []
-	store.state()["next_at"] = OnlineStore.now_h() - 30.0 # a long night: what came in is waiting, up to the cap
-	store.update()
-	var after: int = store.orders().size()
-	store.state()["next_at"] = OnlineStore.now_h() - 0.01
-	store.state()["orders"] = []
-	store.update()
-	_check("orders keep coming: %d after a long night (at most %d); an empty list fills straight back to %d (%d)" % [after, many, store.min_open(), store.orders().size()],
-		after > 1 and after <= many and store.orders().size() == maxi(1, store.min_open()))
-	store.state()["orders"] = []
-	store.state()["next_at"] = OnlineStore.now_h() - 200.0 # the computer gone for days, then back
-	var exp_a := int(store.state().get("expired", 0))
-	store.update()
-	var oldest := 0.0
-	for o in store.orders():
-		oldest = maxf(oldest, store.age(o))
-	_check("back after days away, she finds no pile of old orders: none older than a night, none expired at once (%d orders, oldest %.1f h)" % [store.orders().size(), oldest],
-		store.orders().size() >= 1 and oldest <= float(store.data.get("catch_up_hours", 12.0)) + 0.01 and int(store.state().get("expired", 0)) == exp_a)
-	store.state()["scores"] = sc0
-	# the state keeps through a save: numbers come back from JSON as floats
-	var st: Dictionary = JSON.parse_string(JSON.stringify(store.state()))
-	var rate2: float = store.rating()
-	var due0: int = store.coming()
-	var n2: int = store.orders().size()
-	Game.flags["store"] = st
-	_check("the store keeps through a save (rating %.2f, %d orders, %dc coming)" % [store.rating(), store.orders().size(), store.coming()],
-		is_equal_approx(store.rating(), rate2) and store.coming() == due0 and due0 > want and store.orders().size() == n2)
-	# the morning post
-	var due: int = store.coming()
-	coins0 = Game.coins
-	store._on_day_started(Game.day)
-	_check("the next morning's post brings the coins (+%d)" % (Game.coins - coins0),
-		Game.coins - coins0 == due and store.coming() == 0 and int(store.state().get("earned", 0)) == due)
-	store.handle_key(KEY_ESCAPE)
-	await _wait(0.5)
-	_check("Esc steps her back from the computer, where she can walk, with the overhead camera back (walkable %s)" % _walkable(_cell(player.position)),
-		not store.active and not fps.active and not fps.locked and _walkable(_cell(player.position)))
-	cam_target = player.position + Vector3(0, 0.9, 0)
-	await _wait(0.8)
-	await _shot("63_store_after.png")
-	# put it all back
-	furniture.erase(comp)
-	comp.queue_free()
-	_rebuild_grid()
-	Game.coins = keep["coins"]
-	Game.sweaters = keep["s"]
-	Game.sweater_designs = keep["d"]
-	Game.sweater_fibres = keep["f"]
-	Game.inv = keep["inv"]
-	Game.worn_quality = keep["wq"]
-	Game.worn_design = keep["wd"]
-	Game.wardrobe = keep["w"]
-	Game.knit_xp = keep["xp"]
-	for key in ["store", "request"]:
-		if keep[key] == null:
-			Game.flags.erase(key)
-		else:
-			Game.flags[key] = keep[key]
-	Game.day = keep["day"]
-	Game.hour = keep["hour"]
-	await _wait(0.2)
+	await preload("res://scripts/store_check.gd").new().run(self)
 
 
 ## The bonfire (bonfire.gd, Bonfire.checks()): half a tree's wood from dusk, its flames, sparks

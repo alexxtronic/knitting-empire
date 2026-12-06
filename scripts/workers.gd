@@ -1414,6 +1414,10 @@ func _reconcile() -> void:
 	for i in Game.sweaters.size():
 		var key := "%s|%d" % [str(Game.sweater_designs[i]), int(Game.sweaters[i])]
 		have[key] = int(have.get(key, 0)) + 1
+	if main != null and main.store != null: # on her shop or sold and not yet posted: still hers (online_store.gd)
+		for l in main.store.held():
+			var key := "%s|%d" % [str(l.get("design", "")), int(l.get("stars", 1))]
+			have[key] = int(have.get(key, 0)) + 1
 	var made: Array = st()["made"]
 	var keep: Array = []
 	for m in made:

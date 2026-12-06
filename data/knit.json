@@ -71,6 +71,7 @@
 		"put_by": "Put by for %s: take it to them for %dc.",
 		"wear": "Wear it",
 		"store": "Put it in storage",
+		"list": "List it online",
 		"close": "Close",
 		"hint": "Drag to turn it · wheel to look closer",
 		"turn_speed": 0.35,

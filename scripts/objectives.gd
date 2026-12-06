@@ -528,14 +528,10 @@ func _store_items(out: Array) -> void:
 	var s = main.store
 	if s == null or not s.owns():
 		return
-	var pc: Variant = s.computer()
+	var box: Variant = main.mail.stop_point() if main.mail != null and main.mail.box != null else s.computer()
 	var n := 0
-	for o in s.orders():
-		var fibre := str(o.get("fibre", ""))
-		var have: bool = s.sweater_for(o) >= 0
-		var name_f: String = str(main.wildlife.item_name(fibre)).to_lower() if main.wildlife else fibre
-		out.append(_o("store:" + str(o.get("id", n)), "side", "Online order: a %s sweater for %s  (%s left)" % [name_f, str(o.get("who", "")), OnlineStore._hours_text(maxf(0.0, s.hours_left(o)))],
-			pc if have else fibre_target(fibre)))
+	for o in s.sold(): # bought on her shop: posted from the mailbox (online_store.gd)
+		out.append(_o("store:" + str(o.get("id", n)), "side", "Online order: post %s's sweater from your mailbox  (%s left)" % [str(o.get("who", "")), OnlineStore._hours_text(maxf(0.0, s.hours_left(o)))], box))
 		n += 1
 		if n >= 4:
 			break

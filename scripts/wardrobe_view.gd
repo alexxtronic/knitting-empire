@@ -8,7 +8,9 @@
 ## Left and Right (or the mouse wheel) browse: her arm reaches in and pulls the next one along to the
 ## middle, and the hangers slide and swing on the rail. A click on a sweater, or Enter on the one in
 ## front, picks it: it comes off its hanger, she puts it on (Game.wear and Sweaters.wear) and the
-## doors close. X puts her back in her city coat; Esc closes without changing. The camera she had
+## doors close. X puts her back in her city coat; Esc closes without changing. L lists the one in
+## front on her shop (online_store.gd, once she owns a computer; Alex 2026-12-07): the best of hers in
+## that design goes up at the price she sets, and the rail is hung again without it. The camera she had
 ## before comes back either way. The sweater she's wearing has an empty hanger.
 ##
 ## The wardrobe model (art/world_assets/house_furniture/build.py, wardrobe()) has the doors as parts
@@ -379,7 +381,7 @@ func _process(delta: float) -> void:
 	_update_arm(delta)
 	_update_pick(delta)
 	# held arrow keys keep browsing (the real keyboard; main.gd passes no echoes)
-	if main._autotest_dir == "" and _pick_t < 0.0 and not _closing:
+	if main._autotest_dir == "" and _pick_t < 0.0 and not _closing and not main.store.picker_open():
 		var dir := 0
 		if Input.is_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_RIGHT):
 			dir = 1
@@ -463,6 +465,41 @@ func hang_up() -> void:
 		_refresh_text()
 
 
+## L: the one in front goes on her shop (online_store.gd ask_list): the best sweater she has in that
+## design, at the price she picks. Gran's keepsake isn't hers to sell.
+func list_front() -> bool:
+	if not active or _closing or _pick_t >= 0.0 or hangers.is_empty() or main.store == null:
+		return false
+	var d: String = hangers[focus]["design"]
+	if d == Sweaters.KEEPSAKE:
+		main.hud.show_toast("Gran's old sweater is a keepsake: it isn't for sale.")
+		return false
+	var best := -1
+	for i in Game.sweaters.size():
+		if str(Game.sweater_designs[i]) == d and (best < 0 or Game.plainness(i) > Game.plainness(best)):
+			best = i
+	if best < 0:
+		return false
+	return main.store.ask_list(best, _after_list)
+
+
+func _after_list(ok: bool) -> void:
+	if ok and active:
+		rebuild()
+
+
+## Hangs the rail again from what she has now (a sweater listed or sold while it's open).
+func rebuild() -> void:
+	var was := str(hangers[focus]["design"]) if focus < hangers.size() else ""
+	if is_instance_valid(_root):
+		_root.queue_free()
+	_build_hangers()
+	var at := hangers.map(func(h): return h["design"]).find(was)
+	focus = clampi(at if at >= 0 else focus, 0, maxi(0, hangers.size() - 1))
+	_push = {}
+	_refresh_text()
+
+
 ## X: back into the city coat; her sweater goes back on its hanger.
 func city_coat() -> void:
 	if not active or _closing or _pick_t >= 0.0:
@@ -517,8 +554,9 @@ func _refresh_text() -> void:
 	var wearing: bool = str(d.get("id", "")) == Game.worn_design
 	var kind: String = "Gran's, a keepsake" if d.get("keepsake", false) else Tiers.name_of(Sweaters.tier_of(d))
 	_sub.text = "%s%s     %d of %d" % [kind, "  ·  you're wearing it" if wearing else "", focus + 1, hangers.size()]
-	_hint.text = "←  →  browse     %s     %sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
-		"" if Game.worn_design == "" else "X  take off what you're wearing     "]
+	_hint.text = "←  →  browse     %s     %s%sEsc  close" % ["Enter  take it off and hang it up" if wearing else "Enter or click  put it on",
+		"" if Game.worn_design == "" else "X  take off what you're wearing     ",
+		"L  list it online     " if main.store != null and main.store.owns() and not d.get("keepsake", false) else ""]
 
 
 # --- input (main.gd hands everything here while it's open) -----------------------------------------
@@ -533,6 +571,8 @@ func handle_key(kc: Key) -> bool:
 			pick(focus)
 		KEY_X:
 			city_coat()
+		KEY_L:
+			list_front()
 		KEY_ESCAPE, KEY_V:
 			close()
 	return true # nothing else while she's at the wardrobe

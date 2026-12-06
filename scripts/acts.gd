@@ -144,8 +144,8 @@ func advance() -> void:
 
 
 ## Moves every day and hour still to come on by the jump, so nothing falls due because of it: the
-## barn's rent, Rowan's watch, the next request, the next mail order, the online store's orders and
-## its next one, and the night the wolves last rolled (or the morning would roll the missed nights).
+## barn's rent, Rowan's watch, the next request, the next mail order, her shop's listings and the
+## orders she hasn't posted, and the night the wolves last rolled (or the morning would roll the missed nights).
 ## Days already past (when a coat was combed, a tree felled) stay, so all of that has grown back.
 func _shift(n: int) -> void:
 	for k in ["barn_rent_due", "shepherd_until", "request_day"]:
@@ -155,12 +155,13 @@ func _shift(n: int) -> void:
 	if m is Dictionary and (m as Dictionary).has("next_order"):
 		m["next_order"] = int(m["next_order"]) + n
 	var s: Variant = Game.flags.get("store", null)
-	if s is Dictionary:
-		if (s as Dictionary).has("next_at"):
-			s["next_at"] = float(s["next_at"]) + n * 24.0
-		for o in (s as Dictionary).get("orders", []):
-			if o is Dictionary and (o as Dictionary).has("placed"):
-				o["placed"] = float(o["placed"]) + n * 24.0
+	if s is Dictionary: # her shop (online_store.gd): listings and orders to post keep their place in time
+		for key in ["listings", "sold"]:
+			for o in (s as Dictionary).get(key, []):
+				if o is Dictionary:
+					for f in ["listed", "rolled", "sold"]:
+						if (o as Dictionary).has(f):
+							o[f] = float(o[f]) + n * 24.0
 	var w: Variant = Game.flags.get("wolves", null)
 	if w is Dictionary and int((w as Dictionary).get("night", -1)) >= 0:
 		w["night"] = int(w["night"]) + n
