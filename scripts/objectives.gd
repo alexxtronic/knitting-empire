@@ -369,6 +369,10 @@ func build_list() -> Array:
 			if not v.is_empty():
 				out.append(_o("story", "main", "Talk to %s: they have something to tell you" % v[0].display_name(), v[0]))
 	else:
+		if main.get("tutorial") != null: # a lesson in progress is the first main objective (tutorial.gd)
+			var tl: Dictionary = main.tutorial.objective()
+			if not tl.is_empty():
+				out.append(_o("tutorial", "main", str(tl["text"]), tl["target"]))
 		var ns: Array = Coach.next_step(main)
 		var next_lead: bool = Coach.leads(str(ns[0])) # the same step for long enough waits under the goals (coach.gd)
 		if str(ns[0]) != "" and next_lead:
@@ -983,7 +987,7 @@ func _refresh() -> void:
 	items = build_list()
 	var id := tracked_id()
 	if id != "" and id != "main" and tracked().is_empty():
-		var was_main := id.begins_with("goal:") or id in ["story", "next", "wolves", "chapter"]
+		var was_main := id.begins_with("goal:") or id in ["story", "next", "wolves", "chapter", "tutorial"]
 		if was_main:
 			Game.flags["objective"] = "main" # that step is done: follow the next main one
 		else:

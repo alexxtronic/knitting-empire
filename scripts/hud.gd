@@ -1641,7 +1641,7 @@ func _build_dialogue() -> void:
 
 
 ## A villager speaks: name, 0..5 friendship hearts and their line.
-func show_dialogue(speaker: String, hearts: int, text: String, voice_id := "") -> void:
+func show_dialogue(speaker: String, hearts: int, text: String, voice_id := "", secs := 12.0) -> void:
 	if voice_id != "" and voice.is_valid():
 		voice.call(voice_id, text)
 	dlg_name.text = speaker
@@ -1655,7 +1655,7 @@ func show_dialogue(speaker: String, hearts: int, text: String, voice_id := "") -
 	if dlg_tween:
 		dlg_tween.kill()
 	dlg_tween = create_tween()
-	dlg_tween.tween_interval(12.0)
+	dlg_tween.tween_interval(secs)
 	dlg_tween.tween_property(dlg_panel, "modulate:a", 0.0, 0.5)
 	dlg_tween.tween_callback(func(): dlg_panel.visible = false)
 

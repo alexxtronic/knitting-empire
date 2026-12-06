@@ -95,6 +95,7 @@ const Stars = preload("res://scripts/stars.gd")
 const Tiers = preload("res://scripts/tiers.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
+const Tutorial = preload("res://scripts/tutorial.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Knitwear = preload("res://scripts/knitwear.gd")
 const TownEvents = preload("res://scripts/town_events.gd")
@@ -197,6 +198,7 @@ var dog: Dog # the golden retriever: keeps Nora company, and Tab hands him the c
 var wildlife: Wildlife # the wild animals and birds round the farm (wildlife.gd, data/wildlife.json)
 var empire: Empire # needles, the lantern and the locals' requests (empire.gd)
 var act_frame: Acts # the four acts: Game.act, the skip to the next, its card, her model by age (acts.gd)
+var tutorial: Tutorial # the learn-the-ropes lessons, one step at a time as the first main objective (tutorial.gd)
 var objectives: Objectives # the Objectives tab, and the blue line to the one she tracks (objectives.gd)
 var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Guide and the Lookbook (empire_goals.gd)
 var scarves: Scarves # the dog's knitted scarves (scarves.gd)
@@ -605,6 +607,10 @@ func _ready() -> void:
 	objectives.main = self
 	add_child(objectives)
 	objectives.setup()
+	Tutorial.on = _autotest_dir == "" # the autotest turns it on for its own check (scripts/tutorial_check.gd)
+	tutorial = Tutorial.new()
+	tutorial.main = self
+	add_child(tutorial)
 	act_frame = Acts.new()
 	act_frame.main = self
 	add_child(act_frame)
@@ -7631,6 +7637,12 @@ func _autotest() -> void:
 	if "--only=pens" in OS.get_cmdline_user_args(): # a pen holds its shorter side; the "3/5" label (pen_size_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/pen_size_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=tutorial" in OS.get_cmdline_user_args(): # the learn-the-ropes lessons (tutorial_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/tutorial_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
