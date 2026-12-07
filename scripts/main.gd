@@ -96,6 +96,11 @@ const Tiers = preload("res://scripts/tiers.gd")
 const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
+const Reputation = preload("res://scripts/reputation.gd")
+const Quests = preload("res://scripts/quests.gd")
+const Saga2 = preload("res://scripts/saga2.gd")
+const Saga3 = preload("res://scripts/saga3.gd")
+const Finale = preload("res://scripts/finale.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Knitwear = preload("res://scripts/knitwear.gd")
 const TownEvents = preload("res://scripts/town_events.gd")
@@ -205,6 +210,24 @@ var dog: Dog # the golden retriever: keeps Nora company, and Tab hands him the c
 var wildlife: Wildlife # the wild animals and birds round the farm (wildlife.gd, data/wildlife.json)
 var empire: Empire # needles, the lantern and the locals' requests (empire.gd)
 var act_frame: Acts # the four acts: Game.act, the skip to the next, its card, her model by age (acts.gd)
+var reputation: Reputation # the town's reputation meter, litter and the grabber, jobs found for people (reputation.gd)
+var quests: Quests # side quests, Gran's bell, the rare coloured animals, the minigames, the story needles (quests.gd)
+var saga2: Saga2 # Act 2's story (saga2.gd, data/scenes/act2.scene)
+var saga3: Saga3 # Act 3's story (saga3.gd, data/scenes/act3.scene)
+var finale: Finale # Act 4: the Everlamb, the God Sweater, the choice (finale.gd, data/scenes/act4.scene)
+## Hooks for the modules above, so a new feature needn't edit this file (2026-12-08). Each is a list of
+## Callables: extra_panels () -> bool (a panel of theirs is open: frees the mouse, blocks the world);
+## extra_rows (v) -> Array of menu rows for anyone with a menu (villagers, townsfolk, hamlet keepers);
+## extra_actions (v, id) -> bool (true = handled); extra_ground_rows (g: Vector3) -> Array and
+## extra_ground_actions (id, g) -> bool for the ground ring; extra_keys (keycode, shift) -> bool for a
+## key pressed in the world; extra_objectives () -> Array of {id, kind ("main"/"side"), text, target}.
+var extra_panels: Array = []
+var extra_rows: Array = []
+var extra_actions: Array = []
+var extra_ground_rows: Array = []
+var extra_ground_actions: Array = []
+var extra_keys: Array = []
+var extra_objectives: Array = []
 var tutorial: Tutorial # the learn-the-ropes lessons, one step at a time as the first main objective (tutorial.gd)
 var objectives: Objectives # the Objectives tab, and the blue line to the one she tracks (objectives.gd)
 var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Guide and the Lookbook (empire_goals.gd)
@@ -619,6 +642,31 @@ func _ready() -> void:
 	tutorial = Tutorial.new()
 	tutorial.main = self
 	add_child(tutorial)
+	# the 2026-12-08 modules: each is off in the autotest but for its own check (scripts/checks/<name>_check.gd)
+	var only_arg := ""
+	for ua in OS.get_cmdline_user_args():
+		if str(ua).begins_with("--only="):
+			only_arg = str(ua).substr(7)
+	Reputation.on = _autotest_dir == "" or only_arg == "reputation"
+	reputation = Reputation.new()
+	reputation.main = self
+	add_child(reputation)
+	Quests.on = _autotest_dir == "" or only_arg == "quests"
+	quests = Quests.new()
+	quests.main = self
+	add_child(quests)
+	Saga2.on = _autotest_dir == "" or only_arg == "saga2"
+	saga2 = Saga2.new()
+	saga2.main = self
+	add_child(saga2)
+	Saga3.on = _autotest_dir == "" or only_arg == "saga3"
+	saga3 = Saga3.new()
+	saga3.main = self
+	add_child(saga3)
+	Finale.on = _autotest_dir == "" or only_arg == "finale"
+	finale = Finale.new()
+	finale.main = self
+	add_child(finale)
 	act_frame = Acts.new()
 	act_frame.main = self
 	add_child(act_frame)
@@ -2293,6 +2341,12 @@ func _input(e: InputEvent) -> void:
 	if _autotest_dir != "" and not e.has_meta("ke_test"):
 		get_viewport().set_input_as_handled()
 		return # the autotest presses its own keys (_key_tap); a real keyboard would only disturb it
+	var xk := e as InputEventKey
+	if xk.pressed and not xk.echo and not story_busy_for_keys():
+		for cb in extra_keys: # the 2026-12-08 modules' own keys and panels (true = it took the key)
+			if cb.call(xk.keycode if xk.keycode != KEY_NONE else xk.physical_keycode, xk.shift_pressed):
+				get_viewport().set_input_as_handled()
+				return
 	if store != null and store.picker_open(): # the shop's price picker (online_store.gd) has every key
 		var pk := e as InputEventKey
 		if pk.pressed:
@@ -2460,13 +2514,19 @@ func _input(e: InputEvent) -> void:
 ## Every panel that wants the mouse. First person (first_person.gd) frees the pointer while one is
 ## open and takes it back for looking round once they're all shut: a panel opened from her eyes must
 ## be listed here, or it opens with no pointer (Alex, 2026-12-03: the knit menu had none).
+## A key of the extra modules' isn't theirs while a story scene plays (the scene's own keys come first).
+func story_busy_for_keys() -> bool:
+	return story != null and story.is_playing()
+
+
 func panel_open() -> bool:
 	return books_ui.visible or wardrobe_ui.visible or sale.visible or shop_menu.visible or hud.letters.visible or hud.bag_panel.visible or designer.visible \
 		or hud.album.visible or hud.journal_panel.visible or hud.settings_panel.visible or hud.help_panel.visible \
 		or hud.keys_open() or hud.game_menu.visible or homestead.ui.is_open() or hud.guide.visible or hud.lookbook.visible \
 		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) or (item_reveal != null and item_reveal.visible) \
 		or (world_map != null and world_map.visible) or (objectives != null and objectives.is_open()) \
-		or (towngrowth != null and towngrowth.naming_open()) or (store != null and store.picker_open())
+		or (towngrowth != null and towngrowth.naming_open()) or (store != null and store.picker_open()) \
+		or extra_panels.any(func(c): return c.call())
 
 
 func _ray_target(mpos: Vector2) -> Variant:
@@ -2893,6 +2953,9 @@ func _right_click(mpos: Vector2) -> void:
 
 
 func _ground_action(id: String, g: Vector3, at: Vector3) -> void:
+	for cb in extra_ground_actions:
+		if cb.call(id, g):
+			return
 	if id == "dig":
 		dig_bed(at)
 	elif id == "bonfire":
@@ -2914,6 +2977,8 @@ func ground_actions(g: Vector3) -> Array:
 		acts.append_array(bonfire.rows_for(g)) # from dusk: "Make a bonfire" (bonfire.gd)
 	if explore != null:
 		acts.append_array(explore.rows_for(g)) # "Pitch your tent here" (explore.gd)
+	for cb in extra_ground_rows:
+		acts.append_array(cb.call(g))
 	return acts
 
 
@@ -7586,6 +7651,13 @@ func _autotest() -> void:
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return
+	for ua in OS.get_cmdline_user_args(): # any check in scripts/checks/: --only=<name> runs <name>_check.gd
+		if str(ua).begins_with("--only=") and ResourceLoader.exists("res://scripts/checks/%s_check.gd" % str(ua).substr(7)):
+			await _wait(1.5)
+			await load("res://scripts/checks/%s_check.gd" % str(ua).substr(7)).new().run(self)
+			print("AUTOTEST DONE")
+			get_tree().quit()
+			return
 	if "--only=notes1207" in OS.get_cmdline_user_args(): # Alex's play-test notes of 2026-12-07 (notes1207_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/notes1207_check.gd").new().run(self)
@@ -14631,6 +14703,8 @@ func _villager_actions(v) -> Array:
 				var gift := _act("gift_" + item, "A %s" % item)
 				gift["group"] = "Give a gift"
 				acts.append(gift)
+	for cb in extra_rows: # the 2026-12-08 modules' rows (reputation, quests, the later acts)
+		acts.append_array(cb.call(v))
 	return acts
 
 
@@ -14659,6 +14733,9 @@ func _talk_line(v) -> String:
 
 
 func _villager_action(v, id: String) -> void:
+	for cb in extra_actions:
+		if cb.call(v, id):
+			return
 	var f := Game.friend(v.vid)
 	gossip.interrupt(v) # a chat they were in stops: Nora wants a word
 	if id == "crate_offer": # food from her storage crate (food.gd)

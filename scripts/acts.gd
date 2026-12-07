@@ -147,7 +147,13 @@ func advance() -> void:
 ## barn's rent, Rowan's watch, the next request, the next mail order, her shop's listings and the
 ## orders she hasn't posted, and the night the wolves last rolled (or the morning would roll the missed nights).
 ## Days already past (when a coat was combed, a tree felled) stay, so all of that has grown back.
+## Other modules' days still to come: Callables (n: int) called with the days the skip jumped.
+static var extra_shift: Array = []
+
+
 func _shift(n: int) -> void:
+	for cb in extra_shift:
+		cb.call(n)
 	for k in ["barn_rent_due", "shepherd_until", "request_day"]:
 		if Game.flags.has(k):
 			Game.flags[k] = int(Game.flags[k]) + n

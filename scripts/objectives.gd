@@ -414,6 +414,9 @@ func build_list() -> Array:
 		if main.get("towngrowth") != null: # the town expansion: the plot, the road, the first companies (town_growth.gd)
 			for go in main.towngrowth.objectives():
 				out.append(_o(str(go["id"]), "side", str(go["text"]), go["target"]))
+		for cb in main.extra_objectives: # the 2026-12-08 modules (reputation, quests, the later acts)
+			for xo in cb.call():
+				out.append(_o(str(xo["id"]), str(xo.get("kind", "side")), str(xo["text"]), xo.get("target", null), str(xo.get("detail", ""))))
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):
 		out.append(_o("talk:" + str(v.vid), "side", "Talk to %s: they have something to tell you" % v.display_name(), v))

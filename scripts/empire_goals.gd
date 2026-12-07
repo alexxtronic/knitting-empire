@@ -69,7 +69,10 @@ var _card_t := 0.0
 
 func _ready() -> void:
 	name = "EmpireGoals"
-	var every: Array = Data.load_json("goals").get("goals", [])
+	var every: Array = Data.load_json("goals").get("goals", []).duplicate()
+	for more in ["goals_act2", "goals_act3", "goals_act4"]: # each later act's own goals, in its own file
+		if FileAccess.file_exists("res://data/%s.json" % more):
+			every.append_array(Data.load_json(more).get("goals", []))
 	all_defs = every.filter(func(g): return g.get("pin", false) != true)
 	pins = every.filter(func(g): return g.get("pin", false) == true)
 	sync_act()
@@ -353,6 +356,13 @@ func metric(g: Dictionary) -> int:
 	match str(g.get("check", "")):
 		"caught", "combed", "fibre_knits", "face_sales":
 			return stat(str(g["check"]))
+		"flag": # a story flag: set at all, or a number that has reached "n" ({"check": "flag", "flag": "x"})
+			var fv: Variant = Game.flags.get(str(g.get("flag", "")), null)
+			if fv == null or (fv is bool and fv == false):
+				return 0
+			return int(fv) if (fv is int or fv is float) else 1
+		"stat": # a lifetime count kept with EmpireGoals.note("<stat>") ({"check": "stat", "stat": "litter"})
+			return stat(str(g.get("stat", "")))
 		"hamlets": # hidden hamlets found (hamlets.gd)
 			var hf = Game.flags.get("hamlets", {})
 			return (hf as Dictionary).size() if hf is Dictionary else 0

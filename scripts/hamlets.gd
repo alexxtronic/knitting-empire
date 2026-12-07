@@ -843,6 +843,8 @@ func actions(k) -> Array:
 		acts.append_array(spirit.rows(k))
 	if is_giant(k) and main.giant:
 		acts.append_array(main.giant.rows())
+	for cb in main.extra_rows:
+		acts.append_array(cb.call(k))
 	return acts
 
 
@@ -889,6 +891,9 @@ func is_witch(k) -> bool:
 
 
 func action(k, id: String) -> void:
+	for cb in main.extra_actions:
+		if cb.call(k, id):
+			return
 	var h_of: Array = hamlets.filter(func(h): return str(h["cfg"]["id"]) == k.hamlet_id)
 	if h_of.is_empty() or not seated(h_of[0]): # he stays facing the way his throne does
 		k.face_point(main.player.position, 6.0)

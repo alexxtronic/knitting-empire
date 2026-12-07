@@ -564,10 +564,15 @@ func actions(p) -> Array:
 		acts.append(row2)
 	if main.house_sale != null:
 		acts.append_array(main.house_sale.rows_for(p)) # Marcus's task and his house (house_sale.gd)
+	for cb in main.extra_rows:
+		acts.append_array(cb.call(p))
 	return acts
 
 
 func action(p, id: String) -> void:
+	for cb in main.extra_actions:
+		if cb.call(p, id):
+			return
 	main.gossip.interrupt(p)
 	p.face_point(main.player.position, 6.0)
 	if main.house_sale != null and main.house_sale.action(p, id):
