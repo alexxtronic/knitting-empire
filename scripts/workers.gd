@@ -76,6 +76,8 @@ var people := {} # id -> Worker
 var _chairs := {} # granny id -> the Furniture she knits in (worked out from the house each tick; her record's "seat" is where it stood, for a load)
 var _tick := 0.0
 var _claimed := {} # animal instance id -> kid id
+const BENCH_FORWARD := 0.1 # the waiting granny sits this far forward of a townsperson's bench seat
+const BENCH_LIFT := 0.04 # and this much higher
 var _bench_of := {} # the first granny's id -> [the bench, the end she sits at]; the first kid's -> [the bench, its far end]
 
 
@@ -637,7 +639,9 @@ func _keep_on_bench(w) -> void:
 	if w.kind == "granny":
 		_bench_of[w.vid] = [f, end]
 		tf._benches[tf._bench_key(f, end)] = w
-		var seat: Vector3 = tf.bench_seat(f, end)
+		# her full skirt sat through the boards and the backrest at the townsfolk's seat (Alex, 2026-12-07): a little
+		# forward and up, so it lies on the seat
+		var seat: Vector3 = tf.bench_seat(f, end) + fr * BENCH_FORWARD + Vector3(0, BENCH_LIFT, 0)
 		if w.state != "bench" or w.global_position.distance_to(seat) > 0.05:
 			w.settle_at(seat)
 			w.rotation.y = atan2(fr.x, fr.z)

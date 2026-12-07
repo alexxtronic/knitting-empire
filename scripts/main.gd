@@ -128,6 +128,13 @@ var cam_target := Vector3(6, 0, 2.5)
 var cam_yaw := deg_to_rad(45.0)
 var cam_yaw_goal := deg_to_rad(45.0)
 var cam_dist := 23.0
+## How far the overhead camera may pull back (Alex, 2026-12-07: "zoom the camera back even further basically into
+## infinity so I can theoretically build as many floors high as I want"). Each wheel step is a share of the distance, so
+## the far end comes in a few dozen steps; the far plane and the near plane follow it (`_update_camera`).
+const CAM_MIN := 8.0
+const CAM_MAX := 2000.0
+const CAM_STEP := 1.07
+var cam_lift := 0.0 # metres the camera's aim is raised: the floor picked in Build & Buy's Level row
 var cam_pitch := CAM_PITCH
 var cam_follow := true
 var cam_glide := {} # story camera cue: {"pos": Vector3, "dist": float}; the camera eases toward it
@@ -448,6 +455,7 @@ func _ready() -> void:
 	if _autotest_dir != "":
 		god.layout_path = GOD_TEST_LAYOUT # the test saves here, never over the real layout
 	player = Player.new()
+	player.on_activity = _tool_for_activity
 	player.position = Vector3(4.6, 0, 4.9)
 	add_child(player)
 	fireflies = Fireflies.new() # after the layout, so they gather round things where they now stand
@@ -798,7 +806,7 @@ func _connect_hud() -> void:
 			player.cancel_activity())
 	hud.cam_lock_pressed.connect(func(): _set_cam_lock(not cam_follow, true))
 	hud.cam_rotate.connect(func(d): cam_yaw_goal += d * PI * 0.5)
-	hud.cam_zoom.connect(func(d): cam_dist = clampf(cam_dist + d * 3.0, 8.0, 45.0))
+	hud.cam_zoom.connect(func(d): zoom_camera(d * 2))
 
 
 func _set_cam_lock(on: bool, announce := false) -> void:
@@ -2109,13 +2117,25 @@ func _update_camera(delta: float) -> void:
 	var pitch := deg_to_rad(cam_pitch)
 	var off := Vector3(sin(cam_yaw), 0, cos(cam_yaw)) * cos(pitch) * cam_dist
 	off.y = sin(pitch) * cam_dist
-	cam.position = cam_target + off
-	cam.look_at(cam_target + Vector3(0, 0.6, 0), Vector3.UP)
+	# building upstairs, the camera aims at the floor being worked on
+	var lift_goal := float(builder.sel_level) * HouseBuilder.FLOOR_H if mode == Mode.BUILD and builder else 0.0
+	cam_lift = lerpf(cam_lift, lift_goal, 1.0 - exp(-4.0 * delta))
+	var aim := cam_target + Vector3(0, cam_lift, 0)
+	cam.position = aim + off
+	cam.look_at(aim + Vector3(0, 0.6, 0), Vector3.UP)
+	# far out, the far plane reaches past the ground and the near plane steps back to keep depth precision
+	cam.far = maxf(300.0, cam_dist * 2.5 + 150.0)
+	cam.near = clampf(cam_dist * 0.02, 0.5, 20.0)
 	if _shake_t > 0.0:
 		_shake_t -= delta
 		var k := 0.22 * clampf(_shake_t / maxf(_shake_len, 0.01), 0.0, 1.0)
 		cam.position += Vector3(randf_range(-k, k), randf_range(-k, k), randf_range(-k, k))
 
+
+
+## The wheel, the HUD's zoom buttons: each step moves the camera a share of its distance, out to CAM_MAX.
+func zoom_camera(steps: int) -> void:
+	cam_dist = clampf(cam_dist * pow(CAM_STEP, steps), CAM_MIN, CAM_MAX)
 
 ## What stops first person (first_person.gd), or ends it when it starts: a story scene, sleep,
 ## the title, the knitting game, the cinematic camera, the world editor, building mode
@@ -2176,12 +2196,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				if mode == Mode.BUILD and not god.active:
 					hud.scroll_catalog(-1) # in Build & Buy the wheel only scrolls the shop (Alex, 2026-12-01)
 				else:
-					cam_dist = clampf(cam_dist - 1.5, 8.0, 45.0)
+					zoom_camera(-1)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if mode == Mode.BUILD and not god.active:
 					hud.scroll_catalog(1)
 				else:
-					cam_dist = clampf(cam_dist + 1.5, 8.0, 45.0)
+					zoom_camera(1)
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 				if mb.pressed and ghost and mb.button_index == MOUSE_BUTTON_RIGHT:
 					_cancel_ghost()
@@ -2231,7 +2251,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_pan_camera((e as InputEventPanGesture).delta * 0.6 * cam_dist / 23.0)
 	elif e is InputEventMagnifyGesture:
 		# pinch on a Mac trackpad
-		cam_dist = clampf(cam_dist / (e as InputEventMagnifyGesture).factor, 8.0, 45.0)
+		cam_dist = clampf(cam_dist / (e as InputEventMagnifyGesture).factor, CAM_MIN, CAM_MAX)
 
 
 var _last_gesture := ""
@@ -2451,7 +2471,7 @@ func panel_open() -> bool:
 
 func _ray_target(mpos: Vector2) -> Variant:
 	var from := cam.project_ray_origin(mpos)
-	var to := from + cam.project_ray_normal(mpos) * 300.0
+	var to := from + cam.project_ray_normal(mpos) * maxf(300.0, cam_dist * 2.0 + 100.0) # far out the ray must still reach the ground
 	var q := PhysicsRayQueryParameters3D.create(from, to, 2)
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
 	if res.is_empty():
@@ -3049,6 +3069,18 @@ func _update_held_tool() -> void:
 			mi.set_blend_shape_value(mi.find_blend_shape_by_name("grip_R"), 1.0 if _tool_hand.visible else 0.0)
 		player.body.grip_right = _tool_hand.visible # a rig with finger bones curls them (hand_pose.gd)
 
+
+
+## The tool each piece of work is done with (Alex, 2026-12-07: "When she does an action it should automatically switch
+## to the item for that action"): as the work starts, that tool goes in her hand if she has it on the hotbar.
+const ACTIVITY_TOOLS := {"Watering": "watering_can", "Shearing": "shears", "Trimming": "shears", "Chopping": "axe",
+	"Digging a bed": "hoe", "Tilling by hand": "hoe", "Digging": "shovel", "Harvesting": "scythe"}
+
+
+func _tool_for_activity(text: String) -> void:
+	var id: String = ACTIVITY_TOOLS.get(text, "")
+	if id != "" and Game.count(id) > 0 and hud != null:
+		hud.hold_item(id)
 
 ## Where a tool sits in the hand bone's space: its handle through the fist, the hanging side down.
 func _tool_in_fist(sk: Skeleton3D, id: String) -> Transform3D:
@@ -4396,7 +4428,12 @@ func _update_ghost(mpos: Vector2) -> void:
 	var gl: int = _ghost_level()
 	ghost.position = Vector3(_snap(g.x, s.x), gl * HouseBuilder.FLOOR_H, _snap(g.z, s.y))
 	if gl > 0:
-		pass # a piece on an upper floor stands on that floor: no snapping to ground walls or desks
+		if ghost.is_wall(): # a picture on an upper floor: flush on one of that floor's walls (Alex, 2026-12-07)
+			var wsu: Dictionary = buildplus.wall_snap(ghost, g, gl)
+			if not wsu.is_empty():
+				ghost.set_yaw_deg(float(wsu["yaw_deg"]))
+				ghost.position = wsu["pos"]
+				s = ghost.size_rotated()
 	elif buildings != null and buildings.is_kit(ghost): # a starter house or a farm: on the walls' or the fences' grid
 		ghost.position = buildings.snap(ghost, g)
 	elif ghost.is_wall(): # a picture, clock, mirror or shelf: back flush on the nearest wall, facing out
@@ -4471,6 +4508,29 @@ func _placement_valid(f, pos: Vector3) -> bool:
 	return true
 
 
+## What's in the way of a piece going down on the ground at `pos`, in words ("" when nothing is): her
+## house, the front door, a room or wall of hers, another piece, Nora, or something of the world's.
+func _in_the_way(f, pos: Vector3) -> String:
+	var r: Rect2 = f.footprint_at(pos)
+	var outdoors := str(f.info()["where"]) != "in"
+	if outdoors and LOT.intersects(r) and house_rect().grow(0.25).intersects(r):
+		return "Too close to the house: keep a little gap from its walls."
+	if outdoors and LOT.intersects(r) and builder.blocks(r.grow(0.25)):
+		return "Too close to a room or wall you built: keep a little gap."
+	if Rect2(HOUSE_W - 1.0, DOOR_Z0 - 0.1, 2.4, DOOR_Z1 - DOOR_Z0 + 0.2).intersects(r):
+		return "That would block the front door."
+	for o in furniture:
+		if o != f and o.is_flat() == f.is_flat() and o.is_wall() == f.is_wall() and o.is_ceiling() == f.is_ceiling() \
+				and absf(o.position.y - pos.y) < 0.05 and o.footprint().intersects(r):
+			return "The %s is in the way." % o.display_name().to_lower()
+	for b in divider_rects + place_blockers:
+		if (b as Rect2).intersects(r):
+			return "Something already stands there (a bed, a fence, a tree or a post): try a little further over."
+	if r.grow(0.15).has_point(Vector2(player.position.x, player.position.z)):
+		return "Nora is standing there."
+	return ""
+
+
 ## Why a chandelier can't hang there ("" when it isn't the room's fault): it needs a room's ceiling over it.
 func _ceiling_why(f) -> String:
 	var r: Rect2 = f.footprint()
@@ -4496,8 +4556,16 @@ func upper_why(f, pos: Vector3) -> String:
 	var l: int = Furniture.level_at_y(pos.y)
 	if str(f.info()["where"]) == "out" or f.info().get("town", false) == true:
 		return "That one belongs outdoors."
-	if f.is_wall() or f.is_tabletop():
-		return "Pictures and small things go on the ground floor's walls and desks for now."
+	if f.is_tabletop():
+		return "Small things go on the ground floor's desks and tables for now."
+	if f.is_wall(): # a picture, clock or mirror: its back flush on a wall of this floor (Alex, 2026-12-07)
+		var ws: Dictionary = buildplus.wall_snap(f, pos, l) if buildplus != null else {}
+		if ws.is_empty() or Vector2(float(ws["pos"].x) - pos.x, float(ws["pos"].z) - pos.z).length() > 0.08:
+			return "Hang it on a wall of a room on this floor."
+		var front: Vector2 = Vector2(pos.x, pos.z) + (ws["face"]["n"] as Vector2) * 0.4 # it faces into a room, not out of the house
+		if not (builder.lv_cells.get(l, {}) as Dictionary).has(builder.cell_of(front)):
+			return "Hang it on a wall inside a room on this floor."
+		return ""
 	var r: Rect2 = f.footprint_at(pos)
 	var xs := maxi(2, int(ceilf(r.size.x / 0.3)))
 	var zs := maxi(2, int(ceilf(r.size.y / 0.3)))
@@ -4515,7 +4583,7 @@ func _upper_placement_valid(f, pos: Vector3) -> bool:
 	var r: Rect2 = f.footprint_at(pos)
 	var flat: bool = f.is_flat()
 	for o in furniture:
-		if o == f or o.is_flat() != flat or o.is_ceiling() != f.is_ceiling():
+		if o == f or o.is_flat() != flat or o.is_wall() != f.is_wall() or o.is_ceiling() != f.is_ceiling():
 			continue
 		if absf(o.position.y - pos.y) > 0.05:
 			continue
@@ -4541,6 +4609,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 				why = towngrowth.refusal(ghost) # a company with no road to town at its door
 			if why == "" and buildplus != null:
 				why = buildplus.town_why(ghost, ghost.position) # a town piece off her large plot
+			if why == "" and ghost.lv() == 0:
+				why = _in_the_way(ghost, ghost.position) # what stands there (Alex, 2026-12-07: a fence by the house said only "Can't place that there")
 			hud.show_toast(why if why != "" else "Can't place that there.")
 			return
 		var id: String = ghost.item_id
@@ -7513,6 +7583,12 @@ func _autotest() -> void:
 	if "--only=cozy" in OS.get_cmdline_user_args(): # the thirty cozy furnishings and their colours (cozy_check.gd)
 		await _wait(1.5)
 		await preload("res://scripts/cozy_check.gd").new().run(self)
+		print("AUTOTEST DONE")
+		get_tree().quit()
+		return
+	if "--only=notes1207" in OS.get_cmdline_user_args(): # Alex's play-test notes of 2026-12-07 (notes1207_check.gd)
+		await _wait(1.5)
+		await preload("res://scripts/notes1207_check.gd").new().run(self)
 		print("AUTOTEST DONE")
 		get_tree().quit()
 		return

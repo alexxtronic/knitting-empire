@@ -142,6 +142,11 @@ func apply() -> void:
 		for r in World.pen_blocks:
 			main.grid_blockers.erase(r)
 			main.place_blockers.erase(r)
+		# the old pen's no-build ground goes with it (Alex, 2026-12-07: a fence wouldn't go down by the house)
+		while main.place_blockers.has((main.PEN as Rect2).grow(0.3)):
+			main.place_blockers.erase((main.PEN as Rect2).grow(0.3))
+		if main.god != null:
+			main.place_blockers.erase(main.god._pen_place)
 		_hidden_pen = true
 	while main.sheep_list.size() > Game.sheep_count:
 		var s = main.sheep_list.pop_back()
@@ -184,6 +189,8 @@ func reset_sandbox() -> void:
 		for r in World.pen_blocks:
 			main.grid_blockers.append(r)
 			main.place_blockers.append(r)
+		if main.god != null and main.god._pen_place.size != Vector2.ZERO:
+			main.place_blockers.append(main.god._pen_place)
 		_hidden_pen = false
 	main.pen_rect = _sandbox_pen
 	Game.sheep_count = Game.START_SHEEP # exactly three: Act 1 pens two strays (Rowan's task)

@@ -758,8 +758,12 @@ const WALL_GAP := 0.004 # the picture's back stands this far off the face, so it
 ## Every wall face a picture can hang on, each {"a", "b" (the ends, on the ground), "n" (the way it
 ## faces, into the room)}: the inside of her house, the cottage's, her companies' rooms and the rooms she
 ## built (their wall pieces' two sides). Marcus's house isn't furnished from Build & Buy yet.
-func wall_faces() -> Array:
+func wall_faces(level := 0) -> Array:
 	var out: Array = []
+	if level > 0: # a floor above the ground (house_builder.gd): only her own walls of that level
+		for w in main.builder.upper_rects.get(level, []):
+			_rect_faces(w, out)
+		return out
 	var rooms: Array = [main.interior_rect()]
 	if main.cottage_owned():
 		rooms.append(main.cottage_interior())
@@ -776,26 +780,30 @@ func wall_faces() -> Array:
 		out.append({"a": rr.position, "b": Vector2(rr.end.x, rr.position.y), "n": Vector2(0, 1)})
 		out.append({"a": Vector2(rr.position.x, rr.end.y), "b": rr.end, "n": Vector2(0, -1)})
 	for w in main.builder.wall_rects:
-		var wr: Rect2 = w
-		if maxf(wr.size.x, wr.size.y) < 0.6:
-			continue # a post at a corner
-		if wr.size.x >= wr.size.y:
-			out.append({"a": wr.position, "b": Vector2(wr.end.x, wr.position.y), "n": Vector2(0, -1)})
-			out.append({"a": Vector2(wr.position.x, wr.end.y), "b": wr.end, "n": Vector2(0, 1)})
-		else:
-			out.append({"a": wr.position, "b": Vector2(wr.position.x, wr.end.y), "n": Vector2(-1, 0)})
-			out.append({"a": Vector2(wr.end.x, wr.position.y), "b": wr.end, "n": Vector2(1, 0)})
+		_rect_faces(w, out)
 	return out
+
+
+## The two long faces of a wall's ground rect, each with the way it looks out.
+func _rect_faces(wr: Rect2, out: Array) -> void:
+	if maxf(wr.size.x, wr.size.y) < 0.6:
+		return # a post at a corner
+	if wr.size.x >= wr.size.y:
+		out.append({"a": wr.position, "b": Vector2(wr.end.x, wr.position.y), "n": Vector2(0, -1)})
+		out.append({"a": Vector2(wr.position.x, wr.end.y), "b": wr.end, "n": Vector2(0, 1)})
+	else:
+		out.append({"a": wr.position, "b": Vector2(wr.position.x, wr.end.y), "n": Vector2(-1, 0)})
+		out.append({"a": Vector2(wr.end.x, wr.position.y), "b": wr.end, "n": Vector2(1, 0)})
 
 
 ## Where a hung piece (a painting, clock, mirror or shelf) goes with the pointer at ground point `g`: its
 ## back flush on the nearest wall face within WALL_REACH, turned to face out. {} when no wall is near.
 ## {"pos": Vector3, "yaw_deg": float, "face": the face}.
-func wall_snap(f, g: Vector3) -> Dictionary:
+func wall_snap(f, g: Vector3, level := 0) -> Dictionary:
 	var gp := Vector2(g.x, g.z)
 	var best: Dictionary = {}
 	var best_d := INF
-	for face in wall_faces():
+	for face in wall_faces(level):
 		var a: Vector2 = face["a"]
 		var b: Vector2 = face["b"]
 		var n: Vector2 = face["n"]
@@ -822,7 +830,7 @@ func wall_snap(f, g: Vector3) -> Dictionary:
 	var along := clampf((gp - a2).dot(dir2), half_w, maxf(half_w, ln2 - half_w)) if ln2 > half_w * 2.0 else ln2 * 0.5
 	along = snappedf(along, 0.05)
 	var pt := a2 + dir2 * along + n2 * (depth * 0.5 + WALL_GAP)
-	return {"pos": Vector3(pt.x, 0.0, pt.y), "yaw_deg": rad_to_deg(atan2(n2.x, n2.y)), "face": best}
+	return {"pos": Vector3(pt.x, level * preload("res://scripts/house_builder.gd").FLOOR_H, pt.y), "yaw_deg": rad_to_deg(atan2(n2.x, n2.y)), "face": best}
 
 
 ## Where a small piece (furniture.json "tabletop") would stand with the pointer's ray (`o`, `d`) over a

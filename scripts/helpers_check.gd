@@ -97,6 +97,20 @@ func run(mm: Node) -> void:
 	m.cam_yaw_goal = atan2(bfront.x, bfront.z) # the camera out in front of the bench
 	await _look(g.global_position + Vector3(0, 0.6, 0), 6.0, 32.0, 2.0)
 	await m._shot("99_helpers_bench.png")
+	# from the side, low and close: she sits on the boards, not sunk into them (Alex, 2026-12-07)
+	m.hud.hide_dialogue()
+	var bside: Vector3 = bfront.cross(Vector3.UP).normalized()
+	m.cam_yaw_goal = atan2(bside.x - bfront.x * 0.6, bside.z - bfront.z * 0.6) # from behind and to the side, as Alex saw it
+	await _look(g.global_position + Vector3(0, 0.1, 0), 4.5, 4.0, 2.0)
+	await m._shot("99_helpers_bench_side.png")
+	var bh: Node3D = wk.meet_bench()[0] if not wk.meet_bench().is_empty() else null
+	var hips := INF
+	if g.body != null and g.body.skeleton != null:
+		var sk: Skeleton3D = g.body.skeleton
+		var hb := sk.find_bone("Hips")
+		if hb >= 0:
+			hips = (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y
+	print("HELPERS granny on the bench: origin y %.3f, hips y %.3f, bench at %.3f" % [g.global_position.y, hips, bh.global_position.y if bh else -1.0])
 
 	# --- asking her: her fee is said, and the next card waits
 	wk.action(g, "ask")

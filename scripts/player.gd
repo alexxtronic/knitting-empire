@@ -26,6 +26,7 @@ var path: Array = []
 var steer := Vector3.ZERO
 var steer_back := false
 var steer_ok := Callable()
+var on_activity := Callable() # main.gd: puts the tool for the work in her hand (main._tool_for_activity)
 var busy := false
 var detailed := false # true when the Blender character loaded
 var _on_arrive := Callable()
@@ -138,6 +139,8 @@ func start_activity(text: String, duration: float, done: Callable, sit_pos = nul
 	if text in Game.work_activities: # hand work goes quicker in knitted gloves (knitwear.gd)
 		duration *= Game.work_time_mult
 	busy = true
+	if on_activity.is_valid():
+		on_activity.call(text)
 	_activity_text = text
 	_activity_t = 0.0
 	_activity_total = duration

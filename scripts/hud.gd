@@ -1034,6 +1034,18 @@ func hotbar_key(n: int) -> void:
 	_announce_tool()
 
 
+## Puts `id` in her hand if it's on the hotbar (Alex, 2026-12-07: watering switches to the watering can); false if it isn't.
+func hold_item(id: String) -> bool:
+	if selected_item() == id:
+		return true
+	for i in mini(HOTBAR, Game.slots.size()):
+		if str(Game.slots[i]) == id:
+			hot_sel = i
+			_update_slots()
+			return true
+	return false
+
+
 ## Says what the tool she just took in hand is for.
 func _announce_tool() -> void:
 	var id := selected_item()

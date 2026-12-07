@@ -845,6 +845,16 @@ Alex's 46 notes, in the commits from 076357a to f50043b. Every number and line i
 - **The goal banner** keeps its text's width (`hud._fit_banner()`): a label that trims with "..." has no minimum width of its own, and short goals like "Go to Gran's house" showed as an empty box. Control hints sit 14 px above the need bars, however tall they are (`hud.show_hint()`).
 - **Others**: no rain indoors (note 46, `Weather.indoors_at()`); knitted patterns can be edited (note 36); Nora never shares a taken bench seat, and chatting townsfolk stand close with a speech-bubble icon (notes 35, 37); nine wildlife models' broken eye fixed (note 4); Gary's Buy land leaves first person first, Rosa sells four needles, the crate has a Take out menu, and Thistle takes any bakery good (notes 13, 16, 18, 29); the café's A-frame sign rebuilt (note 12).
 
+## Play-test notes of 2026-12-07 (`--only=notes1207`, `scripts/notes1207_check.gd`)
+
+- **The camera pulls far back** ("basically into infinity so I can theoretically build as many floors high as I want"): `main.zoom_camera(steps)` moves `cam_dist` by `CAM_STEP` (1.07) a wheel step between `CAM_MIN` 8 and `CAM_MAX` 2,000 m; `_update_camera()` sets the far plane (`cam_dist * 2.5 + 150`) and the near plane (2% of the distance, 0.5 to 20 m) every frame, and in Build & Buy the camera aims at the floor the Level row has picked (`cam_lift`). `_ray_target` reaches past the camera's distance. Far out, scenery culled by distance (`Regions.VIEW`, the wildlife) thins out: expected.
+- **Work puts its tool in her hand**: `player.on_activity` calls `main._tool_for_activity()`, which looks the activity up in `ACTIVITY_TOOLS` (Watering: the watering can, Shearing and Trimming: the shears, Chopping: the axe, tilling: the hoe, Digging: the shovel, Harvesting: the scythe) and `hud.hold_item()` selects its hotbar slot if she has it. A new kind of work with a tool: add its activity text there.
+- **The loose fence post and rails** are on "build_prices" `exclude` (the pen builder lays real fence).
+- **Pictures on upper floors**: `buildplus.wall_snap(f, g, level)` and `wall_faces(level)` use `builder.upper_rects[level]`; `main.upper_why()` takes a wall piece flush on a wall of that floor facing into one of its rooms (`lv_cells`). Desk and table pieces are still ground floor only.
+- **Granny on the bench**: the waiting granny sits `Workers.BENCH_FORWARD` (0.1 m) forward and `BENCH_LIFT` (0.04 m) higher than a townsperson's bench seat: her skirt went through the boards and backrest. `--only=helpers` saves `99_helpers_bench_side.png`.
+- **Outdoor pieces near the house**: on a story farm the hidden old pen's no-build ground (`main.PEN.grow(0.3)`, `god._pen_place`) is taken off `place_blockers` with the pen (`homestead.apply()`). A refused piece now says what's in the way (`main._in_the_way()`: the house, a room of hers, the front door, a piece, the world's own things, Nora) instead of "Can't place that there".
+- Not reproduced: carpet refused on an empty floor and a hung chandelier that couldn't be clicked in Build & Buy both work in `--only=notes1207` (a built room, the ground floor and Floor 2, and her house). Ask Alex where and what the toast said.
+
 ## Rules
 
 - **Never commit secrets.** That means API keys, tokens, `.env` files, passwords, certificates, and `.p8`/`.p12` keys.
