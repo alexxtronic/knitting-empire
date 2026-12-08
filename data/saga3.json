@@ -1,0 +1,112 @@
+{
+	"_about": "Act 3, \"The Whole Cloth\" (scripts/saga3.gd, data/scenes/act3.scene). Nora at 75 becomes mayor of Maple Grove. day_every: the scenes' a3_dN gates are set every this many days since the act began, up to day_max. election: how the count is worked out (a villager with at least heart_need hearts votes for Nora; the townsfolk split by the town's reputation level out of 5, or townsfolk_default for Nora without one; speech is the votes a good speech moves; a3_win_any / a3_win_good are set from it). Waits in days: election_wait (called to election day), gary_term (Gary's day as mayor), wren_rest_wait (mayor to Wren's question), children_wait (decided to the payoff), feast_wait (mayor to Giorgio's feast). petitions: one arrives every petition_every days from the desk's first day; children_after is how many must be answered before Lily and Pip bring theirs. Each option: label, result (what the desk says after), coins (what it costs the mayor's purse, which is hers), hearts ({villager: friendship points}), rep (reputation points, if the reputation module is there), deed (sets deed_<deed>), give ({catalogue piece: n}, given for nothing), flag (a flag set). Every line and number is a DRAFT for Alex.",
+	"day_every": 2,
+	"day_max": 20,
+	"election": {
+		"voters": ["wren", "rosa", "giorgio", "sabrina", "steve", "barbara", "lars", "rowan", "rebecca"],
+		"heart_need": 2,
+		"townsfolk": 7,
+		"townsfolk_default": 3,
+		"speech": 3
+	},
+	"election_wait": 2,
+	"gary_term": 1,
+	"wren_rest_wait": 2,
+	"children_wait": 2,
+	"feast_wait": 1,
+	"petition_every": 2,
+	"children_after": 2,
+	"lines": {
+		"desk_row": "Mayor's business…  (%d waiting)",
+		"desk_row_none": "Mayor's business…  (nothing new)",
+		"desk_title": "The Mayor's Desk",
+		"desk_empty": "Nothing on the desk today. Wren is re-alphabetising the umbrella stand. Come back in a day or two.",
+		"decisions": "Decisions",
+		"close": "Close",
+		"children_hear": "Hear them",
+		"cant_afford": "  (need %dc)",
+		"count_toast": "The count: Nora %d, Gary %d.",
+		"thistle_ask": "Ask about her husband",
+		"winter_letter": "Give him Thistle's letter",
+		"thistle_cake": "Give her the honey-and-snow cake",
+		"obj_wren_asks": "Talk to Wren: she has something to ask you",
+		"obj_handover": "Find Wren and take the mayor's chain",
+		"obj_campaign": "The election is in %d days: talk to the town",
+		"obj_election": "Election day: talk to Wren in the square",
+		"obj_gary": "Gary is mayor. For now. Look in on him",
+		"obj_gary_wait": "Give Gary a day as mayor",
+		"obj_deputy": "Talk to Wren, your new deputy",
+		"obj_desk": "Mayor's business: a petition waits (ask Wren)",
+		"obj_children": "Hear the children's petition (ask Wren for the mayor's business)",
+		"obj_thistle_wait": "Settle the business of Thistle's cauldron first",
+		"obj_rift": "Ask Thistle in Hexwood Hollow about her husband",
+		"obj_letter": "Take Thistle's letter to the Spirit of Winter in Rimefall",
+		"obj_cake": "Ask Giorgio for a honey-and-snow cake",
+		"obj_cake_give": "Take the cake to Thistle",
+		"obj_fountain": "Meet Thistle and the Spirit at the fountain at dusk",
+		"obj_gran": "Barbara has a letter for you"
+	},
+	"petitions": [
+		{"id": "bread_festival", "from": "giorgio", "title": "Giorgio: a bread festival",
+			"text": "Giorgio asks that the square be closed to everything but bread for one Saturday. \"A festival, cara. Every loaf in the valley. Nobody leaves hungry, everybody leaves floury.\"",
+			"options": [
+				{"label": "Close the square. Let there be bread.", "result": "The Great Loaf Day is declared. Giorgio kisses the petition, then you, then the petition again.", "hearts": {"giorgio": 12}, "rep": 3, "deed": "bread_festival"},
+				{"label": "The morning only. People need to cross the square.", "result": "Bread until noon, then traffic. Giorgio calls it \"a very Northern compromise\" and starts baking at once.", "hearts": {"giorgio": 6}, "rep": 1},
+				{"label": "No. Last time the ducks got into the dough.", "result": "Giorgio sighs a sigh that smells faintly of yeast. He'll ask again next year.", "hearts": {"giorgio": -4}}
+			]},
+		{"id": "sheep_statue", "from": "lars", "title": "Lars: a statue of a sheep",
+			"text": "Lars would like a statue of a sheep in the square. \"Not a specific sheep. A general sheep. A sheep for everyone.\" He has drawn it. It looks like a cloud with legs.",
+			"options": [
+				{"label": "Yes, from the mayor's purse (400c).", "result": "The General Sheep goes up by the fountain. Children climb it. Rowan pretends not to approve and visits it daily.", "coins": 400, "hearts": {"lars": 14, "rowan": 4}, "rep": 4, "deed": "sheep_statue"},
+				{"label": "Yes, if Lars carves it himself.", "result": "Lars carves for a week. The result is a sheep, broadly. Everyone agrees it has a kind face.", "hearts": {"lars": 10}, "rep": 2},
+				{"label": "No statues of livestock. It's a slippery slope to a statue of a goat.", "result": "Lars nods. \"Fair. Goats would get ideas.\"", "hearts": {"lars": -2}}
+			]},
+		{"id": "post_round", "from": "barbara", "title": "Barbara: a shorter round",
+			"text": "Barbara asks if the post round could stop at the fountain, and people could collect their own. \"My knees are a hundred and ninety, love. Only the knees. The rest of me is thirty.\"",
+			"options": [
+				{"label": "Yes. A post box at the fountain, and a bench beside it.", "result": "Barbara's round is half as long. She spends the other half on the bench you've given the town, reading postcards she forgets are hers.", "hearts": {"barbara": 12}, "rep": 2, "deed": "post_bench", "give": {"bench": 1}},
+				{"label": "Keep the round, but hire Lily to carry the heavy bag.", "result": "Lily carries the bag twice round the square before lunch and asks for a uniform.", "hearts": {"barbara": 8}, "rep": 3, "flag": "a3_lily_post"},
+				{"label": "The round stays. It's how people know they live somewhere.", "result": "Barbara looks at you for a long moment. \"Ellie said that,\" she says, and walks her round as ever.", "hearts": {"barbara": 2}}
+			]},
+		{"id": "steve_porch", "from": "steve", "title": "Steve: planning permission",
+			"text": "Steve applies, in triplicate, for planning permission for his own porch. It is the first thing he has asked for himself in two hundred years. The drawing is perfect. The porch has not been started.",
+			"options": [
+				{"label": "Granted. Stamped, signed, framed.", "result": "Steve hangs the permission on his wall. He has not started the porch. He looks at the permission every morning, which Gary says is how things stay.", "hearts": {"steve": 14}, "rep": 2, "flag": "a3_steve_porch_ok", "deed": "steve_porch"},
+				{"label": "Granted, with a deadline: one year.", "result": "\"A deadline,\" Steve says. \"Never had one of my own.\" He seems frightened and pleased in equal parts.", "hearts": {"steve": 10}, "flag": "a3_steve_porch_ok"}
+			]},
+		{"id": "lamps", "from": "rebecca", "title": "Rebecca: a light by the bus stop",
+			"text": "Rebecca, retired, notes that the bus stop is dark after six, and visitors stand there like lost sheep. She'd like a lamp. \"For safety. And because I'm nosy and I like to see who's arriving.\"",
+			"options": [
+				{"label": "A lamp post for the town, from the mayor (given for nothing).", "result": "A lamp post is yours to place wherever the town needs it. Rebecca says she'll be checking it's lit.", "hearts": {"rebecca": 10}, "rep": 3, "give": {"lantern": 1}, "deed": "bus_lamp"},
+				{"label": "Lanterns for whoever waits. A basket of them at the stop.", "result": "Visitors carry little lights across the square like a procession. Sabrina says it's the most romantic thing the town's done in a century.", "hearts": {"rebecca": 6, "sabrina": 4}, "rep": 2}
+			]},
+		{"id": "reading_hour", "from": "sabrina", "title": "Sabrina: a quiet hour",
+			"text": "Sabrina asks that the café be allowed an hour of silence each afternoon, when nobody may talk above a whisper. \"People read better in the quiet. And I can think.\"",
+			"options": [
+				{"label": "The Quiet Hour is town law.", "result": "Three to four, every afternoon. Lars whispers so loudly the windows rattle, but he tries.", "hearts": {"sabrina": 12}, "rep": 2, "deed": "quiet_hour"},
+				{"label": "Fridays only. Fridays are for quiet.", "result": "Quiet Fridays. Sabrina says it's a start. She says it quietly.", "hearts": {"sabrina": 6}}
+			]},
+		{"id": "flock_tuesday", "from": "rowan", "title": "Rowan: right of way",
+			"text": "Rowan requests right of way for the flock through the square on Tuesdays, \"so they can see the fountain. They like the fountain. Don't ask me how I know.\"",
+			"options": [
+				{"label": "Granted. Sheep Tuesdays.", "result": "Every Tuesday at ten, the flock crosses the square. Visitors come specially to watch. Rowan is unbearable about it, quietly.", "hearts": {"rowan": 12}, "rep": 3, "deed": "sheep_tuesday"},
+				{"label": "Granted, if someone sweeps up after.", "result": "Pip volunteers. He is paid in buns. The square has never been cleaner.", "hearts": {"rowan": 8}, "rep": 2},
+				{"label": "Refused. The bakery's cat objects.", "result": "Rowan accepts this with the calm of a man who has argued with that cat before.", "hearts": {"rowan": -2}}
+			]},
+		{"id": "signage", "from": "gary", "title": "Gary: one sign",
+			"text": "Gary, as clerk or as citizen, submits his last request on the matter of signage. One sign. At the bus stop. It would say WELCOME TO MAPLE GROVE, WHERE NOBODY GETS OLDER (EXCEPT THE MAYOR).",
+			"options": [
+				{"label": "One sign. But it says WELCOME, and nothing else.", "result": "Gary makes the sign himself. It is the first thing he has made and kept. It is slightly crooked and he loves it.", "hearts": {"gary": 12}, "rep": 2, "deed": "gary_sign"},
+				{"label": "No signs. People should get lost here. It's how they find us.", "result": "Gary considers this. \"That's beautiful,\" he says. \"I could never sell it.\"", "hearts": {"gary": 4}}
+			]},
+		{"id": "knitting_circle", "from": "rosa", "title": "Rosa: a knitting circle",
+			"text": "Rosa asks for the town hall on Thursday evenings, for a knitting circle. \"Anyone can come. Anyone can learn. My hands won't last forever, Nora. The town should have more than one pair.\"",
+			"options": [
+				{"label": "The hall is hers on Thursdays, with the heating on.", "result": "Fourteen people come to the first circle. Three of them are Lars. Lily drops a stitch and Rosa says it's the most beautiful mistake she's ever seen.", "hearts": {"rosa": 14}, "rep": 4, "deed": "knitting_circle"},
+				{"label": "Use my farmhouse kitchen instead. I'll put the kettle on.", "result": "The circle meets at your table. Gran's table. Rosa sits in Gran's old place without being asked and nobody minds.", "hearts": {"rosa": 12, "wren": 4}, "rep": 2}
+			]},
+		{"id": "children", "from": "wren", "title": "Lily and Pip: a petition in crayon",
+			"text": "\"We the children of Maple Grove want to be allowed to GROW UP. Signed Lily and Pip and also Pip's frog.\" They would like to see the mayor in person.",
+			"scene": "a3_children_hear", "done_flag": "a3_children_decided"}
+	]
+}

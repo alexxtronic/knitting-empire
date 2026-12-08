@@ -156,6 +156,9 @@ func _run(id: String) -> void:
 
 # --- lines and choices ----------------------------------------------------------
 
+## What the dialogue box calls a speaker whose scene name is their portrait's id (drafts).
+const SPEAKER_NAMES := {"witch": "Thistle", "giant": "Brannoch", "winter": "The Spirit of Winter"}
+
 func _say(op: Dictionary) -> void:
 	var who := str(op["who"])
 	var actor = actor(who)
@@ -164,6 +167,8 @@ func _say(op: Dictionary) -> void:
 	if actor == main.player:
 		char_id = Data.player_character()
 		name_text = str(Data.character(char_id).get("name", name_text))
+	if SPEAKER_NAMES.has(char_id): # a keeper's portrait id isn't what the box should call them
+		name_text = str(SPEAKER_NAMES[char_id])
 	var text := _fill(str(op["text"]))
 	if actor and actor.get("body") != null and actor.body:
 		actor.body.set_mood(str(op["mood"])) # the speaker's eyes take the line's mood

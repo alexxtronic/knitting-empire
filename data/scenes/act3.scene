@@ -1,0 +1,909 @@
+# Act 3, "The Whole Cloth": Nora at 75 (scripts/saga3.gd, data/saga3.json, docs/STORY_BIBLE.md).
+# The format is at the top of scripts/story.gd. Every line here is a DRAFT for Alex.
+#
+# Gates. saga3.gd sets the flags these scenes wait for, since a scene can only read flags, hearts and the
+# hour: a3_open (Act 3 or later), a3_d2 .. a3_d20 (days since the act began, every two), a3_pt_rowan /
+# _lars / _gary / _none (her partner now), a3_reader and a3_reader_big (books she has finished),
+# a3_witch_ok (the cauldron feud is settled or never began), a3_election_day, a3_win_any / a3_win_good
+# (the count, worked out from hearts and reputation), a3_gary_quits_due, a3_wren_rest_due,
+# a3_children_petition, a3_children_payoff_due, a3_feast_due.
+# Thistle and the Spirit speak as "Witch" and "Winter" so their portraits show (keepers aren't villagers:
+# their scenes are played from rows on their menus, never by a talk trigger).
+# Lily, Pip and Marcus have no portraits: they speak in narration.
+
+# ============================================================================ the mayoralty
+
+== a3_wren_asks
+@trigger talk wren
+@requires a3_open
+@requires !a3_mayor_asked
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 5
+> Wren is sitting on the edge of the fountain with her shoes off. In fifty years Nora has never seen her sit down.
+Wren (warm): Hello, you. Seventy-five. It suits you. You've got your gran's way of standing, like the ground owes you money.
+Nora (wry): And you've got the same face you had when I got off the bus.
+Wren (sad): I've had this face for three hundred and four years. I'm so tired, Nora. Not sleepy. Tired in the way a stair is tired.
+Wren (neutral): Now you know what the town is, I can say it plainly. Maple Grove needs a mayor who gets older. Someone who'll remember being young and won't always be young. Someone who can see what we've stopped seeing.
+Nora (surprised): You want me to be mayor.
+Wren (wry): I want you to be mayor. I've wanted it since you told Gary his hair was "a decision".
+@if hearts wren >= 4 -> close
+Wren (neutral): We'll do it properly. An election, in the square, with bunting. The town hasn't voted on anything since the great lamp-post debate of 1911. They'll love it.
+? Stand for mayor?
+- I'll stand. Somebody has to keep Gary off the signage budget. | set a3_election_called; trust wren +2
+- Fine. But I'm not kissing any babies. | set a3_election_called; familiarity wren +2
+Wren (happy): Wonderful. I'll tell Barbara. By lunchtime everybody will know, and by teatime she'll have forgotten who told her.
+@set a3_mayor_asked
+@end
+@label close
+Wren (warm): Or. You and I could do this quietly. I could hand you the chain at the fountain one evening, and tell the town after. They trust you. I trust you.
+? How should it happen?
+- Hand it over quietly. I'd rather get on with the job. -> quiet | trust wren +3
+- No. Let the town vote. It's their town too. -> vote | familiarity wren +2
+@label quiet
+Wren (happy): Then come and find me when you're ready. I've polished the chain. Twice.
+@set a3_handover
+@set a3_mayor_asked
+@end
+@label vote
+Wren (wry): Spoken like a mayor already. An election it is. Bunting, speeches, the lot. Heaven help us, somebody will run against you.
+@set a3_election_called
+@set a3_mayor_asked
+
+== a3_handover
+@trigger talk wren
+@requires a3_open
+@requires a3_handover
+@requires !a3_mayor
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 4 low
+> Wren lifts the mayor's chain over her own head. It catches in her hair, as it has every morning for three centuries.
+Wren (warm): There are only three rules. Never promise the bakery anything before nine. Never let Lars name a public building. And never, ever, sign anything Gary brings you on a Friday.
+Nora (warm): That's it?
+Wren (sad): That's it. The rest you'll work out. You were always going to.
+> She settles the chain round Nora's neck. It is heavier than it looks, the way true things are.
+Wren (happy): Mayor Nora. Oh, that sounds right.
+@set a3_mayor
+@set a3_mayor_route quiet
+@set deed_became_mayor
+@toast You are the mayor of Maple Grove.
+
+== a3_gary_runs
+@trigger talk gary
+@requires a3_open
+@requires a3_election_called
+@requires !a3_mayor
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 5
+> Gary is wearing a rosette the size of a dinner plate. It says GARY. Below it, a smaller rosette says ALSO GARY.
+Gary (happy): Nora! My opponent! May the best candidate win, and may the best candidate be me.
+Nora (wry): You're running for mayor.
+Gary (neutral): Somebody has to offer the voters a choice. My platform is simple. More signage.
+Nora (surprised): Signage.
+Gary (warm): Signs, Nora. People get lost. People don't know where the bakery is. Imagine a sign that says BAKERY, and an arrow. Now imagine forty of them.
+Gary (wry): I've had the leaflets printed. I'd give you one, but I've already lost them. I don't know how. I had them a minute ago.
+? Gary is running against you.
+- Good luck, Gary. Genuinely. | familiarity gary +2
+- The bakery is the building that smells of bread, Gary. | trust gary +1
+Gary (happy): Debate you on the fountain steps. Thursday. Bring your own podium.
+
+== a3_endorse_rosa
+@trigger talk rosa
+@requires a3_open
+@requires a3_election_called
+@requires !a3_election_done
+@requires !a3_mayor
+@once
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 5
+Rosa (happy): I've put a sign in the Yarn Barn window. NORA FOR MAYOR, in cable stitch. It took me four nights. My hands complained the whole time.
+Rosa (warm): Gary came in and asked if he could have one too. I told him I'm out of wool. I've got a whole wall of wool, Nora.
+Nora (wry): That's electoral fraud, Rosa.
+Rosa (wry): That's knitting politics. Older than voting.
+@familiarity rosa +2
+
+== a3_endorse_giorgio
+@trigger talk giorgio
+@requires a3_open
+@requires a3_election_called
+@requires !a3_election_done
+@requires !a3_mayor
+@once
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 5
+Giorgio (warm): Cara. I am making little tarts with an N on the top for the election. For you, you understand. Not a bribe. A suggestion.
+Giorgio (wry): Gary asked for tarts with a G. I made him one. It said "G?"
+Nora (happy): You're a good man, Giorgio.
+Giorgio (neutral): I am a baker. In this town that is the same thing.
+@familiarity giorgio +2
+
+== a3_election
+@trigger talk wren
+@requires a3_open
+@requires a3_election_day
+@requires !a3_election_done
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 7
+@title Election Day
+> The square is bunting from end to end. Barbara has set out the ballot box, which is a hatbox with a slot cut in the lid. Gary is standing on a crate.
+Wren (happy): Citizens of Maple Grove! For the first time since 1911, we vote. Candidates, you have two minutes each. Gary, you have one. You know why.
+Gary (happy): Friends. Neighbours. People I have sold houses to. I'll keep it short, because I've lost my notes. Signs. More of them. Thank you.
+> There is scattered applause. Lars whoops. Lars whoops at everything.
+Wren (neutral): Nora. The square is yours.
+? What do you say to the town?
+- "I'm the only one of us getting older. Let me notice what you can't." -> plain | set a3_speech_good
+- "Every coin in this valley comes from a sweater. Let's knit a bigger town." -> plain | set a3_speech_good
+- "I'm seventy-five and my feet hurt. Vote for me and I'll sit down." -> funny
+@label funny
+> A ripple of laughter goes round the square. Rebecca laughs hardest of all.
+@goto count
+@label plain
+> Nobody claps at first. Then Rosa does, then Giorgio, and then the whole square, all at once, the way rain starts.
+@label count
+@fade out 0.6
+@wait 0.4
+@fade in 0.6
+Barbara (happy): Right! I have counted them all twice and I've only forgotten who they were for once, so that's a record.
+@if a3_win_any -> won
+@if !a3_speech_good -> lost
+@if a3_win_good -> won
+@label lost
+Barbara (surprised): By a whisker... Gary.
+Gary (surprised): Me? Me! I've never won anything I could keep!
+Wren (worried): Oh dear.
+Nora (wry): Congratulations, Gary. Truly.
+Gary (worried): Wait. What does a mayor actually... do? Is there a list?
+@set a3_gary_mayor
+@set a3_election_done
+@end
+@label won
+Barbara (happy): Nora! It's Nora. By a lot. I'd tell you how many but I've just forgotten.
+Gary (warm): Well. Well played. I concede, graciously, and with a sign that says so, which I will make as soon as I find it.
+Wren (happy): Mayor Nora. Oh, that sounds right.
+> Wren lifts the chain over her own head and settles it round Nora's neck. It is heavier than it looks, the way true things are.
+@set a3_mayor
+@set a3_mayor_route elected
+@set a3_election_done
+@set deed_became_mayor
+@toast You are the mayor of Maple Grove.
+
+== a3_gary_resigns
+@trigger talk gary
+@requires a3_open
+@requires a3_gary_quits_due
+@requires !a3_mayor
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 5
+> Gary has the mayor's chain on. He also has a parking ticket, a petition from the ducks' society and a head cold.
+Gary (worried): Nora. Thirty-one people came to see me today. Thirty-one! One of them was Lars, four times.
+Gary (sad): I put up a sign. Just one. Somebody asked what it was for, and I didn't know, Nora. I didn't know what my own sign was for.
+Gary (neutral): I've lost the chain twice. Rebecca found it in the fountain and on the bakery's cat. I can't keep anything. You know I can't.
+Gary (warm): You won the speech. I won the count. I think the town picked wrong and I think they know it. Will you take it?
+? Gary wants to hand you the mayoralty.
+- I'll take it. Thank you, Gary. | trust gary +3
+- Only if you stay on to help. | familiarity gary +3; set a3_gary_helps
+> Gary lifts the chain off and holds it out with both hands, the first thing in years he has handed over on purpose.
+Gary (happy): Mayor Nora. Somebody should make a sign.
+@set a3_mayor
+@set a3_mayor_route gary
+@set deed_became_mayor
+@toast You are the mayor of Maple Grove.
+
+== a3_wren_deputy
+@trigger talk wren
+@requires a3_open
+@requires a3_mayor
+@requires !a3_desk_open
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 5
+Wren (happy): Mayor! I've moved my things out of the office. Mostly. The umbrella stand is load-bearing, don't touch it.
+Wren (neutral): I'd like to stay on as your deputy, if you'll have me. Someone has to remember where the minutes from 1790 are.
+Nora (warm): I'd be lost without you.
+Wren (wry): You would. Now. Every few days the town will bring you its business: petitions, quarrels, a man who wants a statue of a sheep. Come to me and ask for the mayor's business, and I'll put it on the desk.
+Wren (warm): Answer them however you like. Just answer them. That's most of the job, I promise. Being there to say yes, or no, or "not on a Friday".
+@set a3_desk_open
+@set a3_wren_deputy
+@toast Ask Wren for the mayor's business to answer the town's petitions.
+
+== a3_wren_rests
+@trigger talk wren
+@requires a3_open
+@requires a3_wren_rest_due
+@requires !a3_wren_asked_rest
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 4 low
+> Wren is holding the hem of her cardigan, and under it, the green edge of something knitted.
+Wren (neutral): Nora, may I ask the mayor something? Not the deputy. Me.
+Wren (sad): I'd like to take my sweater off. I'd like to sleep a whole night and wake up stiff. I'd like a grey hair. One. I've earned one.
+Wren (worried): But I founded this town. If the founder takes hers off, people will be frightened. They might think the whole thing's ending. I won't do it without your say-so.
+? Wren asks if she may take off her evergreen sweater.
+- Take it off, Wren. You've carried us long enough. -> yes | set a3_wren_rests yes; set a3_wren_asked_rest; set a3_wren_rests_yes; trust wren +4; set deed_wren_rests
+- Not yet. The town still needs you as you are. -> no | set a3_wren_rests no; set a3_wren_asked_rest; trust wren +1
+@label yes
+> Wren pulls it over her head. Nothing happens. Then her shoulders drop half an inch, as if somebody has finally set down a box she was holding for them.
+Wren (surprised): Oh. Oh, I'm cold. I'm cold, Nora! How wonderful.
+Wren (happy): I'll fold it and put it in the town chest. In case. Now, if you'll excuse me, I'm going to go and be tired somewhere.
+@end
+@label no
+Wren (sad): No. You're right. I knew you'd be right. I just wanted somebody to say it out loud.
+Wren (warm): Ask me again in a year. I'll still be here. That's rather the trouble.
+
+== a3_wren_after
+@trigger talk wren
+@requires a3_open
+@requires a3_wren_asked_rest
+@requires a3_d12
+@once
+@daily
+@face wren nora
+@face nora wren
+@camera between wren nora 5
+@if a3_wren_rests_yes -> rested
+Wren (wry): The deputy reports that the minutes from 1790 have been found. They were in the umbrella stand. I knew it was load-bearing.
+Wren (warm): And thank you, for saying no. I've been thinking about why I asked. I think I wanted to know you'd be strong enough to say it.
+@end
+@label rested
+Wren (happy): Look. Look! A grey hair. Rebecca found it this morning. I've named it Gerald.
+Wren (warm): I slept nine hours. I dreamed about the bus you came in on. I woke up with a crick in my neck and I cried, Nora, I was so pleased.
+
+# ============================================================================ the children
+
+== a3_children_wren
+@trigger talk wren
+@requires a3_open
+@requires a3_children_petition
+@requires !a3_children_heard
+@requires !a3_children_decided
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 5
+Wren (worried): You've seen it on the desk. The petition in crayon.
+Nora (neutral): "We the children of Maple Grove want to be allowed to GROW UP. Signed Lily and Pip and also Pip's frog."
+Wren (sad): Lily has been seven for a hundred and twelve years. Pip has been nine since the war. Not a war you'd know. A small one, about a bridge.
+Wren (neutral): Their sweaters keep them as they are. Take them off and they'll grow like anybody does, a year at a time, and one day they'll be old, and one day after that they won't be here at all.
+Wren (sad): I've never let them. I couldn't bear it. That's not a reason, it's a feeling. You decide. You're the mayor. Hear them first.
+@set a3_children_heard
+
+== a3_children_rebecca
+@trigger talk rebecca
+@requires a3_open
+@requires a3_children_petition
+@requires !a3_children_decided
+@once
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 5
+Rebecca (neutral): Marcus came to see me. Not as an officer. Just as someone who's got old in this town and might know.
+Rebecca (worried): He's frightened. If Pip grows, Pip leaves one day. Goes to a city. Doesn't write. Marcus has had a nine-year-old for a hundred years and he's never once had to wave him off.
+Rebecca (sad): And then he said the other thing. That he's tired of reading the same bedtime story. That Pip knows it by heart and pretends he doesn't, for his sake.
+Nora (sad): What would you do?
+Rebecca (wry): I'd do what I did. I grew up, I got creaky, I've got a knee that tells the weather. I wouldn't swap it. But I chose it. Nobody chose for me.
+
+== a3_children_hear
+@requires a3_open
+@requires a3_children_petition
+@requires !a3_children_decided
+@once
+@camera player 5 low
+> Lily and Pip come into the mayor's office in their best clothes. Lily is holding a jar with Pip's frog in it, as evidence.
+> "We want to be grown-ups," Lily says. "Not straight away. A bit at a time, like you're supposed to."
+> "I want to be tall enough for the top shelf in the bakery," Pip says. "And I want to have a job. And I want my knees to make the noise yours make."
+Nora (warm): My knees make that noise because they're seventy-five, Pip.
+> "I know," says Pip. "It sounds like you've been somewhere."
+> Lily looks at her shoes. "Everyone else gets older and leaves. Nora got older. We want a turn."
+Wren (sad): They know what it costs. I've told them. They told me I tell them every year.
+? Do the children of Maple Grove get to grow up?
+- Yes. Take the sweaters off, and grow, a year at a time. -> grow | set a3_children_choice grow; set a3_children_grow; set deed_children_choose
+- Not yet. Stay as you are, and ask me again when you're sure. -> stay | set a3_children_choice stay; set a3_children_stay
+@label grow
+> Lily lets out a breath she has apparently held for a century. Pip asks if he can go and be taller now. Wren laughs and cries at the same time, which takes practice.
+Wren (warm): I'll tell Marcus. He'll be glad and sad, the way you are when you're a parent. Most parents get that for twenty years. He's waited a hundred.
+@set a3_children_decided
+@end
+@label stay
+> Lily nods very seriously. Pip looks at the frog. The frog has no view.
+Nora (warm): I'm not saying never. I'm saying not on a Tuesday afternoon in my first month. Come back and ask me again.
+> "We will," Lily says. "Every single year." It sounds like a promise and a threat.
+@set a3_children_decided
+
+== a3_children_after
+@trigger talk wren
+@requires a3_open
+@requires a3_children_payoff_due
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 5
+@if a3_children_grow -> grow
+Wren (neutral): Lily left a list on your desk. "Questions To Ask The Mayor Every Year." There are forty of them. Number one is "Now?"
+Wren (warm): Pip has taken his frog to Rowan's hill to show it the sheep. They're happy, Nora. Perhaps that's the trouble. They'd be happy either way.
+@end
+@label grow
+Wren (happy): Pip's grown a quarter of an inch. A quarter! Marcus measured him on the kitchen door and put the date beside it and then had to go and sit in the garden for a while.
+Wren (warm): Lily's asked if she can have a job at the Yarn Barn when she's twelve. Rosa said yes before she'd finished asking. I think it's the first future anyone in this town has planned in a hundred years.
+
+# ============================================================================ Thistle and the Spirit of Winter
+
+== a3_rift_barbara
+@trigger talk barbara
+@requires a3_open
+@requires a3_witch_ok
+@requires a3_d4
+@requires !a3_rift_known
+@once
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 5
+> Barbara upends her post bag onto the bench. Out come letters, dozens of them, tied in green ribbon and very old.
+Barbara (worried): Nora, love, I've been carrying these about for two hundred years and I've just realised why. Look at the front.
+Nora (neutral): "To my husband. Rimefall." And the back says "From the Hollow."
+Barbara (sad): Every time she gives me one I put it in the bag and forget who it's for. That's my thing, you know that now. I can read the address and it slides right off me.
+Barbara (wry): But you're the mayor. You can read an envelope and keep hold of it. The Hollow is the witch. Thistle. And Rimefall is...
+Nora (surprised): The Spirit of Winter. They're married?
+Barbara (happy): Married, and not speaking, by the look of it, for two hundred years. Go and ask her. Don't tell her I read the envelopes. I didn't. I just forgot not to.
+@set a3_rift_known
+
+== a3_thistle_1
+@requires a3_open
+@requires a3_rift_known
+@requires !a3_msg_carried
+@once
+@camera player 5
+> Thistle is stirring something green. When Nora says "husband" she stops stirring.
+Witch (angry): Who told you? Was it the postwoman? She's had my letters since before your town had a pavement.
+Witch (sad): Yes. I married him. He was the first frost one year, all silver and terrible manners, and I was the only one in the Hollow who wasn't frightened of him.
+Witch (wry): And then we argued. About soup. About whether a cauldron should simmer or freeze. You'll think that's silly. It was. Most of the important arguments are.
+Witch (neutral): Two hundred years of storms and sulking. Every winter he blows harder so I'll notice. I notice. I'm not going up there.
+? What do you do?
+- Let me take him a letter. One that actually reaches him. | set a3_msg_carried
+- You could just go and see him, you know. -> push
+Witch (warm): ...Fine. One letter. Don't read it. It's mostly about the soup.
+@end
+@label push
+Witch (angry): I could just turn you into a vole, you know.
+Witch (sad): ...Oh, take a letter, then. Don't read it. It's mostly about the soup.
+@set a3_msg_carried
+
+== a3_spirit_1
+@requires a3_open
+@requires a3_msg_carried
+@requires !a3_offering_wanted
+@once
+@camera player 5
+> The Spirit of Winter reads the letter three times. Frost grows round his fingers and then, very slowly, melts.
+Winter (sad): She wrote. Two hundred winters and she wrote.
+Winter (wry): She says my storms are "theatrical". She's right. I've been doing the howling one specially. It takes a lot out of a man.
+Winter (neutral): I can't go down to the Hollow empty-handed. I said a thing about her soup that no spirit should say. I need to bring her something warm. Something I could never make.
+Winter (warm): When we met, there was a cake in your town. Honey and snow, the baker called it. Sweet on top and cold in the middle, like me before I was ruined. Is there still a baker?
+? He wants a peace offering for Thistle.
+- There's a baker. I'll ask Giorgio. | set a3_offering_wanted
+Winter (happy): Tell him it's for a wedding. A second one. Tell him to make it big.
+
+== a3_giorgio_cake
+@trigger talk giorgio
+@requires a3_open
+@requires a3_offering_wanted
+@requires !a3_offering_ready
+@once
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 5
+Giorgio (surprised): Torta di neve? Honey and snow? Cara, my grandfather made that. Or I did. A long time ago, maybe I am my grandfather. In this town, who knows.
+Giorgio (sad): I can't taste it, you know that now. I can't tell you if it's right. I bake from memory. The memory of a mouth I haven't had since before you were born.
+Giorgio (warm): But my hands remember. Give me the afternoon.
+@fade out 0.8
+@wait 0.5
+@fade in 0.8
+> The cake comes out of the oven tall and pale, cracked like river ice, smelling of honey and something cold that should not be possible.
+Giorgio (happy): There. I don't know if it is good. I know it is right. Take it to whoever it's for, and tell them a baker who couldn't taste it made it with his whole heart.
+@set a3_offering_ready
+@familiarity giorgio +3
+
+== a3_thistle_2
+@requires a3_open
+@requires a3_offering_ready
+@requires !a3_meeting_set
+@once
+@camera player 5
+> Nora sets the cake down on the edge of the cauldron. Thistle looks at it for a long time.
+Witch (surprised): Torta di neve. He remembered. He remembered the cake.
+Witch (sad): He bought me one of those, the first winter. He held it so carefully the top froze. I've never told anybody that.
+Witch (neutral): Fine. Tell him I'll see him. Not up there and not down here. Halfway. Your town, by the fountain, when the light goes. Tell him to wear something that isn't a blizzard.
+@set a3_meeting_set
+@toast Thistle will meet the Spirit at the fountain in Maple Grove at dusk.
+
+== a3_fountain
+@trigger area fountain
+@requires a3_open
+@requires a3_meeting_set
+@requires !a3_reconciled
+@when hour >= 17
+@once
+@camera player 7
+@title The Whole Cloth
+> The air goes still. Frost runs across the cobbles in ferns, and stops, politely, at the fountain's edge.
+> From the other side of the square comes a smell of woodsmoke and nettles, and Thistle, with her hat on crooked.
+Winter (worried): You came.
+Witch (wry): You're wearing a scarf. You've never worn a scarf in your life.
+Winter (sad): I'm told it's what people wear when they want to look harmless.
+Witch (warm): You look ridiculous. Come here.
+> Nobody in the square will afterwards agree on what happened next. Barbara says they kissed. Lars says it started snowing upwards. Rebecca says, quietly, that she saw two old people holding hands and that it was enough.
+Winter (warm): Mayor. You did what two hundred years of weather couldn't.
+Witch (happy): Hold out your hands. This is from both of us. Don't make me say it twice; he gets soppy.
+> The needles are cold and warm at once, pale as moonlight on snow, and they hum faintly in the cold.
+Winter (happy): Starlight. Knit with those and the cold will think twice about you. And the road up to the vale will be a little kinder, from now on. I'll see to it.
+Witch (wry): He means he'll stop sulking. Write that down, Mayor.
+@set a3_reconciled
+@set needles_starlight
+@set deed_reconciled
+@toast Thistle and the Spirit of Winter are reconciled. The starlight needles are yours.
+
+# ============================================================================ Gran's letter at seventy-five
+
+== a3_gran_letter
+@trigger talk barbara
+@requires a3_open
+@requires a3_d6
+@requires !a3_gran_letter
+@once
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 4 low
+Barbara (warm): Sweetheart. I've got one for you. I wrote on the back of my hand "NORA, 75" so I'd remember who it was for. I've kept my hand out of the washing-up for fifty years.
+Barbara (sad): It's from Ellie. She gave me three, before she went to Florida. "When she's fifty. When she's seventy-five. When she's a hundred." She made me promise.
+> The envelope is soft as cloth. Gran's writing on the front has gone brown.
+@memory on 1.0
+> "My darling Nora,
+> "If Barbara has managed this, you're seventy-five, and you're the mayor, or about to be. Don't look like that. Wren asked me once too. I said no, because I'd met your grandfather and I wanted to watch him go bald. He went bald beautifully.
+> "So now you know it all. The sweaters, the Everlamb, what each of them gave up without noticing. I've watched them for sixty years, love, and I can tell you the cruellest thing about forever: it doesn't hurt. It just goes quiet.
+> "Here is the middle of the pattern. Purl the green, knit the white. Every row you knit, you put something of yourself into it, and every row of an evergreen you take something out. The God Sweater runs the other way. It only works if you give more than you keep.
+> "I couldn't finish it. I was too fond of my life to give it away. You'll do better. You were always better at giving.
+> "Keep the needles warm. Let somebody grow old with you if they offer. And if nobody offers, Rebecca makes a very good cup of tea.
+> "All my love, always,
+> "Gran"
+@memory off 1.0
+@journal memory Gran's letter at seventy-five | The middle of the pattern: purl the green, knit the white. The God Sweater only works if you give more than you keep. "You were always better at giving."
+Barbara (warm): There. I remembered. Fifty years. Don't tell anybody; they'll expect it of me.
+@set a3_gran_letter
+@familiarity barbara +4
+
+# ============================================================================ Lars
+
+== a3_lars_age
+@trigger talk lars
+@requires a3_open
+@requires a3_d2
+@requires !a3_lars_knows
+@once
+@daily
+@face lars nora
+@face nora lars
+@camera between lars nora 5
+> Lars is sitting on a hay bale holding a piece of paper as if it might bite.
+Lars (surprised): Nora. I was clearing the loft and I found my birth certificate. In a biscuit tin. With a biscuit in it, which, honestly, still looked fine.
+Lars (worried): It says eighteen eighty-six. I've been telling people I'm thirty-four. I've been thirty-four for a very long time, haven't I?
+Nora (warm): About a hundred and six years, Lars.
+> He thinks about this. You can watch Lars think. It happens mainly in the eyebrows.
+Lars (happy): That's amazing. That's a hundred and six birthdays I haven't had. Do you know what that means?
+Nora (wry): That you should be very careful with that biscuit?
+Lars (happy): A party! I'm a hundred and forty, Nora! I'm going to have a hundred-and-fortieth birthday, and everyone's coming, and there's going to be a cake shaped like a tractor.
+@set a3_lars_knows
+@familiarity lars +2
+
+== a3_lars_party
+@trigger talk lars
+@requires a3_open
+@requires a3_lars_knows
+@requires a3_d8
+@once
+@daily
+@face lars nora
+@face nora lars
+@camera between lars nora 6
+@title Lars is 140
+> The barn is full. Giorgio has made the tractor cake. It has wheels. One of the wheels is a scone. Rowan is standing at the back pretending not to enjoy himself.
+Lars (happy): Thank you all for coming to my hundred-and-fortieth birthday and, by my maths, my forty-fourth through hundred-and-thirty-ninth birthdays, which I've combined to save on candles.
+@if a3_pt_lars -> partner
+Lars (warm): And thanks to Nora, who told me how old I am and didn't laugh. Well. Didn't laugh much.
+@goto gift
+@label partner
+Lars (warm): And to my wife, who told me how old I am and still married me. Twice, if you count the time I forgot I'd asked.
+@label gift
+? What do you give him?
+- A hand-knitted card: "140, and still the best neighbour in the valley." | familiarity lars +4
+- A proper calendar. With every year on it. | trust lars +3; set a3_lars_calendar
+Lars (happy): Best birthday I've had in a hundred and six years. Which I suppose is all of them. Right! Who wants to see the cake's engine?
+@set deed_lars_birthday
+
+# ============================================================================ Sabrina
+
+== a3_sabrina_books
+@trigger talk sabrina
+@requires a3_open
+@requires a3_d4
+@requires !a3_sabrina_told
+@once
+@daily
+@face sabrina nora
+@face nora sabrina
+@camera between sabrina nora 5
+@if a3_reader -> reader
+Sabrina (neutral): You've been looking at the shelves. Everybody looks at the shelves.
+Sabrina (wry): Fine. I'll save you the trouble. They're mine. All of them. The horror, the thrillers, the romance. Fourteen pen names. One of them's a man called Brick.
+Nora (surprised): You wrote every book in this café?
+Sabrina (neutral): I don't dream. That's mine, that's what the sweater took. So I write instead. Somebody in this town has to make things up.
+@set a3_sabrina_told
+@end
+@label reader
+Nora (wry): I've read a few of your books, Sabrina.
+Sabrina (surprised): ...My books.
+Nora (warm): The woman in the lighthouse uses "frankly" the way you do. And the Brick Masters detective takes his coffee black with a sugar he never stirs. I've watched you not stir it for fifty years.
+@if a3_reader_big -> devoted
+Sabrina (wry): Nobody's ever noticed. A hundred years of people reading them in my own window seat.
+@goto confess
+@label devoted
+Sabrina (surprised): You've read nearly all of them. Nobody reads all of them. I don't read all of them.
+@familiarity sabrina +3
+@label confess
+Sabrina (neutral): I don't dream, Nora. That's what the sweater took. So I write them down instead. It's the closest I get.
+@set a3_sabrina_told
+@familiarity sabrina +3
+
+== a3_sabrina_new
+@trigger talk sabrina
+@requires a3_open
+@requires a3_sabrina_told
+@requires a3_d10
+@once
+@daily
+@face sabrina nora
+@face nora sabrina
+@camera between sabrina nora 4
+> Sabrina slides a stack of typed pages across the counter, face down, like a bad hand of cards.
+Sabrina (worried): I've written a new one. Under my own name. It's about a woman who moves to a small town and finds out nobody there gets older.
+Sabrina (neutral): I've never shown anyone a book before it's on the shelf. Will you read it? Tell me if it's any good. Don't be kind. I can't use kind.
+? Read Sabrina's new book?
+- I'll read it tonight. Every page. | set a3_sabrina_reader; trust sabrina +4
+- Only if I get the window seat. | set a3_sabrina_reader; familiarity sabrina +3
+Sabrina (warm): ...Thank you. It's called The Whole Cloth. You'll see why.
+Sabrina (wry): If you cry at chapter nine, that's on purpose.
+
+# ============================================================================ Gary
+
+== a3_gary_clerk
+@trigger talk gary
+@requires a3_open
+@requires a3_mayor
+@requires !a3_gary_clerk
+@once
+@daily
+@face gary nora
+@face nora gary
+@camera between gary nora 5
+> Gary is wearing a plain brown jacket. It doesn't suit him at all, and he knows it, and he's wearing it anyway.
+Gary (neutral): Mayor. I want to apply for the job of town clerk. I've written a letter. I've lost it. I'll do it out loud.
+Gary (sad): I've sold half this valley twice. I sold the giant's meadow. I'd sell the fountain if it had a deed. I'm good with paper, Nora. I'm just bad with what's on it.
+Gary (warm): I'd like to be useful in a way that doesn't need a commission. Keep the records. File things. Honestly.
+? Hire Gary as town clerk?
+- You're hired. No signs. -> hired | set a3_gary_clerk; trust gary +4; set deed_gary_clerk
+- On one condition: everything you file, you show me first. -> hired | set a3_gary_clerk; trust gary +2; familiarity gary +2
+@label hired
+Gary (happy): Thank you. You won't regret it. You'll regret about half of it, but you won't regret it.
+
+== a3_gary_keeps
+@trigger talk gary
+@requires a3_open
+@requires a3_gary_clerk
+@requires a3_d12
+@once
+@daily
+@face gary nora
+@face nora gary
+@camera between gary nora 4
+> On Gary's desk there is a small, sad cactus in a teacup.
+Gary (happy): Nora. Look. Look at it.
+Nora (wry): It's a cactus, Gary.
+Gary (surprised): It's a cactus I've had for a month. A month! Thirty-one days! I've never kept anything for thirty-one days. Houses, money, a dog once, a wife. I lose them. It's my thing. It's what the sweater took.
+Gary (warm): But I've been filing. I've been careful. I keep the cactus on the in-tray, where I look every day. I think if you look at a thing every day, Nora, it stays.
+Gary (sad): Nobody ever told me that. Three hundred years, and I find it out from a cactus.
+@trust gary +3
+
+# ============================================================================ Giorgio
+
+== a3_giorgio_feast
+@trigger talk giorgio
+@requires a3_open
+@requires a3_feast_due
+@once
+@daily
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 6
+@title The Mayor's Feast
+> Long tables run the length of the square. Giorgio has baked for three days: bread shaped like wheat sheaves, pies with lattices like knitting, and a cake in the shape of the town hall.
+Giorgio (worried): Cara. Taste. Tell me. I can't. Everyone says it's good, but they are polite, this town. You are not polite. You are the mayor.
+? What do you tell him?
+- The truth: it's the best thing I've ever eaten. | trust giorgio +4
+- The truth: the bread is perfect, and the pie wants salt. -> salt | trust giorgio +3
+Giorgio (sad): The best thing. And I made it from a memory. Isn't that strange? To make a thing that good, and not be able to have it.
+@goto end
+@label salt
+Giorgio (happy): Salt! Ha! Somebody finally tells me something I can use. Seventy years I have been waiting for someone to say "salt".
+@label end
+Giorgio (warm): One day I will taste again. I don't know how. But I believe it the way I believe in bread rising.
+@set deed_mayors_feast
+
+== a3_giorgio_memory
+@trigger talk giorgio
+@requires a3_open
+@requires a3_d14
+@requires deed_mayors_feast
+@once
+@daily
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 5
+Giorgio (neutral): I have started a book. Not like Sabrina's, with murders. A recipe book. Everything I make, written down, how it should taste, from memory.
+Giorgio (sad): When I took the sweater I was nineteen and I had just learned to make bread. I remember the taste of that first loaf better than my mother's face.
+Giorgio (warm): If I write it all down, somebody who can taste will have it after me. Lily, maybe. She has good hands for dough, when she isn't using them to petition the mayor.
+
+# ============================================================================ Steve
+
+== a3_steve_cellar
+@trigger talk steve
+@requires a3_open
+@requires a3_d4
+@requires !a3_second_town_plans
+@once
+@daily
+@face steve nora
+@face nora steve
+@camera between steve nora 5
+Steve (neutral): Mayor. Cellar. Now.
+> The cellar under Builder's Delight is papered with drawings. Streets. A square. A church with a crooked spire. A schoolhouse. Every sheet is dated, and every date is old.
+Steve (neutral): A second town. Drew it in seventeen ninety. Never built it. Never finished anything for myself. That's mine. What the sweater took.
+Steve (wry): Built your barn, Lars's loft, the café's stairs. Never a nail of my own.
+Steve (warm): You build towns now. Seen your street. With you, maybe I finish one.
+? Steve wants to build his second town with you.
+- Let's build it, Steve. Every street. | set a3_second_town_plans; trust steve +4
+- Start small. One street, then we'll see. | set a3_second_town_plans; familiarity steve +3
+Steve (happy): Good. Get land off Gary. A big plot. I'll bring the plans.
+@toast Steve's plans for a second town: buy a large plot from Gary and build with the Town tab.
+
+== a3_steve_site
+@trigger talk steve
+@requires a3_open
+@requires a3_second_town_plans
+@requires a3_d12
+@once
+@daily
+@face steve nora
+@face nora steve
+@camera between steve nora 5
+Steve (neutral): Walked the land. Laid string. Thirty years I've had string. Never laid it.
+Steve (warm): Spire goes on the hill. School by the water. Bakery where the wind carries the smell to the road. People follow their noses.
+Steve (wry): Also want planning permission for my porch. Separate matter. Asked the mayor. Mayor hasn't answered.
+Nora (wry): It's on my desk, Steve.
+Steve (happy): Good. Desk's a start.
+
+# ============================================================================ Rebecca
+
+== a3_rebecca_retire
+@trigger talk rebecca
+@requires a3_open
+@requires a3_d2
+@requires !a3_rebecca_retired
+@once
+@daily
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 5
+> Rebecca is out of uniform. She's in a cardigan. It's alarming.
+Rebecca (warm): I've handed in my badge. Eighty years old, and the town still hasn't had a crime worth the name. Somebody stole a pie in 1987. It was Lars. He paid for it twice.
+Rebecca (neutral): I'll still walk the square. Old habits. But I'll be walking it as your friend, not your officer.
+Nora (warm): You've been my friend since the day I got here.
+Rebecca (wry): I've been the only other person in this town getting older. That's not friendship, that's solidarity. The friendship came later.
+@set a3_rebecca_retired
+@familiarity rebecca +3
+
+== a3_rebecca_porch
+@trigger talk rebecca
+@requires a3_open
+@requires a3_rebecca_retired
+@requires a3_d10
+@once
+@daily
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 4 low
+> Two mugs of tea on the porch rail. The light is going gold.
+Rebecca (neutral): I kept a notebook, you know. Since I arrived. Who had a birthday and didn't have a candle. Which photographs were too old. Lily's same red shoes, every year.
+Rebecca (sad): I thought I was going mad. Then you came, and you saw it too, and I wasn't mad, I was just early.
+Rebecca (warm): Whatever happens at the end of this, Nora, whatever you knit, I'll be on this porch. I don't need a sweater to stay.
+? What do you say to her?
+- Same porch. Same tea. For as long as we've got. | trust rebecca +4
+- You were never mad. Just the only one paying attention. | familiarity rebecca +4
+
+# ============================================================================ Rowan
+
+== a3_rowan_sign
+@trigger talk rowan
+@requires a3_open
+@requires a3_d4
+@requires !a3_rowan_tried
+@once
+@daily
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 5
+Rowan (neutral): Walk with me. To the sign. The one that says Maple Grove.
+> They walk out along the bus road. Rowan's steps get shorter and shorter, the way a clock slows when it's running down.
+> At the sign he stops, a hand's width from the post, as if the air there is a wall only he can feel.
+Rowan (sad): That's it. That's as far as I go. Three hundred years of sheep, and I've never seen what's on the other side of that hill.
+Rowan (neutral): It's what the sweater took. I knew. I just never said it aloud. Saying it makes it a thing.
+@if a3_pt_rowan -> partner
+? What do you do?
+- Stand beside him on the line, and look at the hill together. | trust rowan +3
+- Tell him what's over the hill: a road, a town, a bus stop with a broken bench. | familiarity rowan +3
+Rowan (warm): A broken bench. That's worse than I'd imagined. Thank you.
+@set a3_rowan_tried
+@end
+@label partner
+Rowan (warm): I'd go with you, if I could. Anywhere. You should know that.
+@set a3_rowan_tried
+@trust rowan +3
+
+== a3_rowan_marks
+@trigger talk rowan
+@requires a3_open
+@requires a3_rowan_tried
+@requires a3_d14
+@once
+@daily
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 5
+Rowan (neutral): I've been going back to the sign. Every morning, before the flock.
+Rowan (wry): There's chalk on the road. Every day I put my toe as close as I can and mark it. Seventeen marks. They're all in the same place.
+Rowan (warm): Doesn't matter. It's nice, having somewhere to walk to. Even if it's the same somewhere.
+
+# ============================================================================ Rosa
+
+== a3_rosa_stitch
+@trigger talk rosa
+@requires a3_open
+@requires a3_d6
+@requires !a3_rosa_stitch
+@once
+@daily
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 4 low
+Rosa (neutral): Sit. No, the good chair. I'm going to show you the evergreen stitch, and I'm only going to show you once, because my hands won't do it twice.
+> Rosa's fingers move slowly over the moonstone needles. Purl the green, knit the white. Her knuckles are swollen and her face is calm.
+Rosa (sad): Two hundred years I've knitted every sweater in this town. I could do it in my sleep. I did, some nights.
+Rosa (warm): You've got it. Look at that. Gran's hands. You've got Ellie's hands.
+@set a3_rosa_stitch
+@trust rosa +3
+
+== a3_rosa_hands
+@trigger talk rosa
+@requires a3_open
+@requires a3_rosa_stitch
+@requires a3_d14
+@once
+@daily
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 5
+Rosa (wry): I've hired Lily for Saturdays. She winds the skeins. Faster than me now. Everything's faster than me now.
+Rosa (warm): Don't look like that. I'm not sad. When you've done a thing for two hundred years, it's a relief to watch somebody else start.
+@if a3_children_grow -> growing
+@end
+@label growing
+Rosa (happy): And she's growing, Nora. I can see it in her sleeves. I'll have to knit her new ones. Ordinary ones. I haven't knitted an ordinary sweater in a century.
+
+# ============================================================================ her partner, or Rebecca
+
+== a3_partner_rowan
+@trigger talk rowan
+@requires a3_open
+@requires a3_pt_rowan
+@requires a3_d10
+@requires !a3_partner_asked
+@once
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 4 low
+> Rowan has his sweater in his hands. The green one, from underneath. He's never taken it off in front of her.
+Rowan (neutral): I've been thinking. That's rare, you know that. So listen.
+Rowan (sad): You're seventy-five. I'm what I was when you met me. Every year you get further away, and I stand here on the hill and watch you go.
+Rowan (warm): I'd like to take it off. Grow old with you. My knees, your knees. And if it means I can walk past the sign one day, I'd like to walk past it with you.
+? Rowan offers to take off his sweater and grow old with you.
+- Yes. Grow old with me. -> yes | set a3_partner_ages yes; set a3_partner_asked; set a3_partner_ages_yes; romance rowan +5
+- Keep it on. I want you on that hill when I'm gone. -> no | set a3_partner_ages no; set a3_partner_asked; romance rowan +2
+@label yes
+> He pulls it over his head and stands there in his shirt, in the cold, and he laughs, which Rowan never does.
+Rowan (happy): Oh. That's the wind. I'd forgotten the wind.
+@end
+@label no
+Rowan (sad): ...Alright. If that's what you want. I'll keep the hill for you.
+
+== a3_partner_lars
+@trigger talk lars
+@requires a3_open
+@requires a3_pt_lars
+@requires a3_d10
+@requires !a3_partner_asked
+@once
+@face lars nora
+@face nora lars
+@camera between lars nora 4 low
+Lars (worried): Nora, can I ask a big one? Bigger than the party. Bigger than the tractor cake.
+Lars (warm): I'm a hundred and forty. I didn't know, and now I do, and it's fine. But I'd like to be a hundred and forty-one. And then forty-two. With you. Counting properly.
+Lars (sad): I'd take the sweater off. I'd get creaky. You'd have to remind me where I put things, more than you already do.
+? Lars offers to take off his sweater and grow old with you.
+- Yes. Let's count the years together. -> yes | set a3_partner_ages yes; set a3_partner_asked; set a3_partner_ages_yes; romance lars +5
+- No, love. I want you young and daft when I'm not here. -> no | set a3_partner_ages no; set a3_partner_asked; romance lars +2
+@label yes
+Lars (happy): Okay! Okay. Right now? Right now. Oh, it's itchy underneath. Has it always been itchy?
+@end
+@label no
+Lars (warm): Young and daft. I can do that. That's my best thing.
+
+== a3_partner_gary
+@trigger talk gary
+@requires a3_open
+@requires a3_pt_gary
+@requires a3_d10
+@requires !a3_partner_asked
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 4 low
+Gary (neutral): I've never kept anything, Nora. Except you. Somehow. I still don't know how you did it.
+Gary (warm): So here's my offer, and it's the only one I've ever made without a commission. I take the sweater off. I get old. I keep you. All the way.
+? Gary offers to take off his sweater and grow old with you.
+- Yes. Keep me, all the way. -> yes | set a3_partner_ages yes; set a3_partner_asked; set a3_partner_ages_yes; romance gary +5
+- No. I want you to keep something after me. -> no | set a3_partner_ages no; set a3_partner_asked; romance gary +2
+@label yes
+Gary (happy): Sold. No. Not sold. Given. Given, Nora. That's the word, isn't it?
+@end
+@label no
+Gary (sad): Then I'll keep the cactus. And the memory. I'll look at it every day. That's how things stay.
+
+== a3_partner_rebecca
+@trigger talk rebecca
+@requires a3_open
+@requires a3_pt_none
+@requires a3_rebecca_retired
+@requires a3_d12
+@requires !a3_partner_asked
+@once
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 4 low
+Rebecca (wry): Nobody's offering to grow old with you, then. No dashing shepherd, no daft farmer, no estate agent with a cactus.
+Nora (wry): It would appear not.
+Rebecca (warm): Well. I'm already doing it. Have been for fifty years. I'm not going to make a speech about it.
+? What do you say to Rebecca?
+- Then let's keep doing it. Together. -> yes | set a3_partner_ages yes; set a3_partner_asked; set a3_partner_ages_yes; trust rebecca +5
+- You're the best thing this town ever gave me. -> yes | set a3_partner_ages yes; set a3_partner_asked; set a3_partner_ages_yes; familiarity rebecca +5
+@label yes
+Rebecca (happy): Good. That's settled. More tea.
