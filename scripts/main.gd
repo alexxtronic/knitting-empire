@@ -6812,8 +6812,11 @@ func _cast_checks() -> void:
 	var stops := _post_stops.size()
 	t = 0.0
 	while not stall.is_empty() and rosa.position.distance_to(stall["pos"]) > 0.4 and t < 40.0:
+		Game.hour = minf(Game.hour, 11.5) # on the test's fast clock noon comes 30 s after nine, and her walk takes about 28: she turned back
 		await _wait(0.25)
 		t += 0.25
+	if not rosa_at_stall:
+		print("CAST rosa: hour %.2f, home flag %s, stall %s, %.1f m off, walking %s, rounds %s, scene '%s'" % [Game.hour, str(Game.flag("home_rosa", null)), str(stall), rosa.position.distance_to(stall.get("pos", Vector3.ZERO)), str(rosa.get("walking")), str(town_rounds), story.playing])
 	_check("Rosa keeps the market stall in the morning (%.1fs to walk over, at the stall: %s)" % [t, str(rosa_at_stall)],
 		not stall.is_empty() and rosa.position.distance_to(stall["pos"]) <= 0.4 and rosa_at_stall)
 	var kinds: Array = Town.built.filter(func(e): return str(e[1]).begins_with("building_")).map(func(e): return str(e[1]).substr(9))
