@@ -494,6 +494,35 @@ def arrival(bpm=66):
     return normalize(mix * fade(len(mix), 0.01, 3.0)[:, None], 0.7)
 
 
+def hand_bell():
+    """Gran's bell (2026-12-08, a stand-in): one bright brass hand bell rung twice, inharmonic bell
+    partials (hum, prime, tierce, quint, nominal) with a long shimmering decay. Its own random stream."""
+    r = np.random.default_rng(23)
+    n = int(2.6 * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for start, amp in ((0.0, 1.0), (0.42, 0.75)):
+        s0 = int(start * SR)
+        tt = t[: n - s0]
+        y = np.zeros(n - s0)
+        for ratio, a, d in [(0.5, 0.35, 1.6), (1.0, 1.0, 1.2), (1.19, 0.5, 0.9), (1.5, 0.35, 0.7), (2.0, 0.45, 0.6), (2.74, 0.2, 0.35)]:
+            y += a * np.sin(2 * np.pi * 880.0 * ratio * tt + r.uniform(0, 6.28)) * np.exp(-tt / d)
+        y *= 1 - np.exp(-tt / 0.0015)
+        y *= 1 + 0.18 * np.sin(2 * np.pi * 5.5 * tt)
+        x[s0:] += amp * y
+        k = int(0.005 * SR)
+        x[s0:s0 + k] += band(r.standard_normal(k), 2500, 9000) * 0.4  # the clapper
+    return normalize(reverb(x, 1.8, 0.3)[:n], 0.6)
+
+
+def blip(midi=76, secs=0.12):
+    """A minigame's soft blip: a short pure tone with a quick decay."""
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * mtof(midi) * t) * np.exp(-t / (secs * 0.3)) * (1 - np.exp(-t / 0.002))
+    return normalize(y, 0.4)
+
+
 if __name__ == "__main__":
     print("writing to", OUT)
     if "--only" in sys.argv:  # one effect, leaving the rest as they are: --only coins
@@ -501,7 +530,9 @@ if __name__ == "__main__":
          "flutter": lambda: write_wav("flutter", wing_flutter()),
          "bark": lambda: write_wav("bark", dog_bark()),
          "howl": lambda: write_wav("howl", wolf_howl()),
-         "whistle": lambda: write_wav("whistle", horse_whistle())}[sys.argv[sys.argv.index("--only") + 1]]()
+         "whistle": lambda: write_wav("whistle", horse_whistle()),
+         "bell": lambda: write_wav("bell", hand_bell()),
+         "blip": lambda: (write_wav("blip_good", blip(79)), write_wav("blip_bad", blip(55, 0.2)))}[sys.argv[sys.argv.index("--only") + 1]]()
         sys.exit(0)
     for i in range(4):
         write_wav("step_grass_%d" % (i + 1), footstep_grass(i))

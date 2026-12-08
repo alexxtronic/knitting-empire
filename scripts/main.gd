@@ -3819,7 +3819,7 @@ func _begin_knit(chair, energy := 10.0) -> void:
 	var opts := {"best": Game.flag("knit_best", {}), "auto": testing, "fast": 11.0 if _autotest_dir != "" else 1.0, "silent": _autotest_dir != "",
 		"ask": true, "settle": KnitCraft.final_stars(units, 0, pen), "least": KnitCraft.final_stars(units, 1, pen), "what": what,
 		"skip_seconds": knit_skip_seconds(sure), "tier_text": Tiers.name_of(Tiers.at(sure)) if float(odds[sure]) >= 99.9 else ""}
-	opts.merge(KnitCraft.level_opts(knit_level(units)), true)
+	opts.merge(KnitCraft.level_opts(knit_level(units), KnitCraft.spare(units, empire.needle_floor())), true)
 	if _knit_from_menu: # from the knit menu: she has chosen already
 		opts["ask"] = false
 		if not _knit_played:

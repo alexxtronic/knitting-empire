@@ -185,7 +185,7 @@ static func model_for(n: int) -> String:
 
 ## Puts her in the act's model (at load and on the skip). False if there's none or it won't load.
 func apply_model() -> bool:
-	var path := model_for(Game.act)
+	var path := model_for(1 if str(Game.flags.get("a4_ending", "")) == "wear" else Game.act) # the God Sweater: 25 again
 	used_model = path
 	if path == "" or main.player == null:
 		return false

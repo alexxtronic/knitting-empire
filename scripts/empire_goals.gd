@@ -537,7 +537,10 @@ func _refresh() -> void:
 		_rows.add_child(pl)
 	if not lead: # the same step for a long while: it waits under the goals (coach.gd leads())
 		_add_next(next)
-	if w.is_empty(): # every goal is done, "ready" included: the skip is hers to start (scripts/acts.gd)
+	if w.is_empty() and Game.act >= 4: # the last act has no chapter after it
+		_rows.add_child(main.hud._label("Every goal met", 14, GOLD))
+		_rows.add_child(main.hud._label("The rest is yours to make of it", 13, TEXT))
+	elif w.is_empty(): # every goal is done, "ready" included: the skip is hers to start (scripts/acts.gd)
 		_rows.add_child(main.hud._label("Ready for the next chapter", 14, GOLD))
 		var how: Label = main.hud._label("Begin it from your bed, or the menu (Esc)", 13, TEXT)
 		_rows.add_child(how)

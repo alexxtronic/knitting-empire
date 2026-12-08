@@ -38,6 +38,7 @@ const ACTIONS := [
 	["dog_home", "Send the dog home (as the dog)", ["world"], KEY_H],
 	["ride", "Ride the horse / get off", ["world"], KEY_G],
 	["call_horse", "Whistle for the horse", ["world"], KEY_J],
+	["bell", "Ring the bell", ["world"], KEY_N], # Gran's bell (quests.gd, 2026-12-08)
 	["first_person", "First person on / off", ["world", "fps"], KEY_V],
 	["use", "Use (first person)", ["fps"], KEY_E],
 	["cinematic", "Cinematic camera on / off", ["world", "cine"], KEY_P],

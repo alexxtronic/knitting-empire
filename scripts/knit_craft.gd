@@ -175,8 +175,25 @@ static func level(units: Array, needle_step := 1) -> int:
 	return clampi(top_rank(units) + 1 - ease, 1, 6)
 
 
-## What the level means to the game: {"song_difficulty", "window_scale", "approach_scale"}.
-static func level_opts(lv: int) -> Dictionary:
+## Needle steps left over once the level is already 1 (the story needles, floors 6 to 8): each widens the
+## timing window and slows the notes a little more ("spare_window", "spare_approach", at most "spare_max"),
+## so a rarer pair is always felt.
+static func spare(units: Array, needle_step := 1) -> int:
+	var ease := int(difficulty_cfg().get("needle_ease", 1)) * maxi(0, needle_step - 1)
+	return clampi(ease - top_rank(units), 0, int(difficulty_cfg().get("spare_max", 5)))
+
+
+## What the level means to the game: {"song_difficulty", "window_scale", "approach_scale"}; `spare_steps`
+## (spare()) eases it further.
+static func level_opts(lv: int, spare_steps := 0) -> Dictionary:
+	var o := _level_opts(lv)
+	if spare_steps > 0:
+		o["window_scale"] = float(o["window_scale"]) * (1.0 + spare_steps * float(difficulty_cfg().get("spare_window", 0.06)))
+		o["approach_scale"] = float(o["approach_scale"]) * (1.0 + spare_steps * float(difficulty_cfg().get("spare_approach", 0.03)))
+	return o
+
+
+static func _level_opts(lv: int) -> Dictionary:
 	var d := difficulty_cfg()
 	var i := clampi(lv, 1, 6) - 1
 	var pick := func(key: String, dflt: Array) -> Variant:

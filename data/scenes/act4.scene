@@ -1,0 +1,681 @@
+# Act 4, "Cast Off": Nora at a hundred (scripts/finale.gd, data/finale.json). Every line is a DRAFT until
+# Alex approves it. The spine is played by finale.gd's rows and story.play(); the closing talks and the
+# epilogues are ordinary talk scenes. Scenes test only boolean flags (finale.gd mirrors the string ones:
+# a4_end_wear/_fold/_give, a4_kids_stay/_grew). {price}, {keep}, {days}, {knits}, {animals}, {earned},
+# {friends}, {paid} and {coins} are filled in from the save by finale.gd before a scene plays.
+
+# --- Gran's last letter (Barbara's row) -------------------------------------------------------------
+
+== a4_letter
+@camera between barbara nora 3.6
+@face barbara nora
+@face nora barbara
+Barbara (warm): There you are. I've been carrying this for twenty-five years, and do you know, I haven't forgotten who it's for. Not once.
+Barbara (wry): Which, for me, is a miracle. Ellie gave it to me at the bus stop with a look that said she'd haunt me if I lost it.
+Nora (surprised): Gran wrote it before she left for Florida?
+Barbara (neutral): "For when she's a hundred." That's what she said. I said, Ellie, nobody's a hundred. She said, Nora will be.
+Barbara (sad): I didn't understand then. I think I do now.
+@set a4_letter_opened
+@set has_bell
+@set a2_gran_letter
+@set a3_gran_letter
+@memory on 1.0
+> The envelope is soft as cloth. Gran's writing runs uphill, the way it always did when she was hurrying.
+Gran: My darling Nora. If Barbara has done as she's told, you're a hundred, and I've been gone a long while. Happy birthday, love. Sit down. You've earned a sit.
+Gran: You know the secret by now. I'm sorry I never told you myself. I was meant to be the town's knitter, and I chose your grandfather, and a kitchen that smelled of toast, and grey hair. I'd choose it again. I want you to know that before you choose anything.
+Gran: Here is the last third of the pattern. The first two thirds are clever. This third is only one line, and it took me forty years to work it out: the wearer knits it. Nobody can make it for you. Not Rosa, not me. That's why it was never made.
+Gran: You'll need my needles. They're under the floorboard by my rocking chair, the one that creaks. I put them there the night I took my sweater off, so I'd not be tempted. Lift it with a butter knife. Don't use your nails, you'll only cry.
+Gran: You'll need everfleece. Take the bell to the cold vale and ring it at dawn, when the sky's the colour of skimmed milk. The lamb comes to a kind voice. It always came to mine.
+Gran: And then you'll have a choice, and I won't tell you what to do with it. I'll only say this. A long life and a good one aren't the same thing, and you can have either, or both, or give one away.
+Gran: I loved every ordinary day of mine. I hope you love yours. Keep the needles warm.
+Gran: All my love, always, Gran.
+Gran: P.S. Barbara will cry. Give her a biscuit.
+@memory off 1.0
+Barbara (sad): I'm not crying. It's the wind.
+Nora (warm): There's no wind, Barbara.
+Barbara (wry): Then it's the letter. Have you got a biscuit?
+@set a4_gran_letter
+@journal memory Gran's last letter | The pattern's last line: the wearer knits it. Her needles are under the floorboard by the rocking chair. Ring the bell in the cold vale at dawn.
+@camera player
+
+# --- the floorboard ----------------------------------------------------------------------------------
+
+== a4_floorboard
+> The board by the rocking chair has creaked under every step for seventy-five years. Nora has never once wondered why.
+> It comes up with a butter knife and a sigh of dust.
+Nora (surprised): Oh, Gran.
+> Under it, wrapped in a tea towel with a faded robin on it: a pair of needles, pale green, warm to the touch, as if someone had only just put them down.
+> There's a scrap of paper round them. Two words, in Gran's hand: "Still warm?"
+Nora (warm): Still warm.
+@set needles_evergreen
+@set a4_needles
+@set deed_gran_needles
+@journal memory Gran's needles | Under the floorboard, in a tea towel with a robin on it. Still warm.
+
+# --- the giant at the pass (finale.gd plays it the first time she reaches the vale with the needles) -
+
+== a4_giant
+> Halfway up the pass a shadow comes down off the rocks, and then the rest of Brannoch follows it.
+Giant (neutral): Little Nora. Not so little. Bent like a crook, now.
+Nora (wry): A hundred years will do that. You haven't changed a hair.
+Giant (warm): Giants don't. We just get more moss. You are going to the lamb.
+Nora (neutral): Gran said it comes to a kind voice.
+Giant (neutral): It does. It also comes to unkind ones, once, and then never again. I have stood here three hundred years to see which is which.
+@if a3_reconciled -> warm
+Giant (wry): The cold is cruel this year. Wrap up. I would lend you my scarf but it would make a tent.
+@goto through
+@label warm
+Giant (happy): The path is warmer since the witch and the winter made up. I did not know snow could be smug. It is smug now.
+@label through
+Giant (warm): Go on. Ring at dawn. Dawn is the only time the vale is quiet enough to hear a bell.
+> He steps aside, which takes a while.
+@set deed_giant_pass
+
+# --- the Everlamb ----------------------------------------------------------------------------------
+
+== a4_everlamb
+> The bell's note goes out over the snow, thin as a thread, and does not come back.
+> Then something small and pale picks its way down the drift towards her. A lamb. White going gold at the edges, as if it were standing in a sunrise nobody else can see.
+Nora (surprised): Hello, you.
+> It has the face of a lamb a week old. Its eyes are three hundred years older than that.
+> It walks the last few steps by itself, no dog, no rush, and leans its whole weight against her shin.
+Nora (warm): Gran said you'd come to a kind voice. I've not got much voice left. Will this do?
+> It will, apparently. It shuts its eyes.
+
+== a4_combed
+> The comb goes through like a hand through warm water. Three soft skeins of everfleece come away, and the lamb's coat is no thinner for it.
+Nora (warm): Thank you. I'll make something worth it.
+> The lamb looks at her for a long moment, then turns and walks back up the drift, unhurried, and is gone before she sees where.
+@journal note The Everlamb | Three everfleece from a lamb that will never grow up. It leaned on me like an old dog.
+
+# --- Thistle and the Spirit see the fleece (optional) ------------------------------------------------
+
+== a4_thistle
+Witch (surprised): Is that what I think it is? Put it down. No, don't put it down, it'll get hexed by the carpet.
+Witch (wry): Everfleece. Three hundred years I've been asked for love potions, and nobody's ever brought me anything actually magic.
+@if a3_reconciled -> wed
+Witch (neutral): Here. Hold it over the cauldron. No, the green one. There.
+@goto dye
+@label wed
+Witch (warm): My husband would tell you snow is the only colour that matters. My husband is wrong about most things, but he's sweet about it.
+@label dye
+> She stirs, mutters something that might be Latin or might be a shopping list, and the fleece takes the faintest blush of heather, like the hills in September.
+Witch (happy): There. Now it looks like it was made on purpose. Off you go, and knit it properly, or I'll know.
+@set a4_dyed
+@set deed_thistle_dye
+
+== a4_spirit
+Winter (surprised): Everfleece. I have not felt it since Ellie was a girl.
+Winter (sad): She brought me a skein once, to show me. I told her it was the finest thing in the mountains. She laughed and said the finest thing in the mountains was a cup of tea after them.
+@if a3_reconciled -> wed
+Winter (neutral): I have nothing to give it but cold. Cold keeps. Let it keep.
+@goto bless
+@label wed
+Winter (warm): My wife has been at it, I see. Heather. She always did know where to stop. I'll add my bit, and then I won't.
+@label bless
+> He breathes on it once. Frost runs through the fleece like silver thread, and melts, and leaves it shining.
+Winter (warm): There. Blessed, if an old storm can bless anything. Go home and knit, Nora. Then come back in summer and tell me what you chose.
+@set a4_blessed
+@set deed_winter_blessing
+
+# --- the knit ----------------------------------------------------------------------------------------
+
+== a4_knit_done
+@if a4_knit_great -> great
+@if a4_knit_poor -> poor
+> The last stitch goes over the needle and off. Nora lifts it to the lamp.
+Nora (warm): Well. It holds. It more than holds.
+@goto done
+@label great
+> The last stitch slides off Gran's needles and the whole sweater seems to breathe out. It is light as a held breath, and it shines where the lamp touches it.
+Nora (happy): Gran. Gran, look at that. Not a stitch out.
+@goto done
+@label poor
+> The last stitch goes off with a wobble. Nora holds it up. There's a lumpy bit at the cuff, and a place in the yoke where she lost count and said a word she learnt from Lars.
+Nora (wry): The stitches hold. Barely. Like me.
+@label done
+> It is the plainest-looking sweater she has ever made, and nobody who saw it would want to be anywhere else.
+@journal memory The God Sweater | Knitted on Gran's needles, from three everfleece, at a hundred years old. Now: what to do with it.
+@toast Take it out to the porch at dusk, and decide.
+
+# --- the choice on the porch -------------------------------------------------------------------------
+
+== a4_choice
+@fade out 1.0
+@time 18.5
+@weather clear
+@place nora 9.8 3.0 90
+@if partner rowan -> rowan
+@if partner lars -> lars
+@if partner gary -> gary
+@place rebecca 11.1 3.0 270
+@place wren 10.4 4.6 200
+@face nora rebecca
+@face rebecca nora
+@camera between rebecca nora 5.0 low
+@fade in 1.4
+> The sun goes down the way it has gone down on this porch for a hundred years, slowly, as if it isn't sure it should.
+Rebecca (warm): You look like a woman with a decision on her lap.
+Nora (wry): I've got a sweater on my lap.
+Rebecca (wry): Same thing, with you.
+@goto talk
+@label rowan
+@place rowan 11.1 3.0 270
+@place wren 10.4 4.6 200
+@face nora rowan
+@face rowan nora
+@camera between rowan nora 5.0 low
+@fade in 1.4
+> The sun goes down the way it has gone down on this porch for a hundred years. Rowan has his boots on the rail, the way she has told him not to for seventy-five of them.
+@if a3_partner_ages -> rowan_old
+Rowan (neutral): You've been quiet all day. That's my job.
+@goto talk
+@label rowan_old
+Rowan (warm): Look at us. Two old crocks on a porch. I took mine off for this, you know. I'd do it again.
+@goto talk
+@label lars
+@place lars 11.1 3.0 270
+@place wren 10.4 4.6 200
+@face nora lars
+@face lars nora
+@camera between lars nora 5.0 low
+@fade in 1.4
+> The sun goes down slowly. Lars has brought the barn radio out, and it's playing something from before either of them was born. Which, for Lars, is saying something.
+@if a3_partner_ages -> lars_old
+Lars (warm): You've got your thinking face on. I can tell. It's the same as your counting face but sadder.
+@goto talk
+@label lars_old
+Lars (happy): A hundred and forty-something and creaking at every joint. Best decision I ever made, taking that thing off. Now what about yours?
+@goto talk
+@label gary
+@place gary 11.1 3.0 270
+@place wren 10.4 4.6 200
+@face nora gary
+@face gary nora
+@camera between gary nora 5.0 low
+@fade in 1.4
+> The sun goes down slowly. Gary has, for once in his life, nothing to sell.
+@if a3_partner_ages -> gary_old
+Gary (neutral): I've drawn up a list of pros and cons. I've burnt it. It was mostly cons for the cons.
+@goto talk
+@label gary_old
+Gary (warm): I kept one thing, you know. When I took mine off. I kept you. That's the only deal I'm proud of.
+@label talk
+Wren (warm): Ellie sat on this porch and made the same choice once. She chose this. Toast and grey hair.
+@if a3_wren_rests -> wren_old
+Wren (wry): I'm still three hundred and something and still the mayor's deputy, so you can see which way I went.
+@goto ask
+@label wren_old
+Wren (happy): I took mine off, at your say-so. My knees haven't forgiven either of us. I've never been happier.
+@label ask
+Nora (neutral): If I wear it, I'm twenty-five again, and I stay. And it costs {price}c, given to the town. I'd keep {keep}c.
+Nora (wry): If I fold it, I'm a hundred, and I'm a hundred until I'm not.
+Nora (warm): Or I could give it to someone who'd wear it better.
+@if a4_kids_stay -> four
+? The God Sweater. What will you do with it?
+- Wear it. Give {price}c to the town and be twenty-five again, for ever. -> wear
+- Fold it away. Stay as I am, a hundred, and see it through. -> fold
+- Give it to Rebecca. She's grown old beside me all along. -> give
+- Not tonight. -> later
+@label four
+? The God Sweater. What will you do with it?
+- Wear it. Give {price}c to the town and be twenty-five again, for ever. -> wear
+- Fold it away. Stay as I am, a hundred, and see it through. -> fold
+- Give it to Rebecca. She's grown old beside me all along. -> give
+- Give it to Lily. She'll be seven for ever unless somebody's brave. -> lily
+- Not tonight. -> later
+@label later
+Nora (wry): Not tonight. It's waited three hundred years, it can wait for my tea.
+@goto out
+@label wear
+@set a4_pick_wear
+@goto out
+@label fold
+@set a4_pick_fold
+@goto out
+@label give
+@set a4_pick_give
+@goto out
+@label lily
+@set a4_pick_lily
+@label out
+@fade out 1.0
+@home rowan off
+@home lars off
+@home gary off
+@home wren off
+@home rebecca off
+@camera player
+@fade in 0.8
+
+# --- the endings (effect-free but for deeds, so "Remember…" can play them again) ------------------
+
+== a4_end_wear
+@fade out 1.0
+@place nora 9.8 3.0 90
+@camera nora 3.0 low
+@fade in 1.6
+> She pulls it over her head. It smells of snow and toast.
+> For a moment nothing happens. Then her knees stop aching, one and then the other, like two lamps going out.
+@eyes nora closed
+@wait 1.2
+@eyes nora open
+Nora (surprised): Oh. Oh, my hands.
+> Her hands are her hands at twenty-five, the ones that knitted Gran's first sweater badly in a cold kitchen with no coins in the tin.
+Nora (happy): I'm going to have to buy new trousers.
+> {paid}c goes to Maple Grove: the school roof, the fountain, a bench for every street, and a very large cake that Giorgio insists on.
+@set deed_god_sweater_worn
+@set deed_gave_the_town
+@journal memory Twenty-five again | I wore it. I gave the town {paid}c and kept {coins}c, and my knees have stopped talking to me.
+@fade out 1.2
+@camera player
+@fade in 1.0
+
+== a4_end_fold
+@fade out 1.0
+@place nora 9.8 3.0 90
+@camera nora 3.5 low
+@fade in 1.6
+> She folds it the way Gran folded everything: sleeves in, then in half, then in half again, smoothed flat with the side of her hand.
+Nora (warm): Not for me, love. I've had my go. I've had a lovely go.
+> It goes in the drawer under the window, with the robin tea towel round it.
+@memory on 1.0
+> {days} days on this farm. A cold kitchen, three balls of wool, and Gran's needles that weren't really Gran's.
+> {knits} sweaters knitted, one at a time, most of them on purpose.
+> {animals} animals in her care at the end, give or take a sheep that won't stay in a pen.
+> {earned}c earned, and every coin of it from a sweater, because that is the only honest way to make a living in Maple Grove.
+> And the people. {friends}, mostly. A town that never got older, and loved her while she did.
+@if partner any -> partnered
+@goto kids
+@label partnered
+> And him, on the porch beside her, every evening there was a porch.
+@label kids
+@if a4_kids_grew -> grew
+@if a4_kids_stay -> stayed
+@goto wren
+@label grew
+> The children grew up, because she let them. Lily has a daughter now who knits badly and loudly.
+@goto wren
+@label stayed
+> The children stayed small, because she let them choose. Lily is still seven. She sends Nora drawings of sheep with six legs.
+@label wren
+@if a3_wren_rests -> rested
+@goto end
+@label rested
+> And Wren took her sweater off, and got old, and grumbled about it, and was happy.
+@label end
+@memory off 1.0
+Nora (warm): Cast off.
+@set deed_folded_away
+@journal memory Cast off | I folded it away. A hundred, and every one of them mine.
+@fade out 1.5
+@camera player
+@fade in 1.0
+
+== a4_end_give
+@if a4_gave_lily -> lily
+@fade out 1.0
+@place nora 9.8 3.0 90
+@place rebecca 11.1 3.0 270
+@face nora rebecca
+@face rebecca nora
+@camera between rebecca nora 4.0 low
+@fade in 1.6
+Nora (warm): Here. Put it on.
+Rebecca (surprised): Nora, no. That's yours. You made it. You went up a mountain for it. At a hundred.
+Nora (wry): I've done everything I wanted to do twice. You came here and nobody ever gave you anything. You got old with me so I wouldn't do it alone.
+Nora (warm): Let me give you the rest of it.
+Rebecca (sad): I don't know what to say.
+Nora (happy): Say you'll look after the town. And that you'll remember I was right about the fence.
+Rebecca (warm): You were never right about the fence.
+> She pulls it on. Her hair goes from grey to brown in the time it takes the sun to go behind the barn.
+Rebecca (warm): I'll remember everything. That's the job, isn't it? Someone has to.
+@set deed_gave_rebecca
+@goto out
+@label lily
+@fade out 1.0
+@place nora 9.8 3.0 90
+@camera nora 3.5 low
+@fade in 1.6
+> Lily comes up the porch steps, seven years old for the two hundredth time, holding a drawing of a sheep with six legs.
+Nora (warm): Lily, love. Put your arms up.
+> The sweater comes down past her knees. She looks like a tea cosy.
+> The God Sweater does for her what it does for anyone: it lets her choose. And Lily, who has been seven since before the bakery had a roof, chooses to be eight.
+Nora (happy): Happy birthday. All of them, from now on.
+@set deed_gave_lily
+@label out
+@set deed_gave_it_away
+@journal memory The kindest thing | I gave it away. I'm a hundred, and it's the best thing I ever knitted.
+@fade out 1.2
+@camera player
+@fade in 1.0
+
+# --- the road there: closing talks (one a day, from the start of Act 4) ----------------------------
+
+== a4_rosa_sendoff
+@trigger talk rosa
+@requires a4_needles
+@requires !a4_god_sweater
+@once
+@daily
+Rosa (surprised): Those are Ellie's needles. I'd know them anywhere. I made them for her.
+Rosa (sad): Seventy-five years she kept them under a floorboard. I used to stand on it, you know, at her kitchen parties. I could feel them humming.
+Rosa (warm): My hands are done, Nora. Truly done. I can still hold a cup. That's enough.
+@if a3_mayor -> mayor
+Rosa (neutral): So this is the last knit. I want to watch it. Not over your shoulder. Just from the door.
+@goto go
+@label mayor
+Rosa (wry): The mayor of Maple Grove going up a mountain at a hundred. Wren went up it at twenty. She came back with a lamb under her arm and a cold that lasted a decade.
+@label go
+> Half the town has come out of the shops to see her off. Giorgio has wrapped a scone in three tea towels. Steve has made her a walking stick with a carved sheep on the handle.
+Rosa (warm): Go on. Wrap up. Ring it at dawn. And Nora: knit it like you mean it.
+@set deed_town_sendoff
+
+== a4_wren_close
+@trigger talk wren
+@requires a4_started
+@once
+@daily
+@if a3_wren_rests -> old
+Wren (wry): A hundred. You're catching me up. Another two hundred and we'll be twins.
+Wren (neutral): I've been thinking about Ellie. She'd have been a good knitter for the town. Better than Rosa, don't tell Rosa.
+Wren (warm): But she was a better grandmother. You don't get many of those to the pound.
+@goto end
+@label old
+Wren (happy): Look at my hands. Liver spots. I'm thrilled. I've been showing everyone.
+Wren (wry): The mayor's office has stairs now. I've written to the mayor to complain. You haven't answered.
+Wren (warm): Thank you for letting me stop. Three hundred years is a long time to be the one who doesn't sit down.
+@label end
+@familiarity wren +2
+
+== a4_rowan_close
+@trigger talk rowan
+@requires a4_started
+@once
+@daily
+@if partner rowan -> mine
+@if a3_rowan_walked -> walked
+Rowan (neutral): I walked as far as the sign last week. Got the toes of my boots past it. Then I came home.
+Rowan (wry): Seventy-five years to get three inches. At this rate I'll see the sea by four thousand.
+Rowan (warm): You go up the mountain. I'll watch the pen.
+@goto end
+@label walked
+Rowan (warm): You walked me past the sign, all those years ago. I still go and stand on the other side of it sometimes. Just to check it's real.
+Rowan (neutral): You go up the mountain. I'll watch the pen. That much I can still do.
+@goto end
+@label mine
+Rowan (neutral): You're going up to the vale.
+Nora (wry): You can tell?
+Rowan (warm): You've packed the good flask. You never take the good flask.
+Rowan (sad): I can't come past the sign, even now. I'll be here when you come down. I'll be here whatever you choose.
+@label end
+@familiarity rowan +2
+
+== a4_lars_close
+@trigger talk lars
+@requires a4_started
+@once
+@daily
+@if a3_lars_knows -> knows
+Lars (happy): Nora! Did you know I'm thirty-four? Still. Can't believe it myself.
+Nora (wry): Lars, you're a hundred and sixty.
+Lars (neutral): Don't be daft. I'd remember that.
+@goto end
+@label knows
+Lars (happy): A hundred and sixty-something! I've stopped counting again, but on purpose this time. It's restful.
+Lars (warm): The radio's playing music from this century now. I don't like it. Can't dance to any of it.
+@label end
+@if partner lars -> mine
+Lars (warm): Mind the cold up there. Take my old coat. It's seen worse.
+@goto done
+@label mine
+Lars (warm): Take my old coat. And come back down, whatever you choose. I'll have the kettle on. I'll have three kettles on.
+@label done
+@familiarity lars +2
+
+== a4_gary_close
+@trigger talk gary
+@requires a4_started
+@once
+@daily
+@if a3_gary_straight -> straight
+Gary (neutral): I've had an offer on the vale. Lovely bit of land. Mostly snow. Some giant.
+Nora (wry): Gary.
+Gary (wry): I know, I know. Old habits. I've turned it down. Brannoch would sit on me.
+@goto end
+@label straight
+Gary (warm): Twenty-five years as your town clerk and I haven't sold a single thing that wasn't mine. My hands shake for the first hour of every morning.
+Gary (happy): I kept the gate, you know. The one off my first starter farm. It's in my hall. Every day I walk past it and think: Gary, you own a gate.
+@label end
+@if partner gary -> mine
+Gary (neutral): Good luck, Nora. Whatever you do with it, it'll be the best deal anyone's made in this town.
+@goto done
+@label mine
+Gary (warm): I'll be on the porch at dusk. Not to sell you anything. Just to sit.
+@label done
+@familiarity gary +2
+
+== a4_giorgio_close
+@trigger talk giorgio
+@requires a4_started
+@once
+@daily
+Giorgio (neutral): Taste this. Tell me what it tastes of.
+Nora (warm): Cinnamon. Butter. A bit too much salt.
+Giorgio (happy): Too much salt! A hundred years of baking and I find out now! Brilliant. Thank you.
+@if a3_feast -> feast
+Giorgio (sad): One day I'd like to taste something myself. Just once. Something you've made, perhaps.
+@goto end
+@label feast
+Giorgio (warm): The mayor's feast. Everyone said it was the best I ever made. I baked it from memory, Nora. From memory of what it was like to taste. Like painting with your eyes shut.
+@label end
+@familiarity giorgio +2
+
+== a4_sabrina_close
+@trigger talk sabrina
+@requires a4_started
+@once
+@daily
+Sabrina (neutral): I've finished the last one. The last book.
+Nora (surprised): Who's it by this time? You've used every name in the phone book.
+Sabrina (wry): It's by me. My own name. It's the first time.
+@if a3_sabrina_read -> read
+Sabrina (warm): It's about a woman who comes to a small town with nothing and stays for a very long time. I don't know how it ends yet.
+@goto end
+@label read
+Sabrina (warm): You read the last draft. You said the ending was too sad. I've changed it. You'll have to wait.
+@label end
+Sabrina (neutral): Tell me how yours ends. Then I'll know how to end mine.
+@familiarity sabrina +2
+
+== a4_steve_close
+@trigger talk steve
+@requires a4_started
+@once
+@daily
+Steve (happy): Finished it.
+Nora (surprised): Finished what?
+Steve (warm): My porch. Three hundred years I've built porches for everyone in this valley. Never finished my own. Last plank went on yesterday.
+Steve (wry): Sat on it for an hour. Didn't like it. Too quiet. Came back to the shop.
+Steve (warm): But it's done. That's the thing. Something's mine and it's done.
+@familiarity steve +2
+@set deed_steve_porch
+
+== a4_rebecca_close
+@trigger talk rebecca
+@requires a4_started
+@once
+@daily
+Rebecca (wry): Look at the pair of us. The only two people in Maple Grove with grey hair, and we've had it for forty years.
+Nora (warm): You never once asked for a sweater.
+Rebecca (neutral): Nobody offered. And by the time they might've, I'd seen what they cost. Giorgio can't taste. Barbara can't remember. I like my memory. I like my soup.
+@if a3_mayor -> deputy
+Rebecca (warm): Whatever you're up to, I'm with you. I always was. Somebody had to grow old beside you so you'd have company.
+@goto end
+@label deputy
+Rebecca (warm): Your deputy, your confidante, your designated old woman. Whatever you're up to with Ellie's needles, I'm with you.
+@label end
+@familiarity rebecca +2
+
+== a4_barbara_close
+@trigger talk barbara
+@requires a4_gran_letter
+@once
+@daily
+Barbara (wry): I've had a terrible thought. Ellie gave me that letter seventy-five years ago, and I remembered who it was for every single day.
+Barbara (surprised): Do you know what that means? It means the sweater can't take everything. Not if you care enough.
+Barbara (warm): I'm going to start a list. Of who letters are for. On the back of my hand.
+@familiarity barbara +2
+
+# --- epilogues: one each, after the ending ---------------------------------------------------------
+
+== a4_epi_wren
+@trigger talk wren
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Wren (warm): A hundred and one, now. You're older than the town's oldest tree, did you know? I planted it.
+@goto end
+@label wear
+Wren (wry): Twenty-five! You've stolen my trick. Fine. You can be the founder now. I'm retiring.
+@goto end
+@label give
+Wren (happy): You gave it away. Ellie would have done the same, if she'd had anyone to give it to. She'd have been very smug about it.
+@label end
+
+== a4_epi_rosa
+@trigger talk rosa
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Rosa (warm): You folded it. Good girl. A sweater in a drawer is a promise. Ellie would have liked that.
+@goto end
+@label wear
+Rosa (happy): Look at your hands. Look at them! They're the hands I wanted to teach. Come round tomorrow, I've got a pattern.
+@goto end
+@label give
+Rosa (warm): The last knit, and you gave it away. That's the evergreen stitch, Nora. That's all it ever was.
+@label end
+
+== a4_epi_rowan
+@trigger talk rowan
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Rowan (neutral): A hundred and you still walk the fence every morning. I've given up telling you.
+@goto end
+@label wear
+Rowan (surprised): You look like you did the day you got off the bus. You still can't build a fence.
+@goto end
+@label give
+Rowan (warm): Rebecca keeps trying to give me orders. Twenty-five-year-olds. They think they know everything.
+@label end
+
+== a4_epi_lars
+@trigger talk lars
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Lars (warm): You're a hundred and one now. Same as me, I reckon. Roughly. Give or take a hundred.
+@goto end
+@label wear
+Lars (happy): Twenty-five, eh? I'm thirty-four. I'll always be the older one. Respect your elders.
+@goto end
+@label give
+Lars (warm): Kind thing you did. Kind thing. I'm going to put it on the radio. I don't know how, but I'll find a way.
+@label end
+
+== a4_epi_gary
+@trigger talk gary
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Gary (warm): You kept your age and your coins. Best deal in the valley. I'd have made it myself.
+@goto end
+@label wear
+Gary (neutral): Ninety percent. To the town. I've drafted a plaque. It's quite big. You can say no. Please don't say no.
+@goto end
+@label give
+Gary (sad): Gave it away. Free. No commission. I had to sit down.
+@label end
+
+== a4_epi_giorgio
+@trigger talk giorgio
+@requires a4_ended
+@once
+> Giorgio hands her a slice of something still warm and watches her eat it the way you'd watch a sunrise.
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Giorgio (warm): Tell me what it tastes like. Take your time. I've got a hundred years.
+@goto end
+@label wear
+Giorgio (happy): The town's money bought a new oven. I put a pinch of something in the first loaf, and Nora, I tasted it. Salt. Just salt. I cried into the dough.
+@goto end
+@label give
+Giorgio (warm): You gave away the God Sweater and came here for a scone. I think that's the nicest thing I've ever seen.
+@label end
+
+== a4_epi_sabrina
+@trigger talk sabrina
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Sabrina (warm): I've ended the book. She folds it away. It's the best last page I've ever written, and I've written about four hundred.
+@goto end
+@label wear
+Sabrina (wry): I've ended the book. She stays young and runs the town for ever. My editor says it's unrealistic. My editor has never been to Maple Grove.
+@goto end
+@label give
+Sabrina (warm): I've ended the book. She gives it away. I've dedicated it to you. Don't read the dedication in public, you'll cry.
+@label end
+
+== a4_epi_steve
+@trigger talk steve
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Steve (warm): Come and sit on my porch sometime. It's finished. I've mentioned that? I've mentioned that.
+@goto end
+@label wear
+Steve (happy): The town's had a new roof on the school out of your money. I did it in a week. Didn't leave a single plank over.
+@goto end
+@label give
+Steve (wry): Rebecca wants a new police box. Twenty-five and already making me work weekends.
+@label end
+
+== a4_epi_rebecca
+@trigger talk rebecca
+@requires a4_ended
+@once
+@if a4_end_give -> give
+@if a4_end_wear -> wear
+Rebecca (warm): Two old women and a town that'll never notice. We'll sit on your porch. We'll be rude about the weather.
+@goto end
+@label wear
+Rebecca (wry): Look at you. Now I'm the only grey head in town. I'll have to get a cane and wave it at people.
+@goto end
+@label give
+Rebecca (warm): I keep catching myself in shop windows. I'll look after them all, Nora. I'll look after you. That's a promise, and I'll remember it.
+@label end
+
+== a4_epi_barbara
+@trigger talk barbara
+@requires a4_ended
+@once
+@if a4_end_wear -> wear
+@if a4_end_give -> give
+Barbara (warm): No letter for you today. I'll be honest, I'm relieved. That last one took it out of me.
+@goto end
+@label wear
+Barbara (happy): A letter for you! It says "To the young woman on the farm." I said, that'll be Nora, then. Isn't that wonderful?
+@goto end
+@label give
+Barbara (warm): I wrote it on my hand, look. "Nora: the kindest." I'm not washing it off.
+@label end

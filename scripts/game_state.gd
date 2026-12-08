@@ -719,6 +719,8 @@ func add_stat(id: String, stat_name: String, amount: int) -> int:
 
 ## Nora's age in this act: 25, 50, 75 or 100.
 func age() -> int:
+	if str(flags.get("a4_ending", "")) == "wear": # the God Sweater worn: 25 again, for good (finale.gd)
+		return int(AGES[0])
 	return int(AGES[clampi(act, 1, LAST_ACT) - 1])
 
 

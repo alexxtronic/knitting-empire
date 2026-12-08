@@ -1,0 +1,10 @@
+{
+  "_about": "Act 4's goals, 'Cast Off' (scripts/finale.gd). Flag checks on the finale's own flags; no 'ready' goal, since there is no Act 5. Rewards and lines are DRAFTS.",
+  "goals": [
+    {"id": "a4_letter", "act": 4, "line": "Open Gran's last letter (Barbara has it)", "check": "flag", "flag": "a4_gran_letter", "reward": 1000},
+    {"id": "a4_needles", "act": 4, "line": "Find Gran's needles", "check": "flag", "flag": "a4_needles", "reward": 1000},
+    {"id": "a4_lamb", "act": 4, "line": "Call the Everlamb with Gran's bell", "check": "flag", "flag": "a4_lamb_came", "reward": 1500},
+    {"id": "a4_god", "act": 4, "line": "Knit the God Sweater", "check": "flag", "flag": "a4_god_sweater", "reward": 2000},
+    {"id": "a4_choice", "act": 4, "line": "Make your choice", "check": "flag", "flag": "a4_ended", "reward": 3000}
+  ]
+}

@@ -34,6 +34,9 @@
 	"difficulty": {
 		"_about": "How hard the knitting game is (Alex, 2026-12-03: 'common yarn from a sheep gives you the easy mode of the game ... legendary rare fiber, then the game is a bit harder and if u use fabled yarn then it's the hardest version'; 'make the game easier with better needles'). The level is the tier of the rarest yarn in the slots, 1 (Common) to 6 (Fabled), less needle_ease levels for every step her needles are above Gran's (a needle pair's 'floor' in economy.json 'gear' and explore.json 'needles' is that step plus one), never under 1. By level: song_difficulty picks the song she plays (data/songs: 1 cast_on .. 4 fair_isle), window_scale widens or narrows the timing windows (perfect, great, good) and approach_scale how long a ball of yarn takes to fall (smaller is faster). All drafts.",
 		"needle_ease": 1,
+		"spare_window": 0.06,
+		"spare_approach": 0.03,
+		"spare_max": 5,
 		"song_difficulty": [
 			1,
 			2,

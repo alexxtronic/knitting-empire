@@ -1,0 +1,413 @@
+{
+ "_about": "Side quests, Gran's bell, the rare coloured animals, two minigames and the story needles (scripts/quests.gd, 2026-12-08). EVERY name, line and number here is a DRAFT until Alex approves it. Nothing is offered before act1_done; the quests 'open' that day: the first hunt after first_hunt_after days, each side quest after its after_days. Hunts: one at a time, the next offered days_between days after the last was finished, by act (a hunt's 'act'). A hunt's asker gives clue one; its two 'givers' give clues two (the land) and three (the hour and the bell), in that order. Its spot is picked on open ground inside the land's walk rect from data/regions.json, seeded by the save (Game.flags['quests']['salt']), so it differs between saves and survives a reload. Ringing the bell within bell.near of the spot in its hours (from..to, game hours, may wrap past midnight) brings it; near the spot at the wrong hour or in its hours within bell.far tells her she's warm. Combing it gives n units of its fibre at 5 stars (Game.add_starred). {land} in a line is the land's name, {name} the animal's, {hours} its window. A hunt with 'flat': true drops the model's colour map for its tint (a white animal can't be tinted pale).",
+ "days_between": 3,
+ "first_hunt_after": 1,
+ "bell": {
+  "_about": "cooldown: real seconds between rings. near: metres from a hunt's spot that count as 'here'. far: metres at which, in its hours, something answers from afar. ring_secs and ring_size: the light ring at her feet. volume_db: the bell's loudness.",
+  "cooldown": 3.0,
+  "near": 28.0,
+  "far": 95.0,
+  "ring_secs": 1.6,
+  "ring_size": 9.0,
+  "volume_db": -3.0,
+  "lend_label": "Ask Rowan about the bell he rings for his flock",
+  "lend_line": "This? My shepherd's bell. Sheep come to it, and so do stranger things, if the stories are true. Borrow it, go on. Gran had one just like it. Press {key}, or ring it from the ground under your feet.",
+  "gran_line": "Gran's bell, the letter said. You turn it over: it's the same bell Rowan lent you, the same dent in its lip. It was hers all along.",
+  "hint": "Ring the bell",
+  "indoors": "Not indoors: the bell wants the open air.",
+  "busy": "Not now.",
+  "rest": "The bell is still humming.",
+  "silence": "The note rolls away across the land. Nothing answers.",
+  "early": "Something stirs nearby, and thinks better of it. Too early: try again at {hours}.",
+  "late": "Something was here, and has gone to bed. Too late today: it comes at {hours}.",
+  "far_off": "Far off, something answers: off to the {dir}, a good way yet.",
+  "came": "Something bright is coming through the grass: {name}!"
+ },
+ "lines": {
+  "hunt_row": "Ask what's on their mind",
+  "hunt_clue_row": "Ask about {name}",
+  "hunt_report_row": "Tell them you found {name}",
+  "comb_row": "Comb it, gently  (+{n} ★★★★★ {fibre})",
+  "watch_row": "Just look at it",
+  "watch": "It looks back at you as if you were the strange one.",
+  "combed": "{name} lets you comb it, then shakes itself and trots off into the {land}. {n} ★★★★★ {fibre} in your bag.",
+  "gone": "{name} slips away into the {land}.",
+  "curios_row": "Curiosities…",
+  "curios_title": "Curiosities",
+  "curios_empty": "Nothing yet. Ask around town: people see odd things.",
+  "curios_unknown": "???",
+  "obj_clue": "{name}: ask {who} what they've seen",
+  "obj_hunt": "{name}: ring the bell in the {land} at {hours}",
+  "obj_report": "{name}: tell {who} you found it",
+  "needles_got": "The {name}! Your knitting comes easier with them: the game is {ease}. (Needles aren't kept in the bag.)",
+  "bone_got": "Every curiosity found. Rowan carves you a pair of bone needles from an old ram's horn: {name}."
+ },
+ "hunts": [
+  {
+   "id": "crimson_fox",
+   "name": "the Crimson Fox",
+   "act": 1,
+   "model": "res://assets/wildlife/fox.glb",
+   "tint": "#ff3a22",
+   "glow": "#ff5a3a",
+   "scale": 1.05,
+   "click": 0.6,
+   "walk": 0.524,
+   "fibre": "fox_fibre",
+   "n": 2,
+   "land": "meadow",
+   "from": 17.5,
+   "to": 20.0,
+   "hours": "dusk",
+   "asker": "rowan",
+   "givers": [
+    "lars",
+    "barbara"
+   ],
+   "ask": "Funny thing. Three nights running there's been a fox at the edge of my flock, red as a pillar box. Not fox red: RED. The sheep don't mind it. I mind it. Find out what it is? Lars sees more of the fields than I do.",
+   "clues": [
+    "Red fox? Aye. Out in the {land}, in the long grass. Thought I'd had too much of my own cider. Barbara walks her round past there, ask her when.",
+    "Oh, the red one! Always at dusk, never a minute before. And it comes to a bell, my nan used to say. Any bell. Try {hours}."
+   ],
+   "thanks": "A crimson fox. In my field. I'll never tell my mother, she'd want to knit it. Here, take this, it's been in my cart for ages.",
+   "reward": {
+    "friend": 20,
+    "rep": 4,
+    "coins": 40,
+    "piece": "floor_vase"
+   },
+   "run": 1.737
+  },
+  {
+   "id": "azure_rabbit",
+   "name": "the Azure Rabbit",
+   "act": 2,
+   "model": "res://assets/wildlife/rabbit.glb",
+   "tint": "#3f7dff",
+   "glow": "#7aa8ff",
+   "scale": 1.1,
+   "click": 0.45,
+   "walk": 0.352,
+   "fibre": "angora",
+   "n": 3,
+   "land": "swamp",
+   "from": 5.0,
+   "to": 7.5,
+   "hours": "dawn",
+   "asker": "sabrina",
+   "givers": [
+    "rebecca",
+    "steve"
+   ],
+   "ask": "I don't dream. I should say that first. So when I saw a blue rabbit sitting in the café window at six in the morning, I had to assume I was awake. It was the colour of a gas flame. Would you find it? Rebecca writes everything down.",
+   "clues": [
+    "Logged it, believe it or not. 'Rabbit, blue, Mirewood way.' The {land}. I filed it under 'not my department'. Steve's up early, ask him what time.",
+    "Blue bunny? Saw it from the van, crack of dawn, sat on a log in the swamp mist like it owned the place. Dawn, mind. {hours}. Ring something."
+   ],
+   "thanks": "It was real. I don't know why that matters so much. Thank you. Have this: it's always reminded me of a dream I didn't have.",
+   "reward": {
+    "friend": 20,
+    "rep": 5,
+    "coins": 50,
+    "piece": "arch_mirror"
+   },
+   "run": 1.024
+  },
+  {
+   "id": "golden_sheep",
+   "name": "the Golden Sheep",
+   "act": 2,
+   "model": "res://assets/props/sheep_woolly.glb",
+   "tint": "#ffc21a",
+   "glow": "#ffd75a",
+   "scale": 1.0,
+   "click": 0.9,
+   "walk": 0.315,
+   "fibre": "wool",
+   "n": 3,
+   "land": "downs",
+   "from": 11.5,
+   "to": 13.5,
+   "hours": "noon",
+   "asker": "gary",
+   "givers": [
+    "giorgio",
+    "wren"
+   ],
+   "ask": "Hypothetically. If a sheep were made of gold, who would own it? The finder? The land? I ask because I may have, ah, sold the land. Find the sheep first and we'll worry about the paperwork.",
+   "clues": [
+    "A golden sheep? I saw it from the bakery cart. Up on the {land}, shining like a brioche. Wren knows the old stories, ask her.",
+    "The noon ewe. My mother's mother saw her. She only comes when the sun stands straight overhead, {hours}, and only to a bell. And Gary doesn't own her, whatever he says."
+   ],
+   "thanks": "Lamb wool. Golden lamb wool. And you combed it and let her go. You're a better person than me, which I've always suspected. Take this, before I sell it.",
+   "reward": {
+    "friend": 20,
+    "rep": 5,
+    "coins": 50,
+    "piece": "plant_stand"
+   }
+  },
+  {
+   "id": "violet_raccoon",
+   "name": "the Violet Raccoon",
+   "act": 3,
+   "model": "res://assets/wildlife/raccoon.glb",
+   "tint": "#9b4dff",
+   "glow": "#c08aff",
+   "scale": 1.0,
+   "click": 0.5,
+   "walk": 0.454,
+   "fibre": "raccoon_fibre",
+   "n": 2,
+   "land": "gloamwood",
+   "from": 22.0,
+   "to": 1.0,
+   "hours": "midnight",
+   "asker": "giorgio",
+   "givers": [
+    "steve",
+    "rosa"
+   ],
+   "ask": "Someone is stealing my plum tarts. Only the plum. The window latch is covered in purple fur. PURPLE. I would like it found and I would like it to explain itself.",
+   "clues": [
+    "A purple raccoon? Raided my van and took nothing but a plum. Tracks went west into the {land}, the dark wood. Rosa's out late, ask her.",
+    "I've seen it. Midnight, round about, washing a plum in the stream like a little purple duchess. Between {hours}. Take a bell, it likes a tune."
+   ],
+   "thanks": "A violet raccoon with a taste for plums. I cannot be angry. I am a little angry. Here: you deserve this more than it does.",
+   "reward": {
+    "friend": 20,
+    "rep": 6,
+    "coins": 60,
+    "piece": "fiddle_fig"
+   },
+   "run": 1.504
+  },
+  {
+   "id": "snow_lynx",
+   "name": "the Snow Lynx",
+   "act": 3,
+   "model": "res://assets/wildlife/lynx.glb",
+   "tint": "#ffffff",
+   "glow": "#e6f4ff",
+   "scale": 1.05,
+   "click": 0.8,
+   "walk": 0.726,
+   "brighten": 0.25,
+   "fibre": "lynx_fibre",
+   "n": 2,
+   "land": "frostfell",
+   "from": 7.0,
+   "to": 9.5,
+   "hours": "early morning",
+   "asker": "rebecca",
+   "givers": [
+    "wren",
+    "lars"
+   ],
+   "ask": "Off the record: there's a lynx that's whiter than the snow it walks on, and it's been seen in three places on one morning. I don't believe in it. I'd like you to prove me right, or wrong. Either's fine.",
+   "clues": [
+    "The white lynx keeps the vale. The {land}, up past the foothills. Go warm. Lars has seen it, he says, though Lars says a lot.",
+    "I have seen it, and I'm not drunk now and I wasn't then. Morning, early, after first light: {hours}. It came to my cowbell."
+   ],
+   "thanks": "Huh. Well. I'll write it up as 'large white cat, friendly'. Thank you. This was going spare at the station.",
+   "reward": {
+    "friend": 20,
+    "rep": 6,
+    "coins": 60,
+    "piece": "wall_clock"
+   },
+   "run": 2.405,
+   "flat": true
+  },
+  {
+   "id": "rose_chinchilla",
+   "name": "the Rose Chinchilla",
+   "act": 4,
+   "model": "res://assets/wildlife/chinchilla.glb",
+   "tint": "#ff6fae",
+   "glow": "#ffa0cc",
+   "scale": 1.15,
+   "click": 0.4,
+   "walk": 0.311,
+   "fibre": "chinchilla_fibre",
+   "n": 2,
+   "land": "dunes",
+   "from": 14.0,
+   "to": 16.0,
+   "hours": "afternoon",
+   "asker": "wren",
+   "givers": [
+    "rosa",
+    "sabrina"
+   ],
+   "ask": "In three hundred years I've seen most things. Not a pink chinchilla. Rosa swears she knit a sweater from one once, before I was mayor. Before I was anything. Would you?",
+   "clues": [
+    "I did, and I'll swear it again. Soft as a sigh, pink as a rose. Out in the {land}, in the shade of the stones. Sabrina knows the hour: she put it in a book.",
+    "Chapter nine. 'It came in the heat of the afternoon, when even the sand was asleep.' {hours}. I thought I'd made it up. Apparently not."
+   ],
+   "thanks": "Pink. Truly pink. Three hundred years and the world can still surprise me. Thank you, Nora. Take this, with a mayor's thanks.",
+   "reward": {
+    "friend": 25,
+    "rep": 8,
+    "coins": 80,
+    "piece": "rug_scallop"
+   },
+   "run": 0.903
+  }
+ ],
+ "brenda": {
+  "_about": "Giorgio's sourdough starter Brenda has escaped. spots: flour marks from the bakery out across town, step metres apart; reach: metres to count one found. Brenda waits at the last; carry her back to Giorgio. Once ever.",
+  "giver": "giorgio",
+  "after_days": 2,
+  "spots": 6,
+  "step": 13.0,
+  "reach": 2.2,
+  "row": "Ask why there's flour on the floor",
+  "ask": "She's gone. Brenda. My starter. Forty years I've fed her and this morning the jar was empty and there's flour all the way out the door. She's... adventurous. Follow the flour, please, before she gets in a drain.",
+  "spot": "More flour. Brenda went this way. ({n} of {of})",
+  "found_row": "Scoop up Brenda",
+  "found": "Brenda is sitting in a puddle of her own bubbles, looking pleased with herself. You scoop her into the jar.",
+  "give_row": "Give Brenda back",
+  "thanks": "BRENDA. You absolute delinquent. Oh, she's lively, look at her. Thank you, Nora. Bread on the house for a week. Well. A loaf. Here, take two.",
+  "obj_trail": "Brenda: follow the flour ({n} of {of})",
+  "obj_back": "Brenda: take her back to Giorgio",
+  "reward": {
+   "friend": 15,
+   "rep": 3,
+   "items": {
+    "bread_loaf": 2
+   }
+  }
+ },
+ "parcel": {
+  "_about": "Barbara's parcel for a hamlet keeper, to be carried there before deadline (game hour) on foot: running (Shift) or riding breaks it. Not offered after latest_start. A failed one may be tried again the next day.",
+  "giver": "barbara",
+  "after_days": 4,
+  "deadline": 20.0,
+  "latest_start": 15.0,
+  "row": "Ask about the parcel marked FRAGILE",
+  "ask": "This one's for {who}, out in {where}, and it rattles in a way I don't like. It says FRAGILE three times. Walk it there, don't run, and don't you dare put it on a horse. By eight tonight, please.",
+  "late_start": "Not this late, love. Come in the morning and it's yours.",
+  "hand_row": "Hand over Barbara's parcel",
+  "delivered": "'For me? Oh! It's... a teapot. Shaped like a sheep. It's perfect.' The keeper beams.",
+  "broke_run": "Something in the parcel goes crunch. You'd better tell Barbara.",
+  "broke_ride": "The parcel jolts on the saddle and goes crunch. You'd better tell Barbara.",
+  "too_late": "Eight o'clock comes and goes. The parcel will have to wait for another day.",
+  "failed": "Oh dear. Never mind, it happens to the best of us. It happened to me twice on Tuesday. Try again tomorrow?",
+  "thanks": "Delivered in one piece! You're a natural. Here's a little something from the sorting office.",
+  "obj": "Barbara's parcel: walk it to {who} by 8 PM (don't run)",
+  "obj_back": "Barbara's parcel: tell Barbara it went wrong",
+  "obj_done": "Barbara's parcel: tell Barbara it arrived",
+  "reward": {
+   "friend": 15,
+   "rep": 3,
+   "coins": 30
+  }
+ },
+ "quiz": {
+  "_about": "Lars and Rowan can't agree on a name for the new lamb; Lars says whoever knows the farm best decides. Three questions from what she has really seen (the Field Guide, her flock). All three right and she names it; once a day.",
+  "giver": "lars",
+  "after_days": 6,
+  "names": [
+   "Duchess",
+   "Mrs Woolington",
+   "Biscuit",
+   "Lady Fleece",
+   "Sir Baa-sil"
+  ],
+  "row": "Ask about the lamb with no name",
+  "ask": "Rowan wants to call the new lamb Kevin. KEVIN. I say whoever knows this valley best gets to name her. Three questions. Ready?",
+  "questions": [
+   "How many kinds of animal have you seen in the wild?",
+   "How many animals have you caught?",
+   "How many sheep are in your flock?"
+  ],
+  "answer": "Answer: {n}",
+  "right": "Right you are.",
+  "wrong": "Hah, no. That's {n}. Rowan wins: she's Kevin. Try again tomorrow and we'll rename her.",
+  "won": "Three for three. You name her. '{name}'? Perfect. Rowan will sulk for a week. Here, for your trouble.",
+  "done_today": "Come back tomorrow, we've argued enough for one day.",
+  "reward": {
+   "friend": 12,
+   "rep": 2
+  }
+ },
+ "minigames": {
+  "_about": "Two little games, a few plays a day each (plays_a_day). The clock stops while one is open. wind: at Rosa's, press Space or click when the swinging needle is in the gold; turns turns, secs at most. count: at Lars's, sheep run across; how many? rounds rounds. Rewards: friendship with the host by result, happiness, a little reputation for a great score.",
+  "wind": {
+   "host": "rosa",
+   "plays_a_day": 3,
+   "turns": 12,
+   "secs": 45.0,
+   "zone": 0.2,
+   "speed": 1.1,
+   "speedup": 0.06,
+   "row": "Help Rosa wind a ball of wool  ({left} left today)",
+   "title": "Winding a ball for Rosa",
+   "help": "Space or click when the needle is in the gold. Esc to stop.",
+   "great": "A perfect ball. Round as an egg. Rosa holds it up to the light and sighs.",
+   "good": "A good ball. Rosa squeezes it and nods.",
+   "poor": "It's... a ball. Of a sort. Rosa laughs and winds it again.",
+   "none": "Rosa's had enough help for today. Come back tomorrow."
+  },
+  "count": {
+   "host": "lars",
+   "plays_a_day": 3,
+   "rounds": 3,
+   "min": 6,
+   "max": 17,
+   "run_secs": 6.0,
+   "secs": 55.0,
+   "row": "Count Lars's sheep with him  ({left} left today)",
+   "title": "Counting sheep with Lars",
+   "help": "Count them as they run. Then Left/Right (or the buttons) and Enter. Esc to stop.",
+   "great": "Every count right. Lars is a little bit in love with you.",
+   "good": "Close enough for Lars, who has never once got it right himself.",
+   "poor": "Lars counts on his fingers and gets a third number entirely.",
+   "none": "The sheep are worn out. Tomorrow."
+  },
+  "reward": {
+   "great": {
+    "friend": 8,
+    "happy": 8,
+    "rep": 1
+   },
+   "good": {
+    "friend": 5,
+    "happy": 5,
+    "rep": 0
+   },
+   "poor": {
+    "friend": 2,
+    "happy": 3,
+    "rep": 0
+   }
+  }
+ },
+ "needles": [
+  {
+   "id": "moonstone",
+   "flag": "needles_moonstone",
+   "floor": 6,
+   "name": "moonstone needles"
+  },
+  {
+   "id": "starlight",
+   "flag": "needles_starlight",
+   "floor": 7,
+   "name": "starlight needles"
+  },
+  {
+   "id": "evergreen",
+   "flag": "needles_evergreen",
+   "floor": 8,
+   "name": "evergreen needles"
+  },
+  {
+   "id": "bone",
+   "flag": "needles_bone",
+   "floor": 6,
+   "name": "bone needles"
+  }
+ ]
+}

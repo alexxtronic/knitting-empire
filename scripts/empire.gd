@@ -23,6 +23,7 @@ const Hud = preload("res://scripts/hud.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Explore = preload("res://scripts/explore.gd")
+const QuestNeedles = preload("res://scripts/quests.gd") # the story needles and the bone needles (2026-12-08)
 const SweaterSale = preload("res://scripts/sweater_sale.gd")
 const Stars = preload("res://scripts/stars.gd")
 const Tiers = preload("res://scripts/tiers.gd")
@@ -73,6 +74,8 @@ func needle_rank() -> int:
 func needle_name() -> String:
 	var r := needle_rank()
 	var bought := clampi(int(needle_defs()[r].get("floor", 1)), 1, 5) if r >= 0 else 1
+	if QuestNeedles.story_floor() > maxi(bought, Explore.found_floor()): # a story pair or the bone needles (quests.gd)
+		return QuestNeedles.story_name()
 	if Explore.found_floor() > bought:
 		return Explore.found_name()
 	return str(needle_defs()[r].get("name", "")) if r >= 0 else str(_gear.get("first_needles", "Gran's bamboo needles"))
@@ -84,7 +87,8 @@ func needle_name() -> String:
 func needle_floor() -> int:
 	var r := needle_rank()
 	var bought := clampi(int(needle_defs()[r].get("floor", 1)), 1, 5) if r >= 0 else 1
-	return clampi(maxi(bought, Explore.found_floor()), 1, 5) # or a pair she found out in the world (explore.gd)
+	# or a pair she found out in the world (explore.gd), or one of the story's or the bone needles (quests.gd, 6 to 8)
+	return clampi(maxi(maxi(bought, Explore.found_floor()), QuestNeedles.story_floor()), 1, 8)
 
 
 ## Rosa's rows: every pair in order (Alex, 2026-12-05: at least four at rising prices). What she
