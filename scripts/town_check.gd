@@ -423,10 +423,8 @@ func run(main_node: Node) -> void:
 	if held:
 		m._update_ghost(m.cam.unproject_position(spot))
 		back_ok = m._placement_valid(f, f.position)
-		m._rotate_ghost()
-		m._rotate_ghost()
-		m._rotate_ghost()
-		m._rotate_ghost() # all the way round: the same way it stood
+		for _q in 4: # all the way round in quarter turns (Shift+R): R alone turns 15 degrees since 2026-12-05
+			m._turn_ghost(15.0, true)
 		m._update_ghost(m.cam.unproject_position(spot))
 		turned_ok = m.ghost_valid
 		_click(spot)
@@ -748,9 +746,9 @@ func _hall_checks(bakery, plot: Rect2, door: Vector3) -> void:
 			ice_rows = (tg.hand_actions(tg.opened[f]["keeper"]) as Array).map(func(r): return str(r["id"]))
 	var p0: int = Game.count("pastry")
 	c0 = Game.coins
-	tg.hand_action(bk, "buy_pastry")
+	tg.hand_action(bk, "buy_pastry") # what the shop panel's card does (its rows are folded into shop_open since 2026-12-02)
 	_check("the bakery's keeper sells pastries as Giorgio does (rows %s; one bought: %d -> %d pastries for %dc, Giorgio's price %dc), no sweater row; the ice cream parlour's has nothing to sell yet (%s)" % [str(b_rows), p0, Game.count("pastry"), c0 - Game.coins, m._pastry_price(), str(ice_rows)],
-		b_rows.has("buy_pastry") and not b_rows.has("sell_sweater") and Game.count("pastry") == p0 + 1 and c0 - Game.coins == m._pastry_price() and ice_rows == ["talk"])
+		b_rows == ["talk", "shop_open"] and not b_rows.has("sell_sweater") and Game.count("pastry") == p0 + 1 and c0 - Game.coins == m._pastry_price() and ice_rows == ["talk"])
 	Game.take_item("pastry", 1)
 	Game.day = day0
 
