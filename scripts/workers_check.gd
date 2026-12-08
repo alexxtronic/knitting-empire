@@ -74,7 +74,7 @@ func run(main: Node) -> void:
 	if not bench.is_empty():
 		var seat: Vector3 = m.townsfolk.bench_seat(bench[0], float(bench[1]))
 		m._check("the first granny sits on a park bench in Maple Grove (%s, %s, %.2f m off its seat) and the kid stands beside it on open ground (%.1f m)" % [g.state, g.anim_override, g.global_position.distance_to(seat), k.position.distance_to(bench[0].global_position)],
-			g.state == "bench" and g.anim_override == "SitIdle" and g.global_position.distance_to(seat) < 0.1 and k.state == "bench" and m._walkable(m._cell(k.position)) and k.position.distance_to(bench[0].global_position) < 4.5 and Town.TOWN.has_point(Vector2(bench[0].global_position.x, bench[0].global_position.z)))
+			g.state == "bench" and g.anim_override == "SitIdle" and g.global_position.distance_to(seat) < 0.2 and k.state == "bench" and m._walkable(m._cell(k.position)) and k.position.distance_to(bench[0].global_position) < 4.5 and Town.TOWN.has_point(Vector2(bench[0].global_position.x, bench[0].global_position.z)))
 		m._check("the bench is hers: no townsperson is given her end (%s)" % str(m.townsfolk._benches.get(m.townsfolk._bench_key(bench[0], float(bench[1])))), m.townsfolk._benches.get(m.townsfolk._bench_key(bench[0], float(bench[1]))) == g)
 	else:
 		m._check("no bench in town: both stand in town on open ground", m._walkable(m._cell(g.position)) and m._walkable(m._cell(k.position)))

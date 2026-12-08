@@ -311,6 +311,9 @@ func run(m: Node) -> void:
 	m.story.scene_started.emit("party_check")
 	var back: Array = _as_was(m, was)
 	var at_post: bool = m.villagers.all(func(v): return v.position.distance_to(v.home) < 0.6)
+	for v in m.villagers:
+		if v.position.distance_to(v.home) >= 0.6:
+			print("PARTY off post: %s %.2f m (at %s, home %s)" % [v.vid, v.position.distance_to(v.home), str(v.position), str(v.home)])
 	m.story.scene_finished.emit("party_check")
 	tf._last_now = tf.now_h()
 	ev.update()
