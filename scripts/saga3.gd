@@ -207,7 +207,7 @@ func _on_scene_finished(id: String) -> void:
 		var c := count()
 		var nv := int(c["nora"]) + (int(c["speech"]) if f("a3_speech_good") else 0)
 		var total := int(c["nora"]) + int(c["gary"])
-		main.hud.show_toast(line("count_toast") % [nv, total - nv])
+		main.hud.announce(line("count_toast") % [nv, total - nv])
 
 
 ## Walking up to the fountain itself (wherever the world editor put it) at dusk plays the meeting too:

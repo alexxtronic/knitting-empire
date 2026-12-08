@@ -2349,7 +2349,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return # the autotest presses its own keys (_key_tap); a real keyboard would only disturb it
 	var xk := e as InputEventKey
-	if xk.pressed and not xk.echo and not story_busy_for_keys():
+	if xk.pressed and not xk.echo and not story_busy_for_keys() and not (cinema != null and cinema.active) and not (god != null and god.active):
 		for cb in extra_keys: # the 2026-12-08 modules' own keys and panels (true = it took the key)
 			if cb.call(xk.keycode if xk.keycode != KEY_NONE else xk.physical_keycode, xk.shift_pressed):
 				get_viewport().set_input_as_handled()

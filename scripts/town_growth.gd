@@ -1199,7 +1199,7 @@ func _rep_lift(f) -> float:
 	var rep = main.get("reputation") if main != null else null
 	if rep == null or not rep.on or not rep.has_method("mult"):
 		return 1.0
-	return float(rep.mult()) * float(rep.sales_lift(f))
+	return maxf(1.0, float(rep.mult())) * float(rep.sales_lift(f)) # never less than before there was a meter
 
 
 ## Each morning: her share of what her town sold the day before, paid into her coins and kept for

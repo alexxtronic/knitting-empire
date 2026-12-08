@@ -143,7 +143,7 @@ func update_ranks() -> void:
 			last_toast = str(cfg.get("rank_first", "%s is a Hamlet.")) % label
 		else:
 			last_toast = str(cfg.get("rank_toast", "%s is a %s now! %d%%")) % [label, rank_name(now), roundi((float(tg.cfg.get("commission", 0.2)) + float((ranks()[now] as Dictionary).get("bonus", 0.0))) * 100.0)]
-		main.hud.show_toast(last_toast)
+		main.hud.announce(last_toast)
 		if main.get("audio") != null:
 			main.audio.play("journal")
 	if changed:
@@ -211,11 +211,11 @@ func buy_share(vid: String) -> String:
 	var line := str(s.get("mayor" if Game.flag("a3_mayor") == true else "buy", ""))
 	if v != null and line != "":
 		main._say(v, line)
-	main.hud.show_toast(str(cfg.get("share_toast", "%s %d%%")) % [str(s["shop"]), roundi(float(s["cut"]) * 100.0)])
+	main.hud.announce(str(cfg.get("share_toast", "%s %d%%")) % [str(s["shop"]), roundi(float(s["cut"]) * 100.0)])
 	if d.size() >= (cfg.get("shares", []) as Array).size():
 		Game.set_flag("shops_all")
 		Game.set_flag("deed_conglomerate")
-		main.hud.show_toast(str(cfg.get("all_toast", "")))
+		main.hud.announce(str(cfg.get("all_toast", "")))
 	var rep = main.get("reputation")
 	if rep != null and rep.has_method("add"):
 		rep.add("towns", 2.0)
@@ -254,7 +254,7 @@ func _on_day_started(day: int) -> void:
 	Game.coins += int(c["coins"])
 	Game.set_flag("shares_take", c)
 	if main.hud != null:
-		main.hud.show_toast("Your shares in Maple Grove's shops paid %sc this morning." % main._thousands(int(c["coins"])))
+		main.hud.announce("Your shares in Maple Grove's shops paid %sc this morning." % main._thousands(int(c["coins"])))
 
 
 ## For the morning card (town_growth.gd commission_card()): {"lines", "coins"}.
@@ -287,7 +287,7 @@ func _action(v, id: String) -> bool:
 		return false
 	var why := buy_share(id.substr(11))
 	if why != "" and why != "-":
-		main.hud.show_toast(why)
+		main.hud.announce(why)
 	return true
 
 

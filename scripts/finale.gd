@@ -322,7 +322,7 @@ func ring(pos: Vector3, hour: float) -> void:
 		last_hint = "came"
 		call_lamb(pos)
 		return
-	main.hud.show_toast(line("hint_" + last_hint))
+	main.hud.announce(line("hint_" + last_hint))
 
 
 func call_lamb(pos: Vector3) -> void:
@@ -361,7 +361,7 @@ func comb() -> void:
 		return
 	lamb.combed = true
 	Game.flags["a4_everfleece"] = int(data.get("fleece", 3))
-	main.hud.show_toast(line("combed"))
+	main.hud.announce(line("combed"))
 	main.story.play("a4_combed")
 
 
@@ -427,7 +427,7 @@ func _on_knit(res: Dictionary) -> void:
 	main.player.cancel_activity()
 	main._knit_frame(false)
 	if bool(res.get("cancelled", false)):
-		main.hud.show_toast("You put Gran's needles down. The everfleece waits.")
+		main.hud.announce("You put Gran's needles down. The everfleece waits.")
 		return
 	Game.flags["a4_knit_tries"] = int(Game.flags.get("a4_knit_tries", 0)) + 1
 	var stars := clampi(int(res.get("stars", 1)), 1, 5)

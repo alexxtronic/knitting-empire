@@ -347,7 +347,7 @@ func _level_check() -> void:
 func _gain(lv: int) -> void:
 	var s := st()
 	var lvl: Dictionary = cfg["levels"][lv]
-	main.hud.show_toast("The town's reputation rose: %s!" % lvl["name"])
+	main.hud.announce("The town's reputation rose: %s!" % lvl["name"])
 	main.audio.play("journal")
 	if chip != null:
 		chip.pivot_offset = chip.size * 0.5
@@ -574,7 +574,7 @@ func _bin_check() -> void:
 	for f in bins():
 		if f.global_position.distance_to(main.player.position) < float(L("bin_reach", 2.6)):
 			s["binned"] = int(s["binned"]) + int(s["carried"])
-			main.hud.show_toast("Into the bin: %d piece%s of litter." % [int(s["carried"]), "" if int(s["carried"]) == 1 else "s"])
+			main.hud.announce("Into the bin: %d piece%s of litter." % [int(s["carried"]), "" if int(s["carried"]) == 1 else "s"])
 			s["carried"] = 0
 			return
 
@@ -657,7 +657,7 @@ func buy_grabber() -> bool:
 	if not Game.spend(price):
 		return false
 	Game.set_flag("rep_grabber", true)
-	main.hud.show_toast("A litter grabber: click litter within a few steps to snap it up.")
+	main.hud.announce("A litter grabber: click litter within a few steps to snap it up.")
 	return true
 
 
@@ -703,7 +703,7 @@ func offer_job(v) -> bool:
 	st()["jobs"][v.vid] = {"co": int(f.get_meta("co", -1)), "kind": str(main.towngrowth.kind_of(f).get("id", "")), "name": company_name(f), "day": Game.day}
 	var yes: Array = jc.get("yes", ["Yes."])
 	main.hud.show_dialogue(_tf_name(v), -1, str(yes[(st()["jobs"] as Dictionary).size() % yes.size()]), v.vid)
-	main.hud.show_toast("%s works at %s now. The town notices." % [_tf_name(v), company_name(f)])
+	main.hud.announce("%s works at %s now. The town notices." % [_tf_name(v), company_name(f)])
 	return true
 
 

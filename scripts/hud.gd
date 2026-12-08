@@ -1824,12 +1824,22 @@ func set_expand_text(text: String, enabled: bool) -> void:
 ## A short notice at the top. With a progress (0..1) it also shows a bar.
 ## How far left of the coin chip the "+N" pop rises: the width of anything standing there (reputation.gd's chip).
 var coin_pop_shift := 0.0
-## Toasts that came while another was still being read (2026-12-08: a skip morning's toasts overwrote each
-## other). Only in the real game (main.gd sets toast_queue_on); checks read the label at once.
+## Announcements (announce()) that came while a toast was still being read (2026-12-08: a skip morning's
+## toasts overwrote each other). Only in the real game (main.gd sets toast_queue_on); checks read the label at once.
 var toast_queue_on := false
 var _toast_queue: Array = []
 var _toast_at := -100000
 const TOAST_READ_MS := 2200
+
+
+## An announcement (a level gained, a town's rank, a morning's news): it waits its turn behind a toast still
+## being read. Feedback for something she just did uses show_toast(), which is always at once.
+func announce(text: String) -> void:
+	if toast_queue_on and toast_panel.visible and text != toast_label.text and Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
+		if _toast_queue.size() < 6 and not _toast_queue.has(text):
+			_toast_queue.append(text)
+		return
+	show_toast(text)
 
 
 func _next_toast() -> void:
@@ -1842,11 +1852,6 @@ func _next_toast() -> void:
 func show_toast(text: String, progress := -1.0) -> void:
 	if _memory_target: # a memory flashback is playing: hold it until the present comes back
 		_held_toast = text
-		return
-	if toast_queue_on and progress < 0.0 and toast_panel.visible and not toast_meter.visible and text != toast_label.text \
-			and Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
-		if _toast_queue.size() < 5 and not _toast_queue.has(text):
-			_toast_queue.append(text)
 		return
 	_toast_at = Time.get_ticks_msec()
 	toast_label.text = text
