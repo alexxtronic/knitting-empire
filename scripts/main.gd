@@ -5456,12 +5456,15 @@ func _graphics_checks() -> void:
 		and hud.graphics_btn.text == "Graphics: High")
 	_cycle_graphics() # Medium
 	await _wait(0.3)
-	await _until(func() -> bool: return shut.all(func(sh) -> bool: return _shop_state(sh, false, false)), 3.0) # the shops are put out on their next update
-	var lit_left: Array = shut.filter(func(sh) -> bool: return not _shop_state(sh, false, false)).map(func(sh) -> String: return str(sh.node.name))
+	# A door someone is passing (Sabrina by the café's, the dog) is open, and an open shop rightly keeps its lights:
+	# only the shops whose door is shut now are held to it
+	var dark := func(sh) -> bool: return sh.open > 0.0 or sh.inside or _shop_state(sh, false, false)
+	await _until(func() -> bool: return shut.all(dark), 3.0) # the shops are put out on their next update
+	var lit_left: Array = shut.filter(func(sh) -> bool: return not dark.call(sh)).map(func(sh) -> String: return "%s (door %.2f)" % [sh.node.name, sh.open])
 	_check("Medium graphics: the sun's shadow in 2 splits, %d lamp shadow at most (fading by %d m), and %d shops she isn't in with their door shut have their lights off and their furnishings casting nothing (still lit or casting: %s)" % [LAMP_SHADOWS[1], int(LAMP_SHADOW_FADE[1]), shut.size(), str(lit_left)],
 		gfx == 1 and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and not env.sdfgi_enabled
 		and light_budget.casting(get_tree()) <= LAMP_SHADOWS[1]
-		and shut.all(func(sh) -> bool: return _shop_state(sh, false, false)))
+		and lit_left.is_empty() and shut.any(func(sh) -> bool: return sh.open <= 0.0 and _shop_state(sh, false, false)))
 	_cycle_graphics() # Low
 	await _wait(0.3)
 	_check("Low graphics: no light bounce, reflections, haze or lamp shadows; %d of %d grass blades; 3D at %d%% (Ultra %d%%)" % [grass.drawn_blades(), blades_ultra, roundi(get_viewport().scaling_3d_scale * 100), roundi(scale_ultra * 100)],
