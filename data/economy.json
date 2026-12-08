@@ -117,7 +117,9 @@
     "plots": [
       {"id": "lane_end", "name": "Lane End", "where": "by the road into town", "rect": [28, -12, 8, 10], "price": 1600},
       {"id": "brookside", "name": "Brookside", "where": "south of your farm", "rect": [4, 14, 10, 10], "price": 2000},
-      {"id": "eastfield", "name": "Eastfield Acres", "where": "the meadows east of town", "rect": [92, -38, 46, 16], "price": 18000, "large": true}
+      {"id": "eastfield", "name": "Eastfield Acres", "where": "the meadows east of town", "rect": [92, -38, 46, 16], "price": 18000, "large": true},
+      {"id": "northfield", "name": "Northfield Rise", "where": "past Eastfield, under the hills", "rect": [96, -66, 40, 16], "price": 30000, "large": true, "from_act": 2},
+      {"id": "saltmeadow", "name": "Saltmeadow Front", "where": "on the dunes above the beach", "rect": [4, 40, 42, 12], "price": 60000, "large": true, "from_act": 3}
     ],
     "plot_sold": ["Sold! Lane's yours, or the brook's, I lose track. Mine says SOLD now either way. I'll have the lads clear it by morning. By this afternoon. By the time you get there.", "Congratulations, you're a landowner. Foundations are on you, walls are on you, the view's on the house. Not literally. You'll need a house."]
   },

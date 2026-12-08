@@ -170,6 +170,8 @@ func ring_problem() -> String:
 		return B("busy")
 	if not ready_for_play() or main.knit.active or main.panel_open():
 		return B("busy")
+	if main.dog != null and main.dog.controlled: # playing the dog: no bell (journey check)
+		return B("dog")
 	if main.building_at(main.player.position):
 		return B("indoors")
 	if Time.get_ticks_msec() / 1000.0 - _bell_t < float(data.get("bell", {}).get("cooldown", 3.0)):
@@ -993,6 +995,12 @@ func objectives() -> Array:
 			if g != null:
 				var key_l := "obj_report" if s == "found" else "obj_clue"
 				out.append({"id": "quest_hunt:" + ah, "kind": "side", "text": _fmt(h, L(key_l)).format({"who": str(g.display_name())}), "target": g})
+	else: # a hunt waiting to be offered: point at its asker, or nobody would know to ask (journey check)
+		var nh := next_hunt()
+		if nh != "":
+			var a = main._villager(str(hunt(nh).get("asker", "")))
+			if a != null:
+				out.append({"id": "quest_offer:" + nh, "kind": "side", "text": str(L("obj_offer")).format({"who": str(a.display_name())}), "target": a})
 	var bs := _sub("brenda")
 	match str(bs.get("stage", "")):
 		"trail":
@@ -1019,7 +1027,7 @@ func objectives() -> Array:
 			out.append({"id": "quest_parcel", "kind": "side", "text": str(_cfg("parcel")["obj_back"]), "target": main._villager("barbara")})
 		"delivered":
 			out.append({"id": "quest_parcel", "kind": "side", "text": str(_cfg("parcel")["obj_done"]), "target": main._villager("barbara")})
-	return out
+	return out.slice(0, 1) # one side line at a time, so the quests don't flood the list (journey check)
 
 
 static func mini_i(a: int, b: int) -> int:
@@ -1131,6 +1139,8 @@ class Curio extends Node3D:
 					own.emission_enabled = true
 					own.emission = tint
 					own.emission_energy_multiplier = bright
+					if own.albedo_texture != null: # glow through the coat's own map, so its fur and face keep their detail (journey check)
+						own.emission_texture = own.albedo_texture
 					inst.set_surface_override_material(i, own)
 
 	func _glow(s: float) -> void:

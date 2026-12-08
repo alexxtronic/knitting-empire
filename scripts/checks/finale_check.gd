@@ -61,7 +61,7 @@ func run(main: Node) -> void:
 	m._check("Barbara's menu has the letter row", "a4_letter" in _ids(m._villager_actions(barbara)))
 	m._villager_action(barbara, "a4_letter")
 	await m._wait(1.0)
-	m._shot("99_finale_letter.png")
+	await m._shot("99_finale_letter.png")
 	var ended := await _until_free(40.0)
 	m._check("the letter scene ends (a4_gran_letter, has_bell, %s)" % str(ended), ended and Game.flag("a4_gran_letter") == true and Game.flag("has_bell") == true)
 	m._check("Barbara's row is gone once read", not "a4_letter" in _ids(m._villager_actions(barbara)))
@@ -104,8 +104,12 @@ func run(main: Node) -> void:
 	while lamb.arriving and t < 20.0:
 		await m._wait(0.1)
 		t += 0.1
-	await m._wait(0.6)
-	m._shot("99_finale_lamb.png")
+	var cd: float = m.cam_dist
+	m.cam_dist = 9.0 # close in: from the game's usual height a lamb at dawn is a speck
+	m.cam_target = m.player.position
+	await m._wait(0.9)
+	await m._shot("99_finale_lamb.png")
+	m.cam_dist = cd
 	ended = await _until_free(30.0)
 	m._check("it walks up to her and its scene plays to the end", not lamb.arriving and ended and Game.flag("seen_a4_everlamb") == true)
 	m._check("the Objectives say comb it (%s)" % _obj(), _obj() == "a4_comb")
@@ -126,7 +130,7 @@ func run(main: Node) -> void:
 	fin.spot.ke_action("a4_knit")
 	await m._wait(0.8)
 	m._check("the knitting game opens at its hardest, on the hardest song (level %d, %s)" % [m.knit.level, Finale.hardest_song()], m.knit.active and m.knit.level == 6)
-	m._shot("99_finale_knit.png")
+	await m._shot("99_finale_knit.png")
 	ended = await _until_free(120.0)
 	m._check("knitted: a4_god_sweater, %s stars, its scene ended" % str(Game.flags.get("a4_knit_stars")), ended and Game.flag("a4_god_sweater") == true and Game.flag("seen_a4_knit_done") == true)
 	m._check("it isn't an ordinary sweater (bag %d -> %d)" % [sw0, Game.sweaters.size()], Game.sweaters.size() == sw0)
@@ -154,23 +158,23 @@ func run(main: Node) -> void:
 		fin.start()
 		m.player.position = fin.porch()
 		m.story.auto_choices = [cs[1]]
-		fin.hold_card = cs[0] == "wear"
+		fin.hold_card = cs[0] in ["wear", "fold", "give"]
 		fin.begin_choice()
 		if not shot_porch:
 			await m._wait(1.6)
-			m._shot("99_finale_porch.png")
+			await m._shot("99_finale_porch.png")
 			shot_porch = true
-		if cs[0] == "wear":
+		if cs[0] in ["wear", "fold", "give"]:
 			var tt := 0.0
 			while not fin.card_open and tt < 120.0:
 				await m._wait(0.1)
 				tt += 0.1
-			m._check("the wear card comes up (after %.1f s)" % tt, fin.card_open)
+			m._check("the %s card comes up (after %.1f s)" % [cs[0], tt], fin.card_open)
 			await m._wait(0.8)
-			print("FINALE card: visible %s in tree %s rect %s rows %d" % [str(fin.card.visible), str(fin.card.is_visible_in_tree()), str(fin.card.get_global_rect()), fin._card_rows.get_child_count()])
-			m._shot("99_finale_card.png")
+			await m._shot("99_finale_card.png" if cs[0] == "wear" else "99_finale_card_%s.png" % cs[0]) # awaited: without it the card was closed before the frame was taken
 			fin.hold_card = false
 			fin.close_card()
+			await m._wait(0.3) # the card's own loop ends on the next frame and then "Keep playing" runs
 		ended = await _until_free(60.0)
 		match cs[0]:
 			"later":

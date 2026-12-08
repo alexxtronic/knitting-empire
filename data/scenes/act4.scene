@@ -438,7 +438,7 @@ Lars (warm): Take my old coat. And come back down, whatever you choose. I'll hav
 @requires a4_started
 @once
 @daily
-@if a3_gary_straight -> straight
+@if a3_gary_clerk -> straight
 Gary (neutral): I've had an offer on the vale. Lovely bit of land. Mostly snow. Some giant.
 Nora (wry): Gary.
 Gary (wry): I know, I know. Old habits. I've turned it down. Brannoch would sit on me.
@@ -479,7 +479,7 @@ Giorgio (warm): The mayor's feast. Everyone said it was the best I ever made. I 
 Sabrina (neutral): I've finished the last one. The last book.
 Nora (surprised): Who's it by this time? You've used every name in the phone book.
 Sabrina (wry): It's by me. My own name. It's the first time.
-@if a3_sabrina_read -> read
+@if a3_sabrina_reader -> read
 Sabrina (warm): It's about a woman who comes to a small town with nothing and stays for a very long time. I don't know how it ends yet.
 @goto end
 @label read

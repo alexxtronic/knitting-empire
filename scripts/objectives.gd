@@ -48,7 +48,7 @@ const TEXT := Color(0.97, 0.93, 0.85)
 const DIM := Color(0.80, 0.76, 0.68)
 const LIST_EVERY := 0.5
 const DRAW_EVERY := 0.1
-const MAX_TALKS := 4
+const MAX_TALKS := 2 # it was 4: with the later acts' own side lines the list flooded (2026-12-08)
 const MAX_BUYERS := 3
 const ARRIVED := 3.0 # m: closer than this the route goes; the icon stays
 const WIDTH := 0.34 # the route's width, m
@@ -373,6 +373,10 @@ func build_list() -> Array:
 			var tl: Dictionary = main.tutorial.objective()
 			if not tl.is_empty():
 				out.append(_o("tutorial", "main", str(tl["text"]), tl["target"]))
+		for cb in main.extra_objectives: # the later acts' story steps lead the main objectives (saga2, saga3, finale)
+			for xo in cb.call():
+				if str(xo.get("kind", "side")) == "main":
+					out.append(_o(str(xo["id"]), "main", str(xo["text"]), xo.get("target", null), str(xo.get("detail", ""))))
 		var ns: Array = Coach.next_step(main)
 		var next_lead: bool = Coach.leads(str(ns[0])) # the same step for long enough waits under the goals (coach.gd)
 		if str(ns[0]) != "" and next_lead:
@@ -416,7 +420,9 @@ func build_list() -> Array:
 				out.append(_o(str(go["id"]), "side", str(go["text"]), go["target"]))
 		for cb in main.extra_objectives: # the 2026-12-08 modules (reputation, quests, the later acts)
 			for xo in cb.call():
-				out.append(_o(str(xo["id"]), str(xo.get("kind", "side")), str(xo["text"]), xo.get("target", null), str(xo.get("detail", ""))))
+				if str(xo.get("kind", "side")) == "main":
+					continue # already up among the main objectives
+				out.append(_o(str(xo["id"]), "side", str(xo["text"]), xo.get("target", null), str(xo.get("detail", ""))))
 		_partner_items(out, used)
 	for v in _talkers(used, MAX_TALKS if act1_done else 2):
 		out.append(_o("talk:" + str(v.vid), "side", "Talk to %s: they have something to tell you" % v.display_name(), v))

@@ -139,7 +139,7 @@ func run(main_node: Node) -> void:
 	var god_ids: Array = god.place_options().map(func(o): return str(o[0]))
 	var god_keeps: bool = god_ids.has("scenery:building_cafe") and god_ids.has("scenery:maplewood_bus") and god_ids.has("scenery:axe") and god_ids.has("decor:welcome_sign")
 	var kept: bool = "lantern" in listed and "fountain" in listed and "fence" in listed and "bench" in listed and "trash_can" in listed and "hay_bale" in listed \
-		and "scarecrow" in listed and "w_tree_spruce" in listed and "w_rock_boulder" in listed and "w_bush_round" in listed and "w_tuft_tall" in listed and "w_fence_post" in listed and "cafe_table" in listed
+		and "scarecrow" in listed and "w_tree_spruce" in listed and "w_rock_boulder" in listed and "w_bush_round" in listed and "w_tuft_tall" in listed and not ("w_fence_post" in listed) and "cafe_table" in listed
 	_check("in Act 1 no building, bus, dog, crop, tool, lantern prop, sign, stall or mailbox is for sale (%d found: %s), god mode still places them (%s), and the lamp post, fountain, fence, benches, trees, rocks, bushes and tufts are (%s)" % [odd.size(), str(odd.slice(0, 8)), god_keeps, kept],
 		odd.is_empty() and god_keeps and kept)
 	# one model, one card: the daisies at their scenery price, not the 35c flower bed too; the fountain as the catalogue's piece
@@ -845,7 +845,7 @@ func _town_checks(furn0: Array) -> void:
 	var b = m.builder
 	var large: Dictionary = {}
 	for p in b.plots():
-		if p.get("large", false) == true:
+		if p.get("large", false) == true and large.is_empty(): # the first: Eastfield Acres (the later towns' plots come after it)
 			large = p
 	if large.is_empty():
 		_check("a large plot is for sale", false)

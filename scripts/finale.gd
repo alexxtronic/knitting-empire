@@ -560,6 +560,8 @@ func show_card(e: String) -> void:
 	card.visible = true
 	card.move_to_front()
 	card_open = true
+	await get_tree().process_frame
+	card.move_to_front() # anything the story's end added to the HUD this frame goes under it
 	var t := 0.0
 	while card_open:
 		await get_tree().process_frame
@@ -607,11 +609,7 @@ func _build_card() -> void:
 	centre.add_child(panel)
 	card.add_child(centre)
 	card.visible = false
-	var layer := CanvasLayer.new() # over the story's own layer and its fades
-	layer.name = "FinaleCardLayer"
-	layer.layer = 90
-	add_child(layer)
-	layer.add_child(card)
+	hud.root.add_child(card) # in the HUD's own root, as acts.gd's card is, and brought to the front each time it shows (journey check)
 
 
 func _input(e: InputEvent) -> void:
@@ -707,6 +705,21 @@ class Everlamb extends Node3D:
 			_model = ps.instantiate() as Node3D
 			add_child(_model)
 			WildAnimal.restyle(_model, {"model_scale": float(cfg.get("model_scale", 0.55)), "tint": str(cfg.get("tint", "#fff1c8"))})
+			var gl := float(cfg.get("glow", 0.0)) # its coat glows faintly through its own map, so it reads in the dawn light (journey check)
+			if gl > 0.0:
+				for mi in _model.find_children("*", "MeshInstance3D", true, false):
+					var inst := mi as MeshInstance3D
+					if inst.mesh == null:
+						continue
+					for i in inst.mesh.get_surface_count():
+						var mat := inst.get_active_material(i)
+						if mat is StandardMaterial3D:
+							var own := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+							own.emission_enabled = true
+							own.emission = Color.html(str(cfg.get("tint", "#fff1c8")))
+							own.emission_texture = own.albedo_texture
+							own.emission_energy_multiplier = gl
+							inst.set_surface_override_material(i, own)
 			var aps := _model.find_children("*", "AnimationPlayer", true, false)
 			if not aps.is_empty():
 				_anim = aps[0] as AnimationPlayer

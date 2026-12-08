@@ -1822,10 +1822,33 @@ func set_expand_text(text: String, enabled: bool) -> void:
 
 
 ## A short notice at the top. With a progress (0..1) it also shows a bar.
+## How far left of the coin chip the "+N" pop rises: the width of anything standing there (reputation.gd's chip).
+var coin_pop_shift := 0.0
+## Toasts that came while another was still being read (2026-12-08: a skip morning's toasts overwrote each
+## other). Only in the real game (main.gd sets toast_queue_on); checks read the label at once.
+var toast_queue_on := false
+var _toast_queue: Array = []
+var _toast_at := -100000
+const TOAST_READ_MS := 2200
+
+
+func _next_toast() -> void:
+	if _toast_queue.is_empty() or Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
+		return
+	var t: String = _toast_queue.pop_front()
+	show_toast(t)
+
+
 func show_toast(text: String, progress := -1.0) -> void:
 	if _memory_target: # a memory flashback is playing: hold it until the present comes back
 		_held_toast = text
 		return
+	if toast_queue_on and progress < 0.0 and toast_panel.visible and not toast_meter.visible and text != toast_label.text \
+			and Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
+		if _toast_queue.size() < 5 and not _toast_queue.has(text):
+			_toast_queue.append(text)
+		return
+	_toast_at = Time.get_ticks_msec()
 	toast_label.text = text
 	# wrap a long one so it stays between the need bars and the minimap
 	var room := get_viewport().get_visible_rect().size.x - 2.0 * (Minimap.SIZE + 40.0)
@@ -1889,7 +1912,7 @@ func coin_pop(n: int) -> void:
 	# just left of the chip, a little lower each when several come at once
 	var at := Vector2(16, 60)
 	if coin_chip:
-		at = Vector2(coin_chip.global_position.x - pop.size.x - 10.0, coin_chip.global_position.y + 4.0)
+		at = Vector2(coin_chip.global_position.x - pop.size.x - 10.0 - coin_pop_shift, coin_chip.global_position.y + 4.0)
 	pop.position = at + Vector2(0, 26)
 	pop.modulate.a = 0.0
 	var tw := pop.create_tween()
@@ -1931,6 +1954,8 @@ func fade_sleep() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _toast_queue.is_empty():
+		_next_toast()
 	_hotkeys_t -= _delta
 	if _hotkeys_t <= 0.0:
 		_hotkeys_t = 0.3

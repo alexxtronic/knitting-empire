@@ -44,6 +44,12 @@ func _ready() -> void:
 	main.extra_objectives.append(objectives)
 	if main.story:
 		main.story.scene_finished.connect(_on_scene_finished)
+	Game.day_started.connect(_on_day_started)
+
+
+func _on_day_started(_d = null) -> void: # recount at once after sleep, not on the next tick
+	if on and main != null and active():
+		update()
 
 
 func line(key: String) -> String:
@@ -66,8 +72,8 @@ static func f(n: String) -> bool:
 	return v != null and not (v is bool and v == false)
 
 
-func active() -> bool:
-	return Game.act >= 3 and Game.flag("act1_done") == true
+func active() -> bool: # Act 3 only: its leftover talks and objectives would be odd in Act 4 (the outcome flags stay)
+	return Game.act == 3 and Game.flag("act1_done") == true
 
 
 # --- the poll --------------------------------------------------------------------------------------
@@ -77,6 +83,8 @@ func _process(delta: float) -> void:
 	if _t > 0.0 or main == null or not on:
 		return
 	_t = 0.5
+	if Game.act > 3 and Game.flags.has("a3_open"): # the act is over: its unplayed talks stop (they need a3_open)
+		Game.flags.erase("a3_open")
 	if main.title_on or not active():
 		return
 	update()

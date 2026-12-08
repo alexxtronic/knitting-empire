@@ -1,5 +1,5 @@
 {
-  "_about": "Act 4, 'Cast Off' (scripts/finale.gd, data/scenes/act4.scene). Every line and number is a DRAFT until Alex approves it. keep_share: what she keeps when she wears the God Sweater (the rest, 90%, goes to the town; she keeps floor(coins * keep_share)). dawn: the hours the Everlamb answers Gran's bell. lamb: its stand-in model (the woolly sheep, restyled small and pale gold), how far off it appears and how fast it walks. fleece: everfleece combed. reputation: points the town's reputation gets when she gives it her coins. porch: where the choice is made (Nora's porch, as acts.scene has it). dusk: the earliest hour the porch scene starts by itself.",
+  "_about": "Act 4, 'Cast Off' (scripts/finale.gd, data/scenes/act4.scene). Every line and number is a DRAFT until Alex approves it. keep_share: what she keeps when she wears the God Sweater (the rest, 90%, goes to the town; she keeps floor(coins * keep_share)). dawn: the hours the Everlamb answers Gran's bell. lamb: its stand-in model (the woolly sheep, restyled small and pale gold; glow: how strongly its own coat glows, so it reads at dawn), how far off it appears and how fast it walks. fleece: everfleece combed. reputation: points the town's reputation gets when she gives it her coins. porch: where the choice is made (Nora's porch, as acts.scene has it). dusk: the earliest hour the porch scene starts by itself.",
   "keep_share": 0.1,
   "dawn": [5.0, 7.0],
   "fleece": 3,
@@ -9,8 +9,9 @@
   "dusk": 17.5,
   "lamb": {
     "model": "res://assets/props/sheep_woolly.glb",
-    "model_scale": 0.5,
+    "model_scale": 0.7,
     "tint": "#ffe7a6",
+    "glow": 0.12,
     "appear": 14.0,
     "speed": 0.9,
     "stop": 1.6

@@ -143,7 +143,7 @@ func run(main_node: Node) -> void:
 	# --- the roads that reach town
 	var large: Dictionary = {}
 	for p in b.plots():
-		if p.get("large", false) == true:
+		if p.get("large", false) == true and large.is_empty(): # the first: Eastfield Acres (towns.gd added more on 2026-12-08)
 			large = p
 	var plot: Rect2 = b.plot_rect(large)
 	tg.dirty()

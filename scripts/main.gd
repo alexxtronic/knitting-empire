@@ -97,6 +97,7 @@ const FogOfWar = preload("res://scripts/fog_of_war.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
 const Reputation = preload("res://scripts/reputation.gd")
+const Towns = preload("res://scripts/towns.gd")
 const Quests = preload("res://scripts/quests.gd")
 const Saga2 = preload("res://scripts/saga2.gd")
 const Saga3 = preload("res://scripts/saga3.gd")
@@ -211,6 +212,7 @@ var wildlife: Wildlife # the wild animals and birds round the farm (wildlife.gd,
 var empire: Empire # needles, the lantern and the locals' requests (empire.gd)
 var act_frame: Acts # the four acts: Game.act, the skip to the next, its card, her model by age (acts.gd)
 var reputation: Reputation # the town's reputation meter, litter and the grabber, jobs found for people (reputation.gd)
+var towns: Towns # her towns: the ledger, their ranks, shares in Maple Grove's shops (towns.gd)
 var quests: Quests # side quests, Gran's bell, the rare coloured animals, the minigames, the story needles (quests.gd)
 var saga2: Saga2 # Act 2's story (saga2.gd, data/scenes/act2.scene)
 var saga3: Saga3 # Act 3's story (saga3.gd, data/scenes/act3.scene)
@@ -486,6 +488,7 @@ func _ready() -> void:
 	fireflies.setup(self)
 	Keys.persist = _autotest_dir == "" # the autotest never writes the player's key bindings
 	hud = Hud.new()
+	hud.toast_queue_on = _autotest_dir == "" # toasts queue in the real game; checks read the label at once
 	add_child(hud)
 	hud.letters.mail = mail
 	wardrobe_ui = WardrobePanel.new()
@@ -663,6 +666,10 @@ func _ready() -> void:
 	saga3 = Saga3.new()
 	saga3.main = self
 	add_child(saga3)
+	Towns.on = _autotest_dir == "" or only_arg == "towns"
+	towns = Towns.new()
+	towns.main = self
+	add_child(towns)
 	Finale.on = _autotest_dir == "" or only_arg == "finale"
 	finale = Finale.new()
 	finale.main = self
@@ -14669,6 +14676,8 @@ func _villager_actions(v) -> Array:
 				var row: Dictionary
 				if builder.owns(pid):
 					row = _act("noop", "%s is yours. Build on it in Build mode (B)" % pl["name"], false)
+				elif int(pl.get("from_act", 1)) > Game.act: # a later town's ground (towns.gd): shown, not yet for sale
+					row = _act("noop", "%s, %s: for sale from Act %d" % [pl["name"], pl["where"], int(pl["from_act"])], false)
 				else:
 					var pp := builder.plot_price(pl)
 					row = _act("buy_plot:" + pid, "Buy a plot: %s, %s  (%sc)" % [pl["name"], pl["where"], _thousands(pp)], Game.coins >= pp)

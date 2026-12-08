@@ -241,6 +241,7 @@ func _process(delta: float) -> void:
 		return
 	var show := _shown()
 	chip.visible = show
+	main.hud.coin_pop_shift = (chip.size.x + 8.0) if show else 0.0 # the "+N" coin pop rises left of this chip, not over it
 	if not show:
 		panel.visible = false
 	else:
@@ -534,6 +535,8 @@ func pick_by_hand(p) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not on or not has_grabber() or pieces.is_empty() or main.story.is_playing():
 		return
+	if main.dog != null and main.dog.controlled: # the dog has no grabber
+		return
 	var mb := e as InputEventMouseButton
 	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -728,7 +731,7 @@ func _objectives() -> Array:
 	var f = job_company()
 	if f != null:
 		out.append({"id": "rep_job", "kind": "side", "text": "Find someone a job at %s" % company_name(f), "target": main.towngrowth.door_point(f)})
-	return out
+	return out.slice(0, 1) # one side line at a time (journey check)
 
 
 # --- a piece of litter -------------------------------------------------------------------------------
@@ -744,6 +747,7 @@ class Litter extends Node3D:
 
 	func build() -> void:
 		_mesh = Node3D.new()
+		_mesh.scale = Vector3(2.6, 2.6, 2.6) # the whole piece, so its parts stay on the ground together: readable from the game's camera
 		add_child(_mesh)
 		match kind:
 			0: # a paper cup on its side, white with a brown band
@@ -765,17 +769,18 @@ class Litter extends Node3D:
 		# a soft glint ring under it so it reads from the game's camera
 		var ring := MeshInstance3D.new()
 		var tm := TorusMesh.new()
-		tm.inner_radius = 0.13
-		tm.outer_radius = 0.16
+		tm.inner_radius = 0.3 # wide enough to catch the eye from the game's camera over cobbles and grass (journey check)
+		tm.outer_radius = 0.37
 		ring.mesh = tm
 		var rm := StandardMaterial3D.new()
 		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		rm.albedo_color = Color(1.0, 0.92, 0.55, 0.55)
 		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		ring.material_override = rm
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.position.y = 0.01
-		ring.scale = Vector3(1, 0.15, 1)
+		ring.position.y = 0.04
+		ring.scale = Vector3(1, 0.1, 1)
 		ring.name = "Glint"
 		add_child(ring)
 		var body := StaticBody3D.new()
@@ -810,7 +815,6 @@ class Litter extends Node3D:
 		mi.material_override = mat
 		mi.position = at
 		mi.rotation_degrees = rot_deg
-		mi.scale = Vector3(2.0, 2.0, 2.0) # readable from the game's camera
 		_mesh.add_child(mi)
 
 	func spin(delta: float) -> void:

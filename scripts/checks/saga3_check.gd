@@ -75,6 +75,7 @@ func _fresh_act3() -> void:
 
 
 func _days(n: int) -> void:
+	sg.update() # record today's days (children_day, called_day...) before the clock moves, whatever the poll's timing
 	Game.day += n
 	sg.update()
 
@@ -289,6 +290,25 @@ func run(main: Node) -> void:
 
 	# --- the walker: every scene, every branch, four worlds
 	await _walk_all(ids)
+
+	# --- Act 4: the story stays in Act 3 (its outcome flags stay for Act 4)
+	Game.act = 4
+	Game.flags["a3_mayor"] = true
+	Game.flags.erase("seen_a3_children_after")
+	Game.flags["a3_children_payoff_due"] = true
+	await m._wait(0.7) # the poll clears a3_open
+	m._check("Act 4: a3_open cleared, a3_mayor kept", not Game.flags.has("a3_open") and Game.flag("a3_mayor") == true)
+	var leaked: Array = m.objectives.build_list().filter(func(o): return str(o["id"]).begins_with("saga3:"))
+	m._check("Act 4: no saga3 objective (%s)" % str(leaked), leaked.is_empty() and sg.objectives().is_empty())
+	var rows4: Array = []
+	for vid in ["wren", "barbara"]:
+		rows4 += _row_ids(m._villager(vid)).filter(func(r): return str(r).begins_with("saga3"))
+	for k in m.hamlets.keepers:
+		if is_instance_valid(k):
+			rows4 += _row_ids(k).filter(func(r): return str(r).begins_with("saga3"))
+	m._check("Act 4: no saga3 rows (%s)" % str(rows4), rows4.is_empty())
+	var sid4 := await _talk("wren")
+	m._check("Act 4: talking to Wren plays no act 3 scene (%s)" % sid4, not sid4.begins_with("a3_"))
 
 	# --- put it all back
 	m.story.auto_choices = []

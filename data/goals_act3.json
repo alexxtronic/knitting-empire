@@ -10,6 +10,8 @@
 		{"id": "a3_requests3", "act": 3, "line": "Fill three locals' requests", "check": "requests", "n": 3, "reward": 1200, "draft": true},
 		{"id": "a3_face10", "act": 3, "line": "Sell ten sweaters face to face", "check": "face_sales", "n": 10, "reward": 1500, "draft": true},
 		{"id": "a3_hamlets4", "act": 3, "line": "Find all four hidden hamlets", "check": "hamlets", "n": 4, "reward": 1500, "draft": true},
+		{"id": "a3_second_town", "act": 3, "line": "Found a second town of your own: a large plot from Gary, a road, a town hall", "check": "flag", "flag": "towns_two", "reward": 1500, "draft": true},
+		{"id": "a3_shop_share", "act": 3, "line": "Buy a share in one of Maple Grove's shops", "check": "flag", "flag": "shops_one", "reward": 2000, "draft": true},
 		{"id": "ready3", "act": 3, "line": "Ready for the next chapter", "check": "ready", "reward": 0, "draft": true}
 	]
 }

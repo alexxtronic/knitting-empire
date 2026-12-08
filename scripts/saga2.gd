@@ -41,8 +41,8 @@ func _ready() -> void:
 	main.extra_objectives.append(objectives)
 
 
-func live() -> bool:
-	return on and Game.act >= 2 and Game.flag("act1_done") == true
+func live() -> bool: # Act 2 only: its leftover talks would be odd at 75 or 100 (journey check)
+	return on and Game.act == 2 and Game.flag("act1_done") == true
 
 
 ## The day the act began: the logged skip, else the first day this module saw Act 2.
@@ -91,6 +91,8 @@ func _gate(flag_name: String, on_now: bool) -> void:
 
 ## Works the gates out from the state. Called twice a second and after every scene.
 func update() -> void:
+	if on and Game.act > 2 and Game.flags.has("a2_on"): # the act is over: its unplayed talks stop (they all need a2_on)
+		Game.flags.erase("a2_on")
 	if not live():
 		return
 	if main != null and not _hooked and main.story != null:

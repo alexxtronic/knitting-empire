@@ -1,0 +1,39 @@
+{
+  "_about": "Her towns (scripts/towns.gd, 2026-12-08; Alex: 'Acts 2 and 3 are where you're encouraged to expand the town itself and make new towns to bring in passive income and expand town reputation'). Every name, line and number is a DRAFT. 'ranks': what a town of hers is called by what stands in it: each needs a town hall and at least 'companies' shops, 'decor' benches, lamp posts and bins (Furniture whose id matches 'decor', inside the plot) and 'roads' 1 m cells of road there that reach Maple Grove; 'bonus' is added to that town's commission rate (0.01 = one point) and 'rep' is the reputation a rank gained gives (main.reputation.add('towns', rep)). 'shares': Maple Grove's own shops she can buy into from Act 3 (Game.unlocked('shops')), one at a time from their keepers: 'price', the shop's own 'sales' a day (give or take 'swing', the same for the same day) and her 'cut' of them, paid each morning; price / (sales x cut) is about three weeks. 'buy' is what the keeper says, 'mayor' what they say instead once she is mayor (a3_mayor). 'objectives' are the side lines' words.",
+  "ranks": [
+    {"id": "hamlet", "name": "Hamlet", "companies": 0, "decor": 0, "roads": 0, "bonus": 0.0, "rep": 1},
+    {"id": "village", "name": "Village", "companies": 3, "decor": 2, "roads": 30, "bonus": 0.01, "rep": 3},
+    {"id": "market", "name": "Market Town", "companies": 5, "decor": 6, "roads": 90, "bonus": 0.02, "rep": 5},
+    {"id": "borough", "name": "Borough", "companies": 8, "decor": 12, "roads": 200, "bonus": 0.04, "rep": 8}
+  ],
+  "decor": ["bench", "bench_short", "lantern", "trash_can", "w_bench*", "w_lantern*", "w_trash_can*"],
+  "rank_toast": "%s is a %s now! Its town hall takes %d%% from tomorrow.",
+  "rank_first": "%s has a town hall: it's a Hamlet, and it's yours.",
+  "swing": 0.15,
+  "shares": [
+    {"vid": "rosa", "shop": "the Yarn Barn", "price": 24000, "sales": 3800, "cut": 0.3,
+      "buy": "Well. A Russo has run the Yarn Barn since before the street had cobbles, and now a share of it is yours. I'm proud of you, love. Don't move the needles about. I'll know.",
+      "mayor": "The mayor, buying into my little shop. Fine, Madam Mayor. But the window display is still mine, and so is the cat."},
+    {"vid": "giorgio", "shop": "Heart Bakery", "price": 20000, "sales": 3200, "cut": 0.3,
+      "buy": "A partner! Bellissimo! Now you get a cut of every loaf, and I get somebody to blame when the rye goes flat. Have a cornetto. Partners eat free. Once.",
+      "mayor": "The mayor herself, a partner in my bakery! I'll put it in the window. In icing. Large icing."},
+    {"vid": "sabrina", "shop": "the Cappuccino Cafe", "price": 36000, "sales": 5600, "cut": 0.3,
+      "buy": "Fine. Your money's as good as anyone's. You still pay for your coffee, and you still don't get the good mug.",
+      "mayor": "So the mayor owns a slice of my cafe. Lovely. You still queue."},
+    {"vid": "steve", "shop": "Builder's Delight", "price": 40000, "sales": 6400, "cut": 0.3,
+      "buy": "A share? Does that mean paperwork? It means paperwork. Right. I'll get a drawer for it. Then I'll build a drawer for it. Pleasure doing business.",
+      "mayor": "The mayor's buying in. Does that make it council paperwork? Worse paperwork. I'll build a bigger drawer."}
+  ],
+  "share_row": "Buy a share in %s…  (%sc)",
+  "share_owned": "You own a share of %s: %d%% of its takings",
+  "share_refused_act": "Maple Grove's shops aren't for sale yet: not till you've a bit more grey hair.",
+  "share_refused_coins": "That's %sc. You have %sc.",
+  "share_toast": "You own a share of %s now: %d%% of its takings, every morning.",
+  "all_toast": "You own a share of every shop on Maple Grove's square. The town calls it a conglomerate; Rosa calls it cheek.",
+  "objectives": {
+    "second": "Found a second town: ask Gary about more land",
+    "share": "Buy into a Maple Grove shop: ask Rosa, Giorgio, Sabrina or Steve"
+  },
+  "panel_title": "Your towns",
+  "ground_row": "Your towns…"
+}
