@@ -12,3 +12,4 @@ tools/character_build/*_eyes/_front_*.npy
 
 # fit_review.py renders (about 80 MB); review/fit_sheet.jpg is the kept copy
 art/world_assets/sweater/review/fit/
+docs/agent_notes/shots/
