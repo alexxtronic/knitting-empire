@@ -1,5 +1,5 @@
 {
-  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT.",
+  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT. Added 2026-12-08: 'yield': true steps the lesson down to a side line (main.extra_objectives) while one of the later acts' story steps leads the main objectives; 'wait_quiet': true holds its cards and closing card until the dialogue box is free, so a villager's own line (Rowan lending the bell, a hunt's first clue) isn't covered. 'when' also takes 'litter' (the reputation module is on and litter lies in town) and 'bell' (a coloured-animal hunt can be asked for or is under way); 'skip_if' also takes 'rep_level_at_least' and 'curio_found'. 'cards' are one-off cards with no objective and no lesson slot: each shows once when its 'when' holds and the box is free ('near_rosa_wind', 'town_plot', 'town_first', 'town_hall', 'town_named'); on the first look a card whose 'veteran' already holds ('wound': she has wound wool for Rosa; 'hall': a town hall stands) is marked told unseen. More tokens: {key_bell} {bin_n} {grab_c} {hunt_asker} {hunt_who} (\"me, as it happens\" when the asker is Rowan, the speaker). 'bin_n' is how many pieces the tidy lesson asks her to bin; 'near' how close to Rosa (m) for the winding card.",
   "gap_secs": 14.0,
   "lessons": [
     {
@@ -219,6 +219,130 @@
           "explain": "Now let them work. Feed them every couple of days from your bag, pastries or crops, or they stop. Her first sweater will hang in your wardrobe when it's done."
         }
       ]
+    },
+    {
+      "id": "tidy",
+      "title": "A tidy town",
+      "when": "litter",
+      "speaker": [
+        "rebecca",
+        "Officer Bekka"
+      ],
+      "yield": true,
+      "wait_quiet": true,
+      "skip_if": {
+        "rep_level_at_least": 2
+      },
+      "steps": [
+        {
+          "id": "rep_pick",
+          "text": "Pick up a piece of litter in town",
+          "explain": "Nora. A word, not a ticket. Somebody keeps leaving their cups and crisp packets about the square, and the square has started to look like it expects it. Click a bit of litter and pick it up. Glamorous work, I know."
+        },
+        {
+          "id": "rep_grabber",
+          "text": "Buy a litter grabber from Steve",
+          "explain": "There. You carry it to a bin, and the town feels it, odd as that sounds. If you're going to make a habit of it, Steve sells a litter grabber for {grab_c}c: with it, a click on any piece a step or two off snaps it up, no stooping."
+        },
+        {
+          "id": "rep_bin",
+          "text": "Put {bin_n} pieces of litter in a town bin",
+          "explain": "Pick up what you see and walk past a bin, the green barrels by the benches. Whatever you're carrying goes in by itself. {bin_n} will do for a start; a day with none left lying earns you a tidy streak, and people notice a streak."
+        },
+        {
+          "id": "rep_panel",
+          "text": "Click the reputation star by your coins",
+          "explain": "See the little gold star by your coins? That's what Maple Grove thinks of you. Click it and you'll see where every point comes from."
+        }
+      ],
+      "outro": "That's the town's good opinion, and it's worth having. The higher it goes the more people pay for a sweater face to face and the bigger your share of what the town sells, and every new level brings something with it. Sweaters sold in town raise it, so do a clean square, finding people jobs and the odd good deed. I'll be keeping an eye out. In the nice way."
+    },
+    {
+      "id": "bell",
+      "title": "The bell",
+      "when": "bell",
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "yield": true,
+      "wait_quiet": true,
+      "step_hold": 4.0,
+      "skip_if": {
+        "curio_found": true
+      },
+      "steps": [
+        {
+          "id": "q_bell",
+          "text": "Ask Rowan about his shepherd's bell",
+          "explain": "Folk round here have started seeing things. A fox the colour of a postbox, a rabbit like a bit of summer sky. I don't chase stories, but I've a bell that's called in stranger. Come and ask me about it."
+        },
+        {
+          "id": "q_ring",
+          "text": "Ring the bell out of doors with {key_bell}",
+          "explain": "Give it a ring outside with {key_bell}. Not indoors, it rattles the cups. Nothing will come yet: the odd ones only answer in their own place and at their own hour."
+        },
+        {
+          "id": "q_ask",
+          "text": "Ask {hunt_asker} what's on their mind",
+          "explain": "Now listen out. When somebody has something on their mind they'll tell you, if you ask them, and the odd ones always start with somebody's worry. Start with {hunt_who}."
+        }
+      ],
+      "outro": "That's your first clue. Each hunt has three: the asker, then two people who saw something, one for the land and one for the hour. Go to the right land at the right hour and ring. Too early or too late and you'll hear so; close but not close enough and something answers from one side, so follow it. The animal won't come for anything but the bell. Comb it gently, and go back to whoever asked."
+    }
+  ],
+  "bin_n": 5,
+  "near": 9.0,
+  "cards": [
+    {
+      "id": "mini_wind",
+      "when": "near_rosa_wind",
+      "veteran": "wound",
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "explain": "Got a minute, love? My wrists aren't what they were, and a skein won't wind itself. Ask me and I'll let you wind one: press Space as the needle swings through the gold. A few goes a day, no more, and Lars has his own daft game with the sheep. Nobody gets rich off it, but you'll go home happier and so will I."
+    },
+    {
+      "id": "town_plot",
+      "when": "town_plot",
+      "veteran": "hall",
+      "speaker": [
+        "gary",
+        "Gary"
+      ],
+      "explain": "Land's yours, signed and stamped. Now: a town lives on its roads. Open Build & Buy, pick Ground, choose a road and paint it from the nearest street in Maple Grove right into your plot. If it doesn't join up, nobody comes. Green means it reaches town, orange means it doesn't."
+    },
+    {
+      "id": "town_first",
+      "when": "town_first",
+      "veteran": "hall",
+      "speaker": [
+        "gary",
+        "Gary"
+      ],
+      "explain": "Your first company! It comes with its keeper and a newcomer or two to keep the till ringing, and you can furnish it like a room of your own. It won't pay you a penny on its own, mind. For that you'll want a town hall: Build & Buy, the Town tab, somewhere on your plot."
+    },
+    {
+      "id": "town_hall",
+      "when": "town_hall",
+      "veteran": "hall",
+      "speaker": [
+        "gary",
+        "Gary"
+      ],
+      "explain": "A town hall. Every morning it takes a share of what your companies sold the day before; the café earns most, the bakery least. Click the hall and give the place a name. It's for good, so maybe not after the dog."
+    },
+    {
+      "id": "town_named",
+      "when": "town_named",
+      "veteran": "hall",
+      "speaker": [
+        "gary",
+        "Gary"
+      ],
+      "explain": "There. A name on a map. Your town starts as a Hamlet; more shops, a few benches, lamp posts and bins, and more road that reaches town lift it to Village, Market Town, Borough, and every rank adds to your share. Right-click the ground and choose Your towns to see how each is doing and what the next rank still wants."
     }
   ]
 }

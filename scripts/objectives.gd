@@ -342,7 +342,7 @@ func _item(id: String) -> Dictionary:
 # --- the list -----------------------------------------------------------------------------------
 
 func _o(id: String, kind: String, text: String, target: Variant, detail := "") -> Dictionary:
-	if target is Node3D and not is_instance_valid(target):
+	if typeof(target) == TYPE_OBJECT and not is_instance_valid(target):
 		target = null
 	return {"id": id, "kind": kind, "text": text, "target": target, "detail": detail}
 
@@ -951,6 +951,8 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 
 ## The point an objective's target stands at now (Vector3, y 0), or null.
 static func point_of(t: Variant) -> Variant:
+	if typeof(t) == TYPE_OBJECT and not is_instance_valid(t): # freed since the list was built (a picked-up piece of litter)
+		return null
 	if t is Node3D:
 		if not is_instance_valid(t):
 			return null

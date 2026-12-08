@@ -5,13 +5,21 @@ extends RefCounted
 ## closed room, a door, a floor, paint), the bonfire (waits for 6 PM, then supplies and the fire) and
 ## the harvest (waits for a ripe crop). Each step is done by performing the real action. Cards explain
 ## each step with the game's real numbers; the objective points somewhere; a veteran's save skips what
-## it has learnt. Saves 99_tutorial_*.png. Leaves the game as it found it.
+## it has learnt. Then the 2026-12-08 lessons (_new_lessons): "A tidy town" (reputation.gd's litter),
+## "The bell" (quests.gd), Rosa's winding card and Gary's four town cards, each with its module switched
+## on for the check and off again: started by its condition, each step by the real action, each card
+## once with its speaker, a lesson stepping down to a side line while a story step leads, a veteran's
+## save skipping it. Saves 99_tutorial_*.png. Leaves the game as it found it.
 
 const Tutorial = preload("res://scripts/tutorial.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Plot = preload("res://scripts/plot.gd")
 const HouseBuilder = preload("res://scripts/house_builder.gd")
+const Reputation = preload("res://scripts/reputation.gd")
+const Quests = preload("res://scripts/quests.gd")
+const TownGrowth = preload("res://scripts/town_growth.gd")
+const Town = preload("res://scripts/town.gd")
 
 var m: Node
 var tu: Tutorial
@@ -258,6 +266,8 @@ func run(mm: Node) -> void:
 	await _tick()
 	m._check("with every lesson done no tutorial objective is left", _ob_text() == "" and tu.objective().is_empty())
 
+	await _new_lessons()
+
 	# --- a veteran's save: what she has learnt is skipped
 	Game.flags.erase("tutorial")
 	tu.gap = 0.0
@@ -302,3 +312,262 @@ func run(mm: Node) -> void:
 	m.builder.refresh_world()
 	m.hud.hide_dialogue()
 	m.objectives.untrack()
+	_drop_litter()
+
+
+# --- the 2026-12-08 lessons and cards ------------------------------------------------------------------
+
+func _drop_litter() -> void:
+	var rep = m.reputation
+	for p in rep.pieces:
+		if is_instance_valid(p):
+			p.queue_free()
+	rep.pieces.clear()
+	rep._built_day = -999
+
+
+func _ob(id: String) -> Dictionary:
+	for o in m.objectives.items:
+		if str(o["id"]) == id:
+			return o
+	return {}
+
+
+## A clean slate for the next lesson: the box shut, no gap or hold.
+func _quiet() -> void:
+	m.hud.hide_dialogue()
+	tu.gap = 0.0
+	tu.hold = 0.0
+
+
+func _new_lessons() -> void:
+	var rep = m.reputation
+	var q = m.quests
+	var tg = m.towngrowth
+	var ons := [Reputation.on, Quests.on, TownGrowth.on]
+	var flags0: Dictionary = Game.flags.duplicate(true)
+	var act0 := Game.act
+	var coins0 := Game.coins
+	var pos0: Vector3 = m.player.position
+	var furn0: Array = m.furniture.duplicate()
+	var s: Dictionary = tu.st()
+	s["done"] = ["crops", "knits", "build", "bonfire", "harvest", "helpers"]
+	s["lesson"] = ""
+	s["told"] = []
+	s["cards_seen"] = true
+	for k in ["reputation", "quests", "rep_grabber", "has_bell", "town_name"]:
+		Game.flags.erase(k)
+	Game.act = 1
+	Game.hour = 11.0
+	_quiet()
+
+	# --- A tidy town
+	await _tick()
+	m._check("tidy: no litter lesson while the reputation module is off (lesson '%s')" % str(s.get("lesson")), str(s.get("lesson")) == "")
+	Reputation.on = true
+	m.player.position = Town.TOWN_ARRIVE
+	m.cam_target = m.player.position
+	await m._wait(1.2)
+	_quiet()
+	await _tick()
+	m._check("tidy: litter lying in town (%d) starts 'A tidy town' at picking up (lesson '%s', step '%s')" % [rep.pieces.size(), str(s.get("lesson")), _step_id()],
+		rep.pieces.size() > 0 and str(s.get("lesson")) == "tidy" and _step_id() == "rep_pick")
+	m._check("tidy: Officer Bekka says it (\"%s: %s\")" % [m.hud.dlg_name.text, m.hud.dlg_text.text.substr(0, 80)], m.hud.dlg_panel.visible and m.hud.dlg_name.text == "Officer Bekka" and "litter" in m.hud.dlg_text.text)
+	var mains: Array = m.objectives.items.filter(func(o): return str(o["kind"]) == "main")
+	m._check("tidy: it is the first main objective (\"%s\") and points at a piece of litter" % _ob_text(),
+		not mains.is_empty() and str(mains[0]["id"]) == "tutorial" and _ob_text().begins_with("A tidy town 1/4") and mains[0].get("target") is Vector3 and rep.pieces.any(func(p): return p.global_position.distance_to(mains[0]["target"]) < 0.01))
+	await m._shot("99_tutorial_card_tidy.png")
+	# a story step leads: the lesson steps down to a side line
+	var fake := func() -> Array: return [{"id": "story_check", "kind": "main", "text": "A story step for the check", "target": null}]
+	m.extra_objectives.append(fake)
+	await _tick()
+	mains = m.objectives.items.filter(func(o): return str(o["kind"]) == "main")
+	var side: Dictionary = _ob("tutorial_side")
+	m._check("tidy: while a story step leads (\"%s\") the lesson yields to a side line (\"%s\")" % [str(mains[0]["text"]) if not mains.is_empty() else "-", str(side.get("text", "-"))],
+		not mains.is_empty() and str(mains[0]["id"]) == "story_check" and _ob_text() == "" and str(side.get("kind", "")) == "side" and "A tidy town" in str(side.get("text", "")))
+	m.extra_objectives.erase(fake)
+	await _tick()
+	m._check("tidy: and leads again once the story has nothing (\"%s\")" % _ob_text(), _ob_text().begins_with("A tidy town") and _ob("tutorial_side").is_empty())
+	# by hand
+	var p0 = rep.pieces[0]
+	m.player.position = p0.position + Vector3(1.5, 0, 1.0)
+	m._perform(p0, "rep_pick")
+	await m._wait(float(rep.L("hand_secs", 1.6)) + 0.8)
+	_quiet()
+	await _tick()
+	var steve = m._villager("steve")
+	m._check("tidy: picking a piece up by hand moves on to the grabber (picked %d, step '%s')" % [int(rep.st()["picked"]), _step_id()], _step_id() == "rep_grabber")
+	m._check("tidy: its card gives Steve's real price (\"%s\") and the objective points at Steve" % m.hud.dlg_text.text.substr(0, 120),
+		("%dc" % int(rep.cfg["grabber"]["price"])) in m.hud.dlg_text.text and _ob("tutorial").get("target") == steve)
+	Game.coins = 500
+	m._villager_action(steve, "rep_grabber")
+	_quiet()
+	await _tick()
+	m._check("tidy: buying the grabber through Steve's row moves on to the bin (step '%s', \"%s\")" % [_step_id(), _ob_text()], rep.has_grabber() and _step_id() == "rep_bin" and "5 pieces" in _ob_text())
+	var n := 0
+	for p in rep.pieces.duplicate():
+		if n >= 5:
+			break
+		rep.grab(p)
+		n += 1
+	await _tick()
+	m._check("tidy: carrying litter, the objective points at a bin", rep.bins().has(_ob("tutorial").get("target")))
+	var bins: Array = rep.bins()
+	if not bins.is_empty():
+		m.player.position = bins[0].global_position + Vector3(1.2, 0, 0)
+		await m._wait(0.8)
+	_quiet()
+	await _tick()
+	m._check("tidy: %d pieces in a bin move on to the reputation panel (binned %d, step '%s')" % [n, int(rep.st()["binned"]), _step_id()], _step_id() == "rep_panel")
+	rep.toggle_panel()
+	_quiet()
+	await _tick()
+	m._check("tidy: opening the panel ends the lesson with Bekka's card on what reputation does (\"%s\")" % m.hud.dlg_text.text.substr(0, 120),
+		tu.is_done("tidy") and m.hud.dlg_name.text == "Officer Bekka" and "face to face" in m.hud.dlg_text.text and "good deed" in m.hud.dlg_text.text)
+	await m._shot("99_tutorial_tidy_done.png")
+	rep.toggle_panel()
+	# a veteran: reputation already at level 2
+	s["done"] = (s["done"] as Array).filter(func(x): return x != "tidy")
+	s["told"] = []
+	rep.add("tutorial_check", 40.0)
+	_quiet()
+	await _tick()
+	m._check("tidy: a save already at reputation level %d skips the lesson untaught" % rep.level(), tu.is_done("tidy") and not (s["told"] as Array).has("tidy:rep_pick") and str(s.get("lesson")) == "")
+	(rep.st()["bonus"] as Dictionary).erase("tutorial_check")
+	Reputation.on = false
+	_drop_litter()
+
+	# --- The bell
+	Quests.on = true
+	Game.flags["quests"] = {"salt": 4242, "opened": Game.day - 10}
+	m.player.position = pos0
+	await m._wait(0.6)
+	_quiet()
+	await _tick()
+	var rowan = m._villager("rowan")
+	m._check("bell: with a hunt to ask for (%s) 'The bell' starts at Rowan's bell (lesson '%s', step '%s')" % [q.next_hunt(), str(s.get("lesson")), _step_id()],
+		str(s.get("lesson")) == "bell" and _step_id() == "q_bell")
+	m._check("bell: Shepherd Rowan says it and the objective points at him (\"%s\")" % _ob_text(),
+		m.hud.dlg_name.text == "Shepherd Rowan" and _ob_text().begins_with("The bell 1/3") and _ob("tutorial").get("target") == rowan)
+	await m._shot("99_tutorial_card_bell.png")
+	m._villager_action(rowan, "q_lend_bell")
+	var lend: String = m.hud.dlg_text.text
+	await _tick()
+	m._check("bell: taking the bell moves on to ringing it (step '%s') and Rowan's own line isn't covered by the next card (\"%s\")" % [_step_id(), lend.substr(0, 60)],
+		Game.flag("has_bell") == true and _step_id() == "q_ring" and m.hud.dlg_text.text == lend and not (s["told"] as Array).has("bell:q_ring"))
+	_quiet()
+	await _tick()
+	m._check("bell: once the box is free the card names the bell key (\"%s\")" % m.hud.dlg_text.text.substr(0, 60), m.hud.dlg_panel.visible and "with N" in m.hud.dlg_text.text)
+	var hr: Rect2 = m.house_rect()
+	m.player.position = Vector3(hr.get_center().x, 0, hr.end.y + 6.0)
+	await m._wait(0.3)
+	var rang: bool = q.ring()
+	_quiet()
+	await _tick()
+	_quiet() # the step's hold (so a line just said can be read) ran from that tick
+	await _tick()
+	m._check("bell: ringing it out of doors (%s) moves on to asking (step '%s', \"%s\")" % [str(rang), _step_id(), _ob_text()],
+		rang and _step_id() == "q_ask" and "Shepherd Rowan" in _ob_text() and _ob("tutorial").get("target") == rowan)
+	m._check("bell: Rowan's card sends her to himself (\"%s\")" % m.hud.dlg_text.text.substr(0, 140), "me, as it happens" in m.hud.dlg_text.text)
+	var hid: String = q.next_hunt()
+	m._villager_action(rowan, "q_hunt_ask:" + hid)
+	var ask: String = m.hud.dlg_text.text
+	await _tick()
+	m._check("bell: asking ends the lesson, but the closing card waits behind the hunt's first clue (\"%s\")" % ask.substr(0, 60),
+		tu.is_done("bell") and m.hud.dlg_text.text == ask and not tu.pending_outro.is_empty())
+	_quiet()
+	await _tick()
+	m._check("bell: then the closing card explains the clues, the near misses and the bell (\"%s\")" % m.hud.dlg_text.text.substr(0, 120),
+		"land" in m.hud.dlg_text.text and "hour" in m.hud.dlg_text.text and "bell" in m.hud.dlg_text.text and tu.pending_outro.is_empty())
+	await m._shot("99_tutorial_bell_done.png")
+	s["done"] = (s["done"] as Array).filter(func(x): return x != "bell")
+	s["told"] = []
+	(q.hstate(hid) as Dictionary)["stage"] = "done"
+	_quiet()
+	await _tick()
+	m._check("bell: a save that has found a coloured animal skips it untaught", tu.is_done("bell") and str(s.get("lesson")) == "" and not m.hud.dlg_panel.visible)
+
+	# --- Rosa's winding card
+	Game.flags["quests"] = {"salt": 4242, "opened": Game.day - 10}
+	var rosa = m._villager("rosa")
+	s["told"] = []
+	_quiet()
+	await _tick()
+	m._check("wind: no winding card far from Rosa", not tu.card_told("mini_wind"))
+	m.player.position = rosa.global_position + Vector3(2.0, 0, 1.0)
+	m.cam_target = m.player.position
+	await m._wait(0.4)
+	_quiet()
+	await _tick()
+	m._check("wind: near Rosa her winding card shows once (\"%s: %s\")" % [m.hud.dlg_name.text, m.hud.dlg_text.text.substr(0, 80)],
+		tu.card_told("mini_wind") and m.hud.dlg_name.text == "Rosa" and "Space" in m.hud.dlg_text.text and str(s.get("lesson")) == "" and _ob_text() == "")
+	await m._shot("99_tutorial_card_wind.png")
+	_quiet()
+	await _tick()
+	m._check("wind: and not again", not m.hud.dlg_panel.visible)
+	s["told"] = []
+	s["cards_seen"] = false
+	(Game.flags["quests"] as Dictionary)["plays"] = {"wind": {"day": Game.day - 3, "n": 1}}
+	_quiet()
+	await _tick()
+	m._check("wind: an old save that has wound wool before marks it told unseen", tu.card_told("mini_wind") and not m.hud.dlg_panel.visible)
+	Quests.on = false
+
+	# --- Gary's town cards
+	TownGrowth.on = true
+	Game.act = 2
+	s["told"] = []
+	s["cards_seen"] = true
+	var plot: String = tg.first_plot()
+	Game.set_flag("plots_owned", [plot])
+	m.builder.refresh_world()
+	var pr: Rect2 = HouseBuilder.plot_rect(HouseBuilder.plot_def(plot))
+	m.player.position = Vector3(pr.get_center().x, 0, pr.end.y + 3.0)
+	_quiet()
+	await _tick()
+	m._check("town: a large plot of hers in Act 2 brings Gary's card on roads (\"%s: %s\")" % [m.hud.dlg_name.text, m.hud.dlg_text.text.substr(0, 80)],
+		tu.card_told("town_plot") and m.hud.dlg_name.text == "Gary" and "road" in m.hud.dlg_text.text and _ob_text() == "")
+	await m._shot("99_tutorial_card_town.png")
+	var co = m._spawn_furniture("co_cafe", Vector3(pr.get_center().x - 12.0, 0, pr.get_center().y), 0)
+	m._rebuild_grid()
+	tg.sync()
+	_quiet()
+	await _tick()
+	m._check("town: her first company brings the card on the town hall (shops %d)" % tg.shops().size(), tu.card_told("town_first") and "town hall" in m.hud.dlg_text.text)
+	var hall = m._spawn_furniture("co_townhall", Vector3(pr.get_center().x + 10.0, 0, pr.get_center().y), 0)
+	m._rebuild_grid()
+	tg.sync()
+	_quiet()
+	await _tick()
+	m._check("town: a town hall brings the card on its commission and naming (hall %s)" % str(tg.hall() != null), tu.card_told("town_hall") and "name" in m.hud.dlg_text.text)
+	Game.set_flag("town_name", "Tickleby")
+	_quiet()
+	await _tick()
+	m._check("town: naming it brings the card on ranks and the Towns panel (\"%s\")" % m.hud.dlg_text.text.substr(0, 100), tu.card_told("town_named") and "Your towns" in m.hud.dlg_text.text and "Village" in m.hud.dlg_text.text)
+	s["told"] = []
+	s["cards_seen"] = false
+	_quiet()
+	await _tick()
+	m._check("town: an old save with a town hall standing marks every town card told unseen",
+		tu.card_told("town_plot") and tu.card_told("town_named") and not m.hud.dlg_panel.visible)
+	for x in m.furniture.duplicate():
+		if not furn0.has(x):
+			m.furniture.erase(x)
+			x.queue_free()
+	TownGrowth.on = false
+
+	# --- put it back
+	Reputation.on = ons[0]
+	Quests.on = ons[1]
+	TownGrowth.on = ons[2]
+	Game.flags = flags0
+	Game.act = act0
+	Game.coins = coins0
+	m.player.position = pos0
+	tg.sync()
+	m.builder.refresh_world()
+	m._rebuild_grid()
+	q.reset()
+	_drop_litter()
+	_quiet()
+	tu = m.tutorial
