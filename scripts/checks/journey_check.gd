@@ -107,13 +107,15 @@ func _stage(name: String) -> void:
 	var qn: int = sides.filter(func(o): return str(o["id"]).begins_with("q_") or str(o["id"]).begins_with("quest")).size()
 	var rn: int = sides.filter(func(o): return str(o["id"]).begins_with("rep")).size()
 	var tn: int = sides.filter(func(o): return str(o["id"]).begins_with("talk:")).size()
-	var story_ids := {2: "a2_", 4: "a4_"}
+	var story_ids := {2: "a2_", 3: "saga3:", 4: "a4_"}
 	var story_at := -1
 	for i in mains.size():
 		if story_ids.has(Game.act) and str(mains[i]["id"]).begins_with(story_ids[Game.act]) and not str(mains[i]["id"]).begins_with("goal:"):
 			story_at = i
 			break
 	print("JOURNEY story main %s: at %d of %d mains (%s)" % [name, story_at, mains.size(), str(mains[story_at]["text"]) if story_at >= 0 else "-"])
+	if story_at >= 0:
+		m._check("journey %s: the act's story step leads the main objectives (at %d)" % [name, story_at], story_at == 0)
 	m._check("journey %s: a first main objective ('%s'); %d side lines, %d of them other than the 'talk to' list (at most 4; quests %d, reputation %d, each at most 1)" % [name, str(mains[0]["text"]) if not mains.is_empty() else "", sides.size(), sides.size() - tn, qn, rn],
 		not mains.is_empty() and sides.size() - tn <= 4 and qn <= 1 and rn <= 1)
 	# toasts in the last few seconds
@@ -217,7 +219,7 @@ func run(main: Node) -> void:
 	# --- Act 2's spine, by talking
 	await _talk_until("rebecca", "a2_notes0", "seen_a2_rebecca_1")
 	await _talk_until("barbara", "", "a2_clue_letters")
-	await _next_day()
+	await _to_act_day(2, 2)
 	var giorgio = m._villager("giorgio")
 	if "a2_photo" in _ids(m._villager_actions(giorgio)):
 		m._villager_action(giorgio, "a2_photo")
@@ -227,9 +229,10 @@ func run(main: Node) -> void:
 	await m._wait(0.2)
 	m.hud.hide_dialogue()
 	m.saga2.update()
+	await _to_act_day(2, 3)
 	await _talk_until("rebecca", "", "a2_notes1")
 	await _stage("act2_clues")
-	await _next_day()
+	await _to_act_day(2, 5)
 	await _talk_until("barbara", "", "a2_gran_letter")
 	await _talk_until("lars", "", "a2_clue_age")
 	var office: Node3D = m.saga2.mayors_office()
@@ -237,7 +240,9 @@ func run(main: Node) -> void:
 		m.saga2.ground_action("a2_stone", office.global_position + Vector3(0, 0, 6))
 		await _until_free(60.0)
 	m.saga2.update()
+	await _to_act_day(2, 8)
 	await _talk_until("rebecca", "", "a2_notes2")
+	await _to_act_day(2, 10)
 	await _talk_until("wren", "", "a2_fountain_asked", 4)
 	await _stage("act2_wren")
 	var f: Node3D = m.saga2.fountain()
@@ -257,6 +262,8 @@ func run(main: Node) -> void:
 	m.saga2.update()
 	await _talk_until("rosa", "", "needles_moonstone", 4)
 	m._check("the moonstone needles (%s), and quests knows (%s)" % [str(Game.flag("needles_moonstone")), str(m.quests.has_needles("moonstone"))], Game.flag("needles_moonstone") == true)
+	print("JOURNEY pacing act2: spine (truth and needles) done on day %d of the act" % _act_day(2))
+	m._check("Act 2's spine takes about twelve days or more even played flat out (day %d)" % _act_day(2), _act_day(2) >= 11)
 	await _stage("act2_truth")
 	# --- Act 2's goals: the story ones should be met by now; the grind ones are set
 	for i in 3:
@@ -279,10 +286,13 @@ func run(main: Node) -> void:
 	m._check("Act 3 begun (act %d)" % Game.act, Game.act == 3)
 	await _next_day()
 	await _stage("act3_start")
+	await _act3()
 	await _skip(3)
+	_handoff_check()
 	m._check("Act 4 begun (act %d, age %d)" % [Game.act, Game.age()], Game.act == 4 and Game.age() == 100)
 	await _next_day()
 	await _stage("act4_start")
+	print("JOURNEY act3 flags in act4: ", JSON.stringify(_a3_flags()))
 	await _finale()
 	await _next_day()
 	await _stage("act4_after")
@@ -395,6 +405,21 @@ func _finale() -> void:
 	await m._wait(0.5)
 	await _until_free(150.0)
 	m._check("the God Sweater knitted", Game.flag("a4_god_sweater") == true)
+	m._check("the porch waits for her goodbyes (%s; ok %s)" % [str(fin.objectives().map(func(o): return o["text"])), str(fin.goodbyes_ok())],
+		fin.goodbyes() >= int(fin.data.get("goodbyes", 5)) or (not fin.goodbyes_ok() and str(fin.objectives()[0]["id"]) == "a4_goodbyes"))
+	var heard: Array = []
+	for i in 12:
+		if fin.goodbyes_ok():
+			break
+		await _next_day()
+		for vid in ["wren", "rowan", "lars", "gary", "giorgio", "sabrina", "steve", "rebecca", "barbara", "rosa"]:
+			var sid := await _talk(vid)
+			if sid.begins_with("a4_"):
+				heard.append("d%d %s" % [_act_day(4), sid])
+	print("JOURNEY act4 goodbyes: ", heard)
+	m._check("five goodbyes heard by talking, about one a day (%d by act day %d)" % [fin.goodbyes(), _act_day(4)], fin.goodbyes_ok())
+	print("JOURNEY pacing act4: the porch opens on day %d of the act" % _act_day(4))
+	m._check("Act 4's spine takes about five days or more (day %d)" % _act_day(4), _act_day(4) >= 4)
 	Game.hour = 18.5
 	m.player.position = fin.porch()
 	m.story.auto_choices = [1]
@@ -412,3 +437,208 @@ func _finale() -> void:
 	await _until_free(60.0)
 	m.story.auto_choices = []
 	m._check("fold: still 100, the next morning, control back (ending %s)" % fin.ending(), fin.ending() == "fold" and Game.age() == 100 and not m.story.is_playing())
+
+
+## Days since the act began (from its logged skip).
+func _act_day(act: int) -> int:
+	var al: Variant = Game.flags.get("acts_log", {})
+	if al is Dictionary and (al as Dictionary).get(str(act)) is Dictionary:
+		return Game.day - int(((al as Dictionary)[str(act)] as Dictionary).get("day", Game.day))
+	return 0
+
+
+## Sleeps through to the act's day n (does nothing if it's already there).
+func _to_act_day(act: int, n: int) -> void:
+	while _act_day(act) < n:
+		await _next_day()
+
+
+## Answers the first waiting petition on the mayor's desk through Wren's row and the panel's own buttons
+## (the first affordable option, or "Hear them" for the children's). Returns the petition's id or "".
+func _desk(choices := [0]) -> String:
+	var wren = m._villager("wren")
+	if not "saga3_desk" in _ids(m._villager_actions(wren)):
+		return ""
+	var w: Array = m.saga3.waiting()
+	if w.is_empty():
+		return ""
+	var pid := str(w[0]["id"])
+	m._villager_action(wren, "saga3_desk")
+	await m._wait(0.3)
+	m.story.auto_choices = choices.duplicate()
+	for b in m.saga3.buttons():
+		if b is Button and not (b as Button).disabled:
+			(b as Button).pressed.emit()
+			break
+	await m._wait(0.3)
+	await _until_free(60.0)
+	m.story.auto_choices = []
+	if m.get("item_reveal") != null and m.item_reveal.has_method("close"):
+		m.item_reveal.close()
+	m.saga3.close()
+	m.hud.hide_dialogue()
+	return pid
+
+
+func _keeper(vid: String):
+	for k in m.hamlets.keepers:
+		if is_instance_valid(k) and str(k.vid) == vid:
+			return k
+	return null
+
+
+## Act 3's story played a day at a time as a flat-out player would: each day she talks to every villager
+## once, answers the desk, takes the keepers' rows when they're offered and goes to the fountain at dusk
+## when the meeting is set. Prints what played on each day (the pacing table), and checks the spine
+## (mayor, the children, five petitions, the reconciliation and its starlight needles, Gran's letter at 75).
+func _act3() -> void:
+	var hm = m.hamlets
+	var ham_on: bool = hm.on
+	hm.on = true # the keepers live in the hamlets, off in the autotest
+	hm.apply()
+	var hf: Dictionary = Game.flag("hamlets", {}) if Game.flag("hamlets", {}) is Dictionary else {}
+	for h in ["hexwood", "rimefall"]: # set directly: finding the hamlets is the explore check's
+		hf[h] = Game.day
+	Game.flags["hamlets"] = hf
+	Game.coins = maxi(Game.coins, 3000) # the statue's 400c and the like
+	var floor0: int = m.empire.needle_floor()
+	var floor1 := floor0
+	var days: Array = []
+	var spine_day := -1
+	var held := 0 # the longest run of days with nothing new from the story
+	var run := 0
+	for i in 22:
+		var d := _act_day(3)
+		var got: Array = []
+		for vid in ["wren", "rebecca", "lars", "gary", "giorgio", "sabrina", "steve", "rowan", "rosa", "barbara"]:
+			var guard := 0
+			while guard < 3: # a beat that leads straight on to the next (the deputy, the election) gets another talk
+				guard += 1
+				m.story.auto_choices = [0]
+				var sid := await _talk(vid)
+				m.story.auto_choices = []
+				if sid.begins_with("a3_"):
+					got.append(sid)
+				else:
+					break
+		var p := await _desk()
+		while p != "":
+			got.append("desk:" + p)
+			p = await _desk()
+		var thistle = _keeper("hm_thistle")
+		var spirit = _keeper("hm_winter")
+		for pair in [[thistle, "saga3_thistle_1"], [spirit, "saga3_spirit_1"], [thistle, "saga3_thistle_2"]]:
+			if pair[0] != null and str(pair[1]) in _ids(pair[0].ke_actions()):
+				pair[0].ke_action(str(pair[1]))
+				got.append(str(pair[1]))
+				await _until_free(60.0)
+				m.hud.hide_dialogue()
+		if Game.flag("a3_meeting_set") == true and Game.flag("a3_reconciled") != true:
+			Game.hour = 18.0
+			m.player.path = []
+			m.player.position = m._open_near(m.saga3.fountain() + Vector3(2.5, 0, 0), 4.0)
+			var t := 0.0
+			while not m.story.is_playing() and t < 3.0:
+				await m._wait(0.1)
+				t += 0.1
+			if m.story.is_playing():
+				got.append(str(m.story.playing))
+			await _until_free(90.0)
+			m.hud.hide_dialogue()
+			Game.hour = 9.0
+			if Game.flag("a3_reconciled") == true:
+				floor1 = m.empire.needle_floor()
+				await _stage("act3_reconciled")
+		days.append("d%d: %s" % [d, ", ".join(got) if not got.is_empty() else "-"])
+		run = run + 1 if got.is_empty() else 0
+		if d <= 20:
+			held = maxi(held, run)
+		var done: bool = Game.flag("a3_mayor") == true and Game.flag("a3_children_decided") == true and Game.flag("a3_reconciled") == true \
+			and Game.flag("a3_gran_letter") == true and int(Game.flags.get("a3_petitions_n", 0)) >= 5
+		if done and spine_day < 0:
+			spine_day = d
+		if d == 4:
+			await _stage("act3_mayor")
+		if done and d >= 14:
+			break
+		await _next_day()
+	for x in days:
+		print("JOURNEY pacing act3 ", x)
+	print("JOURNEY pacing act3: spine done on day %d; needle floor %d -> %d" % [spine_day, floor0, floor1])
+	m._check("Act 3's story played by talks and rows: mayor (%s, %s), children (%s), 5 petitions (%s), reconciled (%s), Gran's letter (%s)" % [
+		str(Game.flag("a3_mayor")), str(Game.flags.get("a3_mayor_route")), str(Game.flags.get("a3_children_choice")), str(Game.flags.get("a3_petitions_n")),
+		str(Game.flag("a3_reconciled")), str(Game.flag("a3_gran_letter"))], spine_day >= 0)
+	m._check("Act 3's spine takes about twelve days or more even played flat out (day %d)" % spine_day, spine_day >= 12)
+	m._check("the starlight needles really raise the needle floor (%d -> %d; flag %s, quests %s)" % [floor0, floor1, str(Game.flag("needles_starlight")), str(m.quests.has_needles("starlight"))],
+		Game.flag("needles_starlight") == true and floor1 > floor0)
+	m._check("no more than two days running in Act 3's first twenty without something from the story (longest %d)" % held, held <= 2)
+	await _stage("act3_spine")
+	# the goals: the story ones met by play; the grind ones (catches, requests, sales, hamlets) marked done,
+	# and the town goals' flags set directly (towns.gd's own checks cover founding a town and buying a share)
+	Game.flags["towns_two"] = true
+	Game.flags["shops_one"] = true
+	var g: Node = m.goals
+	var gd: Dictionary = g.state()["done"]
+	for x in g.defs:
+		if str(x.get("check", "")) in ["caught", "requests", "face_sales", "hamlets"]:
+			gd[str(x["id"])] = {"day": Game.day, "secs": 0}
+	for i in 20:
+		g.check_now()
+		await m._wait(0.05)
+	var undone: Array = g.defs.filter(func(x): return not g.is_done(str(x["id"]))).map(func(x): return str(x["id"]))
+	m._check("every Act 3 story goal met by playing, and the act is ready (left: %s, act_ready %s)" % [str(undone), str(Game.flags.get("act_ready"))],
+		undone.is_empty() and int(Game.flag("act_ready", 0)) == 1)
+	hm.on = ham_on
+
+
+func _a3_flags() -> Dictionary:
+	var out := {}
+	for k in Game.flags:
+		if str(k).begins_with("a3_") and not str(k).begins_with("a3_d") and not str(k).begins_with("a3_pt_"):
+			out[k] = Game.flags[k]
+	return out
+
+
+## Every a3_ flag act4.scene and finale.gd test is one Act 3 really sets (a scene's @set or a choice's
+## set, or saga3.gd's own), and no text-valued flag is tested as a bool.
+func _handoff_check() -> void:
+	var set_by := {}
+	for id in Story.scenes():
+		if not str(id).begins_with("a3_"):
+			continue
+		for op in Story.scenes()[id]["ops"]:
+			if op["op"] == "cmd" and str(op["cmd"]) == "set":
+				set_by[str(op["args"][0])] = true
+			if op["op"] == "choice":
+				for o in op["options"]:
+					for e in o["effects"]:
+						if str(e["cmd"]) == "set":
+							set_by[str(e["args"][0])] = true
+	for k in ["a3_open", "a3_petitions_n", "a3_children_grow"]:
+		set_by[k] = true
+	var text_flags := ["a3_children_choice", "a3_wren_rests", "a3_partner_ages", "a3_mayor_route"]
+	var bad: Array = []
+	var tested: Array = []
+	for id in Story.scenes():
+		if not str(id).begins_with("a4_"):
+			continue
+		var sc: Dictionary = Story.scenes()[id]
+		var conds: Array = (sc["requires"] as Array).map(func(r): return str(r).trim_prefix("!"))
+		for op in sc["ops"]:
+			if op["op"] == "cmd" and str(op["cmd"]) == "if" and not (op["args"] as Array).is_empty():
+				conds.append(str(op["args"][0]))
+		for c in conds:
+			if not (str(c).begins_with("a3_") or str(c) == "deed_mayors_feast"):
+				continue
+			if not c in tested:
+				tested.append(c)
+			if c in text_flags:
+				bad.append("%s tests the text flag %s as a bool" % [id, c])
+			elif not set_by.has(c):
+				bad.append("%s tests %s, which Act 3 never sets" % [id, c])
+	var src := FileAccess.get_file_as_string("res://scripts/finale.gd")
+	for c in text_flags:
+		if src.contains('flag("%s")' % c) or src.contains('Game.flag("%s") == true' % c):
+			bad.append("finale.gd tests the text flag %s as a bool" % c)
+	print("JOURNEY handoff: act4 tests ", tested)
+	m._check("the hand-off: every Act 3 flag Act 4 tests is one Act 3 sets, and no text flag is tested as a bool (%s)" % str(bad), bad.is_empty() and tested.size() >= 6)

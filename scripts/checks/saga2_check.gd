@@ -142,6 +142,9 @@ func run(main: Node) -> void:
 	Game.flags["acts_log"] = {"2": {"day": start, "secs": 0}}
 	Game.flags.erase("a2_start")
 	Game.day = start + 1
+	for g in s2.cfg.get("day_gates", []): # the gate test above opened day 3's
+		Game.flags.erase("a2_day%d" % int(g))
+	s2.update()
 
 	# --- the morning after plays by itself
 	s2._process(1.0)
@@ -194,11 +197,15 @@ func run(main: Node) -> void:
 		if str(g.get("id", "")) == "a2_clues3":
 			g3 = g
 	m._check("goals_act2.json loaded, and its flag goal 'three things' is met (%s)" % str(g3.get("line", "missing")), not g3.is_empty() and m.goals.met(g3))
+	m._check("Rebecca's notes wait for day 3 (pacing: %s)" % Story.find_trigger("talk", "rebecca"), Story.find_trigger("talk", "rebecca") != "a2_rebecca_2")
+	Game.day = start + 3
+	s2.update()
 	var r2 := await _talk("rebecca")
 	m._check("Rebecca compares notes (%s)" % r2, r2 == "a2_rebecca_2" and Game.flag("a2_notes1") == true)
 
 	# --- the letter
-	Game.day = start + 3
+	m._check("Gran's letter waits for day 5 (%s)" % Story.find_trigger("talk", "barbara"), Story.find_trigger("talk", "barbara") != "a2_barbara_2")
+	Game.day = start + 5
 	s2.update()
 	o = _main_obj()
 	m._check("next: Barbara and the old mailbag ('%s')" % str(o.get("text", "")), str(o.get("id", "")) == "a2_letter" and o.get("target") == m._villager("barbara"))
@@ -231,12 +238,22 @@ func run(main: Node) -> void:
 		m._check("no Mayor's Office in Town.built: the cornerstone played directly", false)
 	s2.update()
 	m._check("five clues (%d) open Rebecca's last scene" % int(Game.flags.get("a2_clues", 0)), Game.flag("a2_clues_5") == true and Game.flag("a2_clue_stone") == true)
+	m._check("Rebecca's last scene waits for day 8 (%s)" % Story.find_trigger("talk", "rebecca"), Story.find_trigger("talk", "rebecca") != "a2_rebecca_3")
+	Game.day = start + 8
+	s2.update()
 	var r3 := await _talk("rebecca")
 	m._check("Rebecca: ask Wren, together (%s)" % r3, r3 == "a2_rebecca_3" and Game.flag("a2_notes2") == true)
 	o = _main_obj()
 	m._check("next: ask Wren ('%s')" % str(o.get("text", "")), str(o.get("id", "")) == "a2_wren" and not ("day or two" in str(o.get("text", ""))) and o.get("target") == m._villager("wren"))
 	var w1 := await _talk("wren")
-	var w3 := await _talk("wren")
+	m._check("Wren won't ask her to the fountain before day 10 (%s)" % Story.find_trigger("talk", "wren"), Story.find_trigger("talk", "wren") != "a2_wren_3")
+	Game.day = start + 10
+	s2.update()
+	var w3 := ""
+	for i in 3: # her second scene (day 9) may come first
+		if Game.flag("a2_fountain_asked") == true:
+			break
+		w3 = await _talk("wren")
 	m._check("Wren deflects, then asks her to the fountain (%s, %s)" % [w1, w3], w1 == "a2_wren_1" and w3 == "a2_wren_3" and Game.flag("a2_fountain_asked") == true)
 
 	# --- the confession, after dark at the fountain
@@ -269,9 +286,11 @@ func run(main: Node) -> void:
 	Game.day += 1
 	Game.knit_xp = int(Game.flags.get("a2_knit_base", Game.knit_xp))
 	s2.update()
-	var ro := await _talk("rosa")
-	if ro == "a2_rosa_1": # her first scene comes first if she hadn't been talked to this act
+	var ro := ""
+	for i in 3: # her first and second scenes come first if she hadn't had them this act
 		ro = await _talk("rosa")
+		if ro == "a2_rosa_3" or ro == "":
+			break
 	m._check("the next day Rosa tests her and she hasn't knitted enough (%s)" % ro, ro == "a2_rosa_3" and Game.flag("a2_rosa_test_set") == true and Game.flag("needles_moonstone") != true)
 	o = _main_obj()
 	m._check("the objective counts the test's knits ('%s')" % str(o.get("text", "")), str(o.get("id", "")) == "a2_rosa_test")

@@ -1,5 +1,5 @@
 {
-  "_about": "Act 4, 'Cast Off' (scripts/finale.gd, data/scenes/act4.scene). Every line and number is a DRAFT until Alex approves it. keep_share: what she keeps when she wears the God Sweater (the rest, 90%, goes to the town; she keeps floor(coins * keep_share)). dawn: the hours the Everlamb answers Gran's bell. lamb: its stand-in model (the woolly sheep, restyled small and pale gold; glow: how strongly its own coat glows, so it reads at dawn), how far off it appears and how fast it walks. fleece: everfleece combed. reputation: points the town's reputation gets when she gives it her coins. porch: where the choice is made (Nora's porch, as acts.scene has it). dusk: the earliest hour the porch scene starts by itself.",
+  "_about": "Act 4, 'Cast Off' (scripts/finale.gd, data/scenes/act4.scene). Every line and number is a DRAFT until Alex approves it. keep_share: what she keeps when she wears the God Sweater (the rest, 90%, goes to the town; she keeps floor(coins * keep_share)). dawn: the hours the Everlamb answers Gran's bell. lamb: its stand-in model (the woolly sheep, restyled small and pale gold; glow: how strongly its own coat glows, so it reads at dawn), how far off it appears and how fast it walks. fleece: everfleece combed. reputation: points the town's reputation gets when she gives it her coins. porch: where the choice is made (Nora's porch, as acts.scene has it). dusk: the earliest hour the porch scene starts by itself. goodbyes: how many of the villagers' closing talks (a4_*_close, Rosa's send-off) she must have heard before the porch choice comes, or goodbyes_days days after the God Sweater is knitted, whichever is first, so it can never deadlock.",
   "keep_share": 0.1,
   "dawn": [5.0, 7.0],
   "fleece": 3,
@@ -7,6 +7,8 @@
   "porch": [9.8, 3.0],
   "porch_reach": 5.0,
   "dusk": 17.5,
+  "goodbyes": 5,
+  "goodbyes_days": 6,
   "lamb": {
     "model": "res://assets/props/sheep_woolly.glb",
     "model_scale": 0.7,
@@ -27,6 +29,8 @@
     "knit_done": "The God Sweater is knitted",
     "porch_row": "Take the God Sweater out to the porch",
     "porch_wait": "At dusk",
+    "goodbyes_wait": "Say your goodbyes first (%d of %d)",
+    "obj_goodbyes": "Say your goodbyes around town before you decide (%d of %d)",
     "remember": "Remember…",
     "remember_wear": "Remember: you wore it",
     "remember_fold": "Remember: you folded it away",
@@ -45,9 +49,9 @@
     "obj_comb": "Comb the Everlamb",
     "obj_knit": "Knit the God Sweater at Gran's rocking chair",
     "obj_porch": "Take the God Sweater out to the porch at dusk, and decide",
-    "card_wear": ["And she lived.", "Nora is 25 again, and always will be.", "She gave {paid}c to Maple Grove and kept {coins}c.", "{knits} sweaters knitted. {days} days on the farm. The needles stay warm."],
-    "card_fold": ["Cast off.", "Nora, 100 years old.", "{days} days on the farm. {knits} sweaters knitted. {animals} animals in her care.", "{earned}c earned, one sweater at a time.", "Made by a woman, her grandmother and a town.", "Thank you for playing."],
-    "card_give": ["The kindest thing.", "Nora is 100, and her friend will never have to say goodbye to this town.", "{knits} sweaters knitted. {days} days on the farm.", "Some knits are for wearing. Some are for giving."],
+    "card_wear": ["And she lived.", "Nora is 25 again, and always will be.", "She gave {paid}c to Maple Grove and kept {coins}c.", "{knits_s} knitted. {days_s} on the farm. The needles stay warm."],
+    "card_fold": ["Cast off.", "Nora, 100 years old.", "{days_s} on the farm. {knits_s} knitted. {animals_s} in her care.", "{earned}c earned, one sweater at a time.", "Made by a woman, her grandmother and a town.", "Thank you for playing."],
+    "card_give": ["The kindest thing.", "Nora is 100, and her friend will never have to say goodbye to this town.", "{knits_s} knitted. {days_s} on the farm.", "Some knits are for wearing. Some are for giving."],
     "keep_playing": "Keep playing",
     "continue": "Continue"
   }

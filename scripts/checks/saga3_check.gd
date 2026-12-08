@@ -122,6 +122,9 @@ func run(main: Node) -> void:
 	m._check("talking to Wren plays %s; Wren likes her: the quiet hand-over" % sid, sid == "a3_wren_asks" and Game.flag("a3_handover") == true)
 	m._check("objective: take the chain (%s)" % str(_obj_ids()), _obj_ids().has("saga3:handover"))
 	sid = await _talk("wren")
+	m._check("the hand-over waits for day 2 (%s)" % sid, sid != "a3_handover" and not Game.flags.has("a3_mayor"))
+	_days(2)
+	sid = await _talk("wren")
 	m._check("the hand-over (%s): mayor, route quiet" % sid, sid == "a3_handover" and Game.flag("a3_mayor") == true and str(Game.flag("a3_mayor_route")) == "quiet")
 
 	# --- route 2: the election, lost then handed back, and won
@@ -137,6 +140,8 @@ func run(main: Node) -> void:
 		sg.update()
 		m._check("objective: the campaign (%s)" % str(_obj_ids()), _obj_ids().has("saga3:campaign"))
 		_days(2)
+		m._check("the election isn't called yet two days on (pacing: three)", Game.flag("a3_election_day") != true)
+		_days(1)
 		var c := sg.count()
 		m._check("election day; the count %s gives win_any %s" % [str(c), str(Game.flag("a3_win_any"))],
 			Game.flag("a3_election_day") == true and (Game.flag("a3_win_any") == true) == want_win and _obj_ids().has("saga3:election"))
@@ -165,6 +170,7 @@ func run(main: Node) -> void:
 	# --- the deputy and the desk
 	sg.update()
 	m._check("objective: your deputy (%s)" % str(_obj_ids()), _obj_ids().has("saga3:deputy"))
+	_days(4) # the deputy scene waits for the act's fourth day
 	sid = await _talk("wren")
 	sg.update()
 	var wren = m._villager("wren")
@@ -216,7 +222,10 @@ func run(main: Node) -> void:
 			Game.flag("a3_children_decided") == true and str(Game.flag("a3_children_choice")) == ("grow" if way == 0 else "stay"))
 		_days(2)
 		Game.flags["a3_wren_asked_rest"] = true
-		sid = await _talk("wren")
+		for i in 3: # Wren's other beats (her rest, day 12) may come first now
+			if Game.flags.has("seen_a3_children_after"):
+				break
+			sid = await _talk("wren")
 		m._check("the payoff (%s), the %s branch" % [sid, "grow" if way == 0 else "stay"], Game.flags.has("seen_a3_children_after"))
 		_days(-4)
 

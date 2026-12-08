@@ -1,18 +1,18 @@
 {
-	"_about": "Act 2's goals (Nora at 50, \"Loose Threads\"; scripts/saga2.gd, data/scenes/act2.scene). The story's goals interleaved with the old Act 2 goals, moved here from goals.json with the same ids, so the three on screen always hold a story step; ready2 stays last, and since 'ready' only shows once every other goal is done, the act can't end before Wren's confession (a2_truth) and Rosa's needles. Checks: flag (a story flag set, or a number reaching n: a2_clues is saga2.gd's count of clues). Every line and reward is a DRAFT.",
+	"_about": "Act 2's goals (Nora at 50, \"Loose Threads\"; scripts/saga2.gd, data/scenes/act2.scene). The story's goals alternate with the old Act 2 goals (story, grind, story...; pacing pass 2026-12-08), moved here from goals.json with the same ids, so the three on screen always hold a story step; ready2 stays last, and since 'ready' only shows once every other goal is done, the act can't end before Wren's confession (a2_truth) and Rosa's needles. Checks: flag (a story flag set, or a number reaching n: a2_clues is saga2.gd's count of clues). Every line and reward is a DRAFT.",
 	"goals": [
 		{"id": "a2_clues3", "act": 2, "line": "Find three things in Maple Grove that don't add up", "check": "flag", "flag": "a2_clues", "n": 3, "reward": 600, "draft": true},
 		{"id": "a2_catch3", "act": 2, "line": "Catch three wild animals with the dog", "check": "caught", "n": 3, "reward": 600, "draft": true},
 		{"id": "a2_notes", "act": 2, "line": "Compare notes with Rebecca", "check": "flag", "flag": "a2_notes1", "reward": 600, "draft": true},
-		{"id": "a2_letter", "act": 2, "line": "Open Gran's letter", "check": "flag", "flag": "a2_gran_letter", "reward": 800, "draft": true},
 		{"id": "a2_fibre3", "act": 2, "line": "Knit three sweaters with wild fibre", "check": "fibre_knits", "n": 3, "reward": 800, "draft": true},
-		{"id": "a2_giant", "act": 2, "line": "Settle Gary's debt with the giant", "check": "flag", "flag": "a2_giant_settled", "reward": 800, "draft": true},
+		{"id": "a2_letter", "act": 2, "line": "Open Gran's letter", "check": "flag", "flag": "a2_gran_letter", "reward": 800, "draft": true},
 		{"id": "a2_face5", "act": 2, "line": "Sell five sweaters face to face", "check": "face_sales", "n": 5, "reward": 1000, "draft": true},
-		{"id": "a2_clues5", "act": 2, "line": "Find five things that don't add up", "check": "flag", "flag": "a2_clues", "n": 5, "reward": 800, "draft": true},
+		{"id": "a2_giant", "act": 2, "line": "Settle Gary's debt with the giant", "check": "flag", "flag": "a2_giant_settled", "reward": 800, "draft": true},
 		{"id": "a2_hamlets2", "act": 2, "line": "Find two hidden hamlets out in the lands", "check": "hamlets", "n": 2, "reward": 800, "draft": true},
+		{"id": "a2_clues5", "act": 2, "line": "Find five things that don't add up", "check": "flag", "flag": "a2_clues", "n": 5, "reward": 800, "draft": true},
+		{"id": "a2_large_plot", "act": 2, "line": "Buy a large plot for a town of your own", "check": "large_plot", "reward": 1500, "draft": true},
 		{"id": "a2_truth", "act": 2, "line": "Hear Wren out at the fountain", "check": "flag", "flag": "a2_truth_told", "reward": 1200, "draft": true},
 		{"id": "a2_moonstone", "act": 2, "line": "Earn Rosa's moonstone needles", "check": "flag", "flag": "a2_needles_given", "reward": 1500, "draft": true},
-		{"id": "a2_large_plot", "act": 2, "line": "Buy a large plot for a town of your own", "check": "large_plot", "reward": 1500, "draft": true},
 		{"id": "ready2", "act": 2, "line": "Ready for the next chapter", "check": "ready", "reward": 0, "draft": true}
 	]
 }

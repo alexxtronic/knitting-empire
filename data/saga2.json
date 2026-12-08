@@ -1,6 +1,6 @@
 {
   "_about": "Act 2's story, 'Loose Threads' (scripts/saga2.gd, data/scenes/act2.scene). Every number and line here is a DRAFT for Alex. 'day_gates': saga2.gd sets a2_day<N> once that many game days have passed since the skip into Act 2 (Game.flags['acts_log']['2'].day, or the first day it saw Act 2 for an older save); the act's scenes space themselves out with them. 'clues': the a2_clue_* flags it counts into Game.flags['a2_clues'] (and a2_clues_3, a2_clues_5, which Rebecca's scenes wait for). 'giant_pay': what Nora pays Brannoch if she settles Gary's debt with coins (a2_can_pay while she has it). 'rosa_knits': sweaters knitted this act for Rosa's test (a2_knits_ok; a sweater of 'rosa_stars' stars or more in her bag passes it too). 'night_from'/'night_to' and 'fountain_reach' (m): when Wren's confession plays, once she has asked and Nora walks up to the fountain. 'rows': the menu rows saga2.gd adds (labels). 'lily', 'pip': the townsfolk's own lines (they have no portraits, so these show in the dialogue box). 'objectives': the Objectives list's lines.",
-  "day_gates": [2, 3, 4, 6, 8, 10, 12, 15],
+  "day_gates": [2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 18],
   "clues": ["a2_clue_letters", "a2_clue_age", "a2_clue_radio", "a2_clue_photo", "a2_clue_dreams", "a2_clue_sign", "a2_clue_stone", "a2_clue_lily"],
   "giant_pay": 400,
   "rosa_knits": 4,

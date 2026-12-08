@@ -1,7 +1,7 @@
 # Act 4, "Cast Off": Nora at a hundred (scripts/finale.gd, data/finale.json). Every line is a DRAFT until
 # Alex approves it. The spine is played by finale.gd's rows and story.play(); the closing talks and the
 # epilogues are ordinary talk scenes. Scenes test only boolean flags (finale.gd mirrors the string ones:
-# a4_end_wear/_fold/_give, a4_kids_stay/_grew). {price}, {keep}, {days}, {knits}, {animals}, {earned},
+# a4_end_wear/_fold/_give, a4_kids_stay/_grew). {price}, {keep}, {days}, {knits}, {animals} (and {days_s}, {knits_s}, {animals_s} with their nouns, singular or plural), {earned},
 # {friends}, {paid} and {coins} are filled in from the save by finale.gd before a scene plays.
 
 # --- Gran's last letter (Barbara's row) -------------------------------------------------------------
@@ -167,7 +167,7 @@ Rebecca (wry): Same thing, with you.
 @camera between rowan nora 5.0 low
 @fade in 1.4
 > The sun goes down the way it has gone down on this porch for a hundred years. Rowan has his boots on the rail, the way she has told him not to for seventy-five of them.
-@if a3_partner_ages -> rowan_old
+@if a3_partner_ages_yes -> rowan_old
 Rowan (neutral): You've been quiet all day. That's my job.
 @goto talk
 @label rowan_old
@@ -181,7 +181,7 @@ Rowan (warm): Look at us. Two old crocks on a porch. I took mine off for this, y
 @camera between lars nora 5.0 low
 @fade in 1.4
 > The sun goes down slowly. Lars has brought the barn radio out, and it's playing something from before either of them was born. Which, for Lars, is saying something.
-@if a3_partner_ages -> lars_old
+@if a3_partner_ages_yes -> lars_old
 Lars (warm): You've got your thinking face on. I can tell. It's the same as your counting face but sadder.
 @goto talk
 @label lars_old
@@ -195,14 +195,14 @@ Lars (happy): A hundred and forty-something and creaking at every joint. Best de
 @camera between gary nora 5.0 low
 @fade in 1.4
 > The sun goes down slowly. Gary has, for once in his life, nothing to sell.
-@if a3_partner_ages -> gary_old
+@if a3_partner_ages_yes -> gary_old
 Gary (neutral): I've drawn up a list of pros and cons. I've burnt it. It was mostly cons for the cons.
 @goto talk
 @label gary_old
 Gary (warm): I kept one thing, you know. When I took mine off. I kept you. That's the only deal I'm proud of.
 @label talk
 Wren (warm): Ellie sat on this porch and made the same choice once. She chose this. Toast and grey hair.
-@if a3_wren_rests -> wren_old
+@if a3_wren_rests_yes -> wren_old
 Wren (wry): I'm still three hundred and something and still the mayor's deputy, so you can see which way I went.
 @goto ask
 @label wren_old
@@ -280,9 +280,9 @@ Nora (happy): I'm going to have to buy new trousers.
 Nora (warm): Not for me, love. I've had my go. I've had a lovely go.
 > It goes in the drawer under the window, with the robin tea towel round it.
 @memory on 1.0
-> {days} days on this farm. A cold kitchen, three balls of wool, and Gran's needles that weren't really Gran's.
-> {knits} sweaters knitted, one at a time, most of them on purpose.
-> {animals} animals in her care at the end, give or take a sheep that won't stay in a pen.
+> {days_s} on this farm. A cold kitchen, three balls of wool, and Gran's needles that weren't really Gran's.
+> {knits_s} knitted, one at a time, most of them on purpose.
+> {animals_s} in her care at the end, give or take a sheep that won't stay in a pen.
 > {earned}c earned, and every coin of it from a sweater, because that is the only honest way to make a living in Maple Grove.
 > And the people. {friends}, mostly. A town that never got older, and loved her while she did.
 @if partner any -> partnered
@@ -299,7 +299,7 @@ Nora (warm): Not for me, love. I've had my go. I've had a lovely go.
 @label stayed
 > The children stayed small, because she let them choose. Lily is still seven. She sends Nora drawings of sheep with six legs.
 @label wren
-@if a3_wren_rests -> rested
+@if a3_wren_rests_yes -> rested
 @goto end
 @label rested
 > And Wren took her sweater off, and got old, and grumbled about it, and was happy.
@@ -376,7 +376,7 @@ Rosa (warm): Go on. Wrap up. Ring it at dawn. And Nora: knit it like you mean it
 @requires a4_started
 @once
 @daily
-@if a3_wren_rests -> old
+@if a3_wren_rests_yes -> old
 Wren (wry): A hundred. You're catching me up. Another two hundred and we'll be twins.
 Wren (neutral): I've been thinking about Ellie. She'd have been a good knitter for the town. Better than Rosa, don't tell Rosa.
 Wren (warm): But she was a better grandmother. You don't get many of those to the pound.
@@ -394,13 +394,13 @@ Wren (warm): Thank you for letting me stop. Three hundred years is a long time t
 @once
 @daily
 @if partner rowan -> mine
-@if a3_rowan_walked -> walked
+@if a3_rowan_tried -> walked
 Rowan (neutral): I walked as far as the sign last week. Got the toes of my boots past it. Then I came home.
 Rowan (wry): Seventy-five years to get three inches. At this rate I'll see the sea by four thousand.
 Rowan (warm): You go up the mountain. I'll watch the pen.
 @goto end
 @label walked
-Rowan (warm): You walked me past the sign, all those years ago. I still go and stand on the other side of it sometimes. Just to check it's real.
+Rowan (warm): You walked me out to the sign, all those years ago. I still go and put my toe on the chalk sometimes. Just to check the line's still there.
 Rowan (neutral): You go up the mountain. I'll watch the pen. That much I can still do.
 @goto end
 @label mine
@@ -463,7 +463,7 @@ Gary (warm): I'll be on the porch at dusk. Not to sell you anything. Just to sit
 Giorgio (neutral): Taste this. Tell me what it tastes of.
 Nora (warm): Cinnamon. Butter. A bit too much salt.
 Giorgio (happy): Too much salt! A hundred years of baking and I find out now! Brilliant. Thank you.
-@if a3_feast -> feast
+@if deed_mayors_feast -> feast
 Giorgio (sad): One day I'd like to taste something myself. Just once. Something you've made, perhaps.
 @goto end
 @label feast

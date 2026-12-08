@@ -69,7 +69,7 @@ Barbara (warm): Off I go. The post won't walk itself, more's the pity.
 @trigger talk barbara
 @requires a2_on
 @requires seen_a2_barbara_1
-@requires a2_day3
+@requires a2_day5
 @once
 @face barbara nora
 @face nora barbara
@@ -112,7 +112,7 @@ Barbara (worried): I'm the post, love. I never know what's in them. I just know 
 @trigger talk barbara
 @requires a2_on
 @requires seen_a2_barbara_2
-@requires a2_day10
+@requires a2_day18
 @once
 @face barbara nora
 @face nora barbara
@@ -278,7 +278,7 @@ Giorgio (happy): Yes. Yes! Of course. I knew it. I didn't know it, but I knew it
 @trigger talk giorgio
 @requires a2_on
 @requires seen_a2_giorgio_2
-@requires a2_day12
+@requires a2_day13
 @once
 @face giorgio nora
 @face nora giorgio
@@ -352,7 +352,7 @@ Sabrina (wry): Best sleeper in the valley. Put it on my tombstone. If I ever nee
 @trigger talk sabrina
 @requires a2_on
 @requires seen_a2_sabrina_2
-@requires a2_day12
+@requires a2_day14
 @once
 @face sabrina nora
 @face nora sabrina
@@ -427,7 +427,7 @@ Steve (neutral): Funny thing. I start things fine. Never finish one for myself. 
 @trigger talk steve
 @requires a2_on
 @requires seen_a2_steve_2
-@requires a2_day15
+@requires a2_day16
 @once
 @face steve nora
 @face nora steve
@@ -773,7 +773,7 @@ Wren (wry): Fifty suits you. Don't let it go to your head. Bench!
 @trigger talk wren
 @requires a2_on
 @requires seen_a2_wren_1
-@requires a2_day8
+@requires a2_day9
 @once
 @face wren nora
 @face nora wren
@@ -802,6 +802,7 @@ Wren (neutral): Right. Bench.
 @requires a2_on
 @requires seen_a2_wren_1
 @requires a2_notes2
+@requires a2_day10
 @once
 @face wren nora
 @face nora wren
@@ -944,6 +945,7 @@ Rebecca (neutral): Keep your eyes open. Talk to people. Look at old things. Writ
 @requires a2_on
 @requires seen_a2_rebecca_1
 @requires a2_clues_3
+@requires a2_day3
 @once
 @face rebecca nora
 @face nora rebecca
@@ -968,6 +970,7 @@ Rebecca (neutral): Get me five. Then we push.
 @requires a2_on
 @requires seen_a2_rebecca_2
 @requires a2_clues_5
+@requires a2_day8
 @once
 @face rebecca nora
 @face nora rebecca

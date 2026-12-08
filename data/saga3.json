@@ -9,13 +9,13 @@
 		"townsfolk_default": 3,
 		"speech": 3
 	},
-	"election_wait": 2,
+	"election_wait": 3,
 	"gary_term": 1,
-	"wren_rest_wait": 2,
+	"wren_rest_wait": 6,
 	"children_wait": 2,
-	"feast_wait": 1,
+	"feast_wait": 2,
 	"petition_every": 2,
-	"children_after": 2,
+	"children_after": 3,
 	"lines": {
 		"desk_row": "Mayor's business…  (%d waiting)",
 		"desk_row_none": "Mayor's business…  (nothing new)",
@@ -31,7 +31,9 @@
 		"thistle_cake": "Give her the honey-and-snow cake",
 		"obj_wren_asks": "Talk to Wren: she has something to ask you",
 		"obj_handover": "Find Wren and take the mayor's chain",
-		"obj_campaign": "The election is in %d days: talk to the town",
+		"obj_campaign": "The election is in %s: talk to the town",
+		"day_one": "a day",
+		"days_n": "%d days",
 		"obj_election": "Election day: talk to Wren in the square",
 		"obj_gary": "Gary is mayor. For now. Look in on him",
 		"obj_gary_wait": "Give Gary a day as mayor",
@@ -44,7 +46,8 @@
 		"obj_cake": "Ask Giorgio for a honey-and-snow cake",
 		"obj_cake_give": "Take the cake to Thistle",
 		"obj_fountain": "Meet Thistle and the Spirit at the fountain at dusk",
-		"obj_gran": "Barbara has a letter for you"
+		"obj_gran": "Barbara has a letter for you",
+		"soon": " (in a day or two)"
 	},
 	"petitions": [
 		{"id": "bread_festival", "from": "giorgio", "title": "Giorgio: a bread festival",

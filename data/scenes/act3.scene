@@ -56,6 +56,7 @@ Wren (wry): Spoken like a mayor already. An election it is. Bunting, speeches, t
 @requires a3_open
 @requires a3_handover
 @requires !a3_mayor
+@requires a3_d2
 @once
 @face wren nora
 @face nora wren
@@ -205,6 +206,7 @@ Gary (happy): Mayor Nora. Somebody should make a sign.
 @requires a3_open
 @requires a3_mayor
 @requires !a3_desk_open
+@requires a3_d4
 @once
 @face wren nora
 @face nora wren
@@ -344,7 +346,7 @@ Wren (warm): Lily's asked if she can have a job at the Yarn Barn when she's twel
 @trigger talk barbara
 @requires a3_open
 @requires a3_witch_ok
-@requires a3_d4
+@requires a3_d6
 @requires !a3_rift_known
 @once
 @face barbara nora
@@ -400,6 +402,7 @@ Winter (happy): Tell him it's for a wedding. A second one. Tell him to make it b
 @requires a3_open
 @requires a3_offering_wanted
 @requires !a3_offering_ready
+@requires a3_d8
 @once
 @face giorgio nora
 @face nora giorgio
@@ -433,6 +436,7 @@ Witch (neutral): Fine. Tell him I'll see him. Not up there and not down here. Ha
 @requires a3_open
 @requires a3_meeting_set
 @requires !a3_reconciled
+@requires a3_d10
 @when hour >= 17
 @once
 @camera player 7
@@ -459,7 +463,7 @@ Witch (wry): He means he'll stop sulking. Write that down, Mayor.
 == a3_gran_letter
 @trigger talk barbara
 @requires a3_open
-@requires a3_d6
+@requires a3_d12
 @requires !a3_gran_letter
 @once
 @face barbara nora
@@ -652,7 +656,7 @@ Giorgio (warm): One day I will taste again. I don't know how. But I believe it t
 == a3_giorgio_memory
 @trigger talk giorgio
 @requires a3_open
-@requires a3_d14
+@requires a3_d18
 @requires deed_mayors_feast
 @once
 @daily
@@ -690,7 +694,7 @@ Steve (happy): Good. Get land off Gary. A big plot. I'll bring the plans.
 @trigger talk steve
 @requires a3_open
 @requires a3_second_town_plans
-@requires a3_d12
+@requires a3_d16
 @once
 @daily
 @face steve nora
@@ -773,7 +777,7 @@ Rowan (warm): I'd go with you, if I could. Anywhere. You should know that.
 @trigger talk rowan
 @requires a3_open
 @requires a3_rowan_tried
-@requires a3_d14
+@requires a3_d16
 @once
 @daily
 @face rowan nora

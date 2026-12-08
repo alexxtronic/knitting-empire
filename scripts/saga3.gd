@@ -215,7 +215,7 @@ func _on_scene_finished(id: String) -> void:
 func _near_fountain() -> void:
 	if not f("a3_meeting_set") or f("a3_reconciled") or main.story.is_playing() or main.sleeping:
 		return
-	if Game.hour < 17.0 or main.player.position.distance_to(fountain()) > 9.0:
+	if Game.hour < 17.0 or not f("a3_d10") or main.player.position.distance_to(fountain()) > 9.0:
 		return
 	main.story.play("a3_fountain")
 
@@ -449,6 +449,11 @@ func _keeper(vid: String, hamlet: String):
 	return null
 
 
+## " (in a day or two)" while a beat's day gate hasn't opened yet.
+func _soon(gate: String) -> String:
+	return "" if f(gate) else line("soon")
+
+
 func _o(id: String, kind: String, text: String, target) -> Dictionary:
 	return {"id": "saga3:" + id, "kind": kind, "text": text, "target": target}
 
@@ -463,7 +468,7 @@ func objectives() -> Array:
 		out.append(_o("wren_asks", "main", line("obj_wren_asks"), wren))
 	elif not f("a3_mayor"):
 		if f("a3_handover"):
-			out.append(_o("handover", "main", line("obj_handover"), wren))
+			out.append(_o("handover", "main", line("obj_handover") + _soon("a3_d2"), wren))
 		elif f("a3_gary_mayor"):
 			if f("a3_gary_quits_due"):
 				out.append(_o("gary", "main", line("obj_gary"), main._villager("gary")))
@@ -473,16 +478,16 @@ func objectives() -> Array:
 			out.append(_o("election", "main", line("obj_election"), wren))
 		elif f("a3_election_called"):
 			var left := maxi(1, int(data.get("election_wait", 2)) - (Game.day - int(st().get("called_day", Game.day))))
-			out.append(_o("campaign", "main", line("obj_campaign") % left, wren))
+			out.append(_o("campaign", "main", line("obj_campaign") % (line("day_one") if left == 1 else line("days_n") % left), wren))
 	elif not f("a3_desk_open"):
-		out.append(_o("deputy", "main", line("obj_deputy"), wren))
+		out.append(_o("deputy", "main", line("obj_deputy") + _soon("a3_d4"), wren))
 	else:
 		var w := waiting()
 		if not w.is_empty():
 			var kid: bool = w[0].has("scene")
 			out.append(_o("children" if kid else "desk", "main", line("obj_children") if kid else line("obj_desk"), wren))
 	# Thistle and the Spirit
-	if f("a3_d4") and not f("a3_reconciled"):
+	if f("a3_d6") and not f("a3_reconciled"):
 		if not f("a3_witch_ok") and not f("a3_rift_known"):
 			pass # the cauldron questline has its own objectives (winter_spirit.gd)
 		elif not f("a3_rift_known"):
@@ -492,11 +497,11 @@ func objectives() -> Array:
 		elif not f("a3_offering_wanted"):
 			out.append(_o("letter", "side", line("obj_letter"), _keeper("hm_winter", "rimefall")))
 		elif not f("a3_offering_ready"):
-			out.append(_o("cake", "side", line("obj_cake"), main._villager("giorgio")))
+			out.append(_o("cake", "side", line("obj_cake") + _soon("a3_d8"), main._villager("giorgio")))
 		elif not f("a3_meeting_set"):
 			out.append(_o("cake_give", "side", line("obj_cake_give"), _keeper("hm_thistle", "hexwood")))
 		else:
-			out.append(_o("fountain", "side", line("obj_fountain"), fountain()))
-	if f("a3_d6") and not f("a3_gran_letter"):
+			out.append(_o("fountain", "side", line("obj_fountain") + _soon("a3_d10"), fountain()))
+	if f("a3_d12") and not f("a3_gran_letter"):
 		out.append(_o("gran", "side", line("obj_gran"), main._villager("barbara")))
 	return out

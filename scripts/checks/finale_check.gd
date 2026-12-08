@@ -141,6 +141,31 @@ func run(main: Node) -> void:
 	m._check("a second go may be skipped (autopilot)", m.knit.active and int(m.knit.state) == 5 or Game.flag("a4_god_sweater") == true)
 	ended = await _until_free(60.0)
 	m._check("autopilot knits it too", ended and Game.flag("a4_god_sweater") == true)
+	# 4b. the goodbyes: the porch waits for five closing talks (or six days after the knit)
+	for id in Finale.GOODBYES:
+		Game.flags.erase("seen_" + str(id))
+	Game.flags["a4_god_day"] = Game.day
+	var otext: String = str(fin.objectives()[0]["text"]) if not fin.objectives().is_empty() else ""
+	m._check("the Objectives say goodbyes first (%s: '%s')" % [_obj(), otext], _obj() == "a4_goodbyes" and "0 of 5" in otext and fin.objectives()[0]["target"] != null)
+	Game.hour = 18.5
+	var prow: Array = fin.spot_rows().filter(func(r): return str(r["id"]) == "a4_porch")
+	m._check("the porch row is greyed with the reason (%s)" % str(prow), not prow.is_empty() and not bool(prow[0].get("enabled", true)) and "goodbyes" in str(prow[0].get("sub", "")))
+	fin.begin_choice()
+	m._check("the choice doesn't start before the goodbyes", not m.story.is_playing())
+	Game.flags["a4_god_day"] = Game.day - 6
+	m._check("six days after the knit it may (never a deadlock)", fin.goodbyes_ok())
+	Game.flags["a4_god_day"] = Game.day
+	var heard: Array = []
+	for vid in ["wren", "rowan", "lars", "gary", "giorgio", "sabrina"]:
+		if fin.goodbyes() >= 5:
+			break
+		Game.day += 1 # one closing talk a day (@daily)
+		var v = m._villager(vid)
+		m._villager_action(v, "talk")
+		heard.append(m.story.playing)
+		await _until_free(30.0)
+		m.hud.hide_dialogue()
+	m._check("five goodbyes heard by talking (%s), one a day: %d" % [str(heard), fin.goodbyes()], fin.goodbyes() >= 5)
 	m._check("the Objectives say the porch (%s)" % _obj(), _obj() == "a4_porch")
 
 	# 5. the choice, down every ending from one saved state
@@ -202,7 +227,7 @@ func run(main: Node) -> void:
 	# 6. every Act 4 scene to its end, under three flag sets
 	var ids: Array = Story.scenes().keys().filter(func(k): return str(k).begins_with("a4_"))
 	ids.sort()
-	var sets := [{}, {"a3_reconciled": true, "a3_wren_rests": true, "a3_mayor": true, "a3_partner_ages": true, "a4_end_wear": true, "a4_kids_grew": true, "a4_knit_great": true, "a3_lars_knows": true, "a3_gary_straight": true, "a3_feast": true, "a3_sabrina_read": true, "a3_rowan_walked": true},
+	var sets := [{}, {"a3_reconciled": true, "a3_wren_rests_yes": true, "a3_mayor": true, "a3_partner_ages_yes": true, "a4_end_wear": true, "a4_kids_grew": true, "a4_knit_great": true, "a3_lars_knows": true, "a3_gary_clerk": true, "deed_mayors_feast": true, "a3_sabrina_reader": true, "a3_rowan_tried": true},
 		{"a4_end_give": true, "a4_gave_lily": true, "a4_kids_stay": true, "a4_knit_poor": true, "partner": "rowan"}]
 	var bad: Array = []
 	for st in sets:

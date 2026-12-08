@@ -26,6 +26,9 @@ const GOLD := Color(0.95, 0.80, 0.46)
 const TEXT := Color(0.97, 0.93, 0.85)
 const SOFT := Color(0.86, 0.80, 0.70)
 const ENDINGS := ["wear", "fold", "give"]
+## The villagers' closing talks (act4.scene), which the porch choice waits for.
+const GOODBYES := ["a4_wren_close", "a4_rowan_close", "a4_lars_close", "a4_gary_close", "a4_giorgio_close", "a4_sabrina_close",
+	"a4_steve_close", "a4_rebecca_close", "a4_barbara_close", "a4_rosa_sendoff"]
 
 ## Off in the autotest but for its own check (scripts/checks/finale_check.gd, --only=finale).
 static var on := true
@@ -98,7 +101,7 @@ func _process(delta: float) -> void:
 		Game.set_flag("a4_giant_met")
 		main.story.play("a4_giant")
 		return
-	if Game.flag("a4_god_sweater") == true and ending() == "" and Game.hour >= float(data.get("dusk", 17.5)) \
+	if Game.flag("a4_god_sweater") == true and ending() == "" and Game.hour >= float(data.get("dusk", 17.5)) and goodbyes_ok() \
 			and _flat(main.player.position).distance_to(porch2()) < float(data.get("porch_reach", 5.0)) \
 			and int(Game.flags.get("a4_porch_day", -1)) != Game.day:
 		begin_choice()
@@ -182,8 +185,10 @@ func spot_rows() -> Array:
 		out.append(r2)
 	elif ending() == "":
 		var dusk := Game.hour >= float(data.get("dusk", 17.5))
-		var r3: Dictionary = main._act("a4_porch", line("porch_row"), dusk)
-		if not dusk:
+		var r3: Dictionary = main._act("a4_porch", line("porch_row"), dusk and goodbyes_ok())
+		if not goodbyes_ok():
+			r3["sub"] = goodbyes_text("goodbyes_wait")
+		elif not dusk:
 			r3["sub"] = line("porch_wait")
 		out.append(r3)
 	for e in ENDINGS:
@@ -282,8 +287,10 @@ func _ground_rows(g: Vector3) -> Array:
 		out.append(main._act("a4_ring", line("bell_row")))
 	if Game.flag("a4_god_sweater") == true and ending() == "" and _flat(g).distance_to(porch2()) < float(data.get("porch_reach", 5.0)):
 		var dusk := Game.hour >= float(data.get("dusk", 17.5))
-		var r: Dictionary = main._act("a4_porch", line("porch_row"), dusk)
-		if not dusk:
+		var r: Dictionary = main._act("a4_porch", line("porch_row"), dusk and goodbyes_ok())
+		if not goodbyes_ok():
+			r["sub"] = goodbyes_text("goodbyes_wait")
+		elif not dusk:
 			r["sub"] = line("porch_wait")
 		out.append(r)
 	return out
@@ -428,6 +435,8 @@ func _on_knit(res: Dictionary) -> void:
 	Game.set_flag("a4_knit_great", stars >= 4)
 	Game.set_flag("a4_knit_poor", stars <= 2)
 	Game.set_flag("a4_god_sweater")
+	if not Game.flags.has("a4_god_day"):
+		Game.flags["a4_god_day"] = Game.day
 	main.story.play("a4_knit_done")
 
 
@@ -435,6 +444,10 @@ func _on_knit(res: Dictionary) -> void:
 
 func keep_of(coins: int) -> int:
 	return int(floor(float(coins) * float(data.get("keep_share", 0.1))))
+
+
+static func _n(n: int, noun: String) -> String:
+	return "%d %s%s" % [n, noun, "" if n == 1 else "s"]
 
 
 func tokens() -> Dictionary:
@@ -457,6 +470,7 @@ func tokens() -> Dictionary:
 	var close := "nobody in particular" if names.is_empty() else (", ".join(names.slice(0, names.size() - 1)) + (" and " if names.size() > 1 else "") + str(names[-1]))
 	return {"coins": coins, "price": coins - keep, "keep": keep, "paid": int(Game.flags.get("a4_paid", coins - keep)),
 		"days": Game.day, "knits": Game.knit_xp, "animals": Game.sheep_count + wild, "earned": earned,
+		"days_s": _n(Game.day, "day"), "knits_s": _n(Game.knit_xp, "sweater"), "animals_s": _n(Game.sheep_count + wild, "animal"),
 		"friends": close, "town": str(Game.flags.get("town_name", "Maple Grove"))}
 
 
@@ -479,8 +493,30 @@ func prime(id: String) -> void:
 	sc["ops"] = ops
 
 
+## The villagers' closing talks heard so far (a4_*_close and Rosa's send-off).
+func goodbyes() -> int:
+	var n := 0
+	for id in GOODBYES:
+		if Game.flag("seen_" + id) == true:
+			n += 1
+	return n
+
+
+## The porch choice waits for her goodbyes: `goodbyes` closing talks heard, or `goodbyes_days` days
+## after the God Sweater was knitted, whichever comes first, so it can never deadlock.
+func goodbyes_ok() -> bool:
+	if goodbyes() >= int(data.get("goodbyes", 5)):
+		return true
+	var d: Variant = Game.flags.get("a4_god_day", null)
+	return d != null and Game.day - int(d) >= int(data.get("goodbyes_days", 6))
+
+
+func goodbyes_text(key: String) -> String:
+	return line(key) % [mini(goodbyes(), int(data.get("goodbyes", 5))), int(data.get("goodbyes", 5))]
+
+
 func begin_choice() -> void:
-	if not live() or Game.flag("a4_god_sweater") != true or ending() != "" or main.story.is_playing():
+	if not live() or Game.flag("a4_god_sweater") != true or ending() != "" or main.story.is_playing() or not goodbyes_ok():
 		return
 	Game.flags["a4_porch_day"] = Game.day # asked once an evening; the row asks again
 	for k in ["a4_pick_wear", "a4_pick_fold", "a4_pick_give", "a4_pick_lily"]:
@@ -636,6 +672,12 @@ func objectives() -> Array:
 		return [o.call("a4_vale", line("obj_vale"), vale_spot())]
 	if Game.flag("a4_god_sweater") != true:
 		return [o.call("a4_knit", line("obj_knit"), spot if spot != null else chair)]
+	if not goodbyes_ok():
+		var who = null
+		for id in GOODBYES:
+			if Game.flag("seen_" + id) != true and who == null:
+				who = main._villager(str(id).trim_prefix("a4_").get_slice("_", 0))
+		return [o.call("a4_goodbyes", goodbyes_text("obj_goodbyes"), who)]
 	return [o.call("a4_porch", line("obj_porch"), porch())]
 
 
