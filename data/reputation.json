@@ -1,0 +1,57 @@
+{
+  "_about": "The town's reputation meter (scripts/reputation.gd). Score 0..100 from capped sources; six levels by 'levels' thresholds; mult() = mult_min + level * mult_step (0.9..1.25). Litter: 'litter' (cap, per day, what raises it). Jobs: posts per company kind. Every number and line is a DRAFT until Alex approves it.",
+  "sources": {
+    "sales": {"name": "Sweaters sold in town", "per": 0.5, "cap": 25},
+    "clean": {"name": "A tidy town", "cap": 15},
+    "jobs": {"name": "Jobs found for people", "per": 5, "cap": 15},
+    "companies": {"name": "Your businesses", "per": 3, "hall": 5, "cap": 15},
+    "hamlets": {"name": "Hamlets found", "per": 3, "cap": 10},
+    "events": {"name": "Town parties joined", "per": 2, "cap": 8},
+    "deeds": {"name": "Good deeds", "per": 3, "cap": 10},
+    "bonus": {"name": "Word of mouth", "cap": 20}
+  },
+  "levels": [
+    {"name": "Sleepy", "at": 0},
+    {"name": "Pleasant", "at": 10, "perk": {"given": "plant", "line": "People have started saying 'Maple Grove' like it's somewhere. A plant for your windowsill, with the town's thanks."}},
+    {"name": "Charming", "at": 25, "perk": {"given": "lamp", "line": "A coach party stopped on purpose yesterday. On purpose! Have a lamp. The council had a spare."}},
+    {"name": "Renowned", "at": 45, "perk": {"given": "bench", "newcomers": 1, "line": "We're in a guidebook. Page forty, under 'unexpectedly lovely'. A bench, for your trouble."}},
+    {"name": "Beloved", "at": 65, "perk": {"given": "rug_red", "newcomers": 1, "line": "Folk come back now. Second visits. That's the whole trick, you know. A rug, knitted by half the town."}},
+    {"name": "Legendary", "at": 85, "perk": {"given": "fountain", "newcomers": 1, "line": "Three hundred years I've kept this town, and it's never been talked about like this. Have a fountain. I insist."}}
+  ],
+  "mult_min": 0.9,
+  "mult_step": 0.07,
+  "speaker": "wren",
+  "litter": {
+    "_about": "Pieces lie for 'keep_days' days unless picked up. Each morning base + per_company + per_newcomer (+event_extra on a party day), up to cap. clean = 1 - lying/cap, smoothed by 'smooth' each morning.",
+    "cap": 16,
+    "base": 3,
+    "per_company": 1,
+    "per_newcomer": 0.5,
+    "event_extra": 3,
+    "keep_days": 3,
+    "smooth": 0.4,
+    "near_company": 7.0,
+    "hand_secs": 1.6,
+    "hand_energy": 1.0,
+    "grab_reach": 3.2,
+    "bin_reach": 2.6,
+    "cull": 90.0,
+    "streak_points": 0.5,
+    "streak_cap": 5,
+    "heavy": 8,
+    "thanks_every": 12,
+    "thanks": [
+      ["rebecca", "Saw you clearing the square. Nobody tells you, but that's half of policing. Ta."],
+      ["wren", "The town looks scrubbed, Nora. I can't stop smiling at the cobbles."],
+      ["rebecca", "If I ever catch whoever keeps dropping the cups, they're yours to deal with."]
+    ]
+  },
+  "grabber": {"price": 45, "label": "A litter grabber: snaps up litter from a step away"},
+  "jobs": {
+    "talk_days": 2,
+    "posts": {"yarn": 1, "bakery": 2, "homegoods": 1, "cafe": 2, "restaurant": 2, "clothing": 1, "icecream": 1, "townhall": 0},
+    "sales_lift": 0.05,
+    "yes": ["A job? A proper one? Go on then, I'll start tomorrow.", "My mum will be thrilled. I'll pretend I'm not.", "Honest work. I'd quite like that, actually."],
+    "full": "Every post there is filled already."
+  }
+}

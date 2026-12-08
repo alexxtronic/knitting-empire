@@ -1080,13 +1080,21 @@ func commission_for(day: int) -> Dictionary:
 		if int(rec.get("day", day + 1)) > day:
 			continue
 		var sold := sales_on(kind_of(f), co, day)
-		var mine := roundi(sold * rate())
+		var mine := roundi(sold * rate() * _rep_lift(f)) # the town's reputation and the staff she found it (reputation.gd)
 		if mine <= 0:
 			continue
 		out["sales"] = int(out["sales"]) + sold
 		out["coins"] = int(out["coins"]) + mine
 		(out["by"] as Array).append([str(rec.get("name", "")), sold, mine])
 	return out
+
+
+## What the town's reputation and a company's staff multiply her commission by (1 with reputation.gd off).
+func _rep_lift(f) -> float:
+	var rep = main.get("reputation") if main != null else null
+	if rep == null or not rep.on or not rep.has_method("mult"):
+		return 1.0
+	return float(rep.mult()) * float(rep.sales_lift(f))
 
 
 ## Each morning: her share of what her town sold the day before, paid into her coins and kept for

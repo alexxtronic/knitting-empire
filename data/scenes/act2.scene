@@ -1,0 +1,1097 @@
+# Act 2, "Loose Threads" (scripts/saga2.gd, data/saga2.json, docs/STORY_BIBLE.md). Nora is fifty.
+# Twenty-five years have gone by and nobody in Maple Grove looks a day older. Every line here is a
+# DRAFT for Alex.
+#
+# How it runs. saga2.gd sets the gates: a2_on (Act 2 or later, Act 1 done), a2_day2 .. a2_day15
+# (days since the skip), a2_clues_3 and a2_clues_5 (how many a2_clue_* she holds), a2_can_pay (the
+# giant's share in her purse), a2_knits_ok (Rosa's test), a2_truth_next (the day after the fountain).
+# It plays three scenes with no trigger itself: a2_morning (the morning after the skip), the clue rows
+# (a2_giorgio_photo, a2_lars_radio, a2_cornerstone) and a2_fountain (Wren's confession, after dark by
+# the fountain once she has asked). Each villager has three scenes, one eligible at a time (each needs
+# the one before it, "seen_<id>", and a later day), so they come in order over the act.
+#
+# The spine: three clues -> Rebecca compares notes -> Gran's letter (Barbara) -> five clues -> Rebecca
+# again -> Wren asks her to the fountain -> the truth -> Rosa's test and the moonstone needles.
+
+# =====================================================================================
+# The morning after
+# =====================================================================================
+
+== a2_morning
+@requires a2_on
+@once
+@camera player 7
+> Morning. The kettle, the stiff tap, the third stair that has creaked for twenty-five years.
+Nora (neutral): Fifty. I keep saying it out loud to see if it sounds any truer.
+> Through the window, Barbara comes up the lane at nine on the dot, cap tipped back, whistling the same three notes.
+> The same cap. The same three notes. The same spring in her step that Nora lost somewhere in her forties.
+Nora (worried): ...She hasn't changed at all.
+> Nora finds her reading glasses on her head, after looking for them for some time.
+Nora (wry): Good genes in this town. Or good moisturiser. I should ask.
+> Somewhere at the back of her mind, a stitch has been dropped. She can feel the ladder starting.
+@journal note Twenty-five years | Barbara came up the lane this morning looking exactly as she did the day I arrived. Exactly. I'm going to pay attention.
+@toast Act 2: Loose Threads. Talk to the town. Something doesn't add up.
+
+# =====================================================================================
+# Barbara: the dead letters, Gran's letter at fifty, the letter with no name
+# =====================================================================================
+
+== a2_barbara_1
+@trigger talk barbara
+@requires a2_on
+@once
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 6
+Barbara (warm): Morning, sweetheart. Nothing for you today, but I've a question, if you've a minute.
+> She swings the mailbag off her shoulder. Under the day's post there's a second bag, older, the canvas gone soft as a dishcloth.
+Barbara (worried): Dead letters. The ones I couldn't deliver. I keep them. You're not supposed to, but I keep them.
+Nora (neutral): Can I see?
+> Postmarks from towns that have changed their names. A stamp with a king on it. A Christmas card addressed to Maple Grove in copperplate, eighty years old at the least.
+> The handwriting on half of them is Barbara's own. "Return to sender." "Not known at this address."
+Nora (surprised): Barbara, this one's dated before the war. Which war, I can't even tell. You wrote on it.
+Barbara (wry): Did I? I must have been very small. Mum let me help with the round.
+> She says it lightly. She doesn't look at the envelope again.
+? What do you say?
+- "You've a very young-looking hand for someone who was very small." -> pushed | familiarity barbara +1
+- "Let me help you sort them. Some of these might still find someone." -> kind | trust barbara +2
+@label pushed
+Barbara (neutral): Ha. Well. Handwriting runs in families. Like noses.
+@goto done
+@label kind
+Barbara (warm): That's your gran all over. She used to sit on the step and read me the addresses while I had my tea.
+@label done
+Barbara (warm): Off I go. The post won't walk itself, more's the pity.
+@set a2_clue_letters
+@journal note The dead letters | Barbara keeps a bag of letters she couldn't deliver. Some are older than anyone alive. Some are in her handwriting.
+
+== a2_barbara_2
+@trigger talk barbara
+@requires a2_on
+@requires seen_a2_barbara_1
+@requires a2_day3
+@once
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 5.5
+Barbara (sad): There's one more I've kept. Not dead. Just waiting.
+> She takes an envelope from inside her coat, not from the bag. Cream paper, gone soft at the corners. One word on the front, in a hand Nora would know anywhere.
+> Nora. And under it, smaller: "When she's fifty. Not before, Barbara, I mean it."
+Barbara (warm): Your gran gave it me twenty-six years ago. Before Florida. She made me promise on my cap.
+Nora (sad): She knew she wouldn't be here.
+Barbara (sad): She knew a lot of things. Go on. I'll stand here and pretend to sort.
+@fade out 1.0
+@memory on
+@fade in 1.0
+> My darling Nora,
+> If Barbara has kept her word, and she always does, you're fifty. Happy birthday, love, whenever it was. I hope somebody made you a cake and I hope it was Giorgio, because Dot's sponges sank.
+> I am sorry I'm not there. I'm sorrier for what I didn't tell you while I could. I was a coward about it for fifty years, so I'll be brave on paper, where it's easier.
+> By now you'll have noticed that nobody in Maple Grove gets any older. Don't let them tell you it's the air. It isn't the air.
+> I could have stayed like them. I was asked to. I was meant to knit for that town for ever. Instead I met your grandad at a dance and I took off what I was wearing under my cardigan, and I grew old, and I have never once been sorry. Not for a single grey hair. You were worth every one of them.
+> They'll tell you the rest when you're ready to hear it. Make them. They owe you that much, and they owe me a good deal more.
+> In the tin with this is my bell. It's the one I rang to call the sheep in, before your time. It calls other things too, if you ring it in the right place. Keep it in your pocket.
+> And here is the first part of something I spent forty years working out. Don't try to knit it yet. You can't. Not with one third of it, and not with those needles. You'll know when.
+> Keep the needles warm. Let somebody look after you. And for heaven's sake, wear a vest.
+> All my love, always, and longer than that,
+> Gran
+@fade out 1.0
+@memory off
+@fade in 1.0
+> Folded inside the letter, a page of squared paper: a chart, a third of a chart, in pencil, rubbed out and drawn again so many times the paper has gone thin as tissue. In the bottom of the envelope, wrapped in a handkerchief, a small brass bell.
+Barbara (sad): ...Well. I'll go and do the Hendersons. They never write back either.
+Nora (sad): Barbara. Did you know what's in it?
+Barbara (worried): I'm the post, love. I never know what's in them. I just know who they're for.
+> She says it as if it's a rule. As if it's a thing she has to keep saying.
+@set has_bell
+@set a2_gran_letter
+@trust barbara +3
+@journal memory Gran's letter at fifty | "It isn't the air." She knew. She was asked to stay young and knit for this town, and she chose Grandad and a vest and grey hair. She left me her bell and a third of a pattern I can't knit yet.
+@toast Gran's bell and the first part of her pattern are yours.
+
+== a2_barbara_3
+@trigger talk barbara
+@requires a2_on
+@requires seen_a2_barbara_2
+@requires a2_day10
+@once
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 6
+Barbara (worried): Nora. Odd one. I've a letter here and I know I knew who it was for when I picked it up.
+> The envelope is blank. Not a name, not a street. Barbara turns it over and over as if the name might be on the back.
+Barbara (sad): Happens more than it should. The moment I let go of one, it's gone. Who it was for. Like it falls out of my head into the box.
+Barbara (wry): Thirty years of this, they'd think I'd learn. Well. Longer.
+Nora (neutral): That's what it costs you, isn't it. Whatever keeps you young.
+> Barbara goes very still. Then she looks up the lane, and down it, as if somebody might be listening.
+Barbara (worried): I don't know what you mean, sweetheart.
+? What now?
+- "Then let me walk the round with you. I'll remember the names." -> walk | trust barbara +3; set deed_barbara_round
+- "All right. But I'm here when you do know what I mean." -> wait | trust barbara +2
+@label walk
+Barbara (happy): Would you? I'll talk, you remember. Like your gran and me used to.
+> They do the whole lane. Nora reads the names aloud at every box. Barbara mouths each one after her, like a prayer.
+Barbara (warm): That's the first round in years I could tell you every door. Thank you, love. Truly.
+@goto done
+@label wait
+Barbara (sad): I know you are. That's the trouble. You're exactly like her.
+@label done
+> The blank envelope, when Nora looks again, has a name on it in Barbara's round hand. Mrs P. Okafor, Rose Lane. Barbara posts it with a small, fierce nod.
+@journal note Barbara's round | Barbara forgets who a letter is for the moment she posts it. She can't keep a name once she lets go of it.
+
+# =====================================================================================
+# Lars: thirty-four, the barn radio, and whether to tell him
+# =====================================================================================
+
+== a2_lars_1
+@trigger talk lars
+@requires a2_on
+@once
+@face lars nora
+@face nora lars
+@camera between lars nora 6
+Lars (happy): Nora! Look at you. You look well. Older than me now, I reckon, but well.
+Nora (wry): Thanks, Lars. How old are you these days?
+Lars (neutral): Thirty-four. Same as always. Well, same as last year. You know what I mean.
+Nora (neutral): You were thirty-four when I moved here.
+Lars (wry): Was I? Must have been a good year. I liked it so much I stayed.
+> He laughs. He means it as a joke. Then he stops laughing, and frowns, and counts something on his fingers, and loses his place, and starts again.
+Lars (worried): ...Funny. I can never keep hold of it. Years. They slip about. Dad used to say I'd forget my own head.
+> He brightens all at once, the way a dog shakes off rain.
+Lars (happy): Anyway! The radio's on in the barn. Come and have a listen, they've got the farming report.
+@set a2_clue_age
+@journal note Lars is thirty-four | He was thirty-four when I came. He's thirty-four now. He counted on his fingers and couldn't make the years stay put.
+
+== a2_lars_radio
+@requires a2_on
+@requires a2_day2
+@once
+@camera lars 6
+> The barn's radio sits on a shelf between a tin of hoof oil and a mug with no handle. It's older than Nora's mother. It's warm.
+Lars (happy): Best reception in the valley. Listen.
+> A brass band. Then a man with a very clipped voice reads the shipping forecast, and the price of wool, which is a farthing up.
+Nora (surprised): A farthing, Lars.
+Lars (neutral): Good news for you, that.
+> The news comes on. A king opens a bridge. A record-breaking airship crosses the sea. There's a dance on Saturday at a hall Nora has never heard of.
+Nora (worried): Lars. That's sixty years ago. More. That's a broadcast from before my mother was born.
+Lars (wry): Repeats. They're always on repeats. Nothing new under the sun, they say.
+> He turns the dial. Static, then the same brass band, starting again from the top. He hums along. He knows every note.
+@set a2_clue_radio
+@journal note The barn radio | Lars's radio plays the news from sixty years ago. The price of wool in farthings. He hums along to every note.
+
+== a2_lars_3
+@trigger talk lars
+@requires a2_on
+@requires seen_a2_lars_1
+@requires a2_day8
+@once
+@face lars nora
+@face nora lars
+@camera between lars nora 6
+Lars (neutral): Been thinking. About what you said. When you came. Thirty-four.
+Lars (worried): I went through Dad's things in the loft. There's a photo of me on that tractor. The one that's rust now. I'm thirty-four in it, Nora. I'm thirty-four in all of them.
+Lars (sad): How old am I really? You'd tell me. You're the only one who'd tell me straight.
+? Do you tell Lars what you think?
+- "Older than this barn, I reckon. And it's a very old barn." -> tell | trust lars +3; set a2_lars_told
+- "Old enough to know better, young enough not to bother. Does it matter?" -> spare | familiarity lars +2
+@label tell
+> Lars sits down on a hay bale. The bale creaks. For a long moment the only sound is the radio, playing that brass band again.
+Lars (surprised): Older than the barn. Huh.
+Lars (happy): Then I've missed a lot of birthdays. That's a lot of cake I'm owed.
+Lars (warm): Thanks, Nora. Strange thing. I feel lighter. Like I've put a sack down I didn't know I was carrying.
+@set deed_lars_told
+@goto done
+@label spare
+Lars (warm): No. No, I suppose it doesn't. Not with the sun out.
+> He doesn't look at the photo again. He puts it face down on the shelf by the radio, very gently, as if it might wake.
+@label done
+@journal note The tractor photo | Lars is thirty-four in every photograph, even the ones on the tractor that rusted away years ago.
+
+# =====================================================================================
+# Giorgio: the taster, the photograph, the honest loaf
+# =====================================================================================
+
+== a2_giorgio_1
+@trigger talk giorgio
+@requires a2_on
+@once
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 6
+Giorgio (warm): Cara! Fifty! I heard. I am making you something. Wait. No. Taste this first.
+> A sliver of something golden, still warm. Fennel, orange, a little salt on top.
+Nora (happy): Giorgio. That's wonderful.
+Giorgio (neutral): Yes? Tell me. Is it too much salt? Too much orange? Be exact. Be cruel if you must.
+Nora (neutral): It's perfect. A tiny bit too much salt, maybe.
+Giorgio (wry): A tiny bit. Good. Good. I will write that down.
+> He writes it on the back of his hand with a pencil from behind his ear. There are other notes on his wrist already, faded. "Lemon. Less." "Rosa says sweet enough."
+Nora (worried): Giorgio, why do you need me to tell you?
+Giorgio (neutral): A baker needs a second mouth. Everyone knows that. Nonna had one. It was her sister.
+> He says it fast and turns to the oven before she can ask again.
+Giorgio (warm): Come back. I need your mouth. For bread. That sounded better in Italian.
+
+== a2_giorgio_photo
+@requires a2_on
+@requires a2_day2
+@once
+@camera giorgio 6
+> Behind the till, a photograph in a frame gone green at the corners. The bakery, its awning new and striped. A man in an apron in front of it, arms folded, flour to the elbows.
+> It's Giorgio. The same moustache. The same way of standing, one foot turned out like a duck.
+> Written along the bottom in white ink: Grand Opening, 1934.
+Nora (surprised): Giorgio. When was this taken?
+Giorgio (happy): Ah, the opening! Look at that awning. You can't get stripes like that any more.
+Nora (neutral): It says nineteen thirty-four.
+Giorgio (wry): My grandfather. Also Giorgio. We all look the same. It's the moustache, it skips nobody.
+> Behind him, in the window of the photograph, a small dark-haired woman is laughing at something. Her hands are full of wool.
+> It's Rosa.
+@set a2_clue_photo
+@journal note The bakery photograph | "Grand Opening, 1934." Giorgio is in it. So is Rosa, in the window, with her hands full of wool. He says it was his grandfather.
+
+== a2_giorgio_2
+@trigger talk giorgio
+@requires a2_on
+@requires seen_a2_giorgio_1
+@requires a2_day6
+@once
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 6
+Giorgio (worried): A new loaf. Rye and honey. Everyone says it is wonderful. Everyone always says it is wonderful.
+Giorgio (sad): Cara, I have to tell you something, and you must not tell the bread. I can't taste it. I can't taste anything. Not for... a long time.
+> He says it to the counter, not to her.
+Giorgio (sad): I bake from memory. How it was meant to taste, the last time I could tell. I measure, I weigh, I count, and I hope.
+> He slides a slice across. It's very good. It's also, faintly, a little too sweet, the way you'd make it if you were afraid it wasn't sweet enough.
+? Is it good?
+- "It's lovely. Honestly. Don't change a thing." -> kind | familiarity giorgio +2
+- "It's too sweet, Giorgio. You're over-compensating. Half the honey." -> honest | trust giorgio +3; set a2_giorgio_honest
+@label kind
+Giorgio (warm): Grazie. Everyone says so. It is nice to hear it from you.
+> He doesn't write it down this time. Nora can tell he wishes she'd been cruel.
+@goto done
+@label honest
+Giorgio (surprised): Half? Half!
+Giorgio (happy): Yes. Yes! Of course. I knew it. I didn't know it, but I knew it. Half!
+> He writes it on his hand, and underlines it, and kisses the pencil.
+@label done
+@journal note Giorgio can't taste | He hasn't tasted his own bread in longer than he'll say. He bakes from memory and needs someone to be honest with him.
+
+== a2_giorgio_3
+@trigger talk giorgio
+@requires a2_on
+@requires seen_a2_giorgio_2
+@requires a2_day12
+@once
+@face giorgio nora
+@face nora giorgio
+@camera between giorgio nora 6
+@if a2_giorgio_honest -> honest
+Giorgio (warm): Cara. The rye and honey sells. Everyone loves it. I love that everyone loves it.
+Giorgio (sad): Sometimes I wish somebody would tell me it's terrible. Then I'd know they could taste.
+Nora (warm): Give me another slice, and I will.
+Giorgio (happy): You promise? Terrible. Be terrible.
+@goto done
+@label honest
+Giorgio (happy): Half the honey! Sold out by nine! Mrs Okafor cried! She said it tasted like her mother's!
+Giorgio (warm): I made you something. Don't argue. A baker pays his taster in bread, that is the law.
+> A loaf, wrapped in a cloth, still warm. Giorgio has written on the paper band, very carefully: For Nora, who tells me the truth.
+@give bread_loaf 1
+@set deed_giorgio_taster
+@label done
+@journal note The honest loaf | Giorgio bakes for a town that never tells him the truth. I can.
+
+# =====================================================================================
+# Sabrina: cool as ever, the dream she doesn't have, a dream on loan
+# =====================================================================================
+
+== a2_sabrina_1
+@trigger talk sabrina
+@requires a2_on
+@requires a2_day2
+@once
+@face sabrina nora
+@face nora sabrina
+@camera between sabrina nora 6
+Sabrina (neutral): You're back. Usual?
+Nora (wry): I've been coming here for twenty-five years, Sabrina. You can say hello.
+Sabrina (wry): Hello. Usual?
+> The same apron. The same pencil behind the same ear. The same art-school brochure in the till drawer, gone yellow, its corners furred from being opened.
+Nora (neutral): Did you ever go? Art school?
+Sabrina (neutral): Saving for it. It's a slow year.
+> She makes the coffee. It's very good. It's been very good every day for twenty-five years.
+Sabrina (wry): Don't look at me like that. It's weird. You're being weird.
+
+== a2_sabrina_2
+@trigger talk sabrina
+@requires a2_on
+@requires seen_a2_sabrina_1
+@requires a2_day6
+@once
+@face sabrina nora
+@face nora sabrina
+@camera between sabrina nora 6
+Nora (sad): I dreamt about Gran last night. We were picking blackberries. She told me off for eating them.
+Sabrina (neutral): That's nice.
+Nora (neutral): What did you dream about?
+Sabrina (wry): I don't.
+Nora (surprised): Everybody dreams. You just don't remember.
+Sabrina (neutral): No, I don't. I shut my eyes, then it's morning. Like a cut in a film. Always has been.
+> She wipes the same clean bit of counter.
+Sabrina (worried): Is that... not normal? Nobody ever said. I asked Wren once. She said dreams are overrated and changed the subject.
+? What do you tell her?
+- "It's not normal. And Wren changing the subject isn't either." -> straight | trust sabrina +2
+- "Maybe you're just a very good sleeper." -> soft | familiarity sabrina +1
+@label straight
+Sabrina (worried): ...Huh. Okay. I'm going to think about that. In my sleep, apparently not.
+@goto done
+@label soft
+Sabrina (wry): Best sleeper in the valley. Put it on my tombstone. If I ever need one.
+@label done
+@set a2_clue_dreams
+@journal note Sabrina doesn't dream | Not "doesn't remember." Doesn't. She shuts her eyes and it's morning. Wren told her dreams are overrated.
+
+== a2_sabrina_3
+@trigger talk sabrina
+@requires a2_on
+@requires seen_a2_sabrina_2
+@requires a2_day12
+@once
+@face sabrina nora
+@face nora sabrina
+@camera between sabrina nora 6
+Sabrina (neutral): Okay. I've been thinking. Lend me one.
+Nora (surprised): One what?
+Sabrina (wry): A dream. Tell me one of yours. A good one. I'll give it back.
+? Which dream do you tell her?
+- The one where the sheep could talk, and were very rude about your knitting. -> funny | familiarity sabrina +2
+- The one where you're small, on Gran's porch, and the whole valley smells of rain. -> gran | trust sabrina +3
+@label funny
+> Sabrina laughs. Properly, with her head back, a sound Nora has never heard from her in twenty-five years.
+Sabrina (happy): The sheep! "Your tension's off, love." I'm going to think about that all day.
+@goto done
+@label gran
+> Sabrina listens with her chin on her fist. When Nora gets to the smell of rain, Sabrina closes her eyes.
+Sabrina (sad): ...That one's good. That one's really good. I'm keeping it. You can't have it back.
+@label done
+Sabrina (warm): Here. On the house. Don't make it a thing.
+@give coffee 1
+@set deed_sabrina_dream
+@journal note A dream on loan | I told Sabrina a dream. She laughed. Twenty-five years, and I'd never heard her laugh.
+
+# =====================================================================================
+# Steve: the cellar, the second town, the porch he never finishes
+# =====================================================================================
+
+== a2_steve_1
+@trigger talk steve
+@requires a2_on
+@requires a2_day3
+@once
+@face steve nora
+@face nora steve
+@camera between steve nora 6
+Steve (neutral): Need a hand. Cellar. Heavy box.
+> The cellar under Builder's Delight is dry and orderly and smells of pine. The heavy box is not heavy. It's a roll of drawings in an oilcloth.
+> Plans. Dozens. Streets, a square, a bandstand, a school with a bell tower. A whole second town, inked in Steve's square careful hand.
+Nora (surprised): Steve. These are beautiful. When did you draw these?
+Steve (neutral): A while.
+> The paper is brown at the edges. One sheet is dated in a year with a one and a nine at the front.
+Nora (neutral): You never built any of it.
+Steve (wry): Always something else needs doing. Somebody's fence. Somebody's roof.
+Steve (neutral): Hank asked me for a shed in March. I said I'd do it Tuesday. Hank's been waiting thirty years. Hank's patient.
+> He rolls the plans up again, very gently, and doesn't carry the box anywhere at all.
+
+== a2_steve_2
+@trigger talk steve
+@requires a2_on
+@requires seen_a2_steve_1
+@requires a2_day8
+@once
+@face steve nora
+@face nora steve
+@camera between steve nora 6
+Steve (neutral): Those plans. You looked at them a long time.
+Steve (worried): Tell me true. Daft? An old man's doodles?
+? What do you tell Steve?
+- "They're not daft. Maple Grove's going to need a second street. Keep them where I can find them." -> build | trust steve +3; set a2_steve_plans
+- "They're lovely. But you could start smaller. Hank's shed?" -> small | familiarity steve +2
+@label build
+Steve (surprised): ...Huh.
+Steve (warm): Right. Right then. I'll ink the school again. The bell tower was wrong.
+@set deed_steve_plans
+@goto done
+@label small
+Steve (wry): Hank's shed. Ha. Fair.
+@label done
+Steve (neutral): Funny thing. I start things fine. Never finish one for myself. Your gran said it once. Said it like it was a curse.
+
+== a2_steve_3
+@trigger talk steve
+@requires a2_on
+@requires seen_a2_steve_2
+@requires a2_day15
+@once
+@face steve nora
+@face nora steve
+@camera between steve nora 6
+Steve (neutral): Started Hank's shed.
+Nora (happy): Steve! That's wonderful.
+Steve (wry): Got the floor down. Then a gate wanted fixing, and a roof. Shed's a floor. Hank's sitting on it. Says it's a patio now. Says he's happy.
+Steve (sad): Can do it for anyone else. For me, the hands just... put the hammer down.
+> He gives her a stack of cut timber, offcuts, good oak.
+Steve (warm): Here. For your pens. Someone should finish something with it.
+@give wood 10
+@journal note Steve's plans | A second town in a roll of drawings, older than any of us. Steve can build anything for anyone. He can't finish a thing for himself.
+
+# =====================================================================================
+# Rowan: the same Rowan, the town sign, the valley
+# =====================================================================================
+
+== a2_rowan_1
+@trigger talk rowan
+@requires a2_on
+@once
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 6
+Rowan (warm): There she is. Your east fence leans.
+Nora (wry): It's leant for twenty-five years, Rowan. It's a feature.
+Rowan (wry): Twenty-five years of me telling you. Must be a record.
+> He hasn't a grey hair. Not one. The weather has had a quarter of a century to get at his face and has left it alone, like a polite guest.
+Nora (neutral): You don't look a day older. Any of you. It's starting to annoy me.
+Rowan (neutral): Clean living. Sheep. Fresh air.
+> He looks away up the valley as he says it, toward the hills he's walked every day she's known him, and never once past.
+
+== a2_rowan_2
+@trigger talk rowan
+@requires a2_on
+@requires seen_a2_rowan_1
+@requires a2_day4
+@once
+@fade out 0.8
+@place nora by welcome_sign 1.2 3.2 0
+@place rowan by welcome_sign -0.6 4.6 0
+@face nora rowan
+@face rowan nora
+@camera between rowan nora 6
+@fade in 0.8
+> They walk out of town together, talking about nothing, the way they have for years. The sign comes up: Maple Grove, painted fresh, as it always is.
+Nora (happy): Walk me down to the old bridge. Lars says the kingfishers are back.
+> Rowan stops. Not at the bridge. At the sign. His boots are a stride short of it, exactly, as if there were a line painted on the road.
+Rowan (neutral): I'll wait here.
+Nora (surprised): It's ten minutes.
+Rowan (worried): I'll wait here, Nora.
+> He isn't joking. His hand is on the signpost, holding it, the way you'd hold a railing on a cliff path.
+? What do you do?
+- "Rowan. Have you ever been past this sign?" -> ask | trust rowan +2
+- "All right. I'll tell you about the kingfishers." -> leave | familiarity rowan +2
+@label ask
+Rowan (sad): ...No.
+Rowan (neutral): Don't ask me why. I'd tell you if I knew how.
+@goto done
+@label leave
+Rowan (warm): Tell me everything. What colour. How many. Whether they were smug about it.
+@label done
+> When she comes back an hour later he's still there, a stride from the sign, hand on the post. He hasn't sat down.
+@set a2_clue_sign
+@journal note Rowan at the sign | He stopped a stride from the town sign, as if there were a line on the road. He has never been past it. He doesn't know how to tell me why.
+@fade out 0.8
+@home rowan off
+@camera player
+@fade in 0.8
+
+== a2_rowan_3
+@trigger talk rowan
+@requires a2_on
+@requires seen_a2_rowan_2
+@requires a2_day10
+@once
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 6
+Rowan (neutral): About the sign.
+Rowan (sad): I tried once. Years back. Walked at it in the dark so I wouldn't think about it. Woke up in my own bed. Sheep fed. Boots muddy. No memory of turning round.
+Nora (worried): Rowan, that's frightening.
+Rowan (wry): It's a big valley. I tell myself that. Plenty of hills.
+? What do you say?
+- "Then I'll bring the world back for you. Bit at a time." -> bring | trust rowan +3; set a2_rowan_promise
+- "One day we'll walk past it together. I mean it." -> past | romance rowan +2; set a2_rowan_promise
+@label bring
+Rowan (warm): Start with the kingfishers. I'm still waiting on how smug they were.
+@goto done
+@label past
+Rowan (sad): Don't promise that. Not unless you mean it.
+Nora (neutral): I said I mean it.
+Rowan (warm): ...Yeah. You did.
+@label done
+@set deed_rowan_heard
+
+# =====================================================================================
+# Rosa: the hands, the watching, the test and the moonstone needles
+# =====================================================================================
+
+== a2_rosa_1
+@trigger talk rosa
+@requires a2_on
+@once
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 6
+Rosa (happy): There's my best supplier! Fifty, I heard. You don't look a day over forty-nine.
+Nora (wry): You don't look a day over anything, Rosa. What's your secret?
+Rosa (wry): Lanolin. Gallons of it. Ask anyone.
+> She's casting on as she talks, the way she always is, her hands never still. Then the needle slips. A stitch drops. She looks at it for a long second.
+> Her right hand is shaking. Not much. Enough.
+Rosa (worried): Cold morning. They seize up.
+Nora (neutral): It's warm today, Rosa.
+Rosa (neutral): Then they've no excuse, have they.
+> She picks the stitch back up on the third try, and smiles at Nora as if nothing happened, and doesn't knit another row while Nora's there.
+
+== a2_rosa_2
+@trigger talk rosa
+@requires a2_on
+@requires seen_a2_rosa_1
+@requires a2_day6
+@once
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 6
+Rosa (neutral): Sit. Knit something. I want to watch your hands.
+> Nora knits a row. Rosa watches the way Gran used to watch: not the needles, the wrists.
+Rosa (warm): Your gran had that. The little turn at the end of the purl. Nobody teaches it. You're born with it, or you watch her for twenty years.
+Rosa (sad): Mine are going, love. Forty years I've hidden it. Longer. The left's the worst. Some mornings I can't hold a cup.
+Nora (worried): Rosa, I'm so sorry. Is there anything...
+Rosa (neutral): Somebody'll have to take over. The shop. The stall. Other things.
+> She doesn't say what other things. She looks at the window, at the square, at the people walking through it who never get any older.
+Rosa (wry): Keep knitting. A lot. I'll be watching. When the time comes I'll want to see what you can do.
+@trust rosa +2
+@toast Rosa wants to see you knit. Knit some sweaters this act.
+
+== a2_rosa_3
+@trigger talk rosa
+@requires a2_on
+@requires a2_truth_told
+@requires a2_truth_next
+@once
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 5.5
+Rosa (sad): So. Wren told you.
+Nora (neutral): Wren told me.
+Rosa (sad): I've knitted every one of them. Every evergreen sweater in this valley. Three hundred years of them, Nora. And these hands won't do another.
+Rosa (neutral): Before I give you what I've been keeping, I want to see your work. Not your heart. Your work. How many have you knitted since the years went by?
+@if a2_knits_ok -> pass
+Nora (wry): Not as many as I should have.
+Rosa (neutral): Then knit. Four sweaters, this side of fifty. Bring me hands that are warm from the needles, and we'll talk.
+@set a2_rosa_test_set
+@toast Rosa's test: knit four sweaters in this act, or show her a four-star one.
+@end
+@label pass
+@goto needles
+
+@label needles
+Rosa (warm): ...Good. Good. That little turn at the end of the purl. Ellie's turn.
+> From under the counter, a long thin box. Inside, on old velvet, a pair of needles the grey-white of a winter moon, with a shimmer down them like frost on a window.
+Rosa (sad): Moonstone. My mother's, and hers before. I knitted the first evergreen on these. I can't hold them now.
+Rosa (warm): They're easier on the wrist than anything you've had. They'll take a pattern the others can't. One day, if Ellie's paper is what I think it is, you'll need them.
+? Rosa holds out the moonstone needles.
+- "I'll look after them. I promise." -> take | trust rosa +3
+- "Rosa. Are you sure? They're yours." -> sure | trust rosa +3
+@label take
+Rosa (happy): I know you will. You've your gran's hands. Use them.
+@goto give
+@label sure
+Rosa (warm): They were mine. Now they're yours. That's what needles are for, love. Passing on.
+@label give
+@set needles_moonstone
+@set a2_needles_given
+@set deed_rosa_needles
+@journal memory The moonstone needles | Rosa gave me her mother's needles, moonstone, cool as a winter morning. She knitted the first evergreen sweater on them. Her hands can't hold them now.
+
+== a2_rosa_3b
+@trigger talk rosa
+@requires a2_on
+@requires a2_rosa_test_set
+@requires a2_knits_ok
+@requires !a2_needles_given
+@once
+@face rosa nora
+@face nora rosa
+@camera between rosa nora 5.5
+Rosa (neutral): Let's see them, then. Your hands.
+> Nora holds them out. Rosa turns them over, presses the pads of the fingers, feels the callus the needles leave.
+Rosa (warm): ...Warm from the needles. Good. That little turn at the end of the purl. Ellie's turn.
+> From under the counter, a long thin box. Inside, on old velvet, a pair of needles the grey-white of a winter moon, with a shimmer down them like frost on a window.
+Rosa (sad): Moonstone. My mother's, and hers before. I knitted the first evergreen on these. I can't hold them now.
+Rosa (warm): They'll take a pattern the others can't. One day, if Ellie's paper is what I think it is, you'll need them.
+@set needles_moonstone
+@set a2_needles_given
+@set deed_rosa_needles
+@journal memory The moonstone needles | Rosa gave me her mother's needles, moonstone, cool as a winter morning. She knitted the first evergreen sweater on them. Her hands can't hold them now.
+
+# =====================================================================================
+# Gary: the new deal, the giant at the door, the debt
+# =====================================================================================
+
+== a2_gary_1
+@trigger talk gary
+@requires a2_on
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 6
+Gary (happy): Nora! Business is booming. Booming! I've sold more land this year than in the last ten.
+Nora (wry): Whose land, Gary?
+Gary (neutral): Land land. Up the downs. Lovely views. Bit of a slope. Bit of a... ownership grey area. Grey-green. Very green.
+> He straightens a stack of deeds that doesn't need it. His cufflinks are new. So is the watch. So, Nora notices, is the empty space on his wall where the old watch's box used to be.
+Gary (wry): Funny thing. I can't keep anything. Make a mint, spend a mint. Buy a car, lose the keys, sell the car. Story of my life. Very long life.
+Gary (worried): Anyway. If a very large man comes asking for me, I'm in a meeting. Indefinitely.
+
+== a2_gary_2
+@trigger talk gary
+@requires a2_on
+@requires seen_a2_gary_1
+@requires a2_day4
+@once
+@fade out 0.8
+@face gary nora
+@face nora gary
+@camera by building_office 0 4 9
+@fade in 0.8
+> The ground shivers. Then again. The windows of Willow Homes buzz in their frames. A shadow falls over the whole front of the office, and stays.
+@shake 0.4
+> Someone very large is crouching in the street outside, peering in through the door with one enormous eye.
+Giant (angry): GARY.
+Gary (worried): ...In a meeting.
+Giant (angry): Gary sell my hill. Gary sell my other hill. Gary sell the hill where my mother is.
+> The giant is called Brannoch. He keeps a windmill at Larkhill and he has been, until this week, very patient.
+Giant (sad): People come with little flags. Put little flags in my hill. Say "Gary say this is mine now." Gary not say. Gary not ask.
+Nora (worried): Gary. Did you sell his land?
+Gary (sad): I sold land. It was there. Nobody was using it. Well. He was. Sitting on it. I thought it was a hill.
+Giant (angry): I WAS A HILL. FOR A WHILE. IS NOT THE POINT.
+> Brannoch's eye moves from Gary to Nora, and narrows, and softens a little.
+Giant (neutral): You. Sheep woman. You knit for the goat folk. You are fair. You say what is fair.
+? How do you settle Gary's debt with the giant?
+- "I'll pay part of what he's owed myself. 400 coins, and Gary pays the rest." -> pay | trust gary +2
+- "I'll knit him something. Something warm, for a very big man on a very cold hill." -> knit | familiarity gary +1
+- "Gary works it off. Every flag pulled up, every buyer told the truth, by hand." -> shame | trust gary +1
+@label pay
+@if a2_can_pay -> paid
+> Nora turns out her purse. It isn't four hundred. It isn't close.
+Giant (neutral): Hm. Not much. But you turn out pocket for a man not yours. Is something.
+Nora (wry): Gary will make up the difference. Won't you, Gary.
+Gary (worried): ...I will make up the difference.
+@set a2_giant_deal pay
+@set a2_deal_pay
+@goto settled
+@label paid
+@take coins 400
+> Four hundred coins, counted into a palm the size of a cart. They look like crumbs.
+Giant (happy): Good. Coin is good. I buy a very big kettle.
+Gary (sad): I'll pay you back, Nora. I will. I'll... probably lose it first. But I'll try.
+@set a2_giant_deal pay
+@set a2_deal_pay
+@goto settled
+@label knit
+@if has sweater -> knit_now
+Nora (neutral): I haven't one on me. But you'll have the first I make that's big enough. My word on it.
+Giant (warm): Word is good. Knit is better. I wait. Giants good at wait.
+@set a2_giant_deal knit
+@set a2_deal_knit
+@goto settled
+@label knit_now
+@take sweater 1
+> Nora takes a sweater from her bag and holds it up. On Brannoch it would go round one finger.
+Giant (happy): For my thumb! Is very soft. Is for start. Big one later. I wait.
+@set a2_giant_deal knit
+@set a2_deal_knit
+@goto settled
+@label shame
+Nora (angry): Gary, look at him. Look at him. You sold his mother's hill to a man with a little flag.
+Gary (sad): ...I know.
+Nora (neutral): Then you go up there yourself. You pull up every flag. You knock on every buyer's door and tell them the truth, and you give back every coin you can.
+Gary (worried): That'll take months.
+Giant (wry): I have months. I have many months. I hold ladder.
+@set a2_giant_deal shame
+@set a2_deal_shame
+@label settled
+> Brannoch stands, slowly, and the sky comes back into the office window. Somewhere up the downs, a windmill turns.
+Giant (warm): Is settled. You good, sheep woman. Gary, less good. Getting better.
+@set a2_giant_settled
+@set deed_giant_settled
+@journal note The giant and Gary | Gary has been selling Brannoch's hills, his mother's grave among them. Settled, for now.
+@fade out 0.8
+@camera player
+@fade in 0.8
+
+== a2_gary_3
+@trigger talk gary
+@requires a2_on
+@requires a2_giant_settled
+@requires a2_day12
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 6
+@if a2_deal_shame -> shame
+@if a2_deal_knit -> knit
+Gary (neutral): Paid him the rest. All of it. Sold the watch, the cufflinks and the car. Didn't even lose the money first.
+Gary (wry): First thing I've held onto long enough to give back. Strange feeling. Like owning something.
+@goto done
+@label knit
+Gary (happy): Brannoch came by. Wearing your work on his thumb like a ring. Showed everyone. "Sheep woman make." He's told half the downs.
+Gary (warm): He's stopped glaring at my office. Mostly he waves. It shakes the windows, but it's a wave.
+@goto done
+@label shame
+> Gary's blazer is muddy to the elbows. There is a little flag sticking out of his top pocket. Several, actually.
+Gary (sad): Forty-one flags. Forty-one doors. One man threw a teapot at me. Fair enough.
+Gary (warm): Brannoch made me tea after. In a bucket. Best cup I've ever had.
+@label done
+Gary (neutral): Nora. You know why I can't hold onto anything, don't you. You've worked it out.
+Nora (neutral): I'm working on it.
+Gary (sad): When you've got all of it, come and tell me I'm not a crook. Just... a man who can't keep his hands closed.
+@set deed_gary_settled
+
+# =====================================================================================
+# Wren: busy, tired, and the night at the fountain
+# =====================================================================================
+
+== a2_wren_1
+@trigger talk wren
+@requires a2_on
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 6
+Wren (neutral): Nora. Morning. Can't stop. Bench committee.
+Nora (wry): Is it still about the bench?
+Wren (wry): It's always about the bench. It's been about the bench since before the bench.
+Nora (neutral): Wren. How long have you been mayor?
+Wren (neutral): Long enough to know better than to answer that question. Next.
+> She's already walking. Her clipboard has a list on it, the same list, Nora would swear, as the day she arrived. Fountain. Bench. Harvest fair.
+Wren (wry): Fifty suits you. Don't let it go to your head. Bench!
+
+== a2_wren_2
+@trigger talk wren
+@requires a2_on
+@requires seen_a2_wren_1
+@requires a2_day8
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 6
+> Wren is sitting on the edge of the fountain. Wren never sits. Her clipboard is face down on her knee.
+Wren (sad): Don't. I know. I'm sitting.
+Nora (worried): Are you all right?
+Wren (neutral): I haven't slept. Not properly. In... a long while. You lie down and your head keeps going. The bench. The fair. Who's ill. Who's leaving. Who can't.
+Wren (wry): Your gran used to make me sit. Right here. Five minutes, she'd say, the town won't fall down.
+> A long pause. The fountain dribbles.
+Wren (sad): It didn't. Fall down. I kept waiting for it to.
+? What do you do?
+- Sit down beside her and say nothing for five whole minutes. -> sit | trust wren +3
+- "Wren. Whatever it is, I'm going to find out." -> push | familiarity wren +1
+@label sit
+> Five minutes. The town doesn't fall down. Wren's shoulders come down about an inch, which on Wren is a great deal.
+Wren (warm): ...Thank you. That's the first five minutes in a long time.
+@goto done
+@label push
+Wren (worried): I know you are. That's what worries me.
+@label done
+Wren (neutral): Right. Bench.
+
+== a2_wren_3
+@trigger talk wren
+@requires a2_on
+@requires seen_a2_wren_1
+@requires a2_notes2
+@once
+@face wren nora
+@face nora wren
+@camera between wren nora 5.5
+Wren (neutral): Rebecca's been asking questions. Barbara's been crying in the sorting office. Lars has turned his radio off. Lars never turns his radio off.
+Wren (sad): You've been asking around, Nora. You and Rebecca both.
+Nora (neutral): Somebody had to.
+Wren (sad): I know. I knew the day you got off that bus with Ellie's eyes.
+> She folds her clipboard against her chest like a shield, and then, slowly, lowers it.
+Wren (neutral): The fountain. Tonight, after dark. I'll tell you. All of it. And the others will come, if I ask them, and I will.
+Wren (worried): Don't make me say it twice. I've waited three hundred years to say it once.
+@set a2_fountain_asked
+@toast Meet Wren at the fountain after dark.
+
+== a2_fountain
+@requires a2_fountain_asked
+@once
+@fade out 1.5
+@time 21.5
+@weather clear
+@place nora by fountain 0 4.0 180
+@place wren by fountain 0 2.5 0
+@face nora wren
+@face wren nora
+@camera by fountain 0 3 10
+@fade in 1.5
+> The square at night. The lamps are lit, and the fountain is the only thing moving. Wren is waiting on its rim, clipboard nowhere in sight.
+Wren (neutral): You came.
+Nora (neutral): You asked.
+> Footsteps. Rosa first, in her good coat, holding her hands in her pockets so they won't show.
+@place rosa by fountain -4.5 4.5 90
+@walk rosa by fountain -2.6 3.4
+@face rosa wren
+> Then Rebecca, in uniform, notebook out, as if this were a crime scene. She nods at Nora. Nora nods back.
+@place rebecca by fountain 4.5 5.0 270
+@walk rebecca by fountain 2.6 4.4
+@face rebecca wren
+> Then the rest of them, by ones and twos, out of the dark. Giorgio. Sabrina. Steve. Barbara. Lars. Gary. Rowan last, from the direction of the hills.
+@place giorgio by fountain -3.6 5.6 150
+@place sabrina by fountain -2.2 6.4 170
+@place steve by fountain -3.8 3.0 110
+@place barbara by fountain 3.6 3.2 250
+@place lars by fountain 3.8 5.8 220
+@place gary by fountain 2.2 6.6 190
+@place rowan by fountain -1.0 6.8 180
+@camera between wren nora 8
+Wren (neutral): Three hundred years ago this was a field, a well and me. I was twenty-six. I'd walked a long way with some people who needed somewhere to stop.
+Wren (neutral): Up in the cold mountains, past where Rimefall is now, there's a lamb that never grows up. The Everlamb. Its wool is everfleece. Knit a sweater from it and wear it close, and you don't get older. Not a day.
+Wren (sad): I found it. I asked for it. It gave. I've been mayor of a field and a well for three hundred years.
+Nora (surprised): The sweaters. Under everyone's clothes.
+Rosa (sad): Mine. All of them. I've knitted every one, and mended them, and knitted them again.
+Rebecca (neutral): Not mine. I came here five years before you, Nora. Nobody offered me one. I've been getting older right next to you this whole time.
+Wren (sad): It isn't free. It takes one thing from each of us. A small thing, we told ourselves. A thing you stop noticing.
+@camera giorgio 6
+Giorgio (sad): I can't taste. Not for two hundred years. I bake from memory.
+@camera sabrina 6
+Sabrina (neutral): I don't dream. Eyes shut, then morning. I thought that was everyone.
+@camera barbara 6
+Barbara (sad): I can't keep a name. The moment I post a letter, it's gone, who it was for.
+@camera steve 6
+Steve (sad): Never finished a thing for myself. Not one.
+@camera lars 6
+Lars (worried): I can't keep count of the years. I'm thirty-four. I'm always thirty-four. I don't know how old I am.
+@camera gary 6
+Gary (sad): Can't keep anything I own. It just... goes. Like sand.
+@camera rowan 6
+Rowan (sad): Can't leave. The sign's as far as I go. As far as I'll ever go.
+@camera rosa 6
+Rosa (sad): And my hands. Knitting for all of them took my hands.
+@camera between wren nora 7
+Wren (sad): And I can't rest. Not for an hour. Not in three hundred years.
+Wren (neutral): Ellie was meant to knit after Rosa. She was the best of us. She met your grandad, took her sweater off, and grew old in a farmhouse, and she was happier than any of us. So when it was time, the farm came to you.
+? How do you take it?
+- "You let her die. You let me come here and you never said a word." -> angry | trust wren -2; set a2_took_angry
+- "Three hundred years. All of you. I'm so sorry." -> sad | trust wren +2; set a2_took_sad
+- "The Everlamb. Where is it? What does it want? Tell me everything." -> curious | familiarity wren +2; set a2_took_curious
+@label angry
+Nora (angry): She didn't "choose an ordinary life", Wren. She chose a life. You were all there. You watched her get old and you said nothing, and then you sent for me.
+Wren (sad): Yes.
+Rebecca (neutral): She's right, Wren.
+Wren (sad): I know she is. I'd say it differently if I could. I've had three hundred years to find a better way to say it and I never did.
+@set a2_took_it angry
+@goto after
+@label sad
+> Nora sits down on the rim of the fountain. After a moment, Wren sits beside her. After another, so does Rosa, and Barbara, and Lars, until half the town is sitting in a row on a cold stone wall in the dark.
+Wren (warm): Ellie used to make me sit here. Five minutes.
+Nora (sad): I know. You told me.
+@set a2_took_it sad
+@goto after
+@label curious
+Wren (neutral): Past Rimefall, past where the snow never goes. It doesn't come when it's called. Not by me any more.
+Rosa (neutral): Ellie worked something out. Before she left. Something different. She never told me what.
+Nora (neutral): She told me. A third of it, anyway.
+> Rosa looks at her, very sharply, and then at her hands.
+@set a2_took_it curious
+@label after
+@camera between wren nora 7
+Wren (neutral): We're not asking you for anything. Not tonight. We just wanted you to know. You were owed that. So was she.
+Rebecca (wry): And for the record, I'm putting all of this in my notebook. Nobody's going to believe a word.
+> One by one, they go back into the dark. Rowan last, toward the hills. He looks back once.
+@set a2_truth_told
+@journal memory At the fountain | Wren founded this town three hundred years ago. The Everlamb, up past Rimefall. The sweaters under their clothes. Each of them paid with one small thing. Gran was meant to knit them after Rosa. She chose to grow old instead.
+@fade out 1.5
+@home wren off
+@home rosa off
+@home rebecca off
+@home giorgio off
+@home sabrina off
+@home steve off
+@home barbara off
+@home lars off
+@home gary off
+@home rowan off
+@camera player
+@fade in 1.5
+@toast Talk to Rosa tomorrow.
+
+# =====================================================================================
+# Rebecca: you see it too, comparing notes, the full board
+# =====================================================================================
+
+== a2_rebecca_1
+@trigger talk rebecca
+@requires a2_on
+@once
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 6
+Rebecca (neutral): Nora. Got a minute? Somewhere that isn't the square.
+> They walk to the edge of town. Rebecca checks over her shoulder twice, which for Rebecca is practically hysteria.
+Rebecca (worried): I'm fifty-three. I've got a bad knee and reading glasses and a grey streak I tell people is a style choice.
+Rebecca (neutral): I came here thirty years ago. Barbara was exactly this age. Wren was exactly this age. Everyone was exactly this age.
+Nora (neutral): And everyone still is.
+Rebecca (wry): Oh, thank God. I thought it was just me. I've been keeping a notebook. It's getting embarrassing.
+Rebecca (neutral): Keep your eyes open. Talk to people. Look at old things. Write it down. When you've got three things that don't add up, come and find me.
+@toast Rebecca wants to compare notes. Find three things that don't add up.
+
+== a2_rebecca_2
+@trigger talk rebecca
+@requires a2_on
+@requires seen_a2_rebecca_1
+@requires a2_clues_3
+@once
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 5.5
+Rebecca (neutral): Go on, then. What've you got?
+> Nora tells her. Rebecca writes it all down in her notebook, in a small, neat hand, and then turns the notebook round.
+> Two pages of dates and names. Wren on the 1950s council photo. Barbara's cap in a newspaper from before decimal coins. Steve on a parish list that also names his own grandfather. Some of them circled. Some underlined twice.
+Rebecca (neutral): Same picture, both sides. Good. I'm not mad. Or we both are.
+@if a2_clue_photo -> photo
+@goto on
+@label photo
+Rebecca (surprised): Nineteen thirty-four. And Rosa in the window? I never saw that photo. Giorgio keeps it behind the till so you have to buy something to see it. Clever man.
+@label on
+Rebecca (worried): Here's the thing that bothers me most. Nobody's hiding it very hard. They've just never had to. Nobody stays long enough to notice. Except your gran.
+Rebecca (neutral): Get me five. Then we push.
+@set a2_notes1
+@trust rebecca +2
+@journal note Comparing notes | Rebecca has two pages of dates. Wren on a 1950s council photo. Barbara's cap in an old newspaper. We're seeing the same thing. Five, she says, and then we push.
+
+== a2_rebecca_3
+@trigger talk rebecca
+@requires a2_on
+@requires seen_a2_rebecca_2
+@requires a2_clues_5
+@once
+@face rebecca nora
+@face nora rebecca
+@camera between rebecca nora 5.5
+Rebecca (neutral): Five?
+Nora (neutral): Five. More.
+> She lays them out on the bench: the dead letters, the radio, the photograph, the man at the sign, the girl who doesn't dream. Rebecca draws a line between each, and the lines make a shape, and the shape is the town.
+@if a2_gran_letter -> letter
+@goto on
+@label letter
+Nora (sad): And this. Gran's letter. "It isn't the air."
+Rebecca (sad): ...Oh, Ellie.
+@label on
+Rebecca (neutral): Right. No more poking. We ask the one person who'd know. And we ask her together, because she can talk round one of us and she can't talk round two.
+Nora (neutral): Wren.
+Rebecca (wry): Wren. I'll stand behind you looking official. It's what I'm for.
+@set a2_notes2
+@trust rebecca +3
+@toast Rebecca says: ask Wren. Together.
+
+# =====================================================================================
+# The town's own: the cornerstone, and the children (their beats are rows in saga2.gd)
+# =====================================================================================
+
+== a2_cornerstone
+@requires a2_on
+@once
+> A cornerstone, low on the Mayor's Office, half hidden by a planter of geraniums. Nora crouches and pushes the leaves aside.
+> MAPLE GROVE. LAID BY THE FIRST COUNCIL. And a date, three hundred years gone, worn soft by rain.
+> And under it, the first council, cut deep: seven initials and nothing else. W, founder. Then R. G. B. S. L. And one more, worn smooth.
+Nora (surprised): W for Wren. R for Rosa. G for Giorgio. B for... Barbara. Oh, come on.
+> The geraniums spring back over the stone. Somebody waters them every day. Somebody has always watered them every day.
+@set a2_clue_stone
+@journal note The cornerstone | The Mayor's Office was laid three hundred years ago. The first council: W, founder. R, G, B, S, L. Initials, cut in stone.
+
+# =====================================================================================
+# Her fiancé nearly tells her (only with a partner; one pair for each)
+# =====================================================================================
+
+== a2_pt_rowan_1
+@trigger talk rowan
+@requires a2_on
+@requires a2_day4
+@when partner rowan
+@once
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 5
+Rowan (neutral): Nora. There's a thing I should've said before I asked you. Before the ring.
+Nora (worried): Rowan?
+> He opens his mouth. Shuts it. Looks at the hills.
+Rowan (sad): ...Your east fence leans.
+Nora (wry): That's not it.
+Rowan (warm): No. That's not it. Give me a bit.
+
+== a2_pt_rowan_2
+@trigger talk rowan
+@requires a2_on
+@requires seen_a2_pt_rowan_1
+@requires a2_day10
+@when partner rowan
+@once
+@face rowan nora
+@face nora rowan
+@camera between rowan nora 5
+Rowan (sad): I'm going to stay the way I am, Nora. And you won't. That's the thing.
+Rowan (worried): I don't know how to say the rest. It's not mine to say. Ask Wren. Please. Then ask me again.
+Nora (neutral): I'll ask. And then I'll ask you.
+Rowan (warm): That's all I want.
+
+== a2_pt_lars_1
+@trigger talk lars
+@requires a2_on
+@requires a2_day4
+@when partner lars
+@once
+@face lars nora
+@face nora lars
+@camera between lars nora 5
+Lars (worried): Nora. You know how I keep saying I'm thirty-four?
+Nora (neutral): I've noticed.
+Lars (neutral): What if I'm not. What if I'm a lot more. Would you mind? Marrying a very old man who doesn't know he's very old?
+Lars (happy): ...Forget it! Silly. The radio's on. Come and dance.
+
+== a2_pt_lars_2
+@trigger talk lars
+@requires a2_on
+@requires seen_a2_pt_lars_1
+@requires a2_day10
+@when partner lars
+@once
+@face lars nora
+@face nora lars
+@camera between lars nora 5
+Lars (sad): There's a thing under my shirt. A sweater. I've always had it on. I don't remember putting it on.
+Lars (worried): I went to take it off last night. For you. My hands just... stopped. Like they knew something I didn't.
+Nora (warm): Then leave it on, for now. We'll find out together.
+Lars (warm): Together. I like that word. I'll remember that one. I hope.
+
+== a2_pt_gary_1
+@trigger talk gary
+@requires a2_on
+@requires a2_day4
+@when partner gary
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 5
+Gary (worried): I've drawn up a disclosure. Like with a house. Things you should know before you buy.
+> He hands her a single sheet of paper. It's blank, apart from his signature at the bottom.
+Gary (sad): I couldn't write any of it down. Every time I tried, it went out of my head like the keys to my car.
+Gary (wry): I'll tell you in person. When I can. Hold onto that for me. I can't hold onto anything.
+
+== a2_pt_gary_2
+@trigger talk gary
+@requires a2_on
+@requires seen_a2_pt_gary_1
+@requires a2_day10
+@when partner gary
+@once
+@face gary nora
+@face nora gary
+@camera between gary nora 5
+Gary (neutral): You still have the blank page?
+Nora (neutral): In the drawer by the bed.
+Gary (warm): Good. That's the first thing of mine that's stayed anywhere. Ever.
+Gary (sad): It's about growing old, Nora. You will. I won't. Unless... no. Ask Wren. She'll tell it better and I'll lose my nerve halfway.

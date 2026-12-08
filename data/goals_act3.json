@@ -1,0 +1,15 @@
+{
+	"_about": "Act 3's goals (Nora at 75, \"The Whole Cloth\"; scripts/saga3.gd, data/scenes/act3.scene). The story goals come first, then the old Act 3 goals moved here from goals.json with the same ids; ready3 stays last. Checks: flag (a story flag set, or a number reaching n). Every line and reward is a DRAFT.",
+	"goals": [
+		{"id": "a3_be_mayor", "act": 3, "line": "Become mayor of Maple Grove", "check": "flag", "flag": "a3_mayor", "reward": 1200, "draft": true},
+		{"id": "a3_petitions5", "act": 3, "line": "Answer five petitions at the mayor's desk", "check": "flag", "flag": "a3_petitions_n", "n": 5, "reward": 1000, "draft": true},
+		{"id": "a3_children", "act": 3, "line": "Decide whether the children may grow up", "check": "flag", "flag": "a3_children_decided", "reward": 800, "draft": true},
+		{"id": "a3_reconcile", "act": 3, "line": "Bring Thistle and the Spirit of Winter back together", "check": "flag", "flag": "a3_reconciled", "reward": 2000, "draft": true},
+		{"id": "a3_letter", "act": 3, "line": "Read Gran's second letter", "check": "flag", "flag": "a3_gran_letter", "reward": 800, "draft": true},
+		{"id": "a3_catch6", "act": 3, "line": "Catch six wild animals with the dog", "check": "caught", "n": 6, "reward": 1000, "draft": true},
+		{"id": "a3_requests3", "act": 3, "line": "Fill three locals' requests", "check": "requests", "n": 3, "reward": 1200, "draft": true},
+		{"id": "a3_face10", "act": 3, "line": "Sell ten sweaters face to face", "check": "face_sales", "n": 10, "reward": 1500, "draft": true},
+		{"id": "a3_hamlets4", "act": 3, "line": "Find all four hidden hamlets", "check": "hamlets", "n": 4, "reward": 1500, "draft": true},
+		{"id": "ready3", "act": 3, "line": "Ready for the next chapter", "check": "ready", "reward": 0, "draft": true}
+	]
+}

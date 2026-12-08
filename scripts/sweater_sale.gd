@@ -305,6 +305,9 @@ func reserve(vid: String, rarity: int, fibre: String = "wool", tier: String = ""
 		m *= cfg("casual_mult", 0.82) # not what they're after today: they'll take it for less
 	elif themed.has(vid): # a hamlet's keeper pays more for their own fibres (data/hamlets.json "mult")
 		m *= float((themed[vid] as Dictionary).get("mult", 1.0))
+	var rep = main.get("reputation") if main != null else null
+	if rep != null and rep.on and rep.has_method("mult"): # a town people talk about pays a little more (reputation.gd): half its lift, never less than before
+		m *= 1.0 + maxf(0.0, float(rep.mult()) - 1.0) * 0.5
 	return int(round(fair(rarity, tier) * m))
 
 

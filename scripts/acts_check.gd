@@ -144,7 +144,7 @@ func run(main: Node) -> void:
 		if r is Label and (r as Label).text.contains("Catch three wild animals"):
 			first_row = (r as Label).text
 	m._check("Act 2's goals show (%s, first '%s', panel %s), none of them done, and no chapter row now" % [str(w), first_row, str(g._panel.visible)],
-		not w.is_empty() and str(w[0]) == "a2_catch3" and first_row.contains("Catch three wild animals") and g._panel.visible and not g.is_done("a2_catch3") and _row(bed).is_empty())
+		not w.is_empty() and str(w[0]).begins_with("a2_") and w.has("a2_catch3") and first_row != "" and g._panel.visible and not g.is_done("a2_catch3") and _row(bed).is_empty())
 	m._check("her model is the act's from nora_ages ('%s', body %s)" % [af.used_model, m.player.body.model_path],
 		af.used_model != "" and af.used_model == Acts.model_for(2) and m.player.body.model_path == af.used_model and m.player.body.ok)
 	m.cam_target = m.player.position
@@ -167,7 +167,7 @@ func run(main: Node) -> void:
 	var kept_box: Array = m.mail.letters_in_box().map(func(l): return str(l["id"]))
 	m._check("a save keeps it all (version %d, Act %d at %d, Gran %s, letter %s, goal %s)" % [int(saved.get("version", 0)), Game.act, Game.age(), str(Game.flag("gran_passed")), str(kept_box.has("gran_last")), str(g.window()[0]["id"]) if not g.window().is_empty() else "-"],
 		int(saved.get("version", 0)) == Game.SAVE_VERSION and Game.act == 2 and Game.age() == 50 and Game.flag("gran_passed") == true and kept_box.has("gran_last")
-		and not g.window().is_empty() and str(g.window()[0]["id"]) == "a2_catch3" and Game.coins == c0)
+		and not g.window().is_empty() and str(g.window()[0]["id"]).begins_with("a2_") and Game.coins == c0)
 	var old: Dictionary = saved.duplicate(true)
 	old.erase("act")
 	old["version"] = 8

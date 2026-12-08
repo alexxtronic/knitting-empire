@@ -1,0 +1,37 @@
+{
+  "_about": "Act 2's story, 'Loose Threads' (scripts/saga2.gd, data/scenes/act2.scene). Every number and line here is a DRAFT for Alex. 'day_gates': saga2.gd sets a2_day<N> once that many game days have passed since the skip into Act 2 (Game.flags['acts_log']['2'].day, or the first day it saw Act 2 for an older save); the act's scenes space themselves out with them. 'clues': the a2_clue_* flags it counts into Game.flags['a2_clues'] (and a2_clues_3, a2_clues_5, which Rebecca's scenes wait for). 'giant_pay': what Nora pays Brannoch if she settles Gary's debt with coins (a2_can_pay while she has it). 'rosa_knits': sweaters knitted this act for Rosa's test (a2_knits_ok; a sweater of 'rosa_stars' stars or more in her bag passes it too). 'night_from'/'night_to' and 'fountain_reach' (m): when Wren's confession plays, once she has asked and Nora walks up to the fountain. 'rows': the menu rows saga2.gd adds (labels). 'lily', 'pip': the townsfolk's own lines (they have no portraits, so these show in the dialogue box). 'objectives': the Objectives list's lines.",
+  "day_gates": [2, 3, 4, 6, 8, 10, 12, 15],
+  "clues": ["a2_clue_letters", "a2_clue_age", "a2_clue_radio", "a2_clue_photo", "a2_clue_dreams", "a2_clue_sign", "a2_clue_stone", "a2_clue_lily"],
+  "giant_pay": 400,
+  "rosa_knits": 4,
+  "rosa_stars": 4,
+  "night_from": 19.0,
+  "night_to": 4.0,
+  "fountain_reach": 9.0,
+  "stone_reach": 10.0,
+  "rows": {
+    "photo": "Look at the photograph behind the till",
+    "radio": "Listen to the barn radio",
+    "lily": "Ask Lily how old she is",
+    "pip": "Ask Pip what he'll be when he grows up",
+    "stone": "Read the Mayor's Office cornerstone"
+  },
+  "lily": "I'm seven! I've been seven for ages and ages. Mummy says I'm the best at it. Before you came I was seven, and before Barbara's cap was new I was seven, and I'll be seven at Christmas. Do you want to see my wobbly tooth? It's been wobbly for ever.",
+  "pip": "A pilot. Or a dragon. I've been deciding since the old bus. Wren says there's no rush. Wren always says there's no rush. There's never any rush here, have you noticed? I'm nine. I'm always nine.",
+  "objectives": {
+    "rebecca1": "Officer Rebecca wants a quiet word",
+    "clues3": "Find three things in Maple Grove that don't add up (%d of 3)",
+    "notes1": "Compare notes with Rebecca",
+    "letter": "Ask Barbara about the old mailbag",
+    "clues5": "Find five things that don't add up (%d of 5)",
+    "notes2": "Tell Rebecca what you've found",
+    "wren": "Ask Wren for the truth",
+    "fountain": "Meet Wren at the fountain after dark",
+    "rosa": "Talk to Rosa the morning after",
+    "rosa_test": "Knit sweaters for Rosa's test (%d of %d), then show her",
+    "rosa_show": "Show Rosa your knitting",
+    "giant": "Gary looks worried: drop in at Willow Homes",
+    "soon": " (in a day or two)",
+    "clue_detail": "Talk to people, look at old things. Rebecca will want to hear."
+  }
+}
