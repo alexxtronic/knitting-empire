@@ -15,6 +15,7 @@ signal ground_kind_chosen(kind: String) # the Ground tool's list: a surface in g
 signal build_undo_pressed # the Paint row's Undo: her last stroke, placement, move or removal in Build & Buy (build_plus.gd)
 signal walls_pressed
 signal save_pressed
+signal slots_pressed(mode: String) # the save slots panel: "load", "new" or "save" (save_slots.gd)
 signal new_game_pressed
 signal graphics_pressed
 signal render_scale_changed(v: float)
@@ -286,6 +287,7 @@ var tip_label: Label
 var _tip_tween: Tween
 var title_continue_btn: Button
 var title_new_btn: Button
+var title_load_btn: Button
 var _title_new_armed := false
 var catalog_panel: PanelContainer
 var catalog_scroll: ScrollContainer # the shop's list: the wheel scrolls it in build mode
@@ -641,6 +643,8 @@ func _build_game_menu() -> void:
 	var shut := func(): game_menu.visible = false
 	vb.add_child(_button("Back to the farm", shut))
 	vb.add_child(_button("Save Game", func(): shut.call(); save_pressed.emit()))
+	vb.add_child(_button("Save to a slot…", func(): shut.call(); slots_pressed.emit("save")))
+	vb.add_child(_button("Load Game…", func(): shut.call(); slots_pressed.emit("load")))
 	vb.add_child(_button("Settings", func(): shut.call(); open_settings()))
 	vb.add_child(_button("Journal", func(): shut.call(); open_journal()))
 	vb.add_child(_button("Letters", func(): shut.call(); letters.open()))
@@ -655,9 +659,7 @@ func _build_game_menu() -> void:
 	vb.add_child(_button("Cinematic camera (P)", func(): shut.call(); cinematic_pressed.emit()))
 	vb.add_child(_button("Photo album", func(): shut.call(); album.open()))
 	vb.add_child(_button("How to Play", func(): shut.call(); help_panel.visible = true))
-	var new_btn := _button("New Game", func(): pass)
-	new_btn.pressed.connect(_confirm_then.bind(new_btn, "Click again: lose this farm", func(): shut.call(); new_game_pressed.emit()))
-	vb.add_child(new_btn)
+	vb.add_child(_button("New Game…", func(): shut.call(); slots_pressed.emit("new"))) # a slot of its own (save_slots.gd)
 	for c in vb.get_children():
 		if c is Button:
 			(c as Button).custom_minimum_size = Vector2(240, 38)
@@ -2805,14 +2807,11 @@ func _build_title_screen() -> void:
 	gap.custom_minimum_size = Vector2(0, 26)
 	vb.add_child(gap)
 	title_continue_btn = _button("Continue", func(): title_continue.emit())
-	title_new_btn = _button("New Game", func():
-		if title_continue_btn.visible:
-			_confirm_then(title_new_btn, "Start over? Click again", func(): title_new_game.emit())
-		else:
-			title_new_game.emit())
+	title_new_btn = _button("New Game", func(): title_new_game.emit()) # main picks a slot (save_slots.gd)
+	title_load_btn = _button("Load Game", func(): slots_pressed.emit("load"))
 	var settings_btn := _button("Settings", func(): open_settings())
 	var quit_btn := _button("Quit", func(): title_quit.emit())
-	for b in [title_continue_btn, title_new_btn, settings_btn, quit_btn]:
+	for b in [title_continue_btn, title_load_btn, title_new_btn, settings_btn, quit_btn]:
 		b.custom_minimum_size = Vector2(260, 46)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size", 19)

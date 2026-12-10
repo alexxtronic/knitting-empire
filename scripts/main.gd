@@ -7,6 +7,7 @@ const World = preload("res://scripts/world.gd")
 const ChopPose = preload("res://scripts/chop_pose.gd")
 const Furniture = preload("res://scripts/furniture.gd")
 const PerfCheck = preload("res://scripts/perf_check.gd")
+const SaveSlots = preload("res://scripts/save_slots.gd")
 const SuburbCheck = preload("res://scripts/suburb_check.gd")
 const WalkinCheck = preload("res://scripts/walkin_check.gd")
 const TownsfolkCheck = preload("res://scripts/townsfolk_check.gd")
@@ -600,6 +601,9 @@ func _ready() -> void:
 	astar.cell_size = Vector2(CELL, CELL)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
+	SaveSlots.persist = _autotest_dir == ""
+	if _autotest_dir == "": # the slot in use (save_slots.gd; slot 1 is the save file the game always had)
+		Game.save_path = SaveSlots.path(SaveSlots.current())
 	var loaded := _load_game()
 	if not loaded:
 		_new_world()
@@ -793,7 +797,14 @@ func _ready() -> void:
 		DisplayServer.window_move_to_foreground()
 
 
+var slots_ui # the save slots panel (save_slots.gd)
+
+
 func _connect_hud() -> void:
+	slots_ui = SaveSlots.new()
+	slots_ui.setup(hud)
+	slots_ui.chosen.connect(slot_chosen)
+	hud.slots_pressed.connect(open_slots)
 	hud.mode_selected.connect(func(b): set_mode(Mode.BUILD if b else Mode.LIVE))
 	hud.expand_pressed.connect(_expand_house)
 	hud.dog_pressed.connect(func():
@@ -2539,7 +2550,7 @@ func panel_open() -> bool:
 		or (knit_menu != null and knit_menu.visible) or (reveal != null and reveal.visible) or (item_reveal != null and item_reveal.visible) \
 		or (world_map != null and world_map.visible) or (objectives != null and objectives.is_open()) \
 		or (towngrowth != null and towngrowth.naming_open()) or (store != null and store.picker_open()) \
-		or extra_panels.any(func(c): return c.call())
+		or (slots_ui != null and slots_ui.visible) or extra_panels.any(func(c): return c.call())
 
 
 func _ray_target(mpos: Vector2) -> Variant:
@@ -5485,6 +5496,8 @@ func show_title(has_save: bool) -> void:
 	cam_glide = {"pos": Vector3(10.0, 0.0, 0.0), "dist": 21.0}
 	cam_yaw_goal = deg_to_rad(20.0)
 	hud.show_title(has_save)
+	hud.title_continue_btn.text = "Continue  (Slot %d)" % SaveSlots.current()
+	hud.title_load_btn.visible = SaveSlots.any_used()
 
 
 func _leave_title() -> void:
@@ -5505,12 +5518,55 @@ func _title_continue() -> void:
 
 
 func _title_new_game() -> void:
+	if SaveSlots.any_used() and _autotest_dir == "": # a slot for it (save_slots.gd)
+		open_slots("new")
+		return
 	if FileAccess.file_exists(Game.save_path) and _autotest_dir == "":
 		Engine.set_meta("ke_skip_title", true)
 		_new_game()
 		return
 	_leave_title()
 	_begin_new_story()
+
+
+## The save slots panel (save_slots.gd): "load", "new" or "save".
+func open_slots(m: String) -> void:
+	if slots_ui != null:
+		slots_ui.open(m, not title_on)
+
+
+## A slot chosen in the panel. Loading or starting a game in another slot saves this farm first, then
+## reloads the scene into that slot (as New Game always did); saving into a slot carries on there.
+func slot_chosen(m: String, n: int) -> void:
+	var was: int = SaveSlots.current()
+	match m:
+		"save":
+			Game.save_path = SaveSlots.path(n)
+			SaveSlots.set_current(n)
+			_save_game()
+			slots_ui.refresh()
+			slots_ui.close()
+			hud.show_toast("Saved to slot %d." % n)
+			return
+		"load":
+			if n == was and title_on:
+				slots_ui.close()
+				_title_continue()
+				return
+			if not SaveSlots.used(n):
+				return
+		"new":
+			if SaveSlots.used(n):
+				SaveSlots.clear(n) # "Click again: lose it"
+	if not title_on and _autotest_dir == "" and not (m == "new" and n == was):
+		_save_game() # this farm keeps its place in its own slot
+	slots_ui.close()
+	SaveSlots.set_current(n)
+	if _autotest_dir != "":
+		return # the checks stop here: no reload
+	Engine.set_meta("ke_skip_title", true)
+	Game.reset()
+	get_tree().reload_current_scene()
 
 
 ## The frame counter and the on-screen camera buttons are off unless switched on in settings.
