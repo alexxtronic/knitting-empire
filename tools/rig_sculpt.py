@@ -37,6 +37,10 @@ COAT = float(argv[argv.index("--coat") + 1]) if "--coat" in argv else 0.0  # nea
 ARM_THICK = float(argv[argv.index("--arm-thick") + 1]) if "--arm-thick" in argv else 1.0  # fatten thin T-pose arms round their own line (a 'noodle' arm), shoulder to wrist; the hands keep their size
 NECK = float(argv[argv.index("--neck") + 1]) if "--neck" in argv else 0.0  # the sculpt's neck base in metres at the rig's height: a child's big head puts it far below a grown-up rig's, and the shoulders and arms then hang from her ears (Lily)
 ARM = [float(x) for x in argv[argv.index("--arm") + 1:argv.index("--arm") + 3]] if "--arm" in argv else None  # DEG K: the sculpt's arm angle out from the side and its length over the rig's, when the outline can't give them (Lily: puffed sleeves, a flared skirt and hair curls at shoulder height)
+ARM_OUT = float(argv[argv.index("--arm-out") + 1]) if "--arm-out" in argv else 0.0  # metres: start the held-out arm's line only from what lies this far outside the rig's shoulder joint, when a bulky shoulder or a wide cardigan level with the joint pulls the line down the body's side (the Hyper3D townsfolk, 2026-12-09)
+HIPS = float(argv[argv.index("--hips") + 1]) if "--hips" in argv else 0.0  # the sculpt's hip joints in metres at the rig's height: a cartoon's short legs (the Hyper3D townsfolk: hips at 0.62 to 0.72 m against Rowan's 0.87) put the rig's knees in mid-thigh otherwise. The legs are squeezed down to it, knees in proportion, and the body above comes down with them
+SHOULDER_AT = [float(x) for x in argv[argv.index("--shoulder") + 1:argv.index("--shoulder") + 3]] if "--shoulder" in argv else None  # X Z: the sculpt's shoulder joints (x out from the middle, z up) for held-out arms, when a puffed sleeve hides the side of the torso under the arm and the joint is found too far out and too low
+LEG_MAX = float(argv[argv.index("--leg-max") + 1]) if "--leg-max" in argv else 0.18  # how far a leg's bones may be moved to the sculpt's leg (long boots put a sculpt well behind the bones)
 APRON = "--apron" in argv  # a long apron or skirt hangs free in front of the thighs: let its hem drape off the knees
 
 scene = bpy.context.scene
@@ -189,15 +193,35 @@ else:
     bpy.data.objects.remove(hi)
 
 # ----------------------------------------------------------------------------- 3. bind in the sculpt's pose
+hips_shift = 0.0
+if HIPS:
+    select_only(rig)
+    bpy.ops.object.mode_set(mode="EDIT")
+    reb = rig.data.edit_bones
+    h0, a0, n0 = reb["LeftUpperLeg"].head.z, reb["LeftLowerLeg"].tail.z, reb["Neck"].head.z
+    g = (HIPS - a0) / (h0 - a0)
+    hips_shift = HIPS - h0
+    for b in reb:
+        if b.name.endswith(("UpperLeg", "LowerLeg")):
+            for end in (b.head, b.tail):
+                if end.z > a0:
+                    end.z = a0 + (end.z - a0) * g
+        elif not b.name.endswith(("Foot", "Toes")):
+            b.head.z += hips_shift
+            b.tail.z += hips_shift
+    bpy.ops.object.mode_set(mode="OBJECT")
+    NECK = NECK or n0  # the body is stretched back up to the neck (or to the sculpt's own, --neck)
+    print("HIPS moved from", round(h0, 3), "to", HIPS, "knee now", round(rig.data.bones["LeftLowerLeg"].head_local.z, 3))
 if NECK:
     # lower the rig's neck to the sculpt's: everything between the hips and the neck is squeezed down,
     # everything above it (the head, the eyes) stretched to keep the head's top, the legs left alone
     select_only(rig)
     bpy.ops.object.mode_set(mode="EDIT")
     reb = rig.data.edit_bones
-    z_h, z_n, z_t = reb["Hips"].tail.z, reb["Neck"].head.z, head_top
+    z_h, z_n, z_t = reb["Hips"].tail.z, reb["Neck"].head.z, head_top + hips_shift
+    top_to = head_top
     remap = lambda z: z if z <= z_h else (z_h + (z - z_h) * (NECK - z_h) / (z_n - z_h) if z <= z_n
-                                          else NECK + (z - z_n) * (z_t - NECK) / (z_t - z_n))
+                                          else NECK + (z - z_n) * (top_to - NECK) / (z_t - z_n))
     legs = ("UpperLeg", "LowerLeg", "Foot", "Toes")
     arms = ("UpperArm", "LowerArm", "Hand")
     lift = {sd: remap(reb[sd + "UpperArm"].head.z) - reb[sd + "UpperArm"].head.z for sd in ("Left", "Right")}
@@ -263,7 +287,7 @@ for side, sx in (("Left", 1), ("Right", -1)):
     da = at(ankle.z) - ankle
     dk = at(knee.z) - knee
     da.z = dk.z = 0.0
-    if max(da.length, dk.length) > 0.18:  # not a leg: leave the rig's
+    if max(da.length, dk.length) > LEG_MAX:  # not a leg: leave the rig's
         print("LEGS", side, "fit out of range", tuple(round(v, 3) for v in dk))
         continue
     dh = Vector((dk.x * 0.5, dk.y, 0.0))
@@ -302,6 +326,8 @@ for side, sx in (("Left", 1), ("Right", -1)):
         pick = far[np.abs(far[:, 2] - sh.z) < 0.15]
         if len(pick) < 20:  # a wide A-pose (the townsfolk in overalls): nothing level with the shoulder yet
             pick = far
+        if ARM_OUT:
+            pick = far[far[:, 0] * sx > sh.x * sx + ARM_OUT]
         for _ in range(3):
             c = pick.mean(axis=0)
             ax = np.linalg.svd(pick - c, full_matrices=False)[2][0]
@@ -319,10 +345,14 @@ for side, sx in (("Left", 1), ("Right", -1)):
         z_at = lambda x: c[2] + (x - c[0]) / ax[0] * ax[2]
         zp = z_at(sh.x) - r - 0.04
         under = L[(np.abs(L[:, 2] - zp) < 0.006) & (L[:, 0] * sx > 0) & (L[:, 0] * sx < sh.x * sx + 0.12)]
-        if len(under) > 5:
-            w = (under[:, 0] * sx).max()
-            jx = (w - 0.02) * sx
-            joint = Vector((jx, sh.y, z_at(jx)))
+        if SHOULDER_AT or len(under) > 5:
+            if SHOULDER_AT:
+                w = SHOULDER_AT[0]
+                joint = Vector((SHOULDER_AT[0] * sx, sh.y, SHOULDER_AT[1]))
+            else:
+                w = (under[:, 0] * sx).max()
+                jx = (w - 0.02) * sx
+                joint = Vector((jx, sh.y, z_at(jx)))
             shift = joint - sh
             # the whole collarbone moves with the joint: moving only its tail tips it steeply down
             # (Wren's joint is 13 cm under the rig's), and the loops' small shrugs then swing it up
@@ -462,6 +492,18 @@ def geodesic(seeds, adj, n):
 if "--nearest-weights" in argv or heat_failed():
     nearest_bone_weights()
     print("WEIGHTS nearest-bone fallback")
+else:
+    # a few points bone heat left bound to nothing (a loose shell: the chain on Theo's hip, 18 points) would
+    # stay where they are while the body moves, on the exporter's neutral bone: give each the weights of the
+    # nearest bound point
+    bare_i = [v.index for v in lo.data.vertices if sum(g.weight for g in v.groups) < 1e-4]
+    if bare_i:
+        bound_i = np.array([v.index for v in lo.data.vertices if sum(g.weight for g in v.groups) >= 1e-4])
+        for i in bare_i:
+            j = int(bound_i[np.argmin(np.linalg.norm(L[bound_i] - L[i], axis=1))])
+            for g in lo.data.vertices[j].groups:
+                lo.vertex_groups[g.group].add([i], g.weight, "REPLACE")
+        print("WEIGHTS", len(bare_i), "unbound points given their nearest bound neighbour's weights")
 
 # Automatic weights go by straight-line distance, so where a hand rests against a thigh or a forearm
 # against the sweater, skin of one is bound to the other's bones and the arm sinks into the body when

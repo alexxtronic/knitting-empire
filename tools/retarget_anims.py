@@ -56,6 +56,11 @@ RENDER = argv[argv.index("--render") + 1] if "--render" in argv else None
 # close to a slim body, and on a wide one (an apron, a flared jacket) the hands sink into the hips
 SPREAD = math.radians(float(argv[argv.index("--arm-spread") + 1])) if "--arm-spread" in argv else 0.0
 SEATED = {"SitIdle", "SitKnit"}
+# --reseat: don't keep the old loops' hip position for the seated loops; sit the body's own seat on the origin,
+# as a new rig does, and move the seated loops not in --map (SitKnit) the same way. For a body whose hips were
+# moved when it was rigged (rig_sculpt.py --hips: the short-legged Hyper3D townsfolk sat 13 to 29 cm through
+# the bench on Rowan's hip height)
+RESEAT = "--reseat" in argv
 
 # our bone <- library bone (Unreal mannequin names, as Quaternius uses)
 BONES = {
@@ -149,6 +154,8 @@ for name in MAP:
         anchors[name] = hips_head(a, range(f0, f1))
     elif name in SEATED and "seat_" + name in rig:      # a new rig (tools/import_mixamo.py) keeps the old one's seat
         anchors[name] = Vector(rig["seat_" + name])
+if RESEAT:
+    anchors = {}
 for pb in rig.pose.bones:
     pb.matrix_basis = Matrix.Identity(4)
 update()
@@ -381,6 +388,23 @@ for name, spec in MAP.items():
     if name in ("Walk", "Brisk", "Run"):
         note += f" stride speed {stride_speed(rig_act, n):.2f} m/s"
     print("LOOP", name, "<-", spec, "x", stride, "frames", n, "seam", seam, "drift", round(drift.length, 3), note)
+
+if RESEAT:
+    for name in sorted(SEATED - set(MAP)):
+        if name not in bpy.data.actions:
+            continue
+        act = bpy.data.actions[name]
+        f0, f1 = (int(x) for x in act.frame_range)
+        dz = -seat_low(act, range(f0, f1 + 1, max(1, (f1 - f0) // 6)))
+        d = rest_rot["Hips"].inverted() @ Vector((0, 0, dz))
+        for fc in channelbag(act).fcurves:
+            if fc.data_path == 'pose.bones["Hips"].location':
+                for kp in fc.keyframe_points:
+                    kp.co.y += d[fc.array_index]
+                    kp.handle_left.y += d[fc.array_index]
+                    kp.handle_right.y += d[fc.array_index]
+                fc.update()
+        print("RESEAT", name, f"seat {dz:+.3f} m")
 
 # --------------------------------------------------------------------------- clean up, save, export
 src.animation_data.action = None

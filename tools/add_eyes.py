@@ -90,6 +90,10 @@ EYES = {
     "nora_hyper": dict(mid=4.5, dx=45.2, z=1485.0, a=24.0, up=15.0, lo=11.0, tilt=8.0, p=0.55, lash=2.0, iris=12.0),  # Alex's Hyper3D Nora (2026-12-01)
     "lars_hyper": dict(mid=-7.7, dx=42.2, z=1667.8, a=20.5, up=9.5, lo=8.3, p=0.7, lash=2.0, iris=9.5),  # Farmer Lars, Alex's Hyper3D model (2026-12-01)
     "winter_hyper": dict(mid=24.5, dx=48.0, z=1744.0, a=21.0, up=10.0, lo=9.5, p=0.7, lash=2.0, iris=9.5),  # the Spirit of Winter (2026-12-01): his head sits 24 mm right of the rig's middle at rest
+    # the townsfolk's Hyper3D models (2026-12-09: unrigged exports, tools/obj_to_glb.py then rig_sculpt.py on Rowan's rig); Theo has none: his hair covers his eyes
+    "tf_marcus_hyper": dict(mid=1.75, dx=36.0, z=1667.0, a=18.5, up=12.0, lo=10.5, p=0.7, lash=2.0, iris=11.5),
+    "tf_dev_hyper": dict(mid=-3.5, dx=66.5, z=1463.75, a=34.0, up=31.0, lo=29.0, p=0.55, lash=3.0, iris=23.0),
+    "tf_hank_hyper": dict(mid=-6.0, dx=46.0, z=1615.5, a=23.0, up=14.0, lo=12.0, tilt=-8.0, p=0.75, lash=1.6, iris=12.5),
 }
 DEFAULTS = dict(tilt=0.0, k_up=0.0, k_lo=0.0, p=0.85, lash=1.0, iris=0.0, rim=2.0, R=0.0, loose=0, reach=16.0, one=0)
 SPEC = None

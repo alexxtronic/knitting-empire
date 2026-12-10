@@ -72,8 +72,15 @@ func run(main: Node) -> void:
 	await m._wait(0.6)
 	var people: Array = tf.people
 	var faces: Array = people.filter(func(p): return p.body != null and p.body.face != null)
-	m._check("townsfolk: %d people, %d in their own models with real eyes" % [people.size(), faces.size()],
-		people.size() == data.get("people", []).size() and people.size() >= 7 and faces.size() == people.size()) # 7 once Marcus moves into Bretton Oaks as a villager
+	# "no_eyes": true in the data: a model whose eyes can't be seen (Theo's hair hangs over his, 2026-12-09)
+	# has no eye mesh, and must then have no face to drive; everyone else must have real eyes
+	var blind: Array = []
+	for d in data.get("people", []):
+		if d.get("no_eyes", false) == true:
+			blind.append(str(d["id"]))
+	var eyes_ok: bool = people.all(func(p): return p.body != null and (p.body.face == null) == (str(p.vid) in blind))
+	m._check("townsfolk: %d people, %d in their own models with real eyes, %d with none by the data (%s)" % [people.size(), faces.size(), blind.size(), ", ".join(blind)],
+		people.size() == data.get("people", []).size() and people.size() >= 7 and eyes_ok and blind.size() <= 1) # 7 once Marcus moves into Bretton Oaks as a villager
 	m._check("townsfolk: not in the town's cast (no scenes, gifts or jobs), but _villager() finds them",
 		people.all(func(p): return not p in m.villagers) and m._villager("tf_theo") == tf.find("tf_theo") and tf.find("tf_theo") != null)
 	var kid = tf.find("tf_lily")
