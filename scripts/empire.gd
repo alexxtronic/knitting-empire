@@ -298,16 +298,30 @@ func open() -> bool:
 ## The request waiting to be asked for ({} if none is due): the first in the list not yet filled
 ## whose villager likes her enough (its "hearts"), once the last one is filled and a day or two
 ## has passed (Alex, 2026-11-15: a good relationship brings requests, and a request pays a bonus).
+##
+## From Act 3 (data/requests.json "repeat_from_act"), when no new request can be asked for now, a local
+## asks again for one she has filled, the one asked again least first (review 2026-12-09: there were
+## 13 requests and none repeated, so a player who filled ten early could never finish Act 3's "three").
 func due() -> Dictionary:
 	if not open() or not request().is_empty() or Game.day < int(Game.flag("request_day", 0)):
 		return {}
 	var done := filled()
+	var again: Dictionary = {}
+	var again_n := 1 << 30
+	var reps: Dictionary = Game.flag("request_repeats", {}) if Game.flag("request_repeats", {}) is Dictionary else {}
+	var repeats_on: bool = Game.act >= int(_req.get("repeat_from_act", 3))
 	for d in request_defs():
-		if not done.has(str(d.get("id", ""))) and Game.hearts(str(d["who"])) >= int(d.get("hearts", 0)):
-			if SweaterSale.fibre_on and d.has("fibre") and not SweaterSale.fibre_open(str(d["fibre"])):
-				continue # a fibre she can't get yet (sweater_sale.gd open_tiers()): it waits
+		var id := str(d.get("id", ""))
+		if Game.hearts(str(d["who"])) < int(d.get("hearts", 0)):
+			continue
+		if SweaterSale.fibre_on and d.has("fibre") and not SweaterSale.fibre_open(str(d["fibre"])):
+			continue # a fibre she can't get yet (sweater_sale.gd open_tiers()): it waits
+		if not done.has(id):
 			return d
-	return {}
+		if repeats_on and int(reps.get(id, 0)) < again_n:
+			again_n = int(reps.get(id, 0))
+			again = d
+	return again
 
 
 ## Whether `vid` has something to say about a request: they want to ask, or she has their sweater.
@@ -428,7 +442,13 @@ func give(v) -> bool:
 		elif not r.has("id") and str(e.get("who", "")) == str(r.get("who", "")) and str(e.get("fibre", "")) == str(r.get("fibre", "-")):
 			d = e # taken before requests had ids
 	var done := filled().duplicate()
-	done.append(str(d.get("id", r.get("id", ""))))
+	var rid := str(d.get("id", r.get("id", "")))
+	if done.has(rid): # asked again (due(), from Act 3): counted apart, so the next repeat goes round
+		var reps: Dictionary = (Game.flag("request_repeats", {}) as Dictionary).duplicate() if Game.flag("request_repeats", {}) is Dictionary else {}
+		reps[rid] = int(reps.get(rid, 0)) + 1
+		Game.set_flag("request_repeats", reps)
+	else:
+		done.append(rid)
 	Game.set_flag("requests_filled", done)
 	Game.flags.erase("request")
 	Game.set_flag("requests_done", requests_done() + 1)

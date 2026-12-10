@@ -348,8 +348,9 @@ func _ready() -> void:
 		if a.begins_with("--autotest="):
 			_autotest_dir = a.substr(11)
 			Game.save_path = "user://autotest_save.json"
-			if FileAccess.file_exists(Game.save_path):
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path))
+			for suffix in ["", ".prev", ".day1", ".day2", ".day3", ".tmp"]: # a fresh start, backups too
+				if FileAccess.file_exists(Game.save_path + suffix):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path + suffix))
 			Game.reset()
 	Stars.on = _autotest_dir == "" or "--only=stars" in OS.get_cmdline_user_args() # each animal's own stars: off in the autotest but for its own check (stars_check.gd)
 	if _autotest_dir != "":
@@ -3450,7 +3451,8 @@ func _actions_for(t) -> Array:
 					return [_act("rest", "Someone's sitting there", false)]
 				return [_act("rest", "Rest  (+energy)"), _act("nap", "Take a nap  (1 hour)")]
 			"bed":
-				return [_act("sleep", "Sleep until morning"), _act("nap", "Take a nap  (1 hour)")] + act_frame.bed_rows()
+				var sw := bed_sleep_why()
+				return [_act("sleep", "Sleep until morning" if sw == "" else "Sleep until morning  (%s)" % sw, sw == ""), _act("nap", "Take a nap  (1 hour)")] + act_frame.bed_rows()
 			"kitchen":
 				return [
 					_act("cook_turnip", "Cook turnip stew  (1 turnip)", Game.has_item("turnip")),
@@ -3669,6 +3671,9 @@ func _perform(t, id: String) -> void:
 				player.start_activity("Napping", 5.0, _finish_nap, nap_seat, t.rotation.y)
 				player.nap_eyes(true) # nodding off in a chair: eyes shut till she wakes
 		"sleep":
+			if t is Furniture and t.item_id == "bed" and bed_sleep_why() != "":
+				hud.show_toast("She isn't tired yet. Sleep comes from %s; a nap is an hour." % _clock_text(_sleep_from()))
+				return
 			if t is Furniture and t.item_id == "bed":
 				player.lie_in_bed(t, "Zzz", 1.8 + _sleep_eyes_secs(), func(): pass)
 			else:
@@ -4343,6 +4348,29 @@ func _ship(kind: String) -> void:
 
 ## How long her eyes stay shut before the screen fades as she goes to sleep. The autotest skips it
 ## (its sleeps are timed) unless `sleep_eyes_in_tests` is set, which face's check does.
+## Bed only from the evening (review 2026-12-09, red flag 2: sleeping at any hour turned the day, and
+## with it the towns' commission, the shares, coats, stock and every daily cap, in seconds). From
+## data/economy.json "sleep" "from_hour" (18) until morning, or in the small hours she stayed up through.
+func _sleep_from() -> float:
+	return float(Data.economy().get("sleep", {}).get("from_hour", 18.0))
+
+
+func bed_sleep_why() -> String:
+	if Game.hour >= _sleep_from() or Game.hour < 6.0 or Game.flag("stayed_up") == true:
+		return ""
+	return "from %s" % _clock_text(_sleep_from())
+
+
+static func _clock_text(h: float) -> String:
+	var hh := int(floor(h)) % 24
+	var mm := int(round((h - floor(h)) * 60.0))
+	var ap := "AM" if hh < 12 else "PM"
+	var h12 := hh % 12
+	if h12 == 0:
+		h12 = 12
+	return "%d %s" % [h12, ap] if mm == 0 else "%d:%02d %s" % [h12, mm, ap]
+
+
 func _sleep_eyes_secs() -> float:
 	if _autotest_dir != "" and not sleep_eyes_in_tests:
 		return 0.0
@@ -5103,18 +5131,93 @@ func _save_game() -> void:
 	d["sheep"] = sheep_list.map(func(s): return s.wool)
 	d["sheep_stars"] = sheep_list.map(func(s): return s.stars)
 	d["player"] = [player.position.x, player.position.z]
-	var fa := FileAccess.open(Game.save_path, FileAccess.WRITE)
-	if fa:
-		fa.store_string(JSON.stringify(d))
+	write_save(JSON.stringify(d))
+
+
+## Safe saves (review 2026-12-09, red flag 1: one file rewritten in place could lose a farm). The save
+## is written to a .tmp file, read back, and only then put in place; the save it replaces is kept as
+## .prev, and the first save of each game day keeps the one before as .day1 (then .day2, .day3).
+## Returns false, and the old save is untouched, when the new one can't be written or read back.
+const SAVE_BACKUPS := [".prev", ".day1", ".day2", ".day3"]
+var _backup_day := -1 # the game day the .day1 backup was last taken on
+var _load_note := "" # said once the game is up: a backup was loaded, or the save couldn't be read
+
+
+func write_save(text: String) -> bool:
+	var path := ProjectSettings.globalize_path(Game.save_path)
+	var tmp := path + ".tmp"
+	var fa := FileAccess.open(tmp, FileAccess.WRITE)
+	if fa == null:
+		_save_failed()
+		return false
+	fa.store_string(text)
+	fa.close()
+	if typeof(JSON.parse_string(FileAccess.get_file_as_string(tmp))) != TYPE_DICTIONARY:
+		DirAccess.remove_absolute(tmp)
+		_save_failed()
+		return false
+	if FileAccess.file_exists(path):
+		if _backup_day != Game.day: # a new game day: keep the last three days' saves
+			for i in [3, 2]:
+				if FileAccess.file_exists(path + ".day%d" % (i - 1)):
+					DirAccess.copy_absolute(path + ".day%d" % (i - 1), path + ".day%d" % i)
+			DirAccess.copy_absolute(path, path + ".day1")
+			_backup_day = Game.day
+		DirAccess.remove_absolute(path + ".prev")
+		DirAccess.rename_absolute(path, path + ".prev")
+	return DirAccess.rename_absolute(tmp, path) == OK
+
+
+func _save_failed() -> void:
+	if hud != null and _autotest_dir == "":
+		hud.show_toast("The game couldn't be saved just now. Your last save is safe.")
+
+
+## The save to load: {"data", "from"} or {} for none. When the save exists but can't be read, its
+## backups are tried in turn (newest first), each unreadable file is kept beside it as .broken, and
+## nothing is overwritten. A missing save is a new game: its backups are never loaded on their own.
+func read_save() -> Dictionary:
+	var path := ProjectSettings.globalize_path(Game.save_path)
+	if not FileAccess.file_exists(path):
+		return {}
+	for suffix in [""] + SAVE_BACKUPS:
+		var p: String = path + suffix
+		if not FileAccess.file_exists(p):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+		if typeof(d) == TYPE_DICTIONARY:
+			if suffix != "":
+				_load_note = "Your save couldn't be read, so the game loaded its backup (%s). The unreadable file is kept beside it as .broken." % _backup_label(suffix)
+			return {"data": d, "from": suffix}
+		DirAccess.copy_absolute(p, p + ".broken")
+	_load_note = "Your save couldn't be read, nor its backups. They're kept beside it as .broken files; this is a new farm."
+	return {}
+
+
+static func _backup_label(suffix: String) -> String:
+	match suffix:
+		".prev": return "the save before the last"
+		".day1": return "from the start of the last game day"
+		".day2": return "from two game days back"
+		".day3": return "from three game days back"
+	return suffix
+
+
+func _show_load_note() -> void:
+	if _load_note != "" and hud != null:
+		hud.show_tip(_load_note, 20.0)
+		_load_note = ""
 
 
 func _load_game() -> bool:
-	if not FileAccess.file_exists(Game.save_path):
+	var got := read_save()
+	if got.is_empty():
+		call_deferred("_show_load_note")
 		return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(Game.save_path))
-	if typeof(d) != TYPE_DICTIONARY:
-		return false
+	var d: Dictionary = got["data"]
 	Game.from_dict(d)
+	_backup_day = Game.day
+	call_deferred("_show_load_note")
 	while sheep_list.size() < Game.sheep_count:
 		_add_sheep()
 	for e in d.get("furniture", []):
@@ -5444,6 +5547,10 @@ func set_fullscreen(on: bool) -> void:
 func _new_game() -> void:
 	if FileAccess.file_exists(Game.save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.save_path))
+	for suffix in SAVE_BACKUPS + [".tmp"]: # "Click again: lose this farm": its backups go with it
+		var bp := ProjectSettings.globalize_path(Game.save_path) + str(suffix)
+		if FileAccess.file_exists(bp):
+			DirAccess.remove_absolute(bp)
 	Game.reset()
 	get_tree().reload_current_scene()
 
