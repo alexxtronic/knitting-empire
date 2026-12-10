@@ -466,6 +466,8 @@ func label(g: Dictionary) -> String:
 		prog = "  (best %dc)" % metric(g)
 	elif str(g["check"]) == "computer": # her coins toward its price
 		var cost := computer_price()
+		if Game.coins >= cost: # she has it: say where to buy it, not to save up (review 2026-12-09, ui.md)
+			return "Buy a computer: Build & Buy, Bed & Study  (%dc)" % cost
 		prog = "  (%dc of %dc)" % [mini(Game.coins, cost), cost]
 	var r := int(g.get("reward", 0))
 	return "%s%s%s" % [str(g["line"]), prog, "  +%dc" % r if r > 0 else ""]

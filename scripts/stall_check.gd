@@ -100,6 +100,9 @@ func run(main: Node) -> void:
 	Game.coins = price + 10
 	var item2: Array = m.objectives.build_list().filter(func(o): return str(o["id"]) == "goal:computer")
 	var rich_target = item2[0]["target"] if not item2.is_empty() else null
+	var rich_text: String = g.label(pc_pin[0]) if not pc_pin.is_empty() else ""
+	m._check("with the coins the goal says to buy it, not to save up: \"%s\"" % rich_text,
+		rich_text.begins_with("Buy a computer") and not rich_text.contains("Save up") and rich_text.contains("Bed & Study"))
 	m._check("it's on the goal list (%s) and in Objectives: short of the coins it points at her next sale (%s: \"%s\"), with them at home (%s: \"%s\")" % [row_shown, str(short_target), str(item[0]["detail"]) if not item.is_empty() else "", str(rich_target), str(item2[0]["detail"]) if not item2.is_empty() else ""],
 		row_shown and not item.is_empty() and short_target != null and not item2.is_empty() and rich_target is Node3D and "item_id" in rich_target and str(rich_target.item_id).contains("bed")
 		and str(item2[0]["detail"]).contains("Build & Buy") and not g.is_done("computer"))

@@ -282,16 +282,16 @@ func run(mm: Node) -> void:
 	var com0: Dictionary = wk.estimate(0, 0, 1, -1.0, "common")
 	m._check("helpers: rarer wool makes a granny's day worth more, shipped (legendary %dc against lamb wool %dc)" % [int(leg0["net"]), int(com0["net"])], float(leg0["net"]) > 2.0 * float(com0["net"]))
 	var farms := [
-		["a starter: 8 sheep, 1 granny, 1 kid", {"sheep": 8}, 1, 0, 1],
-		["Act 2: 20 sheep, 10 rabbits, 8 foxes, 6 grannies, 4 kids", {"sheep": 20, "rabbit": 10, "fox": 8}, 6, 1, 4],
-		["full: 60 sheep, 30 rabbits, 40 rare, 20 ultra, 8 legendary, 20 grannies, 20 kids", {"sheep": 60, "rabbit": 30, "fox": 20, "raccoon": 20, "beaver": 10, "mink": 10, "lynx": 4, "sable": 4}, 20, 4, 20]]
+		["a starter: 6 flock sheep and 2 wild, 1 granny, 1 kid", {"flock": 6, "sheep": 2}, 1, 0, 1],
+		["Act 2: 20 sheep, 10 rabbits, 8 foxes, 6 grannies, 4 kids", {"flock": 6, "sheep": 14, "rabbit": 10, "fox": 8}, 6, 1, 4],
+		["full: 60 sheep, 30 rabbits, 40 rare, 20 ultra, 8 legendary, 20 grannies, 20 kids", {"flock": 6, "sheep": 54, "rabbit": 30, "fox": 20, "raccoon": 20, "beaver": 10, "mink": 10, "lynx": 4, "sable": 4}, 20, 4, 20]]
 	var full: Dictionary = {}
 	for f in farms:
 		var d: Dictionary = wk.farm_day(f[1], f[2], f[3], f[4])
 		print("WORKERS farm %s (level %d): %.0f shears a day (%d kids' worth), %.1f sweaters (%d grannies' worth), %dc gross, shares %dc, wages %dc, food %dc, net %dc a day" % [f[0], int(f[3]) + 1, d["shears"], d["kids_need"], d["sweaters"], d["grannies_need"], int(d["gross"]), int(d["shares"]), int(d["wages"]), int(d["food"]), int(d["net"])])
 		full = d
-	m._check("helpers: a full farm of 20 grannies and 20 kids keeps them all busy (%d kids', %d grannies' worth) and nets over 2,000c a day passively (%dc)" % [full["kids_need"], full["grannies_need"], int(full["net"])],
-		int(full["kids_need"]) >= 18 and int(full["grannies_need"]) >= 15 and float(full["net"]) > 2000.0)
+	m._check("helpers: a full farm of 20 grannies and 20 kids keeps the kids busy and most grannies (%d kids', %d grannies' worth: lamb wool, not grannies, runs short) and nets over 1,500c a day passively (%dc)" % [full["kids_need"], full["grannies_need"], int(full["net"])],
+		int(full["kids_need"]) >= 18 and int(full["grannies_need"]) >= 10 and float(full["net"]) > 1500.0)
 	_restore(keep)
 
 

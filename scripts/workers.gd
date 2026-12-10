@@ -324,7 +324,7 @@ func estimate(lv: int, made: int, n: int, share := -1.0, tier := "common") -> Di
 
 
 ## A whole farm's day, shipped: `herd` {species: how many penned}, `grannies` at level `lv`, `kids`.
-## Each animal gives its yarn once its coat is back (regrow_days; a sheep two lamb wool), a kid shears
+## Each animal gives its yarn once its coat is back (regrow_days; a wild sheep one lamb wool, "flock" sheep two), a kid shears
 ## at most shears_a_day, a granny knits a fibre with two lamb wool (its rarity, 70% the fibre's) or
 ## three lamb wool, and what she can't knit waits. Returns {"shears", "kids_need", "sweaters", "grannies_need", "gross", "shares", "wages", "food", "net", "by_tier"}.
 func farm_day(herd: Dictionary, n_grannies: int, lv: int, n_kids: int) -> Dictionary:
@@ -338,7 +338,9 @@ func farm_day(herd: Dictionary, n_grannies: int, lv: int, n_kids: int) -> Dictio
 		shears += per
 		var f := str(info.get("fibre", "wool"))
 		if f == "wool" or f == "":
-			wool += per * 2.0
+			# a combed wild sheep gives one lamb wool (wildlife.combed); only the flock's own sheep, "flock" here,
+			# are shorn for two (review 2026-12-09, economy 5: this counted two for every sheep)
+			wool += per * (2.0 if sp == "flock" else 1.0)
 		else:
 			var t := str(info.get("tier", "common"))
 			fibre[t] = float(fibre.get(t, 0.0)) + per
@@ -1430,7 +1432,8 @@ func _reconcile() -> void:
 			have[key] = int(have[key]) - 1
 			keep.append(m)
 		else:
-			(st()["pending"] as Array).append({"who": str(m["who"]), "share": float(m["share"]), "day": Game.day})
+			(st()["pending"] as Array).append({"who": str(m["who"]), "share": float(m["share"]), "day": Game.day,
+				"q": int(m.get("q", 1)), "tier": str(m.get("tier", "common"))})
 	st()["made"] = keep
 	# given away, or never paid for: forgotten after a couple of days (a posted one is paid the next morning)
 	st()["pending"] = (st()["pending"] as Array).filter(func(p): return Game.day - int(p["day"]) <= 2)
@@ -1438,16 +1441,29 @@ func _reconcile() -> void:
 
 ## EmpireGoals.took's hook: a payment for sweaters came in. Each granny's sweater that left with it takes
 ## her share of its part of the payment.
-func _on_took(_channel: String, coins: int) -> void:
+func _on_took(channel: String, coins: int) -> void:
 	_reconcile()
 	var pend: Array = st()["pending"]
 	if pend.is_empty() or coins <= 0:
 		return
-	var each := float(coins) / float(pend.size())
+	# Each granny sweater's own part of the payment, not an equal split of it: a shipment that also held
+	# Nora's own sweaters used to charge the granny's share on all of them (review 2026-12-09, economy 4).
+	var parts: Array = []
+	var total := 0.0
+	for p in pend:
+		var q := int(p.get("q", 1))
+		var t := str(p.get("tier", "common"))
+		var v := ship_price(t, q)
+		if channel != "ship" and channel != "mail" and main != null and main.sale != null:
+			v = maxf(v, float(main.sale.fair(q, t)))
+		parts.append(v)
+		total += v
+	var scale := minf(1.0, float(coins) / maxf(total, 1.0)) # never more than the payment itself
 	var cut := 0
 	var names: Array = []
-	for p in pend:
-		cut += int(roundf(each * float(p["share"])))
+	for i in pend.size():
+		var p: Dictionary = pend[i]
+		cut += int(roundf(float(parts[i]) * scale * float(p["share"])))
 		var g := record(str(p["who"]))
 		var nm := str(g.get("name", name_of(str(p["who"]))))
 		if not names.has(nm):

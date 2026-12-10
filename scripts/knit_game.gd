@@ -471,7 +471,7 @@ func _process(delta: float) -> void:
 			_judge_missed()
 			if auto:
 				_autoplay()
-			if now > float(song["length"]) + 0.8 or (now > _last_time() + 1.6):
+			if now >= _song_end():
 				_end_song()
 			left -= step
 			if left <= 0.0:
@@ -485,6 +485,11 @@ func _process(delta: float) -> void:
 		if skip_t >= skip_len:
 			_finish(false)
 	queue_redraw()
+
+
+## When the song ends: its audio's length, or 1.6 s after the last note when that comes first.
+func _song_end() -> float:
+	return minf(float(song.get("length", 1.0)) + 0.8, _last_time() + 1.6)
 
 
 func _last_time() -> float:
@@ -732,7 +737,8 @@ func _draw_play() -> void:
 	_text("%.1f%% accuracy" % (acc * 100.0 if _played_events() > 0 else 100.0), Vector2(SIDE_R, 92), 18, Color(0.85, 0.8, 0.7), 2)
 	if combo >= 3:
 		_text("%d in a row" % combo, Vector2(FIELD_X + LANE_W * 2, 200), 30, Color(CREAM.r, CREAM.g, CREAM.b, 0.85), 1)
-	var prog := clampf(now / maxf(float(song.get("length", 1.0)), 1.0), 0.0, 1.0)
+	# by when the song really ends (its last note), not its audio's length: the bar stopped at about 61%
+	var prog := clampf(now / maxf(_song_end(), 1.0), 0.0, 1.0)
 	draw_rect(Rect2(SIDE_X, 108, SIDE_R - SIDE_X, 12), Color(0.22, 0.18, 0.15))
 	draw_rect(Rect2(SIDE_X, 108, (SIDE_R - SIDE_X) * prog, 12), BRASS)
 	var rn := shown(stars_now())

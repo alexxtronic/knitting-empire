@@ -54,7 +54,7 @@ func run(m: Node) -> void:
 		s224 == 3 and KnitCraft.final_stars([{"stars": 2}, {"stars": 2}, {"stars": 4}]) == 3 and KnitCraft.stars_of([{"stars": 1}, {"stars": 2}, {"stars": 2}]) == 2 and KnitCraft.stars_of([{"stars": 2}, {"stars": 3}]) == 3)
 	var u4 := [{"stars": 4}, {"stars": 4}, {"stars": 4}]
 	var played := [KnitCraft.final_stars(u4, 1), KnitCraft.final_stars(u4, 2), KnitCraft.final_stars(u4, 5), KnitCraft.final_stars([w, w, w], 1)]
-	m._check("knit menu: played, the game sets the stars but never under the average less one (4★ yarn: a failed game %d, a poor one %d, a perfect one %d; plain wool failed %d)" % played, played == [3, 3, 5, 1])
+	m._check("knit menu: played, the game sets the stars but never under autopilot (4★ yarn: a failed game %d, a poor one %d, a perfect one %d; plain wool failed %d)" % played, played == [4, 4, 5, 1])
 	var lv := []
 	for unit in [w, fx, {"id": "beaver_fibre", "stars": 1}, {"id": "lynx_fibre", "stars": 1}, {"id": "chinchilla_fibre", "stars": 1}, cm]:
 		lv.append(KnitCraft.level([unit], 1))

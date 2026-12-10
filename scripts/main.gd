@@ -4357,8 +4357,46 @@ func _ship(kind: String) -> void:
 		_first_sale_elsewhere()
 
 
-## How long her eyes stay shut before the screen fades as she goes to sleep. The autotest skips it
-## (its sleeps are timed) unless `sleep_eyes_in_tests` is set, which face's check does.
+## Which of her sweaters dawn's standing order leaves alone (review 2026-12-09, loop.md RF5): one of
+## the design she wears (the best, so she isn't undressed) and every one in a pattern of her own ("my_").
+func auto_ship_keeps() -> Array[int]:
+	Game.sync_sweaters()
+	var keep: Array[int] = []
+	var worn: String = Game.worn_design
+	var best := -1
+	for i in Game.sweaters.size():
+		var d := str(Game.sweater_designs[i]) if i < Game.sweater_designs.size() else ""
+		if d.begins_with("my_"):
+			keep.append(i)
+		elif worn != "" and d == worn and (best < 0 or int(Game.sweaters[i]) > int(Game.sweaters[best])):
+			best = i
+	if best >= 0:
+		keep.append(best)
+	return keep
+
+
+## Dawn's shipment: ships every sweater but auto_ship_keeps()'s, which go back as they were. Returns
+## how many shipped.
+func auto_ship_sweaters() -> int:
+	if not shipping_open():
+		return 0
+	var keep := auto_ship_keeps()
+	keep.sort()
+	var held: Array[Dictionary] = []
+	var worn_d: String = Game.worn_design
+	var worn_q: int = Game.worn_quality
+	for j in range(keep.size() - 1, -1, -1):
+		held.push_front(Game.remove_sweater(keep[j]))
+	var n := Game.count("sweater")
+	if n > 0:
+		_ship("ship_sweater")
+	for h in held:
+		Game.add_sweater(int(h.get("stars", 1)), str(h.get("design", "")), str(h.get("tier", "common")))
+		Game.sweater_fibres[Game.sweater_fibres.size() - 1] = str(h.get("fibre", ""))
+	Game.worn_design = worn_d
+	Game.worn_quality = worn_q
+	return n
+
 ## Bed only from the evening (review 2026-12-09, red flag 2: sleeping at any hour turned the day, and
 ## with it the towns' commission, the shares, coats, stock and every daily cap, in seconds). From
 ## data/economy.json "sleep" "from_hour" (18) until morning, or in the small hours she stayed up through.
@@ -4382,6 +4420,8 @@ static func _clock_text(h: float) -> String:
 	return "%d %s" % [h12, ap] if mm == 0 else "%d:%02d %s" % [h12, mm, ap]
 
 
+## How long her eyes stay shut before the screen fades as she goes to sleep. The autotest skips it
+## (its sleeps are timed) unless `sleep_eyes_in_tests` is set, which face's check does.
 func _sleep_eyes_secs() -> float:
 	if _autotest_dir != "" and not sleep_eyes_in_tests:
 		return 0.0
@@ -4425,10 +4465,10 @@ func _on_day_started(_day: int) -> void:
 		var n_o: int = store.ship_orders(true)
 		_morning_note += "  Posted overnight: %d online order%s." % [n_o, "" if n_o == 1 else "s"]
 	if Game.flag("auto_ship") == true and shipping_open() and Game.count("sweater") > 0: # the standing order: dawn's shipment
-		var n_sw := Game.count("sweater")
 		var c_was := Game.coins
-		_ship("ship_sweater")
-		_morning_note += "  Shipped overnight: %d sweaters, +%dc." % [n_sw, Game.coins - c_was]
+		var n_sw := auto_ship_sweaters()
+		if n_sw > 0:
+			_morning_note += "  Shipped overnight: %d sweater%s, +%dc." % [n_sw, "" if n_sw == 1 else "s", Game.coins - c_was]
 	var rent := _cottage_rent()
 	if rent > 0:
 		Game.coins += rent

@@ -46,6 +46,15 @@ func update(delta: float) -> void:
 		g.set_meta("fade", f)
 		for gm in g.get_meta("mats"):
 			(gm as StandardMaterial3D).albedo_color.a = 1.0 - 0.99 * f # 0.08 at full fade: a canopy has many layers
+		# fully faded, the stand-in isn't drawn at all (only its shadow stays on the ground): the
+		# alpha hash's last few percent read as a field of dots (graphics review 2026-12-09, RF1),
+		# so the dither shows only in the quarter second of the fade itself
+		var gone := f >= SCENERY_FADED - 0.001
+		var own: int = int(g.get_meta("shadow", GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+		if own == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			g.visible = not gone
+		else:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if gone else own as GeometryInstance3D.ShadowCastingSetting
 		if goal == 0.0 and f <= 0.0:
 			_ghosts.erase(el)
 			g.queue_free()
@@ -208,6 +217,7 @@ func _stand_in(el) -> MeshInstance3D:
 		mats.append(gm)
 	g.set_meta("mats", mats)
 	g.cast_shadow = mmi.cast_shadow # its shadow stays on the ground while it's see-through
+	g.set_meta("shadow", int(mmi.cast_shadow))
 	main.add_child(g)
 	g.global_transform = el.xf
 	g.set_meta("fade", 0.0)
