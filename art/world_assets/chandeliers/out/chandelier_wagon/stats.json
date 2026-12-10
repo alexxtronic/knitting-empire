@@ -1,0 +1,29 @@
+{
+  "name": "chandelier_wagon",
+  "triangles": 9656,
+  "materials": [
+    "chandelier_iron",
+    "chandelier_wagon_oak",
+    "chandelier_iron_dark"
+  ],
+  "size_m": [
+    0.877,
+    0.864,
+    0.668
+  ],
+  "min_m": [
+    -0.439,
+    -0.432,
+    -0.668
+  ],
+  "max_m": [
+    0.439,
+    0.432,
+    0.0
+  ],
+  "images": [
+    "chandelier_wagon_oak",
+    "chandelier_wagon_oak_n"
+  ],
+  "glb_bytes": 613004
+}

@@ -1,0 +1,30 @@
+{
+  "name": "chandelier_crystal",
+  "triangles": 10398,
+  "materials": [
+    "chandelier_gold",
+    "chandelier_crystal_drop",
+    "chandelier_wax",
+    "chandelier_crystal_flame_glow"
+  ],
+  "size_m": [
+    0.757,
+    0.792,
+    1.05
+  ],
+  "min_m": [
+    -0.343,
+    -0.396,
+    -1.05
+  ],
+  "max_m": [
+    0.414,
+    0.396,
+    0.0
+  ],
+  "images": [
+    "chandelier_wagon_oak",
+    "chandelier_wagon_oak_n"
+  ],
+  "glb_bytes": 457904
+}

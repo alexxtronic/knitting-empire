@@ -1,0 +1,29 @@
+{
+  "name": "chandelier_lantern",
+  "triangles": 10276,
+  "materials": [
+    "chandelier_iron",
+    "chandelier_iron_dark",
+    "chandelier_lantern_glass_glow"
+  ],
+  "size_m": [
+    0.639,
+    0.629,
+    1.063
+  ],
+  "min_m": [
+    -0.316,
+    -0.292,
+    -1.063
+  ],
+  "max_m": [
+    0.324,
+    0.337,
+    0.0
+  ],
+  "images": [
+    "chandelier_wagon_oak",
+    "chandelier_wagon_oak_n"
+  ],
+  "glb_bytes": 568244
+}

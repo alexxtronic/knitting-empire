@@ -1,0 +1,31 @@
+{
+  "name": "chandelier_rattan",
+  "triangles": 12890,
+  "materials": [
+    "chandelier_brass",
+    "chandelier_rattan_inner_glow",
+    "chandelier_rattan"
+  ],
+  "size_m": [
+    0.609,
+    0.609,
+    0.849
+  ],
+  "min_m": [
+    -0.304,
+    -0.304,
+    -0.849
+  ],
+  "max_m": [
+    0.304,
+    0.304,
+    0.0
+  ],
+  "images": [
+    "chandelier_rattan",
+    "chandelier_rattan_n.001",
+    "chandelier_wagon_oak",
+    "chandelier_wagon_oak_n"
+  ],
+  "glb_bytes": 483896
+}
