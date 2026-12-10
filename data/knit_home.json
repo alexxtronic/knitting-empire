@@ -1,0 +1,53 @@
+{
+	"_about": "Knitted things for the house (Alex, 2026-12-09; scripts/knit_home.gd): the knit menu's drop-down lists them once Act 1's guided part is done. 'order' is the list's order. Each kind: 'item' its piece in data/furniture.json (never for sale: build_plus.gd leaves 'knit_home' pieces out of the catalogue), 'name' and 'noun' (the word in a sentence), 'slots' how many balls of yarn it takes (every slot must be filled; a rug costs more than a cushion), 'energy' what sitting down to knit it costs, 'grid' its stitches across and rows (must match art/world_assets/knit_home/build.py GRIDS; for the round rug: stitches in the last round, rounds), 'rib' how many stitches of ribbed border ('rib_sides': false keeps the rib to the two ends), 'round' worked in rounds, 'place' the hint shown when she holds it. Its rarity and stars are worked out exactly as a sweater's (data/knit.json 'craft'). 'motifs': for each kind and tier the motifs it can come out in (one is picked by the piece's number), plainer for Common, grander up to Fabled; 'motif_names' are what the toast and the list call them. 'yarn_colours' overrides a yarn's colour for these pieces (lamb wool is a warm cream here, not the bag icon's white); other fibres use data/wildlife.json 'fibres' 'color'. 'rest_on' is explained beside it. Every name, line and number is a DRAFT.",
+	"order": ["knit_rug", "knit_rug_round", "knit_cushion", "knit_blanket", "knit_tapestry"],
+	"kinds": {
+		"knit_rug": {"item": "knit_rug", "name": "Rug (rectangle)", "noun": "rug", "slots": 6, "energy": 14, "grid": [88, 60], "rib": 4, "place": "on a floor indoors"},
+		"knit_rug_round": {"item": "knit_rug_round", "name": "Rug (round)", "noun": "round rug", "slots": 4, "energy": 12, "grid": [212, 34], "round": true, "rib": 2, "place": "on a floor indoors"},
+		"knit_cushion": {"item": "knit_cushion", "name": "Cushion", "noun": "cushion", "slots": 2, "energy": 6, "grid": [40, 40], "rib": 0, "place": "on a floor, a table, a bed or a seat"},
+		"knit_blanket": {"item": "knit_blanket", "name": "Blanket", "noun": "blanket", "slots": 5, "energy": 12, "grid": [50, 122], "rib": 4, "rib_sides": false, "place": "folded, on a floor, a table, a bed or a seat"},
+		"knit_tapestry": {"item": "knit_tapestry", "name": "Wall tapestry", "noun": "wall tapestry", "slots": 3, "energy": 10, "grid": [62, 88], "rib": 3, "rib_sides": false, "place": "on a wall indoors"}
+	},
+	"motifs": {
+		"knit_rug": {"common": ["plain", "stripes"], "rare": ["checks", "chevron"], "ultra_rare": ["diamonds"], "legendary": ["star"], "mythic": ["flock"], "fabled": ["sunrise"]},
+		"knit_blanket": {"common": ["stripes", "plain"], "rare": ["chevron", "checks"], "ultra_rare": ["diamonds"], "legendary": ["star"], "mythic": ["flock"], "fabled": ["sunrise"]},
+		"knit_cushion": {"common": ["plain", "stripes"], "rare": ["checks", "chevron"], "ultra_rare": ["diamonds"], "legendary": ["star"], "mythic": ["flock"], "fabled": ["sunrise"]},
+		"knit_rug_round": {"common": ["rounds"], "rare": ["wedges"], "ultra_rare": ["pinwheel"], "legendary": ["flower"], "mythic": ["sunburst"], "fabled": ["mandala"]},
+		"knit_tapestry": {"common": ["bands"], "rare": ["peaks"], "ultra_rare": ["sunset"], "legendary": ["tree"], "mythic": ["night"], "fabled": ["aurora"]}
+	},
+	"motif_names": {
+		"plain": "Plain and Simple", "stripes": "Fireside Stripes", "checks": "Picnic Checks", "chevron": "Zigzag", "diamonds": "Diamond Lattice",
+		"star": "Northern Star", "flock": "The Flock", "sunrise": "Sunrise over the Farm",
+		"rounds": "Round and Round", "wedges": "Chequered Rounds", "pinwheel": "Pinwheel", "flower": "Daisy", "sunburst": "Sunburst", "mandala": "Midsummer Wheel",
+		"bands": "Bold Bands", "peaks": "Greyspine Peaks", "sunset": "Sun over the Hills", "tree": "The Old Maple", "night": "Moon over the Fold", "aurora": "Northern Lights",
+		"chart": "her own pattern"
+	},
+	"yarn_colours": {"wool": "#efe5cf"},
+	"default_colours": ["#e9dfc8", "#b9a886"],
+	"happiness": 10,
+	"place_delay": 0.6,
+	"_about_rest_on": "Seats and beds a cushion or the folded blanket may lie on: [height of the seat or mattress, then x0, z0, x1, z1 of the part she may use, in metres from the piece's middle with its front toward +z]. Measured from the models; drafts.",
+  "rest_on": {
+    "sofa": [0.45, -0.78, -0.05, 0.78, 0.48],
+    "armchair": [0.45, -0.27, -0.05, 0.27, 0.48],
+    "sofa_grey": [0.51, -0.8, -0.02, 0.8, 0.45],
+    "bed": [0.6, -0.7, -0.45, 0.7, 0.25],
+    "single_bed": [0.58, -0.45, -0.5, 0.45, 0.85],
+    "double_bed": [0.59, -0.75, -0.4, 0.75, 0.3],
+    "bed_double": [0.61, -0.75, -0.2, 0.75, 0.45]
+  },
+	"lines": {
+		"made": "You knitted a %s %s: \"%s\". Choose where it goes (Esc keeps it for later).",
+		"made_chart": "You knitted a %s %s in your own pattern, %s. Choose where it goes (Esc keeps it for later).",
+		"kept": "Kept for later: it's under Your knits in Build & Buy (B).",
+		"put_away": "Folded the %s away: it's under Your knits in Build & Buy (B).",
+		"placed": "There. It's yours: move it whenever you like, it can't be sold.",
+		"list_title": "Your knits",
+		"list_hint": "Click one to place it. They can't be sold.",
+		"put_away_btn": "Put away  (Del)",
+		"wall_only": "A tapestry hangs on a wall: bring it up to one.",
+		"not_from_nothing": "You knit those yourself, at the rocking chair.",
+		"fell": "With nothing under it, the knitted %s is folded away: it's under Your knits in Build & Buy (B).",
+		"undo_gone": "That one's out again already."
+	}
+}

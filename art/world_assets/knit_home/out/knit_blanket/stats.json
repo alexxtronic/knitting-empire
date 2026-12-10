@@ -1,0 +1,30 @@
+{
+  "name": "knit_blanket",
+  "triangles": 3978,
+  "materials": [
+    "knit_blanket_knit",
+    "knit_blanket_trim"
+  ],
+  "size_m": [
+    0.612,
+    0.56,
+    0.076
+  ],
+  "min_m": [
+    -0.306,
+    -0.256,
+    0.001
+  ],
+  "max_m": [
+    0.306,
+    0.304,
+    0.077
+  ],
+  "images": [
+    "knit_blanket_knit",
+    "knit_blanket_knit_n",
+    "knit_blanket_trim",
+    "knit_blanket_trim_n"
+  ],
+  "glb_bytes": 202948
+}

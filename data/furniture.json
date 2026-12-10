@@ -1016,6 +1016,11 @@
     {"name": "Chess Set", "price": 60, "size": [0.48, 0.54], "where": "in", "height": 0.13, "id": "chess_set", "shop": "indoors", "model": "res://assets/props/chess_set.glb", "cat": "Living", "tabletop": true},
     {"name": "Aroma Diffuser", "price": 35, "size": [0.18, 0.19], "where": "in", "height": 0.22, "id": "aroma_diffuser", "shop": "indoors", "model": "res://assets/props/aroma_diffuser.glb", "cat": "Bed & Study", "tabletop": true},
     {"name": "Knitting Basket", "price": 55, "size": [0.55, 0.49], "where": "in", "height": 0.48, "id": "knit_basket", "shop": "indoors", "model": "res://assets/props/knit_basket.glb", "cat": "Crafts", "tabletop": true},
-    {"name": "Portable Speaker", "price": 120, "size": [0.18, 0.17], "where": "in", "height": 0.32, "id": "retro_speaker", "shop": "indoors", "model": "res://assets/props/retro_speaker.glb", "cat": "Living", "tabletop": true}
+    {"name": "Portable Speaker", "price": 120, "size": [0.18, 0.17], "where": "in", "height": 0.32, "id": "retro_speaker", "shop": "indoors", "model": "res://assets/props/retro_speaker.glb", "cat": "Living", "tabletop": true},
+    {"name": "Knitted Rug", "price": 0, "size": [2.55, 1.5], "where": "in", "height": 0.04, "id": "knit_rug", "model": "res://assets/props/knit_rug.glb", "flat": true, "knit_home": true},
+    {"name": "Round Knitted Rug", "price": 0, "size": [1.72, 1.72], "where": "in", "height": 0.03, "id": "knit_rug_round", "model": "res://assets/props/knit_rug_round.glb", "flat": true, "knit_home": true},
+    {"name": "Knitted Cushion", "price": 0, "size": [0.48, 0.48], "where": "in", "height": 0.15, "id": "knit_cushion", "model": "res://assets/props/knit_cushion.glb", "tabletop": true, "knit_home": true},
+    {"name": "Knitted Blanket", "price": 0, "size": [0.62, 0.58], "where": "in", "height": 0.08, "id": "knit_blanket", "model": "res://assets/props/knit_blanket.glb", "tabletop": true, "knit_home": true},
+    {"name": "Knitted Tapestry", "price": 0, "size": [1.0, 0.09], "where": "in", "height": 1.41, "hang": 0.72, "id": "knit_tapestry", "model": "res://assets/props/knit_tapestry.glb", "flat": true, "knit_home": true}
   ]
 }

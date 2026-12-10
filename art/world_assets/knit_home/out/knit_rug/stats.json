@@ -1,0 +1,30 @@
+{
+  "name": "knit_rug",
+  "triangles": 4128,
+  "materials": [
+    "knit_rug_knit",
+    "knit_rug_trim"
+  ],
+  "size_m": [
+    2.545,
+    1.512,
+    0.035
+  ],
+  "min_m": [
+    -1.274,
+    -0.756,
+    0.002
+  ],
+  "max_m": [
+    1.271,
+    0.756,
+    0.036
+  ],
+  "images": [
+    "knit_rug_knit",
+    "knit_rug_knit_n",
+    "knit_rug_trim",
+    "knit_rug_trim_n"
+  ],
+  "glb_bytes": 211208
+}

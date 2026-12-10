@@ -1,0 +1,33 @@
+{
+  "name": "knit_tapestry",
+  "triangles": 3036,
+  "materials": [
+    "knit_tapestry_knit",
+    "knit_tapestry_wood",
+    "knit_tapestry_trim"
+  ],
+  "size_m": [
+    0.992,
+    0.084,
+    1.404
+  ],
+  "min_m": [
+    -0.496,
+    -0.043,
+    0.007
+  ],
+  "max_m": [
+    0.496,
+    0.041,
+    1.411
+  ],
+  "images": [
+    "knit_tapestry_knit",
+    "knit_tapestry_knit_n",
+    "knit_tapestry_trim",
+    "knit_tapestry_trim_n",
+    "knit_tapestry_wood",
+    "knit_tapestry_wood_n"
+  ],
+  "glb_bytes": 268356
+}

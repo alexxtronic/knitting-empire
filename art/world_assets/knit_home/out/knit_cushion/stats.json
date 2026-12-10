@@ -1,0 +1,33 @@
+{
+  "name": "knit_cushion",
+  "triangles": 3140,
+  "materials": [
+    "knit_cushion_knit",
+    "knit_cushion_trim",
+    "knit_cushion_wood"
+  ],
+  "size_m": [
+    0.475,
+    0.475,
+    0.149
+  ],
+  "min_m": [
+    -0.238,
+    -0.236,
+    0.002
+  ],
+  "max_m": [
+    0.236,
+    0.238,
+    0.151
+  ],
+  "images": [
+    "knit_cushion_knit",
+    "knit_cushion_knit_n",
+    "knit_cushion_trim",
+    "knit_cushion_trim_n",
+    "knit_cushion_wood",
+    "knit_cushion_wood_n"
+  ],
+  "glb_bytes": 224004
+}

@@ -254,7 +254,7 @@ func run(m: Node) -> void:
 	m._perform(chair, "knit")
 	await m._wait(0.2)
 	var pre: int = menu.units().size()
-	var no_switch: bool = not menu._kind_btns["scarf"].visible
+	var no_switch: bool = not menu.kind_listed("scarf") and not menu._kind_pick.visible # the drop-down lists only a sweater in Act 1
 	await m._wait(0.3)
 	await m._shot("97_knit_menu_act1.png")
 	sw0 = Game.sweaters.size()

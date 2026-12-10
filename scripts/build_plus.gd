@@ -146,6 +146,8 @@ func register() -> void:
 				_add_town(pid, what)
 				continue
 			var pat := exclude_pattern(what)
+			if pat == "" and Catalog.ITEMS[what].get("knit_home", false) == true:
+				pat = "knit_home" # her own knits for the house (knit_home.gd): made at the rocking chair, never bought
 			if pat != "":
 				excluded[pid] = pat
 				Catalog.INDOOR.erase(what)
@@ -325,8 +327,8 @@ func item_for(kind: String) -> String:
 ## "build_prices" "sell_share", 1.0: it was half), or nothing for a copy of the world's own or a piece
 ## built from wood (that one gives its wood back: sell_wood()).
 func sell_value(f) -> int:
-	if f.has_meta("w") or f.has_meta("pw"):
-		return 0
+	if f.has_meta("w") or f.has_meta("pw") or f.has_meta("kh") or Catalog.ITEMS[f.item_id].get("knit_home", false) == true:
+		return 0 # (her own knits are never sold: taken up, they go back into her store, knit_home.gd)
 	return int(round(int(Catalog.ITEMS[f.item_id]["price"]) * float(econ().get("sell_share", 1.0))))
 
 
@@ -689,6 +691,8 @@ func undo() -> void:
 				main.hud.show_toast("That piece isn't there any more.")
 				return
 			main.furniture.erase(f)
+			if f.has_meta("kh") and main.knithome != null:
+				main.knithome.keep(f.get_meta("kh"), f) # one of her own knits: back into her store, never lost
 			f.queue_free()
 			Game.coins += int(u.get("coins", 0))
 			if int(u.get("wood", 0)) > 0:
@@ -722,6 +726,10 @@ func undo() -> void:
 			if Game.coins < value or Game.count("wood") < wood:
 				undo_stack.append(u)
 				main.hud.show_toast("You'd need the %s back to undo that." % ("%d wood" % wood if wood > 0 else "%dc" % value))
+				return
+			var kh = (u["entry"] as Dictionary).get("kh") # one of her own knits, put away: it comes back out of her store
+			if kh is Dictionary and int(kh.get("n", 0)) > 0 and main.knithome != null and not main.knithome.in_store(int(kh.get("n", 0))):
+				main.hud.show_toast(KnitHome.line("undo_gone", "That one's out again already."))
 				return
 			Game.coins -= value
 			if wood > 0:
@@ -844,19 +852,20 @@ func surface_under(f, o: Vector3, d: Vector3) -> Dictionary:
 	for h in main.furniture:
 		if h == f or not is_instance_valid(h) or h.position.y > 0.05:
 			continue
-		var top: float = h.surface_top()
+		var sv: Array = surface_for(f, h)
+		var top: float = sv[0]
 		if top <= 0.0:
 			continue
 		var t := (top - o.y) / d.y
 		if t < 0.0 or t >= best_t:
 			continue
 		var hit := o + d * t
-		if (h.footprint() as Rect2).grow(0.02).has_point(Vector2(hit.x, hit.z)):
+		if (sv[1] as Rect2).grow(0.02).has_point(Vector2(hit.x, hit.z)):
 			best_t = t
-			best = {"host": h, "top": top, "hit": hit}
+			best = {"host": h, "top": top, "hit": hit, "rect": sv[1]}
 	if best.is_empty():
 		return {}
-	var hr: Rect2 = (best["host"] as Node3D).call("footprint")
+	var hr: Rect2 = best["rect"]
 	var half: Vector2 = f.size_rotated() * 0.5
 	var hit2: Vector3 = best["hit"]
 	var x := clampf(hit2.x, hr.position.x + half.x, hr.end.x - half.x) if hr.size.x > half.x * 2.0 else hr.get_center().x
@@ -870,10 +879,23 @@ func on_surface(f, r: Rect2) -> bool:
 	for h in main.furniture:
 		if h == f or not is_instance_valid(h) or h.position.y > 0.05:
 			continue
-		var top: float = h.surface_top()
-		if top > 0.0 and absf(top - f.position.y) < 0.03 and (h.footprint() as Rect2).grow(0.02).encloses(r):
+		var sv: Array = surface_for(f, h)
+		var top: float = sv[0]
+		if top > 0.0 and absf(top - f.position.y) < 0.03 and (sv[1] as Rect2).grow(0.02).encloses(r):
 			return true
 	return false
+
+
+## The surface piece h offers piece f: [its height, its rectangle in the world]; [0, ...] for none. A
+## desk, table or counter offers its whole top to anything; a seat or a bed offers its cushion or
+## mattress to a knitted cushion or throw only (knit_home.gd, data/knit_home.json "rest_on").
+func surface_for(f, h) -> Array:
+	var top: float = h.surface_top()
+	if top > 0.0:
+		return [top, h.footprint()]
+	if f != null and f.has_meta("kh"):
+		return KnitHome.rest_on(h)
+	return [0.0, Rect2()]
 
 
 ## What resizing costs (Alex, 2026-12-04: "yes resize for small coin price any piece"): per step of the

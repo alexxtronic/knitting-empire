@@ -31,11 +31,15 @@ static var force_roll := -1.0
 
 var main: Node
 var scarf := false
+## What she is knitting: "sweater", "scarf" (for the dog), or one of the pieces for the house
+## (knit_home.gd: "knit_rug", "knit_cushion"...). `scarf` is kept in step with it. It keeps its value
+## after the menu shuts, so main._begin_craft() can read it.
+var kind := "sweater"
+var _kind_pick: OptionButton
+var _kind_ids: Array = []
 var slots: Array = [] # [{"id", "stars"}] or {} for an empty slot
 var chair = null
 var _panel: PanelContainer
-var _kind_box: HBoxContainer
-var _kind_btns := {}
 var _cards: GridContainer
 var _slot_box: HBoxContainer
 var _meter: Control
@@ -234,16 +238,12 @@ func setup(m: Node) -> void:
 	var title := _label("Knit", 26, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	_kind_box = HBoxContainer.new()
-	head.add_child(_kind_box)
-	for k in [["sweater", "Sweater"], ["scarf", "Scarf for the dog"]]:
-		var b := Button.new()
-		b.text = k[1]
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(set_kind.bind(k[0] == "scarf"))
-		_kind_box.add_child(b)
-		_kind_btns[k[0]] = b
+	# what to knit: a drop-down (Alex, 2026-12-09), like Build & Buy's lists: no focus, so the game's keys stay the game's
+	_kind_pick = OptionButton.new()
+	_kind_pick.focus_mode = Control.FOCUS_NONE
+	_kind_pick.custom_minimum_size = Vector2(230, 0)
+	_kind_pick.item_selected.connect(func(i: int): set_kind(str(_kind_ids[i]) if i >= 0 and i < _kind_ids.size() else "sweater"))
+	head.add_child(_kind_pick)
 	var close := Button.new()
 	close.text = "✕"
 	close.focus_mode = Control.FOCUS_NONE
@@ -298,7 +298,52 @@ func _label(t: String, size: int, col: Color) -> Label:
 
 
 func n_slots() -> int:
+	if KnitHome.is_kind(kind):
+		return KnitHome.slots(kind) # a rug takes more yarn than a cushion (data/knit_home.json)
 	return int(main.scarves.wool()) if scarf else 3
+
+
+## What the drop-down lists now: a sweater always; the dog's scarf and the pieces for the house once
+## Act 1's guided part is done.
+func kinds_listed() -> Array:
+	var out: Array = ["sweater"]
+	if Game.flag("act1_done") == true:
+		out.append("scarf")
+		out.append_array(KnitHome.kinds())
+	return out
+
+
+func kind_listed(k: String) -> bool:
+	return kinds_listed().has(k)
+
+
+func kind_name(k: String) -> String:
+	return "Sweater" if k == "sweater" else ("Scarf for the dog" if k == "scarf" else KnitHome.kind_name(k))
+
+
+## The word for what's on the needles, in a sentence.
+func kind_noun() -> String:
+	return "sweater" if kind == "sweater" else ("scarf" if scarf else KnitHome.noun(kind))
+
+
+func _fill_kinds() -> void:
+	_kind_ids = kinds_listed()
+	_kind_pick.clear()
+	for k in _kind_ids:
+		_kind_pick.add_item(kind_name(str(k)))
+	_kind_pick.select(maxi(0, _kind_ids.find(kind)))
+	_kind_pick.visible = _kind_ids.size() > 1
+
+
+## With nothing but lamb wool in her bag the slots fill themselves, the best balls first.
+func _autofill() -> void:
+	if not _yarn().filter(func(y): return y["id"] != "wool").is_empty():
+		return
+	var wool := _yarn().filter(func(y): return y["id"] == "wool")
+	wool.sort_custom(func(a, b): return int(a["stars"]) > int(b["stars"]))
+	for y in wool:
+		for i in int(y["n"]):
+			add_unit("wool", int(y["stars"]))
 
 
 ## Opens it for this chair. With nothing but plain wool the slots are filled for her (Act 1's first
@@ -306,16 +351,12 @@ func n_slots() -> int:
 func open(c) -> void:
 	chair = c
 	scarf = false
+	kind = "sweater"
 	slots = []
 	visible = true
+	_fill_kinds()
 	_set_slots()
-	var fibres := _yarn().filter(func(y): return y["id"] != "wool")
-	if fibres.is_empty():
-		var wool := _yarn().filter(func(y): return y["id"] == "wool")
-		wool.sort_custom(func(a, b): return int(a["stars"]) > int(b["stars"]))
-		for y in wool:
-			for i in int(y["n"]):
-				add_unit("wool", int(y["stars"]))
+	_autofill()
 	refresh()
 	if full_reason() != "":
 		main.hud.show_toast(full_reason() + ".")
@@ -328,13 +369,24 @@ func close_menu() -> void:
 	chair = null
 
 
-func set_kind(s: bool) -> void:
-	scarf = s and Game.flag("act1_done") == true
+## Chooses what to knit: a kind's id, or (as before the drop-down) true for the dog's scarf and false
+## for a sweater. What's on the needles stays there as far as the new kind has slots.
+func set_kind(k: Variant) -> void:
+	var want: String = ("scarf" if bool(k) else "sweater") if k is bool else str(k)
+	kind = want if kind_listed(want) else "sweater"
+	scarf = kind == "scarf"
 	var keep := units()
 	_set_slots()
 	for u in keep:
 		add_unit(str(u["id"]), int(u["stars"]))
+	if keep.is_empty():
+		_autofill()
+	if _kind_pick != null and _kind_ids.find(kind) >= 0:
+		_kind_pick.select(_kind_ids.find(kind))
 	refresh()
+	if visible:
+		_panel.reset_size()
+		_panel.position = (get_viewport_rect().size - _panel.size) * 0.5
 
 
 func _set_slots() -> void:
@@ -390,13 +442,15 @@ static func min_units_default() -> int:
 ## The fewest units a knit needs (data "craft" "min_slots", 2): the last slot of a sweater is optional,
 ## a third unit only improves the odds. A scarf's own slots (fewer than that) all need filling.
 func min_units() -> int:
+	if KnitHome.is_kind(kind):
+		return slots.size() # a piece for the house takes all of its yarn
 	return mini(int(cfg().get("min_slots", 2)), slots.size())
 
 
 ## Why a sweater can't be knitted now: her wardrobes are full ("" when she can). A scarf never hangs.
 func full_reason() -> String:
-	if scarf or main == null or main.workers == null:
-		return ""
+	if kind != "sweater" or main == null or main.workers == null:
+		return "" # (a scarf or a piece for the house never hangs in a wardrobe)
 	if main.workers.room() > 0:
 		return ""
 	return "Your wardrobes are full (%d of %d): sell some sweaters or buy another wardrobe" % [Game.sweaters.size(), main.workers.capacity()]
@@ -414,11 +468,6 @@ func current_odds() -> Array:
 func refresh() -> void:
 	if not visible:
 		return
-	var after_act1: bool = Game.flag("act1_done") == true
-	_kind_btns["scarf"].visible = after_act1
-	_kind_btns["sweater"].visible = after_act1
-	_kind_btns["sweater"].button_pressed = not scarf
-	_kind_btns["scarf"].button_pressed = scarf
 	for ch in _cards.get_children():
 		ch.queue_free()
 	card_btns = []
@@ -444,7 +493,9 @@ func refresh() -> void:
 		var s: Dictionary = slots[i]
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(170, 62)
+		b.custom_minimum_size = Vector2(minf(170.0, 740.0 / maxi(1, slots.size()) - 10.0), 62)
+		b.add_theme_font_size_override("font_size", 13 if slots.size() > 4 else 16)
+		b.clip_text = true
 		b.text = "empty" if s.is_empty() else "%s\n%s" % [main.wildlife.item_name(s["id"]) if s["id"] != "wool" else "Lamb wool", Stars.text(int(s["stars"]))]
 		b.pressed.connect(clear_slot.bind(i))
 		_slot_box.add_child(b)
@@ -461,11 +512,13 @@ func refresh() -> void:
 		var lo := final_stars(units(), 1, pen)
 		_stars_lbl.text = "Autopilot %s  ·  Knitting game %s to %s (level %d of 6)" % [Stars.text(auto), Stars.text(lo), Stars.text(final_stars(units(), 5, pen)), main.knit_level(units())]
 	var fib := top_fibre(units())
-	_note.text = ("%s %s" % [main.wildlife.item_name(fib), "scarf" if scarf else "sweater"]) if fib != "" else ""
+	_note.text = ("%s %s" % [main.wildlife.item_name(fib), kind_noun()]) if fib != "" else ""
 	if not enough:
-		_note.text = "Put at least %d on the needles%s" % [min_units(), "" if min_units() >= slots.size() else " (a third is optional)"]
+		_note.text = ("A %s takes %d balls of yarn: the one you use most is its main colour" % [kind_noun(), slots.size()]) if KnitHome.is_kind(kind) else "Put at least %d on the needles%s" % [min_units(), "" if min_units() >= slots.size() else " (a third is optional)"]
 	elif full_reason() != "":
 		_note.text = full_reason()
+	elif KnitHome.is_kind(kind):
+		_note.text = "For the house: you choose where it goes, and it can't be sold"
 	elif units().size() < slots.size():
 		_note.text = "A third ball is optional: it can better the odds"
 	_meter.set_meta("cum", cum)

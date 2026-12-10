@@ -40,6 +40,15 @@ func setup(id: String, r: int) -> void:
 	body.set_meta("target", self)
 	add_child(body)
 	_t = randf() * 10.0
+	if info().get("knit_home", false) == true: # one of her knitted pieces: a plain look until set_look() gives it its own
+		KnitHome.dress(self, {}, id)
+
+
+## One of her own knits for the house (knit_home.gd): its look (yarn colours, motif, tier, stars) rides on
+## the piece as the meta "kh", which main.furniture_entry() keeps in her save.
+func set_look(look: Dictionary) -> void:
+	set_meta("kh", look.duplicate(true))
+	KnitHome.dress(self, look)
 
 
 func info() -> Dictionary:

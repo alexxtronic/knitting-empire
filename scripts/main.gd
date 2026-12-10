@@ -265,6 +265,8 @@ var _knit_energy := 0.0 # what sitting down to this knit cost her: given back if
 var _knit_view := {} # the camera as it was before it turned to her in the chair (_knit_frame)
 var knit_menu: KnitCraft # the knit menu: yarn into the slots, the odds, autopilot or the game (knit_craft.gd)
 var knit_menu_in_tests := false # the autotest's "knit" knits Gran's way straight off; the knit menu's own checks set this
+var knithome: KnitHome # knitted things for the house: rugs, a cushion, a blanket, a wall tapestry (knit_home.gd)
+var _knit_home := "" # what's on the needles is one of those (its kind), not a sweater
 var _knit_units: Array = [] # what is on the needles ([{"id", "stars"}]): the knit menu's, or for the old rows her own yarn (_auto_units)
 var _knit_played := false # ...and whether she plays the game for the stars
 var _knit_from_menu := false # the knit menu chose (no "play or skip?" question then)
@@ -561,6 +563,9 @@ func _ready() -> void:
 	hud.root.add_child(knit_menu)
 	knit_menu.setup(self)
 	knit_menu.chosen.connect(_begin_craft)
+	knithome = KnitHome.new() # knitted things for the house (knit_home.gd)
+	knithome.setup(self)
+	add_child(knithome)
 	reveal = preload("res://scripts/knit_reveal.gd").new()
 	hud.root.add_child(reveal)
 	reveal.setup(self)
@@ -3597,6 +3602,7 @@ func _perform(t, id: String) -> void:
 		if Game.use_energy(6.0):
 			_knit_fibre = ""
 			_knit_scarf = false
+			_knit_home = ""
 			_knit_wear = kind
 			_knit_units = _auto_units("", 3)
 			_knit_from_menu = false
@@ -3610,6 +3616,7 @@ func _perform(t, id: String) -> void:
 		if Game.use_energy(6.0):
 			_knit_fibre = sf
 			_knit_scarf = true
+			_knit_home = ""
 			_knit_wear = ""
 			_knit_units = _auto_units(sf, scarves.fibre_wool() if sf != "" else scarves.wool())
 			_knit_from_menu = false
@@ -3623,6 +3630,7 @@ func _perform(t, id: String) -> void:
 		if Game.use_energy(10.0):
 			_knit_fibre = fibre
 			_knit_scarf = false
+			_knit_home = ""
 			_knit_wear = ""
 			_knit_units = _auto_units(fibre, 2)
 			_knit_from_menu = false
@@ -3639,6 +3647,7 @@ func _perform(t, id: String) -> void:
 			if Game.use_energy(10.0):
 				_knit_fibre = ""
 				_knit_scarf = false
+				_knit_home = ""
 				_knit_wear = ""
 				_knit_units = _auto_units("", 3)
 				_knit_from_menu = false
@@ -3823,6 +3832,8 @@ func _begin_knit(chair, energy := 10.0) -> void:
 	var odds := knit_odds(units, _knit_scarf)
 	var sure := KnitCraft.likely(odds)
 	var what := "scarf" if _knit_scarf else ("sweater" if _knit_wear == "" else ("hat" if _knit_wear == "hat" else "pair of gloves"))
+	if _knit_home != "": # a rug, cushion, blanket or tapestry for the house (knit_home.gd)
+		what = KnitHome.noun(_knit_home)
 	var opts := {"best": Game.flag("knit_best", {}), "auto": testing, "fast": 11.0 if _autotest_dir != "" else 1.0, "silent": _autotest_dir != "",
 		"ask": true, "settle": KnitCraft.final_stars(units, 0, pen), "least": KnitCraft.final_stars(units, 1, pen), "what": what,
 		"skip_seconds": knit_skip_seconds(sure), "tier_text": Tiers.name_of(Tiers.at(sure)) if float(odds[sure]) >= 99.9 else ""}
@@ -3844,12 +3855,16 @@ func _begin_craft(chair: Node, units: Array, scarf: bool, play: bool) -> void:
 	if chair == null or units.is_empty():
 		return
 	var cost := 6.0 if scarf else 10.0
+	var home: String = knit_menu.kind if KnitHome.is_kind(knit_menu.kind) and not scarf else "" # a piece for the house (knit_home.gd)
+	if home != "":
+		cost = float(KnitHome.kind_cfg(home).get("energy", 10))
 	if not Game.use_energy(cost):
 		return
 	_knit_units = units.duplicate(true)
 	_knit_played = play
 	_knit_from_menu = true
 	_knit_scarf = scarf
+	_knit_home = home
 	_knit_wear = ""
 	_knit_fibre = KnitCraft.top_fibre(units)
 	_begin_knit(chair, cost)
@@ -4092,6 +4107,7 @@ func _on_knit_finished(res: Dictionary) -> void:
 	if bool(res.get("cancelled", false)):
 		_knit_units = []
 		_knit_scarf = false
+		_knit_home = ""
 		_knit_wear = ""
 		_knit_fibre = ""
 		Game.energy = minf(100.0, Game.energy + _knit_energy) # she didn't knit after all: nothing is spent
@@ -4125,6 +4141,8 @@ func _finish_knit(stars := 1, tier := "") -> void:
 	if tier == "":
 		tier = Tiers.at(KnitCraft.top_rank(units))
 	_knit_from_menu = false
+	var home := _knit_home # a piece for the house (knit_home.gd): never a sweater, a sale or the story's knit_done
+	_knit_home = ""
 	if _knit_wear != "": # a hat or gloves for her: rated by its stars, kept by knitwear.gd (which takes its wool)
 		var kind := _knit_wear
 		_knit_wear = ""
@@ -4132,10 +4150,15 @@ func _finish_knit(stars := 1, tier := "") -> void:
 		return
 	if units.is_empty() or not Game.spend_units(units):
 		_knit_scarf = false
+		_knit_home = ""
 		hud.show_toast("That yarn isn't in your bag any more.")
+		return
+	if home != "" and not _knit_scarf: # hers to place in the house, and never sold
+		knithome.knitted(home, units, tier, stars)
 		return
 	if _knit_scarf: # a scarf for the dog: its tier and stars by the same rule, kept by scarves.gd
 		_knit_scarf = false
+		_knit_home = ""
 		scarves.knitted(tier, stars, fibre, true)
 		return
 	var worn0 := Game.worn_quality
@@ -4427,6 +4450,8 @@ func _begin_place(id: String) -> void:
 		builder.set_tool("") # a piece from the catalogue puts the wall tool down
 	if ghost:
 		_cancel_ghost()
+	if knithome != null and not knithome.may_begin(id): # her own knits come from her needles, never from the catalogue (knit_home.gd)
+		return
 	if buildings != null and buildings.locked_why(id) != "": # a Buildings card that's greyed (buildings.gd)
 		hud.show_toast(buildings.locked_why(id) + ".")
 		return
@@ -4530,6 +4555,8 @@ func _placement_valid(f, pos: Vector3) -> bool:
 		return buildings.kit_ok(f, pos)
 	if Furniture.level_at_y(pos.y) > 0: # a floor above the ground: inside one of her rooms of that level, clear of its walls, stairs and other pieces
 		return _upper_placement_valid(f, pos)
+	if knithome != null and knithome.why_not(f, pos) != "": # her knitted tapestry: only flush on a wall (knit_home.gd)
+		return false
 	var r: Rect2 = f.footprint_at(pos)
 	var in_cottage := cottage_owned() and cottage_interior().encloses(r)
 	var inside := interior_rect().encloses(r) or in_cottage or builder.encloses(r) # a room she built is indoors too
@@ -4628,7 +4655,7 @@ func upper_why(f, pos: Vector3) -> String:
 	var l: int = Furniture.level_at_y(pos.y)
 	if str(f.info()["where"]) == "out" or f.info().get("town", false) == true:
 		return "That one belongs outdoors."
-	if f.is_tabletop():
+	if f.is_tabletop() and not f.has_meta("kh"): # (her knitted cushion and blanket lie on any floor)
 		return "Small things go on the ground floor's desks and tables for now."
 	if f.is_wall(): # a picture, clock or mirror: its back flush on a wall of this floor (Alex, 2026-12-07)
 		var ws: Dictionary = buildplus.wall_snap(f, pos, l) if buildplus != null else {}
@@ -4681,6 +4708,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 				why = towngrowth.refusal(ghost) # a company with no road to town at its door
 			if why == "" and buildplus != null:
 				why = buildplus.town_why(ghost, ghost.position) # a town piece off her large plot
+			if why == "" and knithome != null:
+				why = knithome.why_not(ghost, ghost.position) # her tapestry held away from a wall
 			if why == "" and ghost.lv() == 0:
 				why = _in_the_way(ghost, ghost.position) # what stands there (Alex, 2026-12-07: a fence by the house said only "Can't place that there")
 			hud.show_toast(why if why != "" else "Can't place that there.")
@@ -4714,6 +4743,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 					"yaw": float(ghost_from.get("yaw", int(ghost_from["rot"]) * PI * 0.5)), "scale": float(ghost_from.get("scale", 1.0))})
 		ghost.set_ghost(false)
 		furniture.append(ghost)
+		if knithome != null:
+			knithome.placed(ghost, bought) # one of her own knits has gone down: it leaves her store (knit_home.gd)
 		ghost = null
 		ghost_from = null
 		_carry = []
@@ -4738,6 +4769,8 @@ func _build_click(mpos: Vector2, keep_placing: bool) -> void:
 		hud.set_holding(true, buildplus.sell_value(t), true)
 		if buildplus.sell_wood(t) > 0: # an old wood-built piece gives only wood; a super-rare one its coins and wood
 			hud.sell_btn.text = ("Sell for %dc + %d wood  (Del)" % [buildplus.sell_value(t), buildplus.sell_wood(t)]) if buildplus.sell_value(t) > 0 else "Take apart: +%d wood  (Del)" % buildplus.sell_wood(t)
+		if t.has_meta("kh"): # one of her own knits: put away, never sold (knit_home.gd)
+			hud.sell_btn.text = KnitHome.line("put_away_btn", "Put away  (Del)")
 		hud.set_colors(t.colors(), t.color, recolor_price())
 		_rebuild_grid() # where it stood is free again
 		_update_ghost(mpos)
@@ -4930,7 +4963,8 @@ func _sell_ghost() -> void:
 	var wood_back: int = 0 if (ghost_from as Dictionary).has("world") else buildplus.sell_wood(ghost)
 	if wood_back > 0: # built from wood: wood back, so felled trees never turn into coins
 		Game.add_item("wood", wood_back)
-	hud.show_toast("Sold the %s for %dc and %d wood." % [ghost.display_name(), value, wood_back] if wood_back > 0 and value > 0 else "Took the %s apart: +%d wood back." % [ghost.display_name().to_lower(), wood_back] if wood_back > 0 else ("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower()))
+	var put_by: bool = knithome != null and not (ghost_from as Dictionary).has("world") and knithome.put_away(ghost) # her own knit goes back into her store
+	hud.show_toast(KnitHome.line("put_away") % ghost.display_name().to_lower() if put_by else "Sold the %s for %dc and %d wood." % [ghost.display_name(), value, wood_back] if wood_back > 0 and value > 0 else "Took the %s apart: +%d wood back." % [ghost.display_name().to_lower(), wood_back] if wood_back > 0 else ("Sold the %s for %dc." % [ghost.display_name(), value] if value > 0 else "Removed the %s." % ghost.display_name().to_lower()))
 	for c in _carry: # what stood on it falls to the floor
 		if is_instance_valid(c["n"]):
 			(c["n"] as Node3D).position.y = 0.0
@@ -4975,6 +5009,8 @@ func furniture_entry(f: Furniture) -> Dictionary:
 		e["pw"] = int(f.get_meta("pw")) # the wood it was built from (old saves): what taking it up gives back, instead of coins
 	if f.has_meta("pa"):
 		e["pa"] = int(f.get_meta("pa")) # a super-rare piece's wood: given back with its coins
+	if f.has_meta("kh"):
+		e["kh"] = (f.get_meta("kh") as Dictionary).duplicate(true) # one of her own knits: its yarn colours, motif, tier and stars (knit_home.gd)
 	return e
 
 
@@ -5006,6 +5042,10 @@ func _spawn_entry(e: Dictionary) -> void:
 		f.set_meta("pw", int(e["pw"]))
 	if e.has("pa"):
 		f.set_meta("pa", int(e["pa"]))
+	if e.has("kh") and e["kh"] is Dictionary: # one of her own knits: dressed again, and out of her store (a piece is in one place)
+		f.set_look(e["kh"])
+		if knithome != null:
+			knithome.take(int((e["kh"] as Dictionary).get("n", 0)))
 
 
 ## Gran's wardrobe, in every new game's house (Alex, 2026-11-28: every sweater she knits hangs there
