@@ -90,7 +90,7 @@ func run(main: Node) -> void:
 	var pc_pin: Array = g.pinned().filter(func(x): return str(x["id"]) == "computer") # the horse is pinned beside it since 2026-12-05
 	var text: String = g.label(pc_pin[0]) if not pc_pin.is_empty() else ""
 	m._check("a pinned goal to save up for a computer, beside the three (%s; the three: %s), showing her coins against its price: \"%s\"" % [str(pins), str(win), text],
-		pins.has("computer") and not win.has("computer") and text.contains("500c of %dc" % price) and price >= 1500)
+		pins.has("computer") and not win.has("computer") and text.contains("500c of %sc" % g._commas(price)) and price >= 1500)
 	g.check_now()
 	await m._wait(0.6)
 	var row_shown: bool = g._rows.get_children().any(func(c): return c is Label and (c as Label).text.contains("computer"))

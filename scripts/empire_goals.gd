@@ -344,6 +344,16 @@ func pinned() -> Array:
 
 
 ## The computer's price in the catalogue (data/furniture.json).
+## 2000 -> "2,000".
+static func _commas(n: int) -> String:
+	var t := str(absi(n))
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.substr(t.length() - 3) + out
+		t = t.substr(0, t.length() - 3)
+	return ("-" if n < 0 else "") + t + out
+
+
 static func computer_price() -> int:
 	for f in Data.load_json("furniture").get("items", []):
 		if f is Dictionary and str(f.get("id", "")) == "computer":
@@ -467,8 +477,8 @@ func label(g: Dictionary) -> String:
 	elif str(g["check"]) == "computer": # her coins toward its price
 		var cost := computer_price()
 		if Game.coins >= cost: # she has it: say where to buy it, not to save up (review 2026-12-09, ui.md)
-			return "Buy a computer: Build & Buy, Bed & Study  (%dc)" % cost
-		prog = "  (%dc of %dc)" % [mini(Game.coins, cost), cost]
+			return "Buy a computer: Build & Buy, Bed & Study  (%sc)" % _commas(cost)
+		prog = "  (%sc of %sc)" % [_commas(mini(Game.coins, cost)), _commas(cost)]
 	var r := int(g.get("reward", 0))
 	return "%s%s%s" % [str(g["line"]), prog, "  +%dc" % r if r > 0 else ""]
 
