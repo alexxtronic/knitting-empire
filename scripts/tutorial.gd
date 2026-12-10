@@ -19,6 +19,8 @@ const Data = preload("res://scripts/data.gd")
 const Keys = preload("res://scripts/keybinds.gd")
 const EmpireGoals = preload("res://scripts/empire_goals.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const GuideCardScript = preload("res://scripts/guide_card.gd")
+const GuideRingScript = preload("res://scripts/guide_ring.gd")
 
 ## Off in the autotest but for its own check (like Objectives.on): no lessons, no cards.
 static var on := true
@@ -31,6 +33,13 @@ var hold := 0.0 # seconds before the next step's card, so what someone just said
 var pending_outro: Array = [] # [name, text, vid]: a "wait_quiet" lesson's closing card, held until the dialogue box is free (not saved)
 var yielding := false # a story step leads the main objectives now (worked out once a tick)
 var _hooked := false
+# the guide card (guide_card.gd) and its ring round a HUD button (guide_ring.gd): lessons marked "guide"
+var card # GuideCard (guide_card.gd)
+var ring # GuideRing (guide_ring.gd)
+var _done_t := 0.0 # seconds the closing card stays up
+var _sale_was := false
+var _sale_p0 := -1 # the price the haggle panel opened at (A4: "change the price")
+var _settings_check: CheckButton
 
 
 func _ready() -> void:
@@ -70,8 +79,32 @@ func skip_all() -> void:
 	_cleanup()
 
 
+## Lessons may run (each lesson's own window then says when: Act 1's guide lessons from a story flag,
+## the rest once Act 1 is done).
 func active() -> bool:
-	return on and main != null and Game.flag("act1_done") == true and st().get("off", false) != true
+	return on and main != null and st().get("off", false) != true
+
+
+## The tutorial is teaching: Act 1's how-to toasts (@tip) stay quiet and the keycap hints it covers go.
+func covers_story_tips() -> bool:
+	return active()
+
+
+## A guide card is on screen: tips and keycap hints wait (one teacher at a time).
+func busy() -> bool:
+	return card != null and card.visible
+
+
+const COVERED_HINTS := ["walk", "talk", "camera", "run", "dog", "bag"]
+const COVERED_TIPS := ["knit", "shear", "sell", "dog", "night"]
+
+
+func blocks_hint(id: String) -> bool:
+	return busy() or (active() and id in COVERED_HINTS)
+
+
+func blocks_tip(id: String) -> bool:
+	return busy() or (active() and id in COVERED_TIPS)
 
 
 ## The lesson running now ({} when none).
@@ -129,7 +162,13 @@ func snapshot() -> Dictionary:
 	return {"planted": EmpireGoals.stat("planted"), "harvested": EmpireGoals.stat("harvested"), "knit": Game.knit_xp,
 		"walls": _built_walls().size(), "rooms": main.builder.rooms.size() if main.builder != null else 0, "doors": _doors(),
 		"floors": _dsize("floors"), "paint": _dsize("wall_paint"),
-		"rep_picked": int(_rep_flag("picked")), "rep_binned": int(_rep_flag("binned")), "rep_level": _rep_level(), "rings": int(_q_flag("rings"))}
+		"rep_picked": int(_rep_flag("picked")), "rep_binned": int(_rep_flag("binned")), "rep_level": _rep_level(), "rings": int(_q_flag("rings")),
+		"walked": float(main.get("_hint_walked")) if main.get("_hint_walked") != null else 0.0, "cam": float(main.cam_dist), "yaw": float(main.cam_yaw_goal),
+		"pastry": Game.count("pastry"), "fences": main.homestead.fences.size() if main.homestead != null else 0,
+		"strays": main.homestead.strays.size() if main.homestead != null else 0, "day": Game.day,
+		"penned": main.wildlife.penned_list().size() if main.wildlife != null else 0, "caught": EmpireGoals.stat("caught"),
+		"stat_combed": EmpireGoals.stat("combed"), "stat_fibre_knits": EmpireGoals.stat("fibre_knits"), "stall_sold": _stall_sold(),
+		"furniture": main.furniture.size()}
 
 
 # --- the 2026-12-08 modules, read from their flags (their st() writes defaults into the save) ----------
@@ -228,10 +267,132 @@ func _plot_has(pred: Callable) -> bool:
 	return false
 
 
+## Whether a step is done: its "done" (a condition) when it has one, else its id.
+func step_is_done(cs: Dictionary) -> bool:
+	if cs.has("done"):
+		return cond(cs["done"])
+	return step_done(str(cs.get("id", "")))
+
+
+## A condition in data: a step id (a string), or {"flag": f}, {"not_flag": f}, {"count": [item, n]},
+## {"stat_up": name} (an EmpireGoals stat above the lesson's baseline), {"ui": name} (that Control is on
+## screen), {"hour_from": h}, {"all": [..]}, {"any": [..]}.
+func cond(c: Variant) -> bool:
+	if c is String:
+		return step_done(c)
+	if not (c is Dictionary):
+		return false
+	var d := c as Dictionary
+	var b: Dictionary = st().get("base", {})
+	if d.has("flag"):
+		return Game.flag(str(d["flag"])) == true
+	if d.has("not_flag"):
+		return Game.flag(str(d["not_flag"])) != true
+	if d.has("count"):
+		return Game.count(str(d["count"][0])) >= int(d["count"][1])
+	if d.has("stat_up"):
+		return EmpireGoals.stat(str(d["stat_up"])) > int(b.get("stat_" + str(d["stat_up"]), b.get(str(d["stat_up"]), 0)))
+	if d.has("ui"):
+		var u := point_control("ui:" + str(d["ui"]))
+		return u != null and u.is_visible_in_tree()
+	if d.has("hour_from"):
+		return Game.hour >= float(d["hour_from"])
+	if d.has("all"):
+		for x in d["all"]:
+			if not cond(x):
+				return false
+		return true
+	if d.has("any"):
+		for x in d["any"]:
+			if cond(x):
+				return true
+		return false
+	return false
+
+
 ## Whether step `id` of the running lesson is true now.
 func step_done(id: String) -> bool:
 	var b: Dictionary = st().get("base", {})
 	match id:
+		# --- Act 1's guide lessons (onboarding.md section 10) ---
+		"walk":
+			return main.get("_hint_walked") != null and float(main._hint_walked) > float(b.get("walked", 0.0)) + 8.0
+		"run":
+			return main.player.running and not main.player.path.is_empty()
+		"camera":
+			return absf(float(main.cam_dist) - float(b.get("cam", main.cam_dist))) > 2.0 or absf(angle_difference(float(main.cam_yaw_goal), float(b.get("yaw", main.cam_yaw_goal)))) > 0.3
+		"hello":
+			return Game.flags.keys().any(func(k): return str(k).begins_with("met_") and str(k) != "met_rowan")
+		"knit_open":
+			return _knit_menu_open() or (main.knit != null and main.knit.active) or Game.knit_xp > int(b.get("knit", 0))
+		"knit_go":
+			return (main.knit != null and main.knit.active) or Game.knit_xp > int(b.get("knit", 0))
+		"sale_open":
+			return (main.sale != null and main.sale.visible) or Game.flag("act1_sold") == true
+		"sale_price":
+			return Game.flag("act1_sold") == true or (main.sale != null and main.sale.visible and _sale_p0 >= 0 and int(main.sale.price) != _sale_p0)
+		"shop_open":
+			return (main.shop_menu != null and main.shop_menu.visible) or Game.count("turnip_seeds") > 0 or Game.flag("act1_seeds") == true
+		"seeds_bought":
+			return Game.count("turnip_seeds") > 0 or Game.flag("act1_seeds") == true
+		"bag":
+			return main.hud.bag_panel.visible
+		"needs_look":
+			var np: Control = main.hud.needs_panel
+			return np != null and np.is_visible_in_tree() and np.get_global_rect().has_point(np.get_viewport().get_mouse_position())
+		"eat":
+			return Game.count("pastry") < int(b.get("pastry", 0))
+		"wood":
+			return Game.count("wood") >= 9 or Game.flag("act1_wood") == true or Game.flag("pen_done") == true
+		"builder":
+			return (main.homestead != null and main.homestead.building) or Game.flag("pen_done") == true
+		"fence3":
+			return main.homestead != null and (main.homestead.fences.size() >= int(b.get("fences", 0)) + 3 or main.homestead.has_pen())
+		"gate":
+			return main.homestead != null and (main.homestead.fences.values().has("gate") or main.homestead.has_pen())
+		"pen":
+			return Game.flag("pen_done") == true or (main.homestead != null and main.homestead.has_pen())
+		"dog":
+			return main.dog != null and main.dog.controlled
+		"stray1":
+			return Game.flag("seen_act1_flock") == true or (main.homestead != null and main.homestead.strays.size() < int(b.get("strays", 0)))
+		"sleep":
+			return Game.day > int(b.get("day", Game.day))
+		# --- catching (B2) ---
+		"wild_near":
+			return _wild_by_dog(main.wildlife.BARK_RANGE * 1.5 if main.wildlife != null else 12.0) != null or _wild_frightened() or _catching(b)
+		"bark":
+			return _wild_frightened() or _catching(b)
+		"catch":
+			return _catching(b)
+		"pen_it":
+			return main.wildlife != null and main.wildlife.penned_list().size() > int(b.get("penned", 0))
+		# --- after Act 1 (B1, B3 to B6) ---
+		"ob_open":
+			return main.objectives != null and main.objectives.is_open()
+		"ob_track":
+			return main.objectives != null and main.objectives.tracked_id() != ""
+		"map_open":
+			return main.world_map != null and main.world_map.active
+		"comb":
+			return EmpireGoals.stat("combed") > int(b.get("stat_combed", 0))
+		"fibre_slot":
+			return (_knit_menu_open() and main.knit_menu.units().any(func(u): return str((u as Dictionary).get("id", "wool")) != "wool")) \
+				or EmpireGoals.stat("fibre_knits") > int(b.get("stat_fibre_knits", 0))
+		"fibre_knit":
+			return EmpireGoals.stat("fibre_knits") > int(b.get("stat_fibre_knits", 0))
+		"wardrobe":
+			return (main.wview != null and main.wview.active) or Game.worn_design != ""
+		"wear":
+			return Game.worn_design != ""
+		"stall_rent":
+			return (main.stall != null and main.stall.active) or _stall_sold() > int(b.get("stall_sold", 0))
+		"stall_sell":
+			return _stall_sold() > int(b.get("stall_sold", 0))
+		"bb_pick":
+			return (int(main.mode) == 1 and main.ghost != null) or main.furniture.size() > int(b.get("furniture", 0))
+		"bb_place":
+			return main.furniture.size() > int(b.get("furniture", 0))
 		"seeds":
 			return _seeds() > 0 or EmpireGoals.stat("planted") > int(b.get("planted", 0))
 		"plant":
@@ -319,12 +480,58 @@ func waiting(kind: String, hired := false):
 	return best
 
 
+## A wild animal she could catch within `r` metres of the dog while she plays him.
+func _wild_by_dog(r: float):
+	if main.wildlife == null or main.dog == null or not main.dog.controlled:
+		return null
+	for a in main.wildlife.animals:
+		if is_instance_valid(a) and a.visible and not a.penned and not a.caught and a.global_position.distance_to(main.dog.global_position) < r:
+			return a
+	return null
+
+
+func _wild_frightened() -> bool:
+	if main.wildlife == null:
+		return false
+	for a in main.wildlife.animals:
+		if is_instance_valid(a) and not a.penned and float(a.fright) > 0.0:
+			return true
+	return false
+
+
+func _catching(b: Dictionary) -> bool:
+	return main.wildlife != null and (not main.wildlife.following().is_empty() or EmpireGoals.stat("caught") > int(b.get("caught", 0)) \
+		or main.wildlife.penned_list().size() > int(b.get("penned", 0)))
+
+
+func _stall_sold() -> int:
+	var v: Variant = Game.flags.get("stall", {})
+	return int((v as Dictionary).get("sold", 0)) if v is Dictionary else 0
+
+
 func _knit_menu_open() -> bool:
 	return main.knit_menu != null and main.knit_menu.visible
 
 
+## Whether a lesson's window is open: Act 1's guide lessons run between their "from" and "until" story
+## flags; any other lesson waits for Act 1 to be done (as all of them did before 2026-12-10).
+func _window(l: Dictionary) -> bool:
+	if l.has("until") and Game.flag(str(l["until"])) == true:
+		return false
+	if l.has("from"):
+		return Game.flag(str(l["from"])) == true
+	if l.get("any_act", false) == true:
+		return Game.flag("act1_toured") == true or Game.flag("act1_done") == true
+	return Game.flag("act1_done") == true
+
+
 ## Whether a lesson may start now.
 func _may_start(l: Dictionary) -> bool:
+	if not _window(l):
+		return false
+	var wait: Variant = l.get("start_if", null)
+	if wait != null and not cond(wait):
+		return false
 	for a in l.get("after", []):
 		if not is_done(str(a)):
 			return false
@@ -339,15 +546,40 @@ func _may_start(l: Dictionary) -> bool:
 			return _rep_on() and not main.reputation.pieces.is_empty()
 		"bell": # a coloured-animal hunt can be asked for (or is under way), so no step can stick for days
 			return _q_on() and _hunt_now() != ""
+		"star_near": # someone with a scene waiting is close and she hasn't said hello to anyone yet
+			return main.has_method("_new_talker_near") and main._new_talker_near(9.0)
+		"pastry":
+			return Game.count("pastry") > 0
+		"night":
+			return Game.hour >= 20.0 and not main.sleeping
+		"pen_room": # an animal can go in a pen of hers
+			return main.wildlife != null and main.wildlife.pen_room() > 0
+		"furry_penned": # a penned animal's coat is ready to comb
+			return main.objectives != null and main.objectives._furry_penned() != null
+		"unworn": # she has a sweater and wears none
+			return Game.count("sweater") > 0 and Game.worn_design == ""
+		"stall_time": # two sweaters to sell, in the stall's afternoon hours
+			var hrs: Array = (Data.load_json("economy").get("stall", {}) as Dictionary).get("hours", [12, 18])
+			return main.stall != null and main.stall.spot != null and Game.count("sweater") >= 2 and Game.hour >= float(hrs[0]) and Game.hour < float(hrs[1]) - 1.0
+		"coins": # enough coins for a first piece of furniture
+			return Game.coins >= 150
 	return true
 
 
 ## A veteran's save: the lesson is already learnt.
 func _learnt(l: Dictionary) -> bool:
+	if l.has("until") and Game.flag(str(l["until"])) == true:
+		return true # its part of the story is over (an old save, or she got there another way)
+	if l.has("from") and Game.flag("act1_done") == true and l.get("any_act", false) != true:
+		return true # an Act 1 lesson on a save past Act 1
 	var s: Variant = l.get("skip_if", {})
 	if not (s is Dictionary):
 		return false
 	var d := s as Dictionary
+	if d.has("lessons"): # another lesson taught it, shown to her (Act 1's planting lesson before the crops one)
+		for x in d["lessons"]:
+			if (st().get("seen", []) as Array).has(str(x)):
+				return true
 	if d.has("stat_at_least"):
 		var a: Array = d["stat_at_least"]
 		return EmpireGoals.stat(str(a[0])) >= int(a[1])
@@ -357,6 +589,8 @@ func _learnt(l: Dictionary) -> bool:
 		return _built_walls().size() >= int(d["walls_at_least"])
 	if d.has("flag"):
 		return Game.flag(str(d["flag"])) == true
+	if d.has("flag_exists"): # the save has ever held it (an objective tracked once)
+		return Game.flags.has(str(d["flag_exists"]))
 	if d.has("rep_level_at_least"): # only with the module on: off, its level means nothing
 		return _rep_on() and _rep_level() >= int(d["rep_level_at_least"])
 	if d.has("curio_found"):
@@ -373,6 +607,7 @@ func _process(delta: float) -> void:
 		return
 	gap = maxf(0.0, gap - delta)
 	hold = maxf(0.0, hold - delta)
+	_update_card(delta)
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -398,10 +633,13 @@ func tick() -> void:
 		return
 	_cards()
 	var s := st()
+	if str(s.get("lesson", "")) != "" and current().is_empty():
+		s["lesson"] = "" # a lesson the data no longer has
 	if str(s.get("lesson", "")) == "":
 		if gap > 0.0:
 			return
-		for l in lessons():
+		var next := ""
+		for l in lessons(): # every lesson already learnt is marked done, then the first that may start begins
 			var ld := l as Dictionary
 			var id := str(ld.get("id", ""))
 			if is_done(id):
@@ -409,9 +647,10 @@ func tick() -> void:
 			if _learnt(ld):
 				_finish(id, false)
 				continue
-			if _may_start(ld):
-				_begin(id)
-				break
+			if next == "" and _may_start(ld) and _resumable(ld):
+				next = id
+		if next != "":
+			_begin(next)
 		if str(s.get("lesson", "")) == "":
 			return
 	# move on past every step already true
@@ -421,16 +660,27 @@ func tick() -> void:
 		var cs := current_step()
 		if cs.is_empty():
 			break
-		var done := step_done(str(cs["id"]))
+		var done := step_is_done(cs)
 		if not done and cs.get("optional", false) == true and int(main.mode) != 1 and step_done("floor") and str(cs["id"]) == "paint":
 			done = true # she's left Build & Buy: the optional last step is hers to skip
 		if not done:
 			break
 		s["step"] = step_index() + 1
 		hold = float(current().get("step_hold", 0.0))
+		if _guided() and main.audio != null:
+			main.audio.play("journal", -12.0)
 		if step_index() >= (current().get("steps", []) as Array).size():
 			_finish(str(s["lesson"]), true)
 			return
+	var ul := str(current().get("until", ""))
+	if ul != "" and Game.flag(ul) == true:
+		_finish(str(s["lesson"]), false) # its window closed before the last step (the story moved on)
+		return
+	if _guided():
+		var ws: Variant = current_step().get("wait", null)
+		if ws != null and not cond(ws):
+			_park() # this step can't be done now (too few coins, the wrong hour): the next lesson may go first
+		return
 	if hold <= 0.0 and gap <= 0.0 and (current().get("wait_quiet", false) != true or _quiet()):
 		_speak()
 
@@ -526,6 +776,38 @@ func _begin(id: String) -> void:
 	s["lesson"] = id
 	s["step"] = 0
 	s["base"] = snapshot()
+	var pk: Dictionary = s.get("parked", {})
+	if pk.has(id): # back to where it was parked, against its own baselines
+		s["step"] = int((pk[id] as Dictionary).get("step", 0))
+		s["base"] = (pk[id] as Dictionary).get("base", s["base"])
+		pk.erase(id)
+
+
+func _park() -> void:
+	var s := st()
+	var pk: Dictionary = s.get("parked", {})
+	pk[str(s["lesson"])] = {"step": step_index(), "base": s.get("base", {})}
+	s["parked"] = pk
+	s["lesson"] = ""
+	s["step"] = 0
+
+
+## A parked lesson starts again only once the step it waits at can be done.
+func _resumable(l: Dictionary) -> bool:
+	var pk: Dictionary = st().get("parked", {})
+	var id := str(l.get("id", ""))
+	if not pk.has(id):
+		return true
+	var steps: Array = l.get("steps", [])
+	var i := int((pk[id] as Dictionary).get("step", 0))
+	if i < 0 or i >= steps.size():
+		return true
+	var ws: Variant = (steps[i] as Dictionary).get("wait", null)
+	return ws == null or cond(ws)
+
+
+func _guided() -> bool:
+	return current().get("guide", false) == true
 
 
 func _finish(id: String, show: bool) -> void:
@@ -537,6 +819,26 @@ func _finish(id: String, show: bool) -> void:
 	s["lesson"] = ""
 	s["step"] = 0
 	var l := lesson_def(id)
+	(s.get("parked", {}) as Dictionary).erase(id)
+	if show:
+		var sn: Array = s.get("seen", [])
+		if not sn.has(id):
+			sn.append(id)
+		s["seen"] = sn
+	if show and main != null and l.get("guide", false) == true:
+		gap = float(data.get("guide_gap_secs", 4.0))
+		var outro := _fill(str(l.get("outro", "")))
+		if outro != "" and card != null:
+			var sp: Array = l.get("speaker", ["", ""])
+			card.show_done("done:" + id, str(sp[1]), _face(str(sp[0])), str(l.get("title", "")), outro)
+			_done_t = clampf(3.0 + 0.06 * outro.length(), 4.0, 12.0)
+		elif card != null:
+			card.hide_card()
+		if main.audio != null:
+			main.audio.play("journal", -8.0)
+		if main.objectives != null:
+			main.objectives.call_deferred("_refresh")
+		return
 	if show and main != null:
 		gap = float(data.get("gap_secs", 14.0))
 		main.hud.show_toast("Lesson done: %s" % str(l.get("title", id)))
@@ -560,6 +862,8 @@ func _cleanup() -> void:
 
 ## The card for a step, once.
 func _speak() -> void:
+	if _guided():
+		return # the guide card is drawn from state every frame (_update_card)
 	var cs := current_step()
 	if cs.is_empty():
 		return
@@ -633,6 +937,12 @@ func _fill(t: String) -> String:
 		tokens.merge(_worker_tokens())
 	for k in tokens:
 		t = t.replace(k, str(tokens[k]))
+	while t.contains("{key:"): # {key:<action>}: the key it's bound to now (Settings > Key bindings)
+		var i := t.find("{key:")
+		var j := t.find("}", i)
+		if j < 0:
+			break
+		t = t.substr(0, i) + Keys.key_name(Keys.bound(t.substr(i + 5, j - i - 5))) + t.substr(j + 1)
 	return t
 
 
@@ -680,7 +990,7 @@ func _worker_tokens() -> Dictionary:
 
 ## {"id", "text", "target"} for the Objectives list, or {} when no lesson is running.
 func objective() -> Dictionary:
-	if not active():
+	if not active() or Game.flag("act1_done") != true: # in Act 1 the story's own goal leads; the card adds the how
 		return {}
 	var l := current()
 	var cs := current_step()
@@ -701,7 +1011,7 @@ func _objective_item() -> Dictionary:
 
 ## main.extra_objectives: a "yield" lesson stepped down to a side line while a story step leads.
 func side_objectives() -> Array:
-	if not active() or not yielding:
+	if not active() or not yielding or Game.flag("act1_done") != true:
 		return []
 	var l := current()
 	if l.is_empty() or current_step().is_empty() or l.get("yield", false) != true:
@@ -762,6 +1072,17 @@ func target_for(id: String) -> Variant:
 			return Vector3(hr.get_center().x, 0, hr.end.y + 6.0)
 		"q_ask":
 			return _hunt_asker()
+		"wild_near", "bark", "catch":
+			var w = _wild_by_dog(40.0)
+			return w if w != null else ob._wild(func(_a): return true)
+		"pen_it":
+			return ob._pen_point()
+		"comb":
+			return ob._furry_penned()
+		"fibre_slot", "fibre_knit":
+			return ob._chair()
+		"stall_rent", "stall_sell":
+			return main.stall.spot if main.stall != null else null
 	return null
 
 
@@ -777,3 +1098,170 @@ func _nearest_plot(pred: Callable) -> Variant:
 			bd = d
 			best = p
 	return best
+
+
+# --- the guide card (guide lessons) ------------------------------------------------------------------
+
+func _face(id: String) -> Texture2D:
+	if id == "":
+		return null
+	var path := "res://assets/portraits/%s_warm.png" % id
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+func _build_card() -> void:
+	var hud = main.hud
+	card = GuideCardScript.new()
+	card.setup(hud)
+	hud.root.add_child(card)
+	card.help_pressed.connect(func():
+		card.toggle_why()
+		if ring != null:
+			ring.pulse = 1.5)
+	card.skip_lesson.connect(func():
+		var id := str(st().get("lesson", ""))
+		if id != "":
+			_finish(id, false)
+		card.hide_card()
+		gap = float(data.get("guide_gap_secs", 4.0)))
+	card.tutorials_off.connect(func():
+		skip_all()
+		card.hide_card())
+	ring = GuideRingScript.new()
+	hud.root.add_child(ring)
+	_add_settings_switch()
+
+
+## Settings gets "Tutorial popups" (this save's lessons on or off), before Key bindings.
+func _add_settings_switch() -> void:
+	var sp: Control = main.hud.settings_panel
+	if sp == null:
+		return
+	for b in sp.find_children("*", "Button", true, false):
+		if (b as Button).text == "Key bindings…":
+			_settings_check = CheckButton.new()
+			_settings_check.text = "Tutorial popups"
+			_settings_check.focus_mode = Control.FOCUS_NONE
+			_settings_check.tooltip_text = "Step-by-step guide cards for this save's lessons"
+			_settings_check.toggled.connect(func(v: bool):
+				main.hud.click()
+				st()["off"] = not v
+				if not v and card != null:
+					card.hide_card())
+			b.get_parent().add_child(_settings_check)
+			b.get_parent().move_child(_settings_check, b.get_index())
+			return
+
+
+## Why the card is out of the way now: a scene, the title, sleep, the free camera, the map, the
+## knitting game (it has its own panel), the wardrobe from her eyes, the world editor.
+func _card_hidden() -> bool:
+	if main.story.is_playing() or main.hud.title_visible() or main.sleeping:
+		return true
+	for n in ["cinema", "world_map", "knit", "wview", "god"]:
+		var o = main.get(n)
+		if o != null and o.get("active") == true:
+			return true
+	return false
+
+
+func _update_card(delta: float) -> void:
+	if main.hud == null or main.hud.root == null:
+		return
+	if card == null:
+		_build_card()
+	if _settings_check != null and main.hud.settings_panel.visible:
+		_settings_check.set_pressed_no_signal(st().get("off", false) != true)
+	if main.sale != null:
+		if main.sale.visible and not _sale_was:
+			_sale_p0 = int(main.sale.price)
+		_sale_was = main.sale.visible
+	ring.target = null
+	if _done_t > 0.0:
+		_done_t -= delta
+		if _done_t <= 0.0 and card.shown_key.begins_with("done:"):
+			card.hide_card()
+	var l := current()
+	var cs := current_step()
+	var show: bool = active() and l.get("guide", false) == true and not cs.is_empty() and not _card_hidden()
+	if card.shown_key.begins_with("done:") and _done_t > 0.0:
+		card.visible = not _card_hidden()
+		_place_card()
+		return
+	if not show:
+		if card.visible:
+			card.visible = false
+		return
+	var key := "%s:%s" % [str(l.get("id", "")), str(cs.get("id", ""))]
+	if card.shown_key != key or not card.visible:
+		var sp: Array = l.get("speaker", ["", ""])
+		var keys: Array = []
+		for k in cs.get("keys", []):
+			var ks := str(k)
+			keys.append(ks.substr(1) if ks.begins_with("=") else Keys.key_name(Keys.bound(ks)))
+		card.show_step(key, str(sp[1]), _face(str(sp[0])), step_index(), (l.get("steps", []) as Array).size(),
+			str(l.get("title", "")), _fill(str(cs.get("text", ""))), keys, _fill(str(cs.get("why", ""))))
+	ring.target = point_control(str(cs.get("point", "")))
+	_place_card()
+
+
+## Down the left edge, under the Objectives box (or its open panel, or the Menu button), clear of the
+## ringed button.
+func _place_card() -> void:
+	var hud = main.hud
+	var below := 64.0
+	var ob = main.objectives
+	if ob != null and ob.get("panel") != null and ob.panel.visible:
+		below = ob.panel.get_global_rect().end.y + 12.0
+	elif ob != null and ob.get("box") != null and ob.box.is_visible_in_tree():
+		below = ob.box.get_global_rect().end.y + 12.0
+	elif hud.menu_btn != null:
+		below = hud.menu_btn.get_global_rect().end.y + 12.0
+	card.reset_size()
+	var pos := Vector2(16.0, below)
+	var r: Rect2 = ring.rect() if ring != null else Rect2()
+	if r.size != Vector2.ZERO and Rect2(pos, card.size).grow(8.0).intersects(r):
+		pos.x = r.end.x + 24.0
+	card.position = pos
+
+
+## A HUD Control by name, for a step's "point" ("ui:dog_btn"); null when there is none (draws nothing).
+func point_control(p: String) -> Control:
+	if not p.begins_with("ui:") or main == null:
+		return null
+	var hud = main.hud
+	var n := p.substr(3)
+	match n:
+		"dog_btn":
+			return hud.dog_btn
+		"build_btn":
+			return hud.build_btn
+		"fences":
+			return hud.fence_btn
+		"build_fences": # Build first, then its Fences button
+			return hud.fence_btn if int(main.mode) == 1 and hud.fence_btn != null and hud.fence_btn.is_visible_in_tree() else hud.build_btn
+		"needs":
+			return hud.needs_panel
+		"objectives":
+			return main.objectives.box if main.objectives != null else null
+		"knit_auto":
+			return main.knit_menu.get("_auto_btn") if main.knit_menu != null and main.knit_menu.visible else null
+		"knit_play":
+			return main.knit_menu.get("_play_btn") if main.knit_menu != null and main.knit_menu.visible else null
+		"sale_offer":
+			return main.sale.get("_offer") if main.sale != null and main.sale.visible else null
+		"gate_btn":
+			return main.homestead.ui.get("_gate_btn") if main.homestead != null and main.homestead.ui != null else null
+	if n.begins_with("shop_tab:") and main.shop_menu != null and main.shop_menu.visible:
+		var tabs = main.shop_menu.get("_tabs")
+		if tabs != null:
+			for b in (tabs as Node).get_children():
+				if b is Button and (b as Button).text == n.substr(9) and not (b as Button).is_queued_for_deletion():
+					return b
+		return null
+	if n.begins_with("hot:"): # the hotbar square holding that item
+		var item := n.substr(4)
+		for i in mini(hud.HOTBAR, Game.slots.size()):
+			if str(Game.slots[i]) == item and i < hud.slot_btns.size():
+				return hud.slot_btns[i]
+	return null

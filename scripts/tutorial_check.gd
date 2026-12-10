@@ -32,6 +32,11 @@ func _ob_text() -> String:
 	return ""
 
 
+## The guide-card lessons (data "guide": true): --only=onboard checks them, so this check marks them done.
+func _guide_ids() -> Array:
+	return tu.lessons().filter(func(l): return l.get("guide", false) == true).map(func(l): return str(l.get("id", "")))
+
+
 func _tick(secs := 0.3) -> void:
 	tu.tick()
 	m.objectives._refresh()
@@ -67,6 +72,7 @@ func run(mm: Node) -> void:
 	for k in Game.inv.keys():
 		if str(k).ends_with("_seeds") or str(k) in ["wool", "wood", "matches"]:
 			Game.inv.erase(k)
+	tu.st()["done"] = _guide_ids() # the guide lessons have their own check (--only=onboard)
 	m.set_mode(0)
 	for p in m.plots: # no other bed is planted or wet, so each step is the one she does here
 		plots_was.append(p.to_dict())
@@ -262,7 +268,7 @@ func run(mm: Node) -> void:
 		m._check("and points at that bed", m.objectives.items[0].get("target") == plot)
 		m._finish_harvest(plot)
 		await _tick()
-		m._check("harvesting it finishes every lesson (done %s)" % str(tu.st().get("done")), tu.is_done("harvest") and (tu.st().get("done") as Array).size() == 5)
+		m._check("harvesting it finishes every lesson (done %s)" % str(tu.st().get("done")), ["crops", "knits", "build", "bonfire", "harvest"].all(func(x): return tu.is_done(x)) and str(tu.st().get("lesson")) == "")
 	await _tick()
 	m._check("with every lesson done no tutorial objective is left", _ob_text() == "" and tu.objective().is_empty())
 
@@ -277,7 +283,7 @@ func run(mm: Node) -> void:
 	Game.hour = 11.0
 	await _tick()
 	m._check("an old save that has built walls, harvested a lot and knitted a lot skips those lessons (done %s, lesson '%s')" % [str(tu.st().get("done")), str(tu.st().get("lesson"))],
-		tu.is_done("build") and tu.is_done("crops") and tu.is_done("knits") and str(tu.st().get("lesson")) == "")
+		tu.is_done("build") and tu.is_done("crops") and tu.is_done("knits") and not str(tu.st().get("lesson")) in ["build", "crops", "knits"])
 	# skipping them all
 	Game.flags.erase("tutorial")
 	Game.flags["built_walls"] = {}
@@ -351,7 +357,7 @@ func _new_lessons() -> void:
 	var pos0: Vector3 = m.player.position
 	var furn0: Array = m.furniture.duplicate()
 	var s: Dictionary = tu.st()
-	s["done"] = ["crops", "knits", "build", "bonfire", "harvest", "helpers"]
+	s["done"] = ["crops", "knits", "build", "bonfire", "harvest", "helpers"] + _guide_ids()
 	s["lesson"] = ""
 	s["told"] = []
 	s["cards_seen"] = true

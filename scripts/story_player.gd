@@ -40,7 +40,7 @@ func play(id: String) -> bool:
 ## wood before the strays, a stray sheared before it's penned). Each is tried again whenever a scene
 ## ends, until a scene takes it (Game.flags["missed_events"], so a save keeps them; dropped once
 ## Act 1 is done).
-const KEPT_EVENTS := ["seeds_bought", "planted", "yarn_bought", "wood_bought", "pen_built", "sheep_penned", "sheared"]
+const KEPT_EVENTS := ["seeds_bought", "planted", "yarn_bought", "wood_bought", "pen_built", "sheep_penned", "sheared", "knit_done"]
 
 
 ## Plays the first scene with a matching @trigger, if any. Returns its id or "".
@@ -59,6 +59,8 @@ func trigger(kind: String, target := "") -> String:
 func _keep(kind: String, target: String) -> void:
 	if kind != "event" or not target in KEPT_EVENTS or Game.flag("act1_done") == true:
 		return
+	if target == "knit_done" and (Game.flag("seen_act1_knit") != true or Game.flag("seen_act1_knit2") == true):
+		return # only the second knit is kept (made before Rosa's yarn scene): a later one must not stand in for act1_knit3's
 	var kept: Array = (Game.flag("missed_events", []) as Array).duplicate()
 	if not target in kept:
 		kept.append(target)
@@ -75,6 +77,9 @@ func retry_kept() -> void:
 	if Game.flag("act1_done") == true:
 		Game.set_flag("missed_events", [])
 		return
+	if "knit_done" in kept and Game.flag("seen_act1_knit2") == true: # its scene has played since
+		kept.erase("knit_done")
+		Game.set_flag("missed_events", kept)
 	for ev in kept:
 		var id := Story.find_trigger("event", str(ev))
 		if id != "":
@@ -418,7 +423,10 @@ func _cmd(op: Dictionary, sc: Dictionary) -> Variant:
 		"sleep":
 			Game.sleep()
 		"toast":
-			main.hud.show_toast(_fill(str(op["rest"])))
+			main.hud.announce(_fill(str(op["rest"]))) # queued behind one still being read (two in a row used to hide the first)
+		"tip": # a how-to: the guide card teaches it when the tutorial is on, so then it stays quiet
+			if main.tutorial == null or not main.tutorial.covers_story_tips():
+				main.hud.announce(_fill(str(op["rest"])))
 		"goal":
 			var rest := _fill(str(op["rest"]))
 			var bar := rest.find("|")

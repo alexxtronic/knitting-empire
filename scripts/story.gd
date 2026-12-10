@@ -64,12 +64,13 @@ extends RefCounted
 ##                                   her partner (the one before is sore), "stay" turns him down
 ##   @if partner lars -> label       jump if he's her partner ("partner any", "partner none")
 ##   @if has sweater -> label        jump if she has an item ("has wool 3" for at least 3)
+##   @tip text                       a how-to toast: shown only when no tutorial lesson teaches it (tutorial.gd)
 ##   @if hearts rowan >= 3 -> label  friendship hearts (0-5); "@if hour < 17 -> label" checks the clock
 ## Text can use {player} for the heroine's name.
 
 const SCENE_DIR := "res://data/scenes"
 const COMMANDS := ["camera", "fade", "title", "wait", "anim", "face", "eyes", "walk", "place", "set", "unset",
-	"familiarity", "trust", "romance", "if", "goto", "end", "give", "take", "toast",
+	"familiarity", "trust", "romance", "if", "goto", "end", "give", "take", "toast", "tip",
 	"goal", "weather", "prop", "prop_move", "prop_remove", "phone", "shake", "sheep", "home",
 	"memory", "journal", "time", "sleep", "music", "farm", "act", "partner"]
 const HEADERS := ["label", "trigger", "requires", "when", "once", "daily"]

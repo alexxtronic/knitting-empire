@@ -68,7 +68,7 @@ static func next_step(main: Node) -> Array:
 				return ["fell", "Fell trees for wood (free with your axe) to build another pen: click a tree's trunk with the axe in hand. More pens, more animals, more lamb wool."]
 			return ["fell", "Fell trees for wood to build another pen: Steve sells an axe, and every tree outside town is then free wood."]
 	if wl.pens().is_empty():
-		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), open Build (B), press F and click to lay fence round a patch of your farm, then set a gate in it (G)."]
+		return ["pen", "Build a pen to keep animals in: get wood (Steve sells it, or fell a tree), open Build (B), press F and click to lay fence round a patch of your farm, then set a gate in it (T, or the Gate button)."]
 	if wl.pen_room() > 0:
 		if not wl.following().is_empty():
 			return ["lead", "Lead it home: walk the dog back to your pen and in through the gate."]

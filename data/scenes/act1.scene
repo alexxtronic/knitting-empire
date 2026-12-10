@@ -144,7 +144,7 @@ Rosa (wry): Your gran was my best customer for thirty years. And my worst payer.
 Giorgio (warm): New face. Here, this one's on the house. Don't argue, cara, I've already buttered it.
 Nora (warm): Thank you. It smells incredible.
 @give pastry 1
-@toast A pastry from Giorgio is in your bag. Click it in the hotbar to eat it when you're hungry.
+@tip A pastry from Giorgio is in your bag. Click it in the hotbar to eat it when you're hungry.
 Giorgio (warm): Eat. You've come a long way, I can see it. Whatever it was, it's a long way behind you now.
 @set met_giorgio
 @camera player
@@ -207,10 +207,10 @@ Nora (surprised): "For my Nora."
 Nora (sad): ...Okay. Okay, Gran.
 > She folds the note into her pocket. In the basket by the rocking chair: Gran's old needles, worn pale where her fingers held them, and three skeins of cream lamb wool.
 @give wool 3
-@toast Gran's note is in your bag, with her needles and 3 lamb wool. Rent: 90c a week, into her tin on the table.
 @set act1_note
 @goal Knit your first sweater in Gran's rocking chair | 2.4 3.6
-@toast Click the rocking chair and choose Knit.
+@toast Gran's note, her needles and 3 lamb wool are in your bag. Rent is 90c a week, into her tin on the table.
+@tip Click the rocking chair and choose Knit.
 @camera player
 
 == act1_knit
@@ -295,14 +295,14 @@ Nora (warm): Wren had a point, though. Seed from Steve at Builder's Delight, so 
 Nora (warm): Turnips. Gran said they were the one thing nobody could kill.
 @set act1_seeds
 @goal Plant your turnips in Gran's beds by the house | 12.8 0.2
-@toast Click one of Gran's beds and choose Plant turnips.
+@tip Click one of Gran's beds and choose Plant turnips.
 
 == act1_planted
 @trigger event planted
 @requires act1_seeds
 @once
 @goal
-Nora (happy): There. Supper, in a few hours. Now: yarn.
+Nora (happy): There. Supper tomorrow, if I keep them watered. Now: yarn.
 @set act1_planted
 @goal Buy more yarn from Rosa at the Yarn Barn | 53.27 -9.6
 
@@ -403,7 +403,7 @@ Rowan (warm): I'll talk you through it. It's your pen, though. That matters, wit
 @home rowan off
 @set act1_strays
 @camera player
-@toast Rowan's task 1 of 4: build a pen to keep the strays in. First, wood: Steve sells it at Builder's Delight.
+@tip Rowan's task 1 of 4: build a pen to keep the strays in. First, wood: Steve sells it at Builder's Delight.
 @goal Rowan 1/4. Get wood for a pen to keep your animals in: buy it from Steve at Builder's Delight, or fell a farm tree with an axe | 47.7 -9.4
 
 == act1_wood
@@ -413,8 +413,8 @@ Rowan (warm): I'll talk you through it. It's your pen, though. That matters, wit
 @goal
 Nora (neutral): Right. A pen. Panels, posts and a gate. How hard can it be.
 @set act1_wood
-@toast Build the pen: open Build (B), press F (or Fences) and click to lay fence panels round a patch of grass, 1 wood each. Press T for a gate (2 wood) and set it in the fence. A closed fence with a gate is a pen.
-@goal Rowan 1/4. Build a pen near the strays: open Build (B), press F and fence in a patch, then set a gate in it (G). Your animals will live in it | 13.5 -14
+@tip Build the pen: open Build (B), press F (or Fences) and click to lay fence panels round a patch of grass, 1 wood each. Press T for a gate (2 wood) and set it in the fence. A closed fence with a gate is a pen.
+@goal Rowan 1/4. Build a pen near the strays: open Build (B), press F and fence in a patch, then set a gate in it (T, or the Gate button). Your animals will live in it | 13.5 -14
 
 == act1_pen
 @trigger event pen_built
@@ -424,7 +424,7 @@ Nora (neutral): Right. A pen. Panels, posts and a gate. How hard can it be.
 Nora (happy): A pen. An actual pen, with an actual gate. Gran, are you seeing this?
 > Now the hard part. The strays are still out by the pond, and they don't look like they're in any hurry.
 > Rowan's whistle carries down from the hill: two notes, then a third. Job done. Next job.
-@toast Rowan's task 2 of 4: click your dog and choose Play as the dog (or press Tab, or the Dog button). The sheep shy from him, so come round behind them and steer them in through the gate. (They shy from you on foot too, a little.)
+@tip Rowan's task 2 of 4: click your dog and choose Play as the dog (or press Tab, or the Dog button). The sheep shy from him, so come round behind them and steer them in through the gate. (They shy from you on foot too, a little.)
 @goal Rowan 2/4. Herd the two strays into your pen: play the dog (click him, or Tab) and drive them in through the gate
 
 == act1_flock
@@ -439,7 +439,7 @@ Nora (warm): Welcome home, you two. That makes three of us.
 > Rowan's whistle again from the hill. Then, faint on the wind: "Now shear them!"
 @set act1_flock_in
 @camera player
-@toast Rowan's task 3 of 4: shear your sheep (click a woolly one, Shear) and knit a sweater from their lamb wool.
+@tip Rowan's task 3 of 4: shear your sheep (click a woolly one, Shear) and knit a sweater from their lamb wool.
 @goal Rowan 3/4. Shear your sheep: click a woolly one and choose Shear
 
 == act1_sheared
@@ -456,7 +456,7 @@ Nora (wry): Warm, greasy, and mine. Gran would be so proud. Also she'd say I did
 @goal
 Nora (happy): Her own sheep, her own lamb wool, her own sweater. Not one coin spent on it.
 @set act1_knit3
-@toast Rowan's task 4 of 4: sell it to someone in town. Ask anyone if they're looking for a sweater, or take it to Rosa.
+@tip Rowan's task 4 of 4: sell it to someone in town. Ask anyone if they're looking for a sweater, or take it to Rosa.
 @goal Rowan 4/4. Sell your sweater to someone in Maple Grove | 50 -2
 
 == act1_rowan_done

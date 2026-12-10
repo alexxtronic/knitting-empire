@@ -5159,7 +5159,7 @@ func _tips() -> Array:
 		["sell", after_act1 and Game.count("sweater") > 0, "Offer a sweater to anyone: click them and choose Offer them a sweater. A red pin means they want one today and pay well; the rest pay a little less. Rosa always buys at her price. After noon you can rent the market stall in the square: buyers come to you there and offer more."],
 		["bonfire", after_act1 and bonfire != null and (bonfire.is_evening() or Game.energy < 30.0) and Vector2(player.position.x, player.position.z).distance_to(house_rect().get_center()) > 45.0,
 			"Far from home and tired, or out after dark? From 6 PM, right-click open ground and choose Make a bonfire (%d wood and a match; Steve sells matches). It keeps you warm, and you can click it and sleep beside it to get your energy back without walking home." % bonfire.wood_cost()],
-		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds one animal for every four fence panels round it (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (G)."],
+		["pen", after_act1 and wildlife != null and wildlife.pen_room() <= 0, "Your pens are full. A pen holds one animal for every four fence panels round it (a 5 x 5 pen keeps 5; the number over it says how full it is): open Build (B) and press F (or Fences) to fence another patch of the farm, and set a gate in it (T, or the Gate button)."],
 		["dog", after_act1 and dog != null and dog.visible and not dog.controlled and wildlife != null and wildlife.pen_room() > 0 and _wild_near(12.0), "A wild animal! Click your dog and choose Play as the dog (or press %s), then bark at it (right-click) until it follows you home." % _key("dog")],
 		["night", after_act1 and Game.hour >= 21.0, "It's getting late. Click the bed to sleep: crops grow, prices change, and the game saves."],
 		["rowan", after_act1 and Game.hearts("rowan") >= 1, "Rowan has more to say than he lets on. Talk to him once a day and a little more comes out."],
@@ -5183,6 +5183,8 @@ func _update_tips(delta: float) -> void:
 		return
 	_tip_t = 1.0
 	for t in _tips():
+		if tutorial != null and tutorial.blocks_tip(str(t[0])):
+			continue # a guide card is up, or a lesson teaches it (tutorial.gd)
 		if t[1] and not Game.flag("tip_" + str(t[0])):
 			Game.set_flag("tip_" + str(t[0]))
 			hud.show_tip(str(t[2]))
@@ -5241,7 +5243,7 @@ func _update_hints(delta: float) -> void:
 	if hud.hint_id != "":
 		_hint_up += delta
 		var now: Array = list.filter(func(h): return h[0] == hud.hint_id)
-		var busy := story.is_playing() or title_on or sleeping or knit.active
+		var busy := story.is_playing() or title_on or sleeping or knit.active or (tutorial != null and tutorial.busy()) # one teacher: the guide card
 		if busy or _hint_up > HINT_SECS or (not now.is_empty() and now[0][2]):
 			hud.hide_hint()
 			_hint_t = HINT_GAP
@@ -5252,6 +5254,8 @@ func _update_hints(delta: float) -> void:
 		return
 	_hint_t = 0.5
 	for h in list:
+		if tutorial != null and tutorial.blocks_hint(str(h[0])):
+			continue # a guide card is up, or a lesson teaches it (tutorial.gd)
 		if h[1] and not h[2] and not Game.flag("hint_" + str(h[0])):
 			Game.set_flag("hint_" + str(h[0]))
 			hud.show_hint(str(h[0]), h[3], str(h[4]))

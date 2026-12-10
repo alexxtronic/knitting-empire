@@ -1,7 +1,644 @@
 {
-  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT. Added 2026-12-08: 'yield': true steps the lesson down to a side line (main.extra_objectives) while one of the later acts' story steps leads the main objectives; 'wait_quiet': true holds its cards and closing card until the dialogue box is free, so a villager's own line (Rowan lending the bell, a hunt's first clue) isn't covered. 'when' also takes 'litter' (the reputation module is on and litter lies in town) and 'bell' (a coloured-animal hunt can be asked for or is under way); 'skip_if' also takes 'rep_level_at_least' and 'curio_found'. 'cards' are one-off cards with no objective and no lesson slot: each shows once when its 'when' holds and the box is free ('near_rosa_wind', 'town_plot', 'town_first', 'town_hall', 'town_named'); on the first look a card whose 'veteran' already holds ('wound': she has wound wool for Rosa; 'hall': a town hall stands) is marked told unseen. More tokens: {key_bell} {bin_n} {grab_c} {hunt_asker} {hunt_who} (\"me, as it happens\" when the asker is Rowan, the speaker). 'bin_n' is how many pieces the tidy lesson asks her to bin; 'near' how close to Rosa (m) for the winding card.",
+  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT. Added 2026-12-08: 'yield': true steps the lesson down to a side line (main.extra_objectives) while one of the later acts' story steps leads the main objectives; 'wait_quiet': true holds its cards and closing card until the dialogue box is free, so a villager's own line (Rowan lending the bell, a hunt's first clue) isn't covered. 'when' also takes 'litter' (the reputation module is on and litter lies in town) and 'bell' (a coloured-animal hunt can be asked for or is under way); 'skip_if' also takes 'rep_level_at_least' and 'curio_found'. 'cards' are one-off cards with no objective and no lesson slot: each shows once when its 'when' holds and the box is free ('near_rosa_wind', 'town_plot', 'town_first', 'town_hall', 'town_named'); on the first look a card whose 'veteran' already holds ('wound': she has wound wool for Rosa; 'hall': a town hall stands) is marked told unseen. More tokens: {key_bell} {bin_n} {grab_c} {hunt_asker} {hunt_who} (\"me, as it happens\" when the asker is Rowan, the speaker). 'bin_n' is how many pieces the tidy lesson asks her to bin; 'near' how close to Rosa (m) for the winding card. Lessons with \"guide\": true (2026-12-10, docs/review_2026-12-09/onboarding.md) show the guide card (scripts/guide_card.gd) instead of the dialogue box: it stays until the step is done, a step's \"point\" rings a HUD button (scripts/guide_ring.gd, tutorial.point_control()), \"keys\" are action ids (or \"=T\" for a literal), \"why\" is the \"?\" line, \"done\" a condition (tutorial.cond()), \"wait\" parks the lesson while false. \"from\" and \"until\" are story flags: such a lesson runs during Act 1 and is never an objective; \"any_act\" runs in any act from act1_toured. Who guides the first knit (Gran's note, no face) and every line are drafts.",
   "gap_secs": 14.0,
   "lessons": [
+    {
+      "id": "a_feet",
+      "title": "Finding your feet",
+      "guide": true,
+      "speaker": [
+        "wren",
+        "Wren"
+      ],
+      "from": "act1_toured",
+      "until": "act1_note",
+      "outro": "That's all there is to walking. Gran's house is the one with the gold light.",
+      "steps": [
+        {
+          "id": "walk",
+          "text": "Click the ground to walk there. Hold the button down to keep walking.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Click a person or a thing instead and a ring of what you can do with it opens."
+        },
+        {
+          "id": "run",
+          "text": "Hold {key:run} while you walk to hurry.",
+          "keys": [
+            "run"
+          ],
+          "why": "Running costs nothing. Use it whenever the walk is long."
+        },
+        {
+          "id": "camera",
+          "text": "{key:turn_left} and {key:turn_right} turn the camera. The mouse wheel zooms.",
+          "keys": [
+            "turn_left",
+            "turn_right"
+          ],
+          "why": "Drag with the right mouse button to look round too."
+        }
+      ]
+    },
+    {
+      "id": "a_hello",
+      "title": "Saying hello",
+      "guide": true,
+      "speaker": [
+        "wren",
+        "Wren"
+      ],
+      "any_act": false,
+      "from": "act1_toured",
+      "until": "act1_done",
+      "when": "star_near",
+      "outro": "Everyone in town has their own day. Talk to them once a day and they warm to you.",
+      "steps": [
+        {
+          "id": "hello",
+          "text": "A gold star means someone has something to say. Click them and choose Talk.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "The star comes back whenever they have something new."
+        }
+      ]
+    },
+    {
+      "id": "a_knit",
+      "title": "Your first sweater",
+      "guide": true,
+      "speaker": [
+        "",
+        "Gran's note"
+      ],
+      "from": "act1_note",
+      "until": "act1_knit",
+      "outro": "Your first sweater hangs in Gran's wardrobe now. Every one you knit goes there until it's sold.",
+      "steps": [
+        {
+          "id": "knit_open",
+          "text": "Click Gran's rocking chair by the fire and choose Knit.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "You can only knit in a knitting chair. Gran's is the one by the fire."
+        },
+        {
+          "id": "knit_go",
+          "text": "Your three lamb wool are on the needles. Autopilot is quick; the knitting game can earn more stars.",
+          "point": "ui:knit_auto",
+          "why": "Stars are how well it's knitted, and they raise the price. The rarest yarn sets the rarity."
+        },
+        {
+          "id": "reveal",
+          "text": "Your first sweater. Wear it, or put it in storage. Either way it hangs in the wardrobe.",
+          "why": "A sweater you wear keeps Nora warm. A better one keeps her warmer."
+        }
+      ]
+    },
+    {
+      "id": "a_price",
+      "title": "Naming a price",
+      "guide": true,
+      "speaker": [
+        "wren",
+        "Wren"
+      ],
+      "from": "act1_wren_asked",
+      "until": "act1_sold",
+      "outro": "Everyone has a top price for the day. Ask too much and they walk away.",
+      "steps": [
+        {
+          "id": "sale_open",
+          "text": "Click Wren and choose Name your price.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "If you close the panel, her menu opens it again."
+        },
+        {
+          "id": "sale_price",
+          "text": "Wren named her range. Set a price inside it with the plus and minus buttons.",
+          "why": "The bar shows how likely a yes is. A higher price is less likely."
+        },
+        {
+          "id": "sold",
+          "done": {
+            "flag": "act1_sold"
+          },
+          "text": "The bar shows how likely she is to say yes. Press Offer.",
+          "point": "ui:sale_offer",
+          "why": "If someone says no, come down a little and try again."
+        }
+      ]
+    },
+    {
+      "id": "a_shop",
+      "title": "Shopping",
+      "guide": true,
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "from": "act1_sold",
+      "until": "act1_planted",
+      "outro": "Seeds, tools, wood, matches: all from me at Builder's Delight.",
+      "steps": [
+        {
+          "id": "shop_open",
+          "text": "Click Steve at Builder's Delight and choose Buy from Steve.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Every seller has a Buy row. Their goods open in a panel, by kind."
+        },
+        {
+          "id": "seeds_bought",
+          "text": "Open the Seeds tab and buy turnip seeds.",
+          "point": "ui:shop_tab:Seeds",
+          "why": "Turnips are the quickest crop: a day from seed to supper."
+        },
+        {
+          "id": "bag",
+          "text": "New things go in your bag. Press {key:bag} to look.",
+          "keys": [
+            "bag"
+          ],
+          "why": "The first nine squares are the hotbar along the bottom. Their numbers pick them up."
+        }
+      ]
+    },
+    {
+      "id": "a_plant",
+      "title": "Planting",
+      "guide": true,
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "from": "act1_seeds",
+      "until": "act1_knit2",
+      "outro": "Turnips take a day. Water again whenever a drop floats over the bed.",
+      "steps": [
+        {
+          "id": "plant",
+          "done": {
+            "any": [
+              "plant",
+              {
+                "flag": "act1_planted"
+              }
+            ]
+          },
+          "text": "Click one of Gran's beds by the house and choose Plant turnips.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Gran's beds are ready to plant. More beds come from tilling open ground with a hoe."
+        },
+        {
+          "id": "water",
+          "text": "Now click the same bed and choose Water. A dry bed doesn't grow.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "A watering lasts one day. Rain waters the beds too."
+        }
+      ]
+    },
+    {
+      "id": "a_pen",
+      "title": "A pen",
+      "guide": true,
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "from": "act1_strays",
+      "until": "pen_done",
+      "outro": "A closed fence with a gate is a pen. Your animals live there, and you can build more.",
+      "steps": [
+        {
+          "id": "wood",
+          "text": "Buy wood from Steve, under Building. Ten wood makes the smallest pen.",
+          "why": "Or fell a tree with an axe: each one gives eight wood."
+        },
+        {
+          "id": "builder",
+          "text": "Press {key:build} to open Build, then F for Fences.",
+          "keys": [
+            "build",
+            "=F"
+          ],
+          "point": "ui:build_fences",
+          "why": "Build and Buy is where every building tool lives."
+        },
+        {
+          "id": "fence3",
+          "text": "Click the grass to lay fence panels round a patch. One wood each.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Right-click takes a panel back up, and the wood comes back."
+        },
+        {
+          "id": "gate",
+          "text": "Press T, or the Gate button, then click a gap to hang the gate.",
+          "keys": [
+            "=T"
+          ],
+          "point": "ui:gate_btn",
+          "why": "A gate takes two wood. Animals only go in and out through it."
+        },
+        {
+          "id": "pen",
+          "text": "Close the fence all the way round. Right-click takes a panel back up.",
+          "why": "A bigger pen holds more animals. The number over it says how full it is."
+        }
+      ]
+    },
+    {
+      "id": "a_dog",
+      "title": "Working the dog",
+      "guide": true,
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "from": "pen_done",
+      "until": "seen_act1_flock",
+      "outro": "That's herding. Your dog is the one who brings animals home.",
+      "steps": [
+        {
+          "id": "dog",
+          "text": "Press {key:dog} to play your dog. {key:dog} again brings Nora back.",
+          "keys": [
+            "dog"
+          ],
+          "point": "ui:dog_btn",
+          "why": "The Dog button beside Build does the same."
+        },
+        {
+          "id": "stray1",
+          "text": "Sheep move away from him. Walk round behind a stray and push it to the gate.",
+          "why": "Come at it slowly from the far side, so it walks the way you want."
+        },
+        {
+          "id": "flock",
+          "done": {
+            "flag": "seen_act1_flock"
+          },
+          "text": "One in. Now the other.",
+          "why": "If one bolts, circle wide and come behind it again."
+        }
+      ]
+    },
+    {
+      "id": "a_shear",
+      "title": "Shearing",
+      "guide": true,
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "from": "act1_flock_in",
+      "until": "act1_knit3",
+      "outro": "Shear, knit, sell. That's the whole trade.",
+      "steps": [
+        {
+          "id": "shear",
+          "done": {
+            "flag": "seen_act1_sheared"
+          },
+          "text": "A woolly sheep shows the shears. Click it once to shear it.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Each sheep gives two lamb wool. Its coat grows back overnight."
+        },
+        {
+          "id": "knit3",
+          "done": {
+            "flag": "act1_knit3"
+          },
+          "text": "Now knit a sweater from their wool at the rocking chair.",
+          "why": "Your own wool costs nothing. That's why Rowan wanted the pen."
+        }
+      ]
+    },
+    {
+      "id": "a_sell",
+      "title": "Selling in town",
+      "guide": true,
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "from": "act1_knit3",
+      "until": "act1_fence_done",
+      "outro": "A red pin over someone means they want a sweater today and pay more.",
+      "steps": [
+        {
+          "id": "sale_open",
+          "text": "Click anyone in town and choose Offer them a sweater.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "I always buy at my price too, at the Yarn Barn, but I pay less."
+        },
+        {
+          "id": "sold",
+          "done": {
+            "flag": "act1_fence_done"
+          },
+          "text": "Set your price and press Offer. If they say no, come down a little.",
+          "point": "ui:sale_offer",
+          "why": "Each person has their own top price for the day."
+        }
+      ]
+    },
+    {
+      "id": "a_eat",
+      "title": "A bite to eat",
+      "guide": true,
+      "speaker": [
+        "giorgio",
+        "Giorgio"
+      ],
+      "any_act": true,
+      "when": "pastry",
+      "skip_if": {
+        "stat_at_least": [
+          "bakery",
+          3
+        ]
+      },
+      "outro": "Eat before the bars run low. Nora works slower when she's hungry or tired.",
+      "steps": [
+        {
+          "id": "needs_look",
+          "text": "The six bars, bottom left, show how Nora feels. Point at one to see its name.",
+          "point": "ui:needs",
+          "why": "Energy, hunger, warmth, happiness and more. Sleep, food and fire fill them."
+        },
+        {
+          "id": "eat",
+          "text": "Right-click the pastry in your hotbar, or press its number, to eat it.",
+          "point": "ui:hot:pastry",
+          "why": "Giorgio sells more at Heart Bakery."
+        }
+      ]
+    },
+    {
+      "id": "a_bed",
+      "title": "Bedtime",
+      "guide": true,
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "any_act": true,
+      "when": "night",
+      "outro": "Sleeping saves your game. It also saves by itself every minute.",
+      "steps": [
+        {
+          "id": "sleep",
+          "text": "It's getting dark. Click your bed and choose Sleep until morning.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Crops grow and coats regrow overnight. Midnight sends her to sleep wherever she is."
+        }
+      ]
+    },
+    {
+      "id": "b_way",
+      "title": "Finding your way",
+      "guide": true,
+      "speaker": [
+        "wren",
+        "Wren"
+      ],
+      "skip_if": {
+        "flag_exists": "objective"
+      },
+      "outro": "The box always holds what's next. The map shows everywhere you've been.",
+      "steps": [
+        {
+          "id": "ob_open",
+          "text": "This box lists what to do next. Click it, or press {key:objectives}.",
+          "keys": [
+            "objectives"
+          ],
+          "point": "ui:objectives",
+          "why": "Main objectives move the story and the business on. Side quests are for the town."
+        },
+        {
+          "id": "ob_track",
+          "text": "Click an objective to draw a blue line to it.",
+          "why": "Click it again to stop. The line shows on the minimap too."
+        },
+        {
+          "id": "map_open",
+          "text": "Press {key:map} for the whole map. Click anywhere on it to walk there.",
+          "keys": [
+            "map"
+          ],
+          "why": "Fog lifts where you've walked. Hidden hamlets stay hidden until you find them."
+        }
+      ]
+    },
+    {
+      "id": "b_catch",
+      "title": "Catching a wild animal",
+      "guide": true,
+      "speaker": [
+        "rowan",
+        "Shepherd Rowan"
+      ],
+      "when": "pen_room",
+      "skip_if": {
+        "stat_at_least": [
+          "caught",
+          1
+        ]
+      },
+      "outro": "You can catch three animals a day for now. Bigger pens hold more.",
+      "steps": [
+        {
+          "id": "wild_near",
+          "text": "Play your dog with {key:dog} and follow the blue line to a wild animal.",
+          "keys": [
+            "dog"
+          ],
+          "point": "ui:dog_btn",
+          "why": "Rarer animals live further from the farm."
+        },
+        {
+          "id": "bark",
+          "text": "Right-click to bark. Each bark fills its Fright bar. Stay close: it will run.",
+          "keys": [
+            "=Right-click"
+          ],
+          "why": "Rarer animals take more barks."
+        },
+        {
+          "id": "catch",
+          "text": "Bar full: it follows you. One dog can lead two animals at a time.",
+          "why": "Lars sells more dogs later. Each one adds two to the herd."
+        },
+        {
+          "id": "pen_it",
+          "text": "Lead it home through your pen's gate. Or press H and he runs home.",
+          "keys": [
+            "=H"
+          ],
+          "why": "A penned animal grows fibre you can comb and knit."
+        }
+      ]
+    },
+    {
+      "id": "b_fibre",
+      "title": "Fibre",
+      "guide": true,
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "when": "furry_penned",
+      "skip_if": {
+        "stat_at_least": [
+          "fibre_knits",
+          1
+        ]
+      },
+      "outro": "The rarer the animal, the rarer the sweater, and the more it fetches.",
+      "steps": [
+        {
+          "id": "comb",
+          "text": "Its coat is ready. Click it in the pen to comb its fibre.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "A combed coat grows back in a few days."
+        },
+        {
+          "id": "fibre_slot",
+          "text": "At the rocking chair, put the fibre and lamb wool on the needles.",
+          "why": "Click a ball of yarn to put it on, a slot to take it off."
+        },
+        {
+          "id": "fibre_knit",
+          "text": "The rarest yarn sets the sweater's rarity. Stars are how well it's knitted.",
+          "why": "More of the rare yarn makes the rarity surer."
+        }
+      ]
+    },
+    {
+      "id": "b_wardrobe",
+      "title": "The wardrobe",
+      "guide": true,
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "when": "unworn",
+      "outro": "Wear your best. A warmer sweater keeps the cold off.",
+      "steps": [
+        {
+          "id": "wardrobe",
+          "text": "Click Gran's wardrobe and choose Choose a sweater.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "Every sweater you knit hangs there until it's sold."
+        },
+        {
+          "id": "wear",
+          "text": "Left and Right browse. Enter puts one on. A better sweater keeps her warmer.",
+          "keys": [
+            "=←",
+            "=→",
+            "=Enter"
+          ],
+          "why": "Esc steps back without changing anything."
+        }
+      ]
+    },
+    {
+      "id": "b_stall",
+      "title": "The market stall",
+      "guide": true,
+      "speaker": [
+        "rosa",
+        "Rosa"
+      ],
+      "when": "stall_time",
+      "skip_if": {
+        "stat_at_least": [
+          "stall_sales",
+          1
+        ]
+      },
+      "outro": "Buyers at the stall pay more than in the street. A small fee a day.",
+      "steps": [
+        {
+          "id": "stall_rent",
+          "text": "After noon the market stall is yours to rent. Click it and rent it.",
+          "keys": [
+            "=Click"
+          ],
+          "why": "I have it in the mornings. The afternoons are yours."
+        },
+        {
+          "id": "stall_sell",
+          "text": "Buyers come to you. E takes an offer, R asks for more, Q says no.",
+          "keys": [
+            "=E",
+            "=R",
+            "=Q"
+          ],
+          "why": "Ask for more and they may walk off. Esc packs up."
+        }
+      ]
+    },
+    {
+      "id": "b_furnish",
+      "title": "Furnishing",
+      "guide": true,
+      "speaker": [
+        "steve",
+        "Steve"
+      ],
+      "when": "coins",
+      "skip_if": {
+        "flag": "tip_build"
+      },
+      "outro": "Click a piece you placed to move it, recolour it or sell it back.",
+      "steps": [
+        {
+          "id": "bb_pick",
+          "text": "Press {key:build} for Build and Buy. Pick a tab, then a piece.",
+          "keys": [
+            "build"
+          ],
+          "point": "ui:build_btn",
+          "why": "Every piece shows its price. Some need wood as well."
+        },
+        {
+          "id": "bb_place",
+          "text": "Click to set it down. R and T turn it. Right-click cancels.",
+          "keys": [
+            "=Click",
+            "=R",
+            "=T"
+          ],
+          "why": "It must fit: the ghost turns red where it can't go."
+        }
+      ]
+    },
     {
       "id": "crops",
       "title": "Crops",
@@ -10,6 +647,9 @@
         "Steve"
       ],
       "skip_if": {
+        "lessons": [
+          "a_plant"
+        ],
         "stat_at_least": [
           "harvested",
           6
@@ -344,5 +984,6 @@
       ],
       "explain": "There. A name on a map. Your town starts as a Hamlet; more shops, a few benches, lamp posts and bins, and more road that reaches town lift it to Village, Market Town, Borough, and every rank adds to your share. Right-click the ground and choose Your towns to see how each is doing and what the next rank still wants."
     }
-  ]
+  ],
+  "guide_gap_secs": 4.0
 }
