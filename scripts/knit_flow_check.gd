@@ -36,7 +36,7 @@ func run(m: Node) -> void:
 	knit._finish(true)
 	knit.finished.connect(m._on_knit_finished)
 	m._check("knit skip: a bar asked to take 500 seconds takes %.0f" % clamped, clamped <= 20.0)
-	# --- what she settles for (2026-12-03): the yarn's average stars; a failed game never under it (game_floor 0, 2026-12-10)
+	# --- what she settles for (2026-12-03): the yarn's average stars; a failed game never under one less
 	Game.flags.erase("needles")
 	Game.flags.erase("pranks")
 	var plain := _settle_and_fail(m, "", false)
@@ -52,7 +52,7 @@ func run(m: Node) -> void:
 	var starred := _settle_and_fail(m, "", false, 3)
 	Stars.on = stars_was
 	Game.flags.erase("yarn_stars")
-	m._check("knit skip: three ★★★ wool settle for exactly ★★★, and a failed game gives no fewer (%s)" % [starred], starred == [3, 3, 3])
+	m._check("knit skip: three ★★★ wool settle for exactly ★★★, and a failed game gives one star less, never under (%s)" % [starred], starred == [3, 2, 3])
 	# --- at the chair: the question, with Nora knitting behind it
 	var chair = null
 	for f in m.furniture:

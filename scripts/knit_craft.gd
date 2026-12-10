@@ -107,7 +107,7 @@ static func stars_of(units: Array) -> int:
 	return clampi(int(floor((2.0 * s + units.size()) / (2.0 * units.size()))), 1, 5)
 
 
-## The least the knitting game can make of these units: game_floor stars (0: none) under the average.
+## The least the knitting game can make of these units: a star (game_floor) under the average.
 static func game_floor(units: Array) -> int:
 	return clampi(stars_of(units) - int(cfg().get("game_floor", 1)), 1, 5)
 

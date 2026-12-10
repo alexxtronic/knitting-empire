@@ -806,7 +806,10 @@ func _draw_select() -> void:
 ## "Play, or skip?" (Alex, 2026-12-01). Every line is a DRAFT until he approves it.
 func ask_lines() -> Array:
 	var q := Stars.text(maxi(settle, 1))
-	var play := "Play well for up to %s (never under %s)." % [Stars.text(5), Stars.text(least)]
+	# a risk and a reward (Alex, 2026-12-11: "fewer stars ... if they do bad"): say both ends plainly
+	var play := "Play well for up to %s." % Stars.text(5)
+	if least < maxi(settle, 1):
+		play = "A risk: play well for up to %s, badly and it's %s." % [Stars.text(5), Stars.text(least)]
 	return [["Play the knitting game", play], ["Skip the game and settle for %s?" % q, "She knits it by herself: about %d seconds." % roundi(skip_len)]]
 
 

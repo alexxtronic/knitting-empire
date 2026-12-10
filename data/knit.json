@@ -9,7 +9,7 @@
 		20
 	],
 	"craft": {
-		"_about": "A sweater's rarity and its stars (Alex, 2026-12-03; scripts/knit_craft.gd). RARITY is one of the six animal tiers (Common .. Fabled) and comes from the yarn alone: the rarest tier among the units in the slots (sheep's wool is Common) and how many slots hold yarn of that tier. by_count gives, for 1, 2 or 3 such slots, the chance in percent of the tier one below ('below'), the tier itself ('at') and one above ('above'): 1 of a fibre and 2 plainer is likely its tier but not sure (Alex: one fox and two sheep must not be an automatic Rare), 2 is its tier for certain, 3 has a chance of one above (Alex, 2026-12-03: 25%). Below Common is Common and above Fabled is Fabled. A scarf's two slots count the same way (1 or 2). The roll is one draw per knit from the day, a counter in the save and the save's salt, so a reload can't roll again. STARS (1..5) are the knit's quality, apart from the tier: on autopilot exactly the average of the units' stars, a half going up (2,2,4 -> 3); playing the knitting game, by how well she plays (knit_game.gd THRESHOLDS on the song's difficulty), never more than game_floor stars under that average (0 since 2026-12-10: playing never gives less than autopilot) and never under 1. A sore man's hidden needles take penalty_stars off. All drafts.",
+		"_about": "A sweater's rarity and its stars (Alex, 2026-12-03; scripts/knit_craft.gd). RARITY is one of the six animal tiers (Common .. Fabled) and comes from the yarn alone: the rarest tier among the units in the slots (sheep's wool is Common) and how many slots hold yarn of that tier. by_count gives, for 1, 2 or 3 such slots, the chance in percent of the tier one below ('below'), the tier itself ('at') and one above ('above'): 1 of a fibre and 2 plainer is likely its tier but not sure (Alex: one fox and two sheep must not be an automatic Rare), 2 is its tier for certain, 3 has a chance of one above (Alex, 2026-12-03: 25%). Below Common is Common and above Fabled is Fabled. A scarf's two slots count the same way (1 or 2). The roll is one draw per knit from the day, a counter in the save and the save's salt, so a reload can't roll again. STARS (1..5) are the knit's quality, apart from the tier: on autopilot exactly the average of the units' stars, a half going up (2,2,4 -> 3); playing the knitting game, by how well she plays (knit_game.gd THRESHOLDS on the song's difficulty), never more than game_floor stars under that average and never under 1. A sore man's hidden needles take penalty_stars off. All drafts.",
 		"min_slots": 2,
 		"by_count": {
 			"1": {
@@ -28,7 +28,7 @@
 				"above": 25
 			}
 		},
-		"game_floor": 0,
+		"game_floor": 1,
 		"penalty_stars": 1
 	},
 	"difficulty": {
