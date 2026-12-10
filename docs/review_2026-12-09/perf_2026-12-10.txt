@@ -1,0 +1,48 @@
+PERF window (1280, 800), screen (2560, 1440), Apple M4 (Apple9), default level Medium, 3D at 100% (bilinear)
+PERF calibration start: Low at the farm 36.88 ms median, 62.34 p95; load average { 58.39 48.42 32.77 }; other Godot processes: 0
+PERF spot        level   med ms    fps  p95 ms cpu ms   draws prims k   objs frames
+PERF farm_day    Low      39.79   25.1  131.77   3.15    1562    1349   2097 49
+PERF farm_day    Medium  109.92    9.1  178.21   3.81    2099    1878   2679 29
+PERF farm_day    High     60.44   16.5  189.81   6.51    2552    2498   3191 35
+PERF farm_day    Ultra    84.33   11.9  113.75   6.20    2611    2591   3295 37
+PERF farm_night  Low      22.76   43.9   31.34   4.87    1423    1306   1904 105
+PERF farm_night  Medium   30.32   33.0   39.01   5.87    1801    1735   2382 80
+PERF farm_night  High     49.91   20.0   57.74   8.66    2720    2880   3417 51
+PERF farm_night  Ultra    52.71   19.0   66.26   9.40    3374    3681   4187 47
+PERF town_day    Low      28.63   34.9   52.69   5.81    1533    1448   1982 77
+PERF town_day    Medium   36.22   27.6   55.05   6.13    1779    1937   2439 63
+PERF town_day    High     64.01   15.6   97.80   9.77    2845    2955   3611 38
+PERF town_day    Ultra    55.77   17.9   75.89   9.17    3068    3144   4032 43
+PERF town_night  Low      33.10   30.2   47.47   5.69    1537    1308   2009 76
+PERF town_night  Medium   37.41   26.7   63.83   6.19    1876    2016   2550 60
+PERF town_night  High     56.13   17.8   77.39   9.08    2974    3040   3735 41
+PERF town_night  Ultra    59.11   16.9   77.63   9.54    3536    3788   4485 41
+PERF cafe_day    Low      31.02   32.2   52.97   6.26    1680    1404   2512 75
+PERF cafe_day    Medium   39.64   25.2   52.36   7.50    2141    2093   3275 61
+PERF cafe_day    High     59.30   16.9   74.16   9.67    2945    2879   4392 43
+PERF cafe_day    Ultra    51.80   19.3   70.57   9.57    3016    2937   4470 47
+PERF cafe_night  Low      29.39   34.0   47.29   6.14    1640    1363   2470 78
+PERF cafe_night  Medium   38.99   25.6   54.10   7.47    2132    1963   3182 61
+PERF cafe_night  High     65.20   15.3   92.83   9.51    3204    3160   4733 38
+PERF cafe_night  Ultra    58.45   17.1   76.08   9.60    3640    3818   5196 42
+PERF swamp_dawn  Low      16.02   62.4   23.36   2.80     524     390    785 149
+PERF swamp_dawn  Medium   18.27   54.7   25.67   2.93     524     408    785 130
+PERF swamp_dawn  High     32.52   30.7   35.93   4.07     730     638    991 77
+PERF swamp_dawn  Ultra    33.75   29.6   36.56   3.89     738     649    999 74
+PERF woods_day   Low      16.84   59.4   26.18   2.70     569     459    861 138
+PERF woods_day   Medium   18.55   53.9   29.10   3.43     630     514    924 120
+PERF woods_day   High     30.91   32.4   38.40   3.87     885     837   1200 79
+PERF woods_day   Ultra    31.54   31.7   38.60   4.04     899     874   1210 78
+PERF woods_mist  Low      19.11   52.3   31.53   4.09    1452    1381   1929 120
+PERF woods_mist  Medium   20.84   48.0   30.81   4.37    1483    1425   1974 107
+PERF woods_mist  High     33.20   30.1   46.73   6.31    2120    2380   2772 72
+PERF woods_mist  Ultra    33.36   30.0   45.66   6.32    2332    2467   3045 71
+PERF suburb_night Low      18.28   54.7   28.09   2.90     562     591    876 125
+PERF suburb_night Medium   24.53   40.8   34.07   3.80     892     919   1221 99
+PERF suburb_night High     41.93   23.8   50.83   5.58    1451    1505   1829 60
+PERF suburb_night Ultra    43.86   22.8   52.83   6.81    1887    1783   2639 56
+PERF calibration end: Low at the farm 23.70 ms median, 34.60 p95; load average { 66.91 57.07 39.45 }; other Godot processes: 0
+PERF worst p95 on Low: 131.77 ms (8 fps)
+PERF worst p95 on Medium: 178.21 ms (6 fps)
+PERF worst p95 on High: 189.81 ms (5 fps)
+PERF worst p95 on Ultra: 113.75 ms (9 fps)
