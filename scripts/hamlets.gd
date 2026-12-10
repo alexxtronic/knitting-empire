@@ -628,6 +628,7 @@ func apply() -> void:
 		main.add_child(k)
 		if k.tag:
 			k.tag.text = k.display_name()
+		k.set_meta("hat_drop", float(kc.get("hat_drop", 0.0))) # metres lower than the model's top (a box that reaches above the hair)
 		_hat(k, str(kc.get("hat", "")))
 		if kc.get("witch", false) == true:
 			Witch.dress(k.body)
@@ -718,7 +719,7 @@ func _seat_hat(k, att: BoneAttachment3D, hat: Node3D, bi: int) -> void:
 	var up := head.basis.y.normalized()
 	if up.y < 0.5:
 		up = Vector3.UP
-	var crown := head.origin + up * ((top - 0.05 - head.origin.y) / up.y)
+	var crown := head.origin + up * ((top - 0.05 - float(k.get_meta("hat_drop", 0.0)) - head.origin.y) / up.y)
 	var fwd: Vector3 = (k as Node3D).global_transform.basis.z
 	var z := (fwd - up * fwd.dot(up)).normalized()
 	var want := Transform3D(Basis(up.cross(z), up, z), crown)

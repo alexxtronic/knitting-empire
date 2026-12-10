@@ -103,7 +103,7 @@
 		{"id": "tw_3", "name": "Cormac", "like": "tf_marcus", "tags": ["adult", "man"], "hue": 90},
 		{"id": "tw_4", "name": "Dara", "like": "tf_jake", "tags": ["adult", "man", "young"], "hue": 250},
 		{"id": "tw_5", "name": "Etta", "like": "tf_pip", "tags": ["kid", "young"], "hue": 300},
-		{"id": "tw_6", "name": "Finn", "like": "tf_dev", "tags": ["adult", "man"], "hue": 60},
+		{"id": "tw_6", "name": "Finn", "like": "tf_dev", "tags": ["kid", "young"], "hue": 60},
 		{"id": "tw_7", "name": "Gus", "like": "tf_hank", "tags": ["adult", "man", "old"], "hue": 170},
 		{"id": "tw_8", "name": "Hollis", "like": "tf_theo", "tags": ["adult", "man"], "hue": 280},
 		{"id": "tw_9", "name": "Ines", "like": "tf_jake", "tags": ["adult", "man", "young"], "hue": 30},

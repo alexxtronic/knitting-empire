@@ -23,7 +23,7 @@
 		"giant": {"pitch": 0.62, "gap": 0.22, "max": 6, "why": "Brannoch the giant: deep and slow"}
 	},
 	"like": {
-		"tf_lily": "kid", "tf_pip": "kid", "tf_jake": "teen", "tf_theo": "man", "tf_marcus": "man", "tf_dev": "man", "tf_hank": "old",
+		"tf_lily": "kid", "tf_pip": "kid", "tf_jake": "teen", "tf_theo": "man", "tf_marcus": "man", "tf_dev": "kid", "tf_hank": "old",
 		"hm_thistle": "witch", "hm_bramwell": "old", "hm_idris": "man",
 		"kid_girl": "kid", "kid_boy": "kid"
 	}
