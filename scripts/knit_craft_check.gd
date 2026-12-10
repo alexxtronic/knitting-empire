@@ -188,6 +188,10 @@ func run(m: Node) -> void:
 	var two_units: int = menu.units().size()
 	var two_odds: Array = menu._meter.get_meta("cum", [])
 	await m._shot("97_knit_menu_two.png")
+	var view := Rect2(Vector2.ZERO, m.get_viewport().get_visible_rect().size)
+	var pr: Rect2 = menu._panel.get_global_rect()
+	m._check("knit menu: opened on lamb wool alone, the panel fits the screen (%s in %s) with one slot button a slot (%d for %d)" % [str(pr), str(view.size), menu._slot_box.get_child_count(), menu.slots.size()],
+		view.encloses(pr.grow(-1.0)) and menu._slot_box.get_child_count() == menu.slots.size())
 	m._check("knit menu: with only 2 lamb wool the 3-slot menu has 2 filled and a free third (%d of %d), the odds are shown (%s: Common %s%%), both buttons are live, and the ring's Knit row is on with 2 yarn (%s)" % [two_units, menu.slots.size(), str(two_odds), str(two_odds[0] if not two_odds.is_empty() else "-"), str(m._actions_for(chair)[0].get("enabled", true))],
 		two_units == 2 and menu.slots.size() == 3 and not two_odds.is_empty() and is_equal_approx(float(two_odds[0]), 100.0) and not menu._auto_btn.disabled and not menu._play_btn.disabled and bool(menu._meter.get_meta("full", false)) and bool(m._actions_for(chair)[0].get("enabled", true)))
 	var sw2 := Game.sweaters.size()

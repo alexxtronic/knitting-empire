@@ -468,7 +468,8 @@ func current_odds() -> Array:
 func refresh() -> void:
 	if not visible:
 		return
-	for ch in _cards.get_children():
+	for ch in _cards.get_children(): # out of the row at once: queue_free() alone left them in it till the frame's end,
+		_cards.remove_child(ch) # so the autofill's three refreshes stacked twelve slots and open() sized the panel past the screen (2026-12-10)
 		ch.queue_free()
 	card_btns = []
 	for y in _yarn():
@@ -487,6 +488,7 @@ func refresh() -> void:
 		_cards.add_child(b)
 		card_btns.append({"button": b, "id": y["id"], "stars": int(y["stars"])})
 	for ch in _slot_box.get_children():
+		_slot_box.remove_child(ch)
 		ch.queue_free()
 	slot_btns = []
 	for i in slots.size():
