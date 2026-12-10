@@ -172,6 +172,23 @@ func run(main_node: Node) -> void:
 	m.player.position = away
 	await m._wait(0.3)
 
+	# --- reading a lesson again (the Objectives panel's Lessons row calls replay())
+	await _tick() # read through the seeds scene buying them played
+	tu.card.hide_card()
+	tu._done_t = 0.0
+	tu.replay("a_shop")
+	await m._wait(0.3)
+	_c("replay shows the lesson's first step with Back and Next (\"%s\")" % tu.card.text(),
+		tu.card.visible and "Buy from Steve" in tu.card.text() and tu.card._replay.visible and tu.card._prev.disabled)
+	tu.card.replay_step.emit(1)
+	await m._wait(0.3)
+	_c("Next goes on to step 2 (\"%s\")" % tu.card.text(), "Seeds tab" in tu.card.text())
+	await m._shot("99_onboard_replay.png")
+	tu.card.replay_step.emit(0)
+	await m._wait(0.3)
+	_c("Close puts it away", not tu.card.visible and tu.replaying.is_empty())
+	_c("the title screen has the new-game switch (%s), on by default" % str(tu._title_check != null), tu._title_check != null and tu._title_check.text.begins_with("Tutorial popups"))
+
 	# --- the pen: the ring on Build, then on Fences; the gate key is T
 	tu.card.hide_card()
 	tu._done_t = 0.0

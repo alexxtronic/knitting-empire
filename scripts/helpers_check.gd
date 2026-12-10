@@ -78,7 +78,7 @@ func run(mm: Node) -> void:
 	var g = wk.people.get("wk_granny_0")
 	var k = wk.people.get("wk_kid_0")
 	var ob: Dictionary = tu.objective()
-	var card := str(m.hud.dlg_text.text)
+	var card := str(tu.card_words())
 	m._check("helpers: at %d sweaters the lesson starts on meeting her: '%s', pointing at her on the bench (%s), its card about automation (\"%s\")" % [Game.knit_xp, str(ob.get("text", "")), g.state if g else "-", card.left(90)],
 		g != null and str(tu.st().get("lesson")) == "helpers" and _step() == "w_meet" and ob.get("target") == g and g.state == "bench"
 		and str(ob.get("text", "")).contains("Granny") and card.contains("automation") and card.contains(str(wk.unlock_knits())))
@@ -121,7 +121,7 @@ func run(mm: Node) -> void:
 		fee_line.contains(str(wk.hire_fee("granny"))) and still == fee_line and _step() == "w_chair" and tu.hold > 0.0)
 	tu.hold = 0.0
 	await _tick()
-	m._check("helpers: then the chair's card (\"%s\")" % str(m.hud.dlg_text.text).left(80), str(m.hud.dlg_text.text).contains("Knitting Chair"))
+	m._check("helpers: then the chair's card (\"%s\")" % str(tu.card_words()).left(80), str(tu.card_words()).contains("Knitting Chair"))
 
 	# --- a second chair indoors
 	var chairs0: Array = wk.seats()
@@ -140,7 +140,7 @@ func run(mm: Node) -> void:
 	await _tick()
 	m._check("helpers: a second knitting chair moves it on to hiring her (step '%s', '%s')" % [_step(), str(tu.objective().get("text", ""))],
 		_step() == "w_hire" and str(tu.objective().get("text", "")).contains("%dc" % wk.hire_fee("granny")))
-	var hire_card := str(m.hud.dlg_text.text)
+	var hire_card := str(tu.card_words())
 	m._check("helpers: the hire card gives the fee, her share, her slow start and the days to pay back (\"%s\")" % hire_card,
 		hire_card.contains(str(wk.hire_fee("granny"))) and hire_card.contains("%") and hire_card.contains("days"))
 
@@ -186,7 +186,7 @@ func run(mm: Node) -> void:
 	wk._knit_all()
 	tu.hold = 0.0
 	await _tick()
-	var outro := str(m.hud.dlg_text.text)
+	var outro := str(tu.card_words())
 	m._check("helpers: her first sweater hangs in the wardrobe and the lesson is done, its outro on the ramp (\"%s\")" % outro.left(120),
 		int(wk.record("wk_granny_0").get("made_n", 0)) == 1 and (tu.st().get("done", []) as Array).has("helpers") and outro.contains("Big costs first"))
 

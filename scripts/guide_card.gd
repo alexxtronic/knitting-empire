@@ -9,6 +9,7 @@ extends PanelContainer
 signal help_pressed
 signal skip_lesson
 signal tutorials_off
+signal replay_step(delta: int) # -1 back, +1 next, 0 close (a lesson read again from the Objectives panel)
 
 const W := 300.0
 
@@ -25,6 +26,9 @@ var _row: HBoxContainer
 var _ask: HBoxContainer
 var _tick: Label
 var _help: Button
+var _replay: HBoxContainer
+var _next: Button
+var _prev: Button
 var shown_key := "" # "lesson:step" on the card now, or "done:<lesson>"
 var why_open := false
 
@@ -107,6 +111,17 @@ func setup(h: Node) -> void:
 	_ask.add_child(_small("Skip this lesson", func(): _back(); skip_lesson.emit()))
 	_ask.add_child(_small("Tutorials off", func(): _back(); tutorials_off.emit()))
 	_ask.add_child(_small("Back", _back))
+	_replay = HBoxContainer.new()
+	_replay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_replay.alignment = BoxContainer.ALIGNMENT_END
+	_replay.add_theme_constant_override("separation", 6)
+	_replay.visible = false
+	vb.add_child(_replay)
+	_prev = _small("Back", func(): replay_step.emit(-1))
+	_replay.add_child(_prev)
+	_next = _small("Next", func(): replay_step.emit(1))
+	_replay.add_child(_next)
+	_replay.add_child(_small("Close", func(): replay_step.emit(0)))
 	visible = false
 
 
@@ -123,7 +138,7 @@ func _back() -> void:
 
 
 ## A step: who says it, where it is in the lesson, the line, its keys (already named), the why.
-func show_step(key: String, who: String, face: Texture2D, i: int, n: int, title: String, text: String, keys: Array, why: String) -> void:
+func show_step(key: String, who: String, face: Texture2D, i: int, n: int, title: String, text: String, keys: Array, why: String, why_shown := false, replay := false) -> void:
 	shown_key = key
 	_tick.visible = false
 	_face.texture = face
@@ -140,10 +155,14 @@ func show_step(key: String, who: String, face: Texture2D, i: int, n: int, title:
 	_keys.visible = not keys.is_empty()
 	_why.text = why
 	_help.visible = why != ""
-	why_open = false
-	_why.visible = false
+	why_open = why_shown and why != ""
+	_why.visible = why_open
 	_back()
-	_row.visible = true
+	_row.visible = not replay
+	_replay.visible = replay
+	if replay:
+		_prev.disabled = i <= 0
+		_next.text = "Next" if i < n - 1 else "Done"
 	visible = true
 	reset_size()
 	modulate.a = 0.0
@@ -167,6 +186,7 @@ func show_done(key: String, who: String, face: Texture2D, title: String, text: S
 	_why.visible = false
 	_row.visible = false
 	_ask.visible = false
+	_replay.visible = false
 	visible = true
 	reset_size()
 
@@ -200,3 +220,8 @@ func _set_pips(i: int, n: int) -> void:
 ## The words on the card now (for the checks).
 func text() -> String:
 	return _text.text if visible else ""
+
+
+## Everything the card says now, its why included (for the checks).
+func words() -> String:
+	return (_text.text + "\n" + _why.text) if visible else ""

@@ -1,5 +1,5 @@
 {
-  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT. Added 2026-12-08: 'yield': true steps the lesson down to a side line (main.extra_objectives) while one of the later acts' story steps leads the main objectives; 'wait_quiet': true holds its cards and closing card until the dialogue box is free, so a villager's own line (Rowan lending the bell, a hunt's first clue) isn't covered. 'when' also takes 'litter' (the reputation module is on and litter lies in town) and 'bell' (a coloured-animal hunt can be asked for or is under way); 'skip_if' also takes 'rep_level_at_least' and 'curio_found'. 'cards' are one-off cards with no objective and no lesson slot: each shows once when its 'when' holds and the box is free ('near_rosa_wind', 'town_plot', 'town_first', 'town_hall', 'town_named'); on the first look a card whose 'veteran' already holds ('wound': she has wound wool for Rosa; 'hall': a town hall stands) is marked told unseen. More tokens: {key_bell} {bin_n} {grab_c} {hunt_asker} {hunt_who} (\"me, as it happens\" when the asker is Rowan, the speaker). 'bin_n' is how many pieces the tidy lesson asks her to bin; 'near' how close to Rosa (m) for the winding card. Lessons with \"guide\": true (2026-12-10, docs/review_2026-12-09/onboarding.md) show the guide card (scripts/guide_card.gd) instead of the dialogue box: it stays until the step is done, a step's \"point\" rings a HUD button (scripts/guide_ring.gd, tutorial.point_control()), \"keys\" are action ids (or \"=T\" for a literal), \"why\" is the \"?\" line, \"done\" a condition (tutorial.cond()), \"wait\" parks the lesson while false. \"from\" and \"until\" are story flags: such a lesson runs during Act 1 and is never an objective; \"any_act\" runs in any act from act1_toured. Who guides the first knit (Gran's note, no face) and every line are drafts.",
+  "_about": "The 'learn the ropes' lessons (scripts/tutorial.gd; Alex, 2026-12-06: 'explain each core loop in detail ... one at a time as main objectives'). After Act 1's guided part each lesson in turn is the first main objective, one step at a time. A lesson has an id, a title, a speaker (a villager id and the name shown), an optional 'when' (what must hold to START it, so a lesson that can't be done yet waits and the next one goes first: 'evening' from 6 PM, 'ripe' a crop is ready), an optional 'after' (lesson ids that must be done first), an optional 'skip_if' (a veteran's state: lesson is marked done without being taught) and its 'steps'. A step has an id (what tutorial.gd checks against the game's real state and its own baselines taken when the lesson starts), 'text' (the objective line: no ': ' or ' (' in it, the box cuts there), 'explain' (the card shown once when the step starts: 2 to 4 sentences) and optionally 'optional' (done by doing it or by leaving build mode). 'outro' is the card shown when the lesson ends. Tokens in text: {key_build} {key_dog} {crop_times} {wall_c} {wall_wood} {door_c} {floor_c} {paint_c} {wood_cost} {pack_wood} {pack_price} {matches} {match_price} {tree_wood}. Every line is a DRAFT. Added 2026-12-08: 'yield': true steps the lesson down to a side line (main.extra_objectives) while one of the later acts' story steps leads the main objectives; 'wait_quiet': true holds its cards and closing card until the dialogue box is free, so a villager's own line (Rowan lending the bell, a hunt's first clue) isn't covered. 'when' also takes 'litter' (the reputation module is on and litter lies in town) and 'bell' (a coloured-animal hunt can be asked for or is under way); 'skip_if' also takes 'rep_level_at_least' and 'curio_found'. 'cards' are one-off cards with no objective and no lesson slot: each shows once when its 'when' holds and the box is free ('near_rosa_wind', 'town_plot', 'town_first', 'town_hall', 'town_named'); on the first look a card whose 'veteran' already holds ('wound': she has wound wool for Rosa; 'hall': a town hall stands) is marked told unseen. More tokens: {key_bell} {bin_n} {grab_c} {hunt_asker} {hunt_who} (\"me, as it happens\" when the asker is Rowan, the speaker). 'bin_n' is how many pieces the tidy lesson asks her to bin; 'near' how close to Rosa (m) for the winding card. Lessons with \"guide\": true (2026-12-10, docs/review_2026-12-09/onboarding.md) show the guide card (scripts/guide_card.gd) instead of the dialogue box: it stays until the step is done, a step's \"point\" rings a HUD button (scripts/guide_ring.gd, tutorial.point_control()), \"keys\" are action ids (or \"=T\" for a literal), \"why\" is the \"?\" line, \"done\" a condition (tutorial.cond()), \"wait\" parks the lesson while false. \"from\" and \"until\" are story flags: such a lesson runs during Act 1 and is never an objective; \"any_act\" runs in any act from act1_toured. Who guides the first knit (Gran's note, no face) and every line are drafts. Since 2026-12-10 every lesson is on the card: the older ones' long \"explain\" shows open under the step's line (\"?\" folds it); \"wait_quiet\" keeps the card down while someone is speaking in the dialogue box, \"step_hold\" keeps the next step's card back for that many seconds. The Objectives panel lists the lessons she was shown, to read one again; the title screen has \"Tutorial popups for a new game\" (settings.cfg [tutorial] new_games).",
   "gap_secs": 14.0,
   "lessons": [
     {
@@ -672,7 +672,8 @@
           "text": "Water the bed you planted",
           "explain": "A crop only grows while its bed is wet, and a watering lasts 24 game hours, one day. So a one-day turnip needs one watering, a ten-day honey melon needs one every morning. Rain waters the beds too. Click the bed and choose Water (the watering can is Steve's)."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "knits",
@@ -706,7 +707,8 @@
           "text": "Look at your new sweater",
           "explain": "There it is, with its rarity, stars and what it should sell for. You can wear it or put it in storage, and it hangs in your wardrobe until you sell it. A wardrobe holds ten sweaters, so sell some, or build another wardrobe, when it's full."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "bonfire",
@@ -731,7 +733,8 @@
           "text": "Right-click open ground and make a bonfire",
           "explain": "From 6 PM until dawn, right-click an open spot (not in the middle of town, and not indoors) and choose Make a bonfire. Nora walks over and builds it."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "build",
@@ -781,7 +784,8 @@
           "optional": true,
           "explain": "Last, the Paint button and its colours: click a wall and its whole straight run takes the colour on the side facing the camera. It's {paint_c}c per 2 metres and nothing comes back, so it's the cheap way to make a room yours. Press {key_build} when you're done."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "harvest",
@@ -807,7 +811,8 @@
           "text": "Harvest a ripe crop",
           "explain": "One of your crops is ripe. Click the bed and choose Harvest. Slow crops give the same few pieces as quick ones but sell for much more, so a bed of honey melons beats a bed of turnips if you can wait."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "helpers",
@@ -858,7 +863,8 @@
           "text": "Wait for {granny}'s first sweater",
           "explain": "Now let them work. Feed them every couple of days from your bag, pastries or crops, or they stop. Her first sweater will hang in your wardrobe when it's done."
         }
-      ]
+      ],
+      "guide": true
     },
     {
       "id": "tidy",
@@ -895,7 +901,8 @@
           "explain": "See the little gold star by your coins? That's what Maple Grove thinks of you. Click it and you'll see where every point comes from."
         }
       ],
-      "outro": "That's the town's good opinion, and it's worth having. The higher it goes the more people pay for a sweater face to face and the bigger your share of what the town sells, and every new level brings something with it. Sweaters sold in town raise it, so do a clean square, finding people jobs and the odd good deed. I'll be keeping an eye out. In the nice way."
+      "outro": "That's the town's good opinion, and it's worth having. The higher it goes the more people pay for a sweater face to face and the bigger your share of what the town sells, and every new level brings something with it. Sweaters sold in town raise it, so do a clean square, finding people jobs and the odd good deed. I'll be keeping an eye out. In the nice way.",
+      "guide": true
     },
     {
       "id": "bell",
@@ -928,7 +935,8 @@
           "explain": "Now listen out. When somebody has something on their mind they'll tell you, if you ask them, and the odd ones always start with somebody's worry. Start with {hunt_who}."
         }
       ],
-      "outro": "That's your first clue. Each hunt has three: the asker, then two people who saw something, one for the land and one for the hour. Go to the right land at the right hour and ring. Too early or too late and you'll hear so; close but not close enough and something answers from one side, so follow it. The animal won't come for anything but the bell. Comb it gently, and go back to whoever asked."
+      "outro": "That's your first clue. Each hunt has three: the asker, then two people who saw something, one for the land and one for the hour. Go to the right land at the right hour and ring. Too early or too late and you'll hear so; close but not close enough and something answers from one side, so follow it. The animal won't come for anything but the bell. Comb it gently, and go back to whoever asked.",
+      "guide": true
     }
   ],
   "bin_n": 5,

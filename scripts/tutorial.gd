@@ -40,6 +40,10 @@ var _done_t := 0.0 # seconds the closing card stays up
 var _sale_was := false
 var _sale_p0 := -1 # the price the haggle panel opened at (A4: "change the price")
 var _settings_check: CheckButton
+var _title_check: CheckButton
+var _lessons_row: HFlowContainer
+var _lessons_sig := ""
+var replaying := {} # {"id", "i"}: a lesson read again on the card from the Objectives panel (not saved)
 
 
 func _ready() -> void:
@@ -53,8 +57,29 @@ func st() -> Dictionary:
 	var d: Variant = Game.flags.get("tutorial")
 	if not (d is Dictionary):
 		d = {"done": [], "lesson": "", "step": 0, "base": {}, "told": []}
+		if not new_games_on():
+			d["off"] = true # the title screen's "Tutorial popups for a new game" was off
 		Game.flags["tutorial"] = d
 	return d as Dictionary
+
+
+const SETTINGS := "user://settings.cfg"
+
+## The title screen's choice for a new game (kept in settings.cfg, [tutorial] new_games; on by default).
+static func new_games_on() -> bool:
+	if not on:
+		return true
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) != OK:
+		return true
+	return bool(cf.get_value("tutorial", "new_games", true))
+
+
+static func set_new_games(v: bool) -> void:
+	var cf := ConfigFile.new()
+	cf.load(SETTINGS)
+	cf.set_value("tutorial", "new_games", v)
+	cf.save(SETTINGS)
 
 
 func lessons() -> Array:
@@ -629,7 +654,11 @@ func tick() -> void:
 		if _quiet_box():
 			var po := pending_outro
 			pending_outro = []
-			_say_card(str(po[0]), str(po[1]), str(po[2]), 22.0)
+			if po.size() > 3 and card != null: # a guide lesson's closing words, on the card
+				card.show_done("done:" + str(po[3]), str(po[0]), _face(str(po[2])), str(po[4]), str(po[1]))
+				_done_t = clampf(3.0 + 0.06 * str(po[1]).length(), 4.0, 12.0)
+			else:
+				_say_card(str(po[0]), str(po[1]), str(po[2]), 22.0)
 		return
 	_cards()
 	var s := st()
@@ -828,10 +857,15 @@ func _finish(id: String, show: bool) -> void:
 	if show and main != null and l.get("guide", false) == true:
 		gap = float(data.get("guide_gap_secs", 4.0))
 		var outro := _fill(str(l.get("outro", "")))
-		if outro != "" and card != null:
-			var sp: Array = l.get("speaker", ["", ""])
+		var sp: Array = l.get("speaker", ["", ""])
+		if outro != "" and l.get("wait_quiet", false) == true and not _quiet_box():
+			pending_outro = [str(sp[1]), outro, str(sp[0]), id, str(l.get("title", ""))] # after the line on screen
+			if card != null:
+				card.hide_card()
+		elif outro != "" and card != null:
 			card.show_done("done:" + id, str(sp[1]), _face(str(sp[0])), str(l.get("title", "")), outro)
 			_done_t = clampf(3.0 + 0.06 * outro.length(), 4.0, 12.0)
+			gap = maxf(gap, _done_t) # the next lesson waits for them to be read
 		elif card != null:
 			card.hide_card()
 		if main.audio != null:
@@ -1129,7 +1163,9 @@ func _build_card() -> void:
 		card.hide_card())
 	ring = GuideRingScript.new()
 	hud.root.add_child(ring)
+	card.replay_step.connect(_on_replay_step)
 	_add_settings_switch()
+	_add_title_switch()
 
 
 ## Settings gets "Tutorial popups" (this save's lessons on or off), before Key bindings.
@@ -1181,10 +1217,17 @@ func _update_card(delta: float) -> void:
 		_done_t -= delta
 		if _done_t <= 0.0 and card.shown_key.begins_with("done:"):
 			card.hide_card()
+	_lessons_list()
+	if _title_check != null and main.hud.title_visible():
+		_title_check.set_pressed_no_signal(new_games_on())
+	if not replaying.is_empty():
+		_show_replay()
+		return
 	var l := current()
 	var cs := current_step()
-	var show: bool = active() and l.get("guide", false) == true and not cs.is_empty() and not _card_hidden()
-	if card.shown_key.begins_with("done:") and _done_t > 0.0:
+	var show: bool = active() and l.get("guide", false) == true and not cs.is_empty() and not _card_hidden() \
+		and hold <= 0.0 and not (l.get("wait_quiet", false) == true and main.hud.dlg_panel.visible)
+	if card.shown_key.begins_with("done:") and _done_t > 0.0 and current().is_empty(): # the closing words, until the next lesson's first step
 		card.visible = not _card_hidden()
 		_place_card()
 		return
@@ -1199,8 +1242,13 @@ func _update_card(delta: float) -> void:
 		for k in cs.get("keys", []):
 			var ks := str(k)
 			keys.append(ks.substr(1) if ks.begins_with("=") else Keys.key_name(Keys.bound(ks)))
+		var explain := str(cs.get("explain", ""))
 		card.show_step(key, str(sp[1]), _face(str(sp[0])), step_index(), (l.get("steps", []) as Array).size(),
-			str(l.get("title", "")), _fill(str(cs.get("text", ""))), keys, _fill(str(cs.get("why", ""))))
+			str(l.get("title", "")), _fill(str(cs.get("text", ""))), keys, _fill(str(cs.get("why", explain))), explain != "" and not cs.has("why"))
+		var told: Array = st().get("told", [])
+		if not told.has(key):
+			told.append(key)
+			st()["told"] = told
 	ring.target = point_control(str(cs.get("point", "")))
 	_place_card()
 
@@ -1265,3 +1313,111 @@ func point_control(p: String) -> Control:
 			if str(Game.slots[i]) == item and i < hud.slot_btns.size():
 				return hud.slot_btns[i]
 	return null
+
+
+## Everything the guide card says now (for the checks).
+func card_words() -> String:
+	return card.words() if card != null else ""
+
+
+# --- reading a lesson again, and the choice for new games ------------------------------------------
+
+## Reads a finished lesson's steps again on the card, one at a time (Back, Next, Close).
+func replay(id: String) -> void:
+	if lesson_def(id).is_empty():
+		return
+	replaying = {"id": id, "i": 0}
+
+
+func _show_replay() -> void:
+	var l := lesson_def(str(replaying["id"]))
+	var steps: Array = l.get("steps", [])
+	var i := int(replaying["i"])
+	if steps.is_empty() or i < 0 or i >= steps.size() or _card_hidden():
+		if i >= steps.size() or steps.is_empty():
+			replaying = {}
+		card.visible = false
+		return
+	var cs: Dictionary = steps[i]
+	var key := "replay:%s:%d" % [str(l.get("id", "")), i]
+	if card.shown_key != key or not card.visible:
+		var sp: Array = l.get("speaker", ["", ""])
+		var keys: Array = []
+		for k in cs.get("keys", []):
+			var ks := str(k)
+			keys.append(ks.substr(1) if ks.begins_with("=") else Keys.key_name(Keys.bound(ks)))
+		var explain := str(cs.get("explain", ""))
+		card.show_step(key, str(sp[1]), _face(str(sp[0])), i, steps.size(), str(l.get("title", "")), _fill(str(cs.get("text", ""))),
+			keys, _fill(str(cs.get("why", explain))), true, true)
+	_place_card()
+
+
+func _on_replay_step(d: int) -> void:
+	if replaying.is_empty():
+		return
+	if d == 0:
+		replaying = {}
+		card.hide_card()
+		return
+	var n := (lesson_def(str(replaying["id"])).get("steps", []) as Array).size()
+	var i := int(replaying["i"]) + d
+	if i >= n:
+		replaying = {}
+		card.hide_card()
+		return
+	replaying["i"] = maxi(0, i)
+
+
+## The Objectives panel's "Lessons" row: a button for each lesson she was shown, to read it again.
+func _lessons_list() -> void:
+	var ob = main.objectives
+	if ob == null or ob.get("panel") == null or not ob.panel.visible:
+		return
+	if _lessons_row == null:
+		var vb: Node = ob.panel.get_child(0)
+		var head: Label = main.hud._label("LESSONS · read one again", 13, main.hud.GOLD)
+		head.name = "LessonsHead"
+		_lessons_row = HFlowContainer.new()
+		_lessons_row.name = "Lessons"
+		_lessons_row.add_theme_constant_override("h_separation", 5)
+		_lessons_row.add_theme_constant_override("v_separation", 5)
+		_lessons_row.custom_minimum_size.x = 420.0
+		vb.add_child(head)
+		vb.move_child(head, vb.get_child_count() - 2)
+		vb.add_child(_lessons_row)
+		vb.move_child(_lessons_row, vb.get_child_count() - 2)
+	var seen: Array = st().get("seen", [])
+	var sig := ",".join(seen)
+	if sig == _lessons_sig:
+		return
+	_lessons_sig = sig
+	for c in _lessons_row.get_children():
+		_lessons_row.remove_child(c)
+		c.queue_free()
+	(_lessons_row.get_parent().get_node("LessonsHead") as Control).visible = not seen.is_empty()
+	_lessons_row.visible = not seen.is_empty()
+	for id in seen:
+		var l := lesson_def(str(id))
+		if l.is_empty():
+			continue
+		var b: Button = main.hud._button(str(l.get("title", id)), replay.bind(str(id)))
+		b.add_theme_font_size_override("font_size", 13)
+		_lessons_row.add_child(b)
+
+
+## The title screen gets "Tutorial popups for a new game" under New Game.
+func _add_title_switch() -> void:
+	var tb: Button = main.hud.get("title_new_btn")
+	if tb == null or tb.get_parent() == null:
+		return
+	_title_check = CheckButton.new()
+	_title_check.text = "Tutorial popups for a new game"
+	_title_check.focus_mode = Control.FOCUS_NONE
+	_title_check.tooltip_text = "Step-by-step guide cards. Turn off if you've played before."
+	_title_check.button_pressed = new_games_on()
+	_title_check.toggled.connect(func(v: bool):
+		main.hud.click()
+		set_new_games(v))
+	_title_check.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tb.get_parent().add_child(_title_check)
+	tb.get_parent().move_child(_title_check, tb.get_index() + 1)
