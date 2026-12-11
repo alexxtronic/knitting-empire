@@ -155,6 +155,10 @@ func apply() -> void:
 	_applied = JSON.stringify(Game.flag("land", []))
 	if main.regions != null:
 		main.regions.reflatten(bought())
+		if main.grass != null: # the lands' blades stand on the hills (grass.gd): replant where they were levelled
+			main.grass.set_relief(main.regions.mounds, main.regions.flats, main.regions.land_flats)
+			for r in bought():
+				main.grass.replant((r as Rect2).grow(main.regions.LAND_FADE + 1.0))
 	if main.builder != null:
 		main.builder.refresh_world()
 

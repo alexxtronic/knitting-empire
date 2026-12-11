@@ -580,6 +580,8 @@ func _ready() -> void:
 	story.scene_finished.connect(func(_id): _send_visitors_home())
 	cafe_visits = CafeVisits.new()
 	cafe_visits.main = self
+	story.scene_started.connect(func(_id): _scene_save = _save_text()) # what a save mid-scene writes (_save_game)
+	story.scene_finished.connect(func(_id): _scene_save = "")
 	story.scene_started.connect(func(_id): cafe_visits.end_all()) # before the scene places anyone
 	story.scene_started.connect(func(_id): suburb.wake_all()) # everyone out of bed for it
 	jobs = Jobs.new()
@@ -1339,6 +1341,7 @@ func _rebuild_grass(replant := true) -> void:
 		pond = pond + hamlets.grass_holes() # Rimefall's snowfield (hamlets.gd)
 	# the blades out in the lands (grass.gd streams them); Bretton Oaks' lawns stay short farm lawn, not meadow
 	var lawn: Array = [Vector3(suburb.centre.x, suburb.centre.z, float(suburb.cfg.get("ring", 21.0)) + 8.0)] if suburb != null else []
+	grass.set_relief(regions.mounds, regions.flats, regions.land_flats) # blades stand on the hills
 	grass.set_lands(regions.defs, regions.pools + regions.moat_circles(), regions.shore_z, lawn) # no blades in the pools or the Deep Mire's moat
 	if replant:
 		grass.build(dirt, clear, pond, roads, god.road_img if painted else null)
@@ -1860,14 +1863,7 @@ func _rebuild_grid() -> void:
 	# everything outside the walk areas is solid: mark it all, then open the areas up again
 	astar.fill_solid_region(astar.region, true)
 	for a in walk_areas():
-		var r := a as Rect2
-		var c0 := _cell(Vector3(r.position.x, 0, r.position.y))
-		var c1 := _cell(Vector3(r.end.x, 0, r.end.y))
-		for x in range(maxi(c0.x, 0), mini(c1.x + 1, GRID_SIZE.x)):
-			for y in range(maxi(c0.y, 0), mini(c1.y + 1, GRID_SIZE.y)):
-				var c := _cell_center(Vector2i(x, y))
-				if r.has_point(Vector2(c.x, c.z)):
-					astar.set_point_solid(Vector2i(x, y), false)
+		_fill_rect(a as Rect2, false)
 	var rects := []
 	rects.append_array(wall_rects)
 	rects.append_array(grid_blockers)
@@ -1922,16 +1918,34 @@ func whole_map() -> Rect2:
 
 
 func _mark_rect(r: Rect2) -> void:
+	_fill_rect(r, true)
+
+
+## Every cell whose centre lies in `r` (Rect2.has_point: its start in, its end out), solid or open, in
+## one fill_solid_region: the cells form a rectangle, since has_point is x and z apart. Cell by cell,
+## the walk areas alone were 356,160 calls on every build click and felled tree (the tech review of
+## 2026-12-09, R6). The edges are found as before, from the cells round the rect's corners, and checked
+## with has_point, so the cells are exactly the ones the loop marked.
+func _fill_rect(r: Rect2, solid: bool) -> void:
 	var c0 := _cell(Vector3(r.position.x, 0, r.position.y))
 	var c1 := _cell(Vector3(r.end.x, 0, r.end.y))
-	for x in range(c0.x, c1.x + 1):
-		for y in range(c0.y, c1.y + 1):
-			var id := Vector2i(x, y)
-			if not astar.is_in_boundsv(id):
-				continue
-			var cc := _cell_center(id)
-			if r.has_point(Vector2(cc.x, cc.z)):
-				astar.set_point_solid(id, true)
+	var x0 := maxi(c0.x, 0)
+	var x1 := mini(c1.x, GRID_SIZE.x - 1)
+	var y0 := maxi(c0.y, 0)
+	var y1 := mini(c1.y, GRID_SIZE.y - 1)
+	var cy := r.position.y + r.size.y * 0.5 # a z inside the rect, to test x alone (and the other way)
+	var cx := r.position.x + r.size.x * 0.5
+	while x0 <= x1 and not r.has_point(Vector2(_cell_center(Vector2i(x0, 0)).x, cy)):
+		x0 += 1
+	while x1 >= x0 and not r.has_point(Vector2(_cell_center(Vector2i(x1, 0)).x, cy)):
+		x1 -= 1
+	while y0 <= y1 and not r.has_point(Vector2(cx, _cell_center(Vector2i(0, y0)).z)):
+		y0 += 1
+	while y1 >= y0 and not r.has_point(Vector2(cx, _cell_center(Vector2i(0, y1)).z)):
+		y1 -= 1
+	if x0 > x1 or y0 > y1:
+		return
+	astar.fill_solid_region(Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1), solid)
 
 
 func _nearest_walkable(c: Vector2i, target: Vector3) -> Variant:
@@ -2011,7 +2025,21 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 
 # --- camera & per-frame -------------------------------------------------------------
 
+## The Esc menu and the panels it opens (Settings, Key bindings, How to Play, the journal, the photo
+## album, the save slots): the game waits while one is up (Game.paused).
+func menu_paused() -> bool:
+	if title_on or hud == null:
+		return false
+	for pn in [hud.game_menu, hud.settings_panel, hud.keys_panel, hud.help_panel, hud.journal_panel]:
+		if pn != null and (pn as Control).visible:
+			return true
+	if hud.album != null and hud.album.visible:
+		return true
+	return slots_ui != null and slots_ui.visible
+
+
 func _process(delta: float) -> void:
+	Game.paused = menu_paused()
 	_update_chop()
 	if title_on:
 		cam_yaw_goal += delta * 0.035 # a slow drift round the farm behind the title
@@ -2051,8 +2079,11 @@ func _process(delta: float) -> void:
 			_go_to_sleep(true)
 	_autosave_t += delta
 	if _autosave_t > 60.0 and _autotest_dir == "":
-		_autosave_t = 0.0
-		_save_game()
+		if story.is_playing():
+			_autosave_t = 50.0 # not mid-scene: try again in ten seconds
+		else:
+			_autosave_t = 0.0
+			_save_game()
 
 
 var hide_activity_bar := false # the style frames keep the screen clean
@@ -5172,7 +5203,21 @@ func _new_world_crops() -> void:
 	plots[1].growth = plots[1].hours_needed() * 0.29
 
 
+## A save during a story scene (the 60 s autosave, the window's close button, Save Game) would keep the
+## scene's gifts and flags already given while its seen_ flag is set only at its end, so a reload played
+## it again and gave them twice (the tech review of 2026-12-09, S8). So the state from just before the
+## scene is kept (story.scene_started) and that is what is written while one plays; the autosave waits.
+var _scene_save := ""
+
+
 func _save_game() -> void:
+	if story != null and story.is_playing() and _scene_save != "":
+		write_save(_scene_save)
+		return
+	write_save(_save_text())
+
+
+func _save_text() -> String:
 	var d := Game.to_dict()
 	var fl := []
 	for f in furniture:
@@ -5182,7 +5227,7 @@ func _save_game() -> void:
 	d["sheep"] = sheep_list.map(func(s): return s.wool)
 	d["sheep_stars"] = sheep_list.map(func(s): return s.stars)
 	d["player"] = [player.position.x, player.position.z]
-	write_save(JSON.stringify(d))
+	return JSON.stringify(d)
 
 
 ## Safe saves (review 2026-12-09, red flag 1: one file rewritten in place could lose a farm). The save

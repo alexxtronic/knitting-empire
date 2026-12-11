@@ -1615,7 +1615,10 @@ func place_options() -> Array:
 		if Catalog.ITEMS[id].get("world", false) == true:
 			continue # Build & Buy's copies of this list (build_plus.gd) aren't the catalogue's own
 		in_catalog[str(Catalog.ITEMS[id].get("model", "")).get_file().get_basename()] = true
-	for f in DirAccess.get_files_at(Nature.P):
+	# ResourceLoader.list_directory, not DirAccess: in an exported build the folder holds only the
+	# imported files (*.glb.import), so DirAccess found no model and every w_ catalogue piece (and a
+	# save's trees and rocks bought with them) would be gone (the tech review of 2026-12-09, R3)
+	for f in ResourceLoader.list_directory(Nature.P):
 		var m := f.get_basename()
 		if f.ends_with(".glb") and not _starts(m, NOT_PLACED) and not in_catalog.has(m):
 			models[m] = true

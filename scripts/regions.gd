@@ -56,7 +56,8 @@ var mounds: Array = []
 var flats: Array = []
 ## Land she bought from Steve (land.gd): its hills are levelled, fading out over LAND_FADE metres past its edge.
 var land_flats: Array = [] # Rect2s
-const LAND_FADE := 4.0
+const LAND_FADE := 4.0 # Relief.LAND_FADE
+const Relief = preload("res://scripts/relief.gd")
 var mire := {} # the swamp's Deep Mire: centre (Vector2), half (Vector2, the island), moat (metres)
 var moat: MeshInstance3D
 var _relief_cells: Array = [] # walking-grid cells the mounds block (worked out once)
@@ -181,31 +182,7 @@ func height(_x: float, z: float) -> float:
 ## bump, (1 - d²)² of its height, d the distance in its own turned, stretched frame; a dune is
 ## steeper on its east (lee) side.
 func relief(x: float, z: float) -> float:
-	var best := 0.0
-	for m in mounds:
-		var dx := x - float(m[0])
-		var dz := z - float(m[1])
-		var c: float = m[5]
-		var sn: float = m[6]
-		var lx := dx * c + dz * sn
-		var lz := -dx * sn + dz * c
-		if m[7] and lx > 0.0:
-			lx *= 1.7
-		var d2 := (lx / float(m[2])) * (lx / float(m[2])) + (lz / float(m[3])) * (lz / float(m[3]))
-		if d2 < 1.0:
-			best = maxf(best, float(m[4]) * (1.0 - d2) * (1.0 - d2))
-	if best > 0.0:
-		for f in flats:
-			var fd := Vector2(x - float(f[0]), z - float(f[1])).length()
-			if fd < float(f[2]) + float(f[3]):
-				best *= smoothstep(float(f[2]), float(f[2]) + float(f[3]), fd)
-		for lr in land_flats:
-			var q := Vector2(x, z)
-			var r: Rect2 = lr
-			var dd := (q - q.clamp(r.position, r.end)).length()
-			if dd < LAND_FADE:
-				best *= smoothstep(0.0, LAND_FADE, dd)
-	return best
+	return Relief.at(mounds, flats, land_flats, x, z)
 
 
 ## Her bought land changed (land.gd): its hills go flat, so the lands' ground meshes and the cells the
@@ -442,7 +419,11 @@ func _process(_delta: float) -> void:
 
 # --- terrain -------------------------------------------------------------------------------
 
-func _ground_material(cols: Array, rect: Rect2, fade: float, wet_below: float) -> ShaderMaterial:
+## The lands whose ground is sand: it takes the sand's wind ripples (shaders/turf.gdshaderinc).
+const SANDY := ["beach", "dunes"]
+
+
+func _ground_material(cols: Array, rect: Rect2, fade: float, wet_below: float, turf := 1.0, sand := false) -> ShaderMaterial:
 	var gm := ShaderMaterial.new()
 	gm.shader = preload("res://shaders/region_ground.gdshader")
 	gm.set_shader_parameter("col_a", Color(str(cols[0])))
@@ -452,6 +433,12 @@ func _ground_material(cols: Array, rect: Rect2, fade: float, wet_below: float) -
 	gm.set_shader_parameter("rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
 	gm.set_shader_parameter("fade", fade)
 	gm.set_shader_parameter("wet_below", wet_below)
+	# the edge, the farm's grass, always takes the turf's texture; the land itself as much as its grass grows
+	preload("res://scripts/grass.gd").set_turf(gm, 1.0)
+	gm.set_shader_parameter("land_turf", clampf(turf, 0.0, 1.0))
+	if sand:
+		gm.set_shader_parameter("sand_map", preload("res://assets/textures/turf/sand.png"))
+		gm.set_shader_parameter("sand_strength", 1.0)
 	ground_mats.append(gm)
 	return gm
 
@@ -464,7 +451,8 @@ func _ground(id: String, r: Dictionary, lift: float) -> void:
 	mi.set_meta("lift", lift)
 	mi.mesh = _ground_mesh(rect, 1.5 if r.has("relief") else 2.0, lift)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = _ground_material(r["colours"], rect, 9.0, SEA_Y if id == "beach" else -100.0)
+	var gr: Dictionary = r.get("grass", {})
+	mi.material_override = _ground_material(r["colours"], rect, 9.0, SEA_Y if id == "beach" else -100.0, float(gr.get("density", 1.0)), id in SANDY)
 	add_child(mi)
 	grounds[id] = mi
 
@@ -520,7 +508,7 @@ func _trail(t: Rect2) -> void:
 	mi.mesh = pm
 	mi.position = Vector3(g.get_center().x, TRAIL_Y, g.get_center().y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = _ground_material(["#6b5236", "#5c4630", "#7a6044"], g, 1.0, -100.0)
+	mi.material_override = _ground_material(["#6b5236", "#5c4630", "#7a6044"], g, 1.0, -100.0, 0.0)
 	add_child(mi)
 
 

@@ -12,9 +12,11 @@ uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0); // x, z, width, depth of the patch
 uniform float fade = 9.0; // metres over which the edge blends away
 uniform float wet_below = -100.0;
 uniform float wet : hint_range(0.0, 1.0) = 0.0; // rain
+uniform float land_turf = 0.0; // how much of the turf's texture this land's ground takes (its grass density)
 
 #include "res://shaders/ground_hole.gdshaderinc"
 #include "snow.gdshaderinc"
+#include "res://shaders/turf.gdshaderinc"
 
 // god mode's painted roads reach out here too (scripts/god_mode.gd sets roads and roads_rect)
 #include "res://shaders/painted_roads.gdshaderinc"
@@ -68,6 +70,11 @@ void fragment() {
 		discard;
 	}
 	vec3 col = mix(edge_col, c, k);
+	// the turf's blades, as strong as the land's grass grows (regions.gd: none on sand or snowfield;
+	// the edge, the farm's grass, always)
+	vec4 tf = turf_detail(p) * mix(1.0, land_turf, k) * (1.0 - under);
+	tf += sand_detail(p) * k * (1.0 - 0.5 * under); // the beach's and dunes' ripples, wet ones too
+	col *= 1.0 + tf.z * 1.25;
 	float bare;
 	float speck = vnoise(p * 31.0);
 	col = painted_roads(p, col, vec3(0.4, 0.31, 0.21) * (0.82 + 0.3 * small) * (0.9 + 0.2 * speck), speck, small, fwidth(p.x) + fwidth(p.y), bare);
@@ -76,4 +83,9 @@ void fragment() {
 	ALBEDO = mix(col, SNOW * (0.9 + 0.1 * speck), snow);
 	ROUGHNESS = mix(mix(mix(0.95, 0.35, max(under, wet * 0.6)), 0.85 - wet * 0.4, bare), 0.78, snow);
 	SPECULAR = 0.3;
+	float tk = (1.0 - bare) * (1.0 - snow);
+	if (tk * (abs(tf.x) + abs(tf.y)) > 0.0) {
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tf.x, 0.0, tf.y, 0.0)).xyz * 0.95 * tk);
+	}
+	AO = 1.0 + min(tf.w, 0.0) * 0.9 * tk;
 }

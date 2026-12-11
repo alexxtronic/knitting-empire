@@ -198,8 +198,14 @@ var knit_warmth := 0.0
 var ride_energy_mult := 1.0
 
 
+## The Esc menu or one of its panels is open (main.gd sets it every frame): the game is paused, so the
+## clock, her needs and a wolf raid's countdown wait (the tech review of 2026-12-09, S3: Settings during
+## a raid could lose an animal). Apart from time_running, which the knitting, scenes and checks set.
+var paused := false
+
+
 func _process(delta: float) -> void:
-	if not time_running:
+	if not time_running or paused:
 		return
 	if not clock_frozen:
 		hour += delta / hour_seconds()

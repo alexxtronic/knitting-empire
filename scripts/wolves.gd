@@ -241,7 +241,7 @@ func _stand_spot(home: Vector3, from: Vector3, i: int, n: int) -> Vector3:
 # --- the window -------------------------------------------------------------------------------
 
 func _update_raid(delta: float) -> void:
-	var paused: bool = main.title_on or main.story.is_playing() or main.cinema.active
+	var paused: bool = main.title_on or main.story.is_playing() or main.cinema.active or Game.paused
 	if main.sleeping: # she went to bed with them at the pen
 		_lose("The wolves didn't wait for morning: they took %s in the night.")
 		return

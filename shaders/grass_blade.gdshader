@@ -117,6 +117,9 @@ void fragment() {
 	float hue = fract(rnd * 7.31) - 0.5;
 	col *= vec3(1.0 + hue * 0.16, 1.0 + hue * 0.04, 1.0 - hue * 0.2);
 	col *= 0.9 + rnd * 0.2;
+	// a blade's own texture: a paler fold down its middle, darker toward its edges
+	float across = min(abs(UV.x * 2.0 - 1.0), 1.0); // UV runs past 0..1 at a thin tip's pixel edges
+	col *= 0.9 + 0.16 * (1.0 - across * across);
 	// sun-dried tips on some blades, more of them as the season dries; a stem gone to seed is pale at the top
 	float burn = (step(0.8, fract(rnd * 13.7)) * 0.45 + sdry * 0.12) * smoothstep(0.75, 1.0, h);
 	col = mix(col, straw, burn);

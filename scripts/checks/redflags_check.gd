@@ -5,7 +5,8 @@ extends RefCounted
 ## none readable it's a new farm and nothing is overwritten; a missing save never loads a backup.
 ## Requests: from Act 3, with every new request filled, a local asks again (the least repeated first)
 ## and it counts. The bed: Sleep until morning greyed before 6 PM, refused there, there at 6 PM and in
-## the small hours. Uses its own save file; leaves the game as it found it.
+## the small hours. A save during a story scene writes the state from just before it (S8), and the
+## Esc menu stops the clock (S3); the grid's rectangles filled in one call mark the same cells (R6). Uses its own save file; leaves the game as it found it.
 
 const Furniture = preload("res://scripts/furniture.gd")
 
@@ -27,6 +28,9 @@ func run(main_node: Node) -> void:
 	await _saves()
 	await _requests()
 	await _bed()
+	await _scene_save()
+	await _pause()
+	_grid_fill()
 
 
 func _saves() -> void:
@@ -152,3 +156,106 @@ func _bed() -> void:
 	Game.hour = 2.0
 	_c("in the small hours it's open", row.call().get("enabled", false) == true)
 	Game.hour = keep_hour
+
+
+## S8: a save while a story scene plays writes what was true just before it started, so a reload plays
+## it again without its gifts given twice; the autosave waits for the scene's end.
+func _scene_save() -> void:
+	var keep_path: String = Game.save_path
+	Game.save_path = "user://redflags_scene.json"
+	var p := ProjectSettings.globalize_path(Game.save_path)
+	Game.flags.erase("redflags_mid")
+	var coins0: int = Game.coins
+	m.story.playing = "redflags_scene"
+	m.story.scene_started.emit("redflags_scene")
+	Game.set_flag("redflags_mid", 1) # what a scene's @flag would do
+	Game.coins += 40 # and a gift
+	m._save_game()
+	var text := FileAccess.get_file_as_string(p)
+	var d = JSON.parse_string(text)
+	var mid_ok: bool = d is Dictionary and not (d.get("flags", {}) as Dictionary).has("redflags_mid") and int(d.get("coins", -1)) == coins0
+	m.story.playing = ""
+	m.story.scene_finished.emit("redflags_scene")
+	m._save_game()
+	var d2 = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var after_ok: bool = d2 is Dictionary and (d2.get("flags", {}) as Dictionary).has("redflags_mid") and int(d2.get("coins", -1)) == coins0 + 40
+	_c("a save mid-scene keeps the state from before it (no scene flag, coins %d), and after it the scene's" % coins0, mid_ok and after_ok)
+	Game.flags.erase("redflags_mid")
+	Game.coins = coins0
+	for suf in ["", ".prev", ".day1", ".tmp"]:
+		if FileAccess.file_exists(p + suf):
+			DirAccess.remove_absolute(p + suf)
+	Game.save_path = keep_path
+
+
+## S3: the Esc menu (and Settings) stop the clock; closed, it runs again.
+func _pause() -> void:
+	var keep_run: bool = Game.time_running
+	var keep_fast: bool = Game.fast_clock
+	Game.time_running = true
+	Game.fast_clock = true
+	Game.hour = 10.0
+	m.hud.toggle_game_menu()
+	await m._wait(0.6)
+	var h0: float = Game.hour
+	await m._wait(1.0)
+	var held: bool = Game.paused and absf(Game.hour - h0) < 0.0001
+	m.hud.game_menu.visible = false
+	m.hud.settings_panel.visible = true
+	await m._wait(0.6)
+	var held2: bool = Game.paused
+	m.hud.settings_panel.visible = false
+	await m._wait(0.3)
+	var h1: float = Game.hour
+	await m._wait(1.0)
+	var runs: bool = not Game.paused and Game.hour > h1 + 0.01
+	_c("the Esc menu and Settings stop the clock (%.4f -> %.4f, paused %s %s) and it runs again when they shut (%.3f -> %.3f)" % [h0, Game.hour, held, held2, h1, Game.hour], held and held2 and runs)
+	Game.time_running = keep_run
+	Game.fast_clock = keep_fast
+
+
+## R6: main._fill_rect() marks exactly the cells the old cell-by-cell loop did (centre in the rect),
+## for rects on and off the cell lines, at the grid's edges and past them, and its time against the loop.
+func _grid_fill() -> void:
+	var real: AStarGrid2D = m.astar
+	var a := AStarGrid2D.new()
+	a.region = real.region
+	a.cell_size = real.cell_size
+	a.update()
+	var b := AStarGrid2D.new()
+	b.region = real.region
+	b.cell_size = real.cell_size
+	b.update()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1211
+	var rects: Array = [Rect2(-160.0, -148.0, 424.0, 210.0), Rect2(-170.0, -150.0, 30.0, 20.0), Rect2(250.0, 50.0, 40.0, 40.0), Rect2(10.0, 10.0, 0.5, 0.5), Rect2(10.25, 10.25, 0.5, 0.5), Rect2(3.0, 3.0, 0.0, 2.0)]
+	for i in 60:
+		rects.append(Rect2(rng.randf_range(-170.0, 260.0), rng.randf_range(-150.0, 60.0), rng.randf_range(0.05, 30.0), rng.randf_range(0.05, 30.0)))
+	var t_loop := 0
+	var t_fill := 0
+	for i in rects.size():
+		var r: Rect2 = rects[i]
+		var solid := i % 2 == 0
+		var t0 := Time.get_ticks_usec()
+		var c0: Vector2i = m._cell(Vector3(r.position.x, 0, r.position.y))
+		var c1: Vector2i = m._cell(Vector3(r.end.x, 0, r.end.y))
+		for x in range(c0.x, c1.x + 1):
+			for y in range(c0.y, c1.y + 1):
+				var id := Vector2i(x, y)
+				if not a.is_in_boundsv(id):
+					continue
+				var cc: Vector3 = m._cell_center(id)
+				if r.has_point(Vector2(cc.x, cc.z)):
+					a.set_point_solid(id, solid)
+		t_loop += Time.get_ticks_usec() - t0
+		m.astar = b
+		t0 = Time.get_ticks_usec()
+		m._fill_rect(r, solid)
+		t_fill += Time.get_ticks_usec() - t0
+		m.astar = real
+	var diff := 0
+	for x in range(a.region.position.x, a.region.end.x):
+		for y in range(a.region.position.y, a.region.end.y):
+			if a.is_point_solid(Vector2i(x, y)) != b.is_point_solid(Vector2i(x, y)):
+				diff += 1
+	_c("the grid's rectangles in one call mark the same cells as cell by cell (%d rects, %d cells differ; %.1f ms against %.1f ms)" % [rects.size(), diff, t_fill / 1000.0, t_loop / 1000.0], diff == 0 and m.astar == real)

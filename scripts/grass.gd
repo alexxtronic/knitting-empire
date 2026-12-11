@@ -86,6 +86,7 @@ var _empty := {} # Vector2i -> true: outer squares that came out with no blades
 func _ready() -> void:
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = preload("res://shaders/ground.gdshader")
+	set_turf(ground_mat, 1.0)
 	blade_mat = ShaderMaterial.new()
 	blade_mat.shader = preload("res://shaders/grass_blade.gdshader")
 	blade_mat.set_shader_parameter("fade_end", VIEW_RANGE)
@@ -246,6 +247,19 @@ func _fill_quad(img: Image, quad: PackedVector2Array) -> void:
 
 ## The lands round the farm (regions.gd), from main.gd before build(): each land's ground rect and
 ## how its blades differ ("grass" in data/regions.json), its pools, and the shore.
+## The lands' hills: a streamed blade stands on the hill's surface rather than at y 0 under it (the
+## graphics review of 2026-12-09, A6). A copy of regions.gd's mounds, flats and land_flats, worked out
+## with relief.gd's static sum, so the worker threads never call into the regions node; replaced only
+## once the threads have finished (set_relief()).
+const Relief = preload("res://scripts/relief.gd")
+var _relief: Array = []
+
+
+func set_relief(mounds: Array, flats: Array, land_flats: Array) -> void:
+	_finish_tasks()
+	_relief = [mounds.duplicate(true), flats.duplicate(true), land_flats.duplicate(true)]
+
+
 func set_lands(defs: Dictionary, pools: Array, shore: float, lawn: Array = []) -> void:
 	if not lands.is_empty():
 		return # the lands don't change, and the threads read them
@@ -347,6 +361,9 @@ func _plant_buf(x0: float, z0: float, seed: int, outer: bool) -> Array:
 	var n := 0
 	var tries := int(CHUNK * CHUNK * DENSITY)
 	buf.resize(tries * 16)
+	var top := 0.0 # the highest root, for the square's box
+	var rel: Array = _relief
+	var lift := outer and rel.size() == 3
 	# blades grow in loose tufts: about half crowd round a tuft's heart, the rest stand between
 	var tuft := Vector2(x0 + rng.randf() * CHUNK, z0 + rng.randf() * CHUNK)
 	var tuft_h := 1.0
@@ -393,19 +410,23 @@ func _plant_buf(x0: float, z0: float, seed: int, outer: bool) -> Array:
 		var yaw := rng.randf() * TAU
 		var c := cos(yaw)
 		var s := sin(yaw)
+		var y := 0.0
+		if lift:
+			y = Relief.at(rel[0], rel[1], rel[2], x, z)
+			top = maxf(top, y)
 		var o16 := n * 16
 		# Transform3D rows: basis x row, origin x; basis y row, origin y; basis z row, origin z
 		buf[o16 + 0] = c; buf[o16 + 1] = 0.0; buf[o16 + 2] = s; buf[o16 + 3] = x
-		buf[o16 + 4] = 0.0; buf[o16 + 5] = 1.0; buf[o16 + 6] = 0.0; buf[o16 + 7] = 0.0
+		buf[o16 + 4] = 0.0; buf[o16 + 5] = 1.0; buf[o16 + 6] = 0.0; buf[o16 + 7] = y
 		buf[o16 + 8] = -s; buf[o16 + 9] = 0.0; buf[o16 + 10] = c; buf[o16 + 11] = z
 		# custom: height, a random 0..1, the land (index + how far into it), 1 for a seed head
 		buf[o16 + 12] = height; buf[o16 + 13] = rng.randf(); buf[o16 + 14] = land; buf[o16 + 15] = 1.0 if seed_head else 0.0
 		n += 1
 	buf.resize(n * 16)
-	return [buf, n]
+	return [buf, n, top]
 
 
-func _make_chunk(x0: float, z0: float, buf: PackedFloat32Array, n: int, outer := false) -> MultiMeshInstance3D:
+func _make_chunk(x0: float, z0: float, buf: PackedFloat32Array, n: int, outer := false, top := 0.0) -> MultiMeshInstance3D:
 	if n == 0:
 		return null
 	var mm := MultiMesh.new()
@@ -414,7 +435,7 @@ func _make_chunk(x0: float, z0: float, buf: PackedFloat32Array, n: int, outer :=
 	mm.mesh = _blade_mesh
 	mm.instance_count = n
 	mm.buffer = buf
-	mm.custom_aabb = AABB(Vector3(x0 - 0.5, -0.1, z0 - 0.5), Vector3(CHUNK + 1.0, 1.0, CHUNK + 1.0))
+	mm.custom_aabb = AABB(Vector3(x0 - 0.5, -0.1, z0 - 0.5), Vector3(CHUNK + 1.0, 1.0 + top, CHUNK + 1.0))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = blade_mat
@@ -451,6 +472,19 @@ func replant(area: Rect2) -> void:
 		for cx in range(c0.x, mini(c1.x, nx - 1) + 1):
 			_plant_chunk(cx, cz)
 	_count_blades()
+
+
+## The turf's detail map on a ground material (shaders/turf.gdshaderinc, art/world_assets/turf/build.py):
+## `share` of TURF, 0 for none. Every material made from ground.gdshader or region_ground.gdshader
+## should come through here, or it draws without the turf's texture.
+const TURF := 1.0
+const TURF_MAP := preload("res://assets/textures/turf/turf.png")
+
+
+static func set_turf(mat: ShaderMaterial, share: float) -> void:
+	mat.set_shader_parameter("turf_map", TURF_MAP)
+	mat.set_shader_parameter("turf_strength", TURF if share > 0.0 else 0.0)
+	mat.set_shader_parameter("land_turf", clampf(share, 0.0, 1.0))
 
 
 ## A blade 1 m tall (the shader scales it): a tapering, slightly curved strip, UV.y 0 → 1 root → tip.
@@ -513,7 +547,7 @@ func _task(key: Vector2i, gen: int) -> void:
 	var r := _outer_rect(key)
 	var res := _plant_buf(r.position.x, r.position.y, 7331 + key.x * 7919 + key.y * 104729, true)
 	_mutex.lock()
-	_done[key] = [gen, res[0], res[1]]
+	_done[key] = [gen, res[0], res[1], res[2]]
 	_mutex.unlock()
 
 
@@ -536,7 +570,7 @@ func _stream(block := false) -> void:
 		if _outer_at.has(key):
 			_free_outer(key)
 		var r := _outer_rect(key)
-		var mmi := _make_chunk(r.position.x, r.position.y, d[1], int(d[2]), true)
+		var mmi := _make_chunk(r.position.x, r.position.y, d[1], int(d[2]), true, float(d[3]))
 		if mmi == null:
 			_empty[key] = true
 		else:
@@ -588,7 +622,7 @@ func _replant_outer(area: Rect2) -> void:
 				var r := _outer_rect(key)
 				var res := _plant_buf(r.position.x, r.position.y, 7331 + key.x * 7919 + key.y * 104729, true)
 				_free_outer(key)
-				var mmi := _make_chunk(r.position.x, r.position.y, res[0], res[1], true)
+				var mmi := _make_chunk(r.position.x, r.position.y, res[0], res[1], true, res[2])
 				if mmi == null:
 					_empty[key] = true
 				else:

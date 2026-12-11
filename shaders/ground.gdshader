@@ -15,6 +15,7 @@ uniform float wet : hint_range(0.0, 1.0) = 0.0;
 uniform float patch_strength : hint_range(0.0, 1.0) = 1.0;
 
 #include "res://shaders/grass_patches.gdshaderinc"
+#include "res://shaders/turf.gdshaderinc"
 #include "snow.gdshaderinc"
 
 #include "res://shaders/ground_hole.gdshaderinc"
@@ -80,15 +81,10 @@ void fragment() {
 	g *= 0.88 + 0.22 * speck;
 	g = mix(g, g * vec3(1.1, 1.05, 0.7), smoothstep(0.82, 0.95, fine) * 0.4); // the odd yellow clover
 	g = grass_patch_tint(g, grass_patches(p), patch_strength); // the blades' light and dark patches
-	float px_m0 = fwidth(p.x) + fwidth(p.y); // metres of ground one screen pixel covers
-	// close up, a fine thatch of blade streaks in the turf between the blades (two directions, so it
-	// doesn't read as stripes); it fades out before it could shimmer in the distance
-	float thatch_k = 1.0 - smoothstep(0.012, 0.04, px_m0);
-	if (thatch_k > 0.0) {
-		vec2 q1 = vec2(p.x * 0.8 + p.y * 0.6, -p.x * 0.6 + p.y * 0.8);
-		float th = vnoise(q1 * vec2(42.0, 9.0)) * 0.55 + vnoise(vec2(q1.y, -q1.x) * vec2(37.0, 8.0) + 3.7) * 0.45;
-		g *= 1.0 + (th - 0.5) * 0.34 * thatch_k;
-	}
+	// the turf's own blades and the soil between its tufts (turf.gdshaderinc: two texture reads, where
+	// a procedural thatch of two noise lookups was before)
+	vec4 tf = turf_detail(p);
+	g *= 1.0 + tf.z * 1.25;
 	// earth: packed soil with pebbles and darker damp spots
 	vec3 e = earth * (0.82 + 0.3 * mid) * (0.9 + 0.2 * speck);
 	e = mix(e, vec3(0.55, 0.5, 0.44), smoothstep(0.9, 0.96, vnoise(p * 14.0)) * 0.3);
@@ -123,7 +119,9 @@ void fragment() {
 	vec2 hs = 0.5 * (0.09 * s1 + 0.093 * s2);
 	float hx = hs.x;
 	float hz = hs.y;
-	vec3 n_world = normalize(vec3(-hx * 1.6, 1.0, -hz * 1.6));
+	// the turf's blades lean the light only where there's grass: not on earth, a road or snow
+	float tk = m * (1.0 - snow);
+	vec3 n_world = normalize(vec3(-hx * 1.6 + tf.x * 0.95 * tk, 1.0, -hz * 1.6 + tf.y * 0.95 * tk));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
-	AO = mix(0.85, 1.0, mid);
+	AO = mix(0.85, 1.0, mid) * (1.0 + min(tf.w, 0.0) * 0.9 * tk); // the gaps between tufts in shade
 }

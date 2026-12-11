@@ -1643,7 +1643,7 @@ func check(k: String, kind := "wall") -> Dictionary:
 	var r := edge_rect(k)
 	if plot == "":
 		if not main.LOT.encloses(r):
-			out["why"] = "That's not your land. Gary at Willow Homes sells building plots."
+			out["why"] = _not_here_why(mid)
 			return out
 	elif not plot_rect(plot_def(plot)).grow(0.11).encloses(r):
 		out["why"] = "Keep inside your plot."
@@ -1679,7 +1679,7 @@ func _check_upper(k: String, kind: String) -> Dictionary:
 	var r := edge_rect(k)
 	if plot == "":
 		if not main.LOT.encloses(r):
-			out["why"] = "That's not your land. Gary at Willow Homes sells building plots."
+			out["why"] = _not_here_why(mid)
 			return out
 	elif not plot_rect(plot_def(plot)).grow(0.11).encloses(r):
 		out["why"] = "Keep inside your plot."
@@ -2235,6 +2235,15 @@ func refresh_world() -> void:
 		main.forage.apply() # a plot she just bought is cleared
 	if main.god != null:
 		main.god.sync_built()
+
+
+## Why a wall can't stand off her farm and off a plot. Land she bought square by square (land.gd) and
+## the land round her house are hers, but they're for pens: walls want her farm or a building plot (the
+## economy review of 2026-12-09: on land she had bought, it said "That's not your land").
+func _not_here_why(mid: Vector2) -> String:
+	if main.land != null and main.land.owns(mid):
+		return "Walls go on your farm or a building plot; this land is for pens. Gary at Willow Homes sells plots."
+	return "That's not your land. Gary at Willow Homes sells building plots."
 
 
 # --- doors -----------------------------------------------------------------------------------------
