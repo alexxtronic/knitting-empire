@@ -362,11 +362,11 @@ func _arrive(rec: Dictionary) -> void:
 
 ## Warm = wearing or holding one of her sweaters by any route: a fitted one (npc_sweaters), anything sold or given
 ## (npc_sweater_info, written for every sale, Rebecca's too), or a sale since `since` (npc_sweater_day).
+## Warm enough to come out: a sweater of hers received since `since` (the day the hiding began), by her
+## row or any other sale or gift (npc_sweater_day is written for them all: buyback.gd, main.sell_sweater_to).
+## A sweater sold in Act 1 doesn't count (Alex: "all the NPCs ... run inside ... make them all sweaters one
+## at a time"): a light knit from the autumn is no match for the first snow (a draft reading).
 func _is_warm(id: String, since: int) -> bool:
-	if (Game.flag("npc_sweaters", {}) as Dictionary).has(id):
-		return true
-	if (Game.flag("npc_sweater_info", {}) as Dictionary).has(id):
-		return true
 	var days: Dictionary = Game.flag("npc_sweater_day", {})
 	return days.has(id) and int(days[id]) >= since
 

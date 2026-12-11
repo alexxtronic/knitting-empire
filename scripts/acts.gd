@@ -153,7 +153,8 @@ static var extra_shift: Array = []
 
 func _shift(n: int) -> void:
 	for cb in extra_shift:
-		cb.call(n)
+		if (cb as Callable).is_valid(): # a module from before a reload (New Game, a slot load) is gone
+			cb.call(n)
 	for k in ["barn_rent_due", "shepherd_until", "request_day"]:
 		if Game.flags.has(k):
 			Game.flags[k] = int(Game.flags[k]) + n

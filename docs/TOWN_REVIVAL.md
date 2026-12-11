@@ -112,13 +112,14 @@ Functions others call:
    days. Votes stop once she has won. A win sets the Act 3 contract and plays Wren's concession (Wren
    offers to help; she becomes deputy in Act 3 as before). A loss plays a short line and the next date.
 4. **The first snow and the café** (first_snow.gd, data/first_snow.json, data/scenes/first_snow.scene).
-   **No snow lies on the town before it** (weather.gd: until `first_snow_seen`, Act 2's cover is 0 and
-   nothing falls, while FirstSnow is on). On Act 2's first free morning (after `a2_morning` has played
+   **No snow lies on the town before it** (weather.gd: until `first_snow_seen`, the cover is 0 and nothing
+   falls in Acts 1 and 2, while FirstSnow is on). On Act 2's first free morning (after `a2_morning` has played
    when saga2 is on; 9:00 to 16:00; not in a scene) it snows: a cutscene on the square, everyone upset
    ("this never happens here"), and they hurry into the café. Snow then lies as Act 2's winter always did.
    - **Who hides:** `hiders` in the data (draft: rosa, giorgio, sabrina, steve, gary, wren, rowan,
-     rebecca). Barbara (the post) and Lars (the animals) don't. Anyone already wearing a sweater of hers
-     (`npc_sweaters`) stays out, warm, with a line of their own.
+     rebecca). Barbara (the post) and Lars (the animals) don't. A sweater from Act 1 doesn't keep anyone
+     out (changed after the review: most of the eight buy one in Act 1, and Alex said "all ... one at a
+     time"); only someone who bought one that same day stays out.
    - **How:** borrowed the way town_events.gd borrows guests for a party (keep `home`, `roam`, `route`,
      `_route_i`, `rest_yaw`, `talk_spot`; set their home inside the café, seated or standing; put back
      when dressed), and `town_events.holds(id)` also answers true for them (one edit there), so suburb's

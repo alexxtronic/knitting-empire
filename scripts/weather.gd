@@ -152,8 +152,8 @@ static func next_spell(day: int, hour: float, season: String) -> Array:
 ## Act 2's first snow is a cutscene (first_snow.gd, the town revival): while that module is on and it
 ## hasn't played, no snow falls or lies on the town, whatever the season says.
 func first_snow_waits() -> bool:
-	if main == null or not bool(main.module_on.get("first_snow", false)) or Game.act != 2:
-		return false
+	if main == null or not bool(main.module_on.get("first_snow", false)) or Game.act > 2:
+		return false # Act 1 too: a long Act 1 reaches the calendar's winter, and snow has never fallen here yet
 	return Game.flag("first_snow_seen") != true and not Game.flags.has("winter_storm_seen")
 
 

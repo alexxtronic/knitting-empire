@@ -123,13 +123,21 @@ func run(main_node: Node) -> void:
 	var a3: bool = fs._can_start()
 	Game.act = 2
 	_c("only in Act 2", not a1 and not a3)
+	var keep_day := Game.day
+	Game.act = 1
+	Game.day = 40 # a long Act 1 into the calendar's winter
+	var w1: bool = Game.season_name() == "Winter" and m.weather.first_snow_waits()
+	Game.day = keep_day
+	Game.act = 2
+	_c("a long Act 1 in the calendar's winter waits for the first snow too (no snow on the town before it)", w1)
 	Saga2.on = false
 
 	# --- run it: Rebecca is already in her sweater, Barbara and Lars are never in
 	# (nobody is warm yet: Rebecca has no fitted sweater, so she must hide and be released by a plain sale below)
-	Game.flags["npc_sweaters"] = {}
-	Game.flags["npc_sweater_info"] = {}
-	Game.flags["npc_sweater_day"] = {}
+	# sweaters sold in Act 1 don't keep anyone out: Wren (fitted) and Giorgio bought one weeks ago
+	Game.flags["npc_sweaters"] = {"wren": "flock"}
+	Game.flags["npc_sweater_info"] = {"wren": {"design": "flock"}, "giorgio": {"design": "flock"}}
+	Game.flags["npc_sweater_day"] = {"wren": Game.day - 20, "giorgio": Game.day - 12}
 	var want: Array = hiders.duplicate()
 	m.player.position = Vector3(30.0, 0.0, 2.0)
 	var dummies: Array = []
@@ -153,7 +161,7 @@ func run(main_node: Node) -> void:
 	hid.sort()
 	var want_sorted: Array = want.duplicate()
 	want_sorted.sort()
-	_c("every listed hider, Rebecca too, but never Barbara or Lars, hides: %s" % [str(hid)], hid == want_sorted and not hid.has("barbara") and not hid.has("lars"))
+	_c("every listed hider, Rebecca too, and Wren and Giorgio with their Act 1 sweaters, but never Barbara or Lars, hides: %s" % [str(hid)], hid == want_sorted and hid.has("wren") and hid.has("giorgio") and not hid.has("barbara") and not hid.has("lars"))
 	_c("tf_off holds the townsfolk home, first_snow_hiding is set", Game.flag("tf_off") == true and Game.flag("first_snow_hiding") == true)
 	var held_ok := true
 	for id in hid:
@@ -283,9 +291,12 @@ func run(main_node: Node) -> void:
 		_c("a plain sale to Rebecca (no fitted sweater) releases her and the count moves (%d -> %d)" % [before, (fs.st()["out"] as Array).size()],
 			not fs.holds("rebecca") and Game.flag("cafe_rescued_rebecca") == true and (fs.st()["out"] as Array).size() == before + 1)
 	# the start-of-hiding test is the same one
+	var keep_days: Dictionary = (Game.flag("npc_sweater_day", {}) as Dictionary).duplicate()
 	Game.flags["npc_sweater_info"] = {"zz_test": {}}
-	_c("_is_warm: sweater info alone counts, a sale today counts, a stranger doesn't", fs._is_warm("zz_test", 0) and not fs._is_warm("zz_other", 0))
+	Game.flags["npc_sweater_day"] = {"zz_old": 3, "zz_new": 10}
+	_c("_is_warm: a sweater from before the hiding doesn't count, one since does, a stranger doesn't", not fs._is_warm("zz_test", 5) and not fs._is_warm("zz_old", 5) and fs._is_warm("zz_new", 5) and not fs._is_warm("zz_other", 5))
 	Game.flags["npc_sweater_info"] = {}
+	Game.flags["npc_sweater_day"] = keep_days
 
 	# --- a save laid back mid-hiding: they are still held and are put back in the café at once
 	var left: Array = fs.hiding_ids()

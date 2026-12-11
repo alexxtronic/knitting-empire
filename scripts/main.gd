@@ -665,7 +665,9 @@ func _ready() -> void:
 	for ua in OS.get_cmdline_user_args():
 		if str(ua).begins_with("--only="):
 			only_arg = str(ua).substr(7)
-	Reputation.on = _autotest_dir == "" or only_arg == "reputation"
+	# `-- --revival` runs any check with the town revival's modules and the reputation on, as the game has them
+	revival_forced = "--revival" in OS.get_cmdline_user_args()
+	Reputation.on = _autotest_dir == "" or only_arg == "reputation" or revival_forced
 	reputation = Reputation.new()
 	reputation.main = self
 	add_child(reputation)
@@ -2047,6 +2049,7 @@ const REVIVAL_MODULES := {
 ## Whether each module is on (read by the module itself: `on = main.module_on.get("<key>", true)`, set
 ## before it's added, so its _ready() sees it).
 var module_on := {}
+var revival_forced := false # `-- --revival`: every revival module on in any check (an Act 1 or journey run as the game has it)
 ## Which --only= check turns each module on in the autotest (besides revival_all).
 const REVIVAL_CHECKS := {"revival": "revival", "town_vote": "townvote", "first_snow": "firstsnow", "xmas_lights": "xmaslights", "tourists": "tourists"}
 
@@ -2059,7 +2062,7 @@ func _add_revival_modules(only_arg: String) -> void:
 		var scr := load(path) as GDScript
 		if scr == null:
 			continue
-		module_on[key] = _autotest_dir == "" or only_arg in [str(REVIVAL_CHECKS[key]), "revival_all"]
+		module_on[key] = _autotest_dir == "" or only_arg in [str(REVIVAL_CHECKS[key]), "revival_all"] or revival_forced
 		var n: Node = scr.new()
 		n.name = str(key).to_pascal_case()
 		n.set("main", self)
