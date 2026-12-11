@@ -231,6 +231,9 @@ var extra_ground_rows: Array = []
 var extra_ground_actions: Array = []
 var extra_keys: Array = []
 var extra_objectives: Array = []
+## The tree menu (a click on a tree's trunk, tree_menu()): (tree) -> Array of rows, and (id, tree) -> bool.
+var extra_tree_rows: Array = []
+var extra_tree_actions: Array = []
 var tutorial: Tutorial # the learn-the-ropes lessons, one step at a time as the first main objective (tutorial.gd)
 var objectives: Objectives # the Objectives tab, and the blue line to the one she tracks (objectives.gd)
 var goals: EmpireGoals # the Empire goal list, the takings ledger, the Field Guide and the Lookbook (empire_goals.gd)
@@ -686,6 +689,7 @@ func _ready() -> void:
 	finale = Finale.new()
 	finale.main = self
 	add_child(finale)
+	_add_revival_modules(only_arg)
 	act_frame = Acts.new()
 	act_frame.main = self
 	add_child(act_frame)
@@ -2024,6 +2028,44 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 
 
 # --- camera & per-frame -------------------------------------------------------------
+
+## The town revival (docs/TOWN_REVIVAL.md, Alex 2026-12-11): each module its own script, made here if it
+## exists, kept in the var of its name, its `main` set and its static `on` true in the game and, in the
+## autotest, only for its own check (--only=<name>) and --only=revival_all.
+var revival: Node
+var town_vote: Node
+var first_snow: Node
+var xmas_lights: Node
+var tourists: Node
+const REVIVAL_MODULES := {
+	"revival": "res://scripts/revival.gd",
+	"town_vote": "res://scripts/town_vote.gd",
+	"first_snow": "res://scripts/first_snow.gd",
+	"xmas_lights": "res://scripts/xmas_lights.gd",
+	"tourists": "res://scripts/tourists.gd",
+}
+## Whether each module is on (read by the module itself: `on = main.module_on.get("<key>", true)`, set
+## before it's added, so its _ready() sees it).
+var module_on := {}
+## Which --only= check turns each module on in the autotest (besides revival_all).
+const REVIVAL_CHECKS := {"revival": "revival", "town_vote": "townvote", "first_snow": "firstsnow", "xmas_lights": "xmaslights", "tourists": "tourists"}
+
+
+func _add_revival_modules(only_arg: String) -> void:
+	for key in REVIVAL_MODULES:
+		var path: String = REVIVAL_MODULES[key]
+		if not ResourceLoader.exists(path):
+			continue
+		var scr := load(path) as GDScript
+		if scr == null:
+			continue
+		module_on[key] = _autotest_dir == "" or only_arg in [str(REVIVAL_CHECKS[key]), "revival_all"]
+		var n: Node = scr.new()
+		n.name = str(key).to_pascal_case()
+		n.set("main", self)
+		set(key, n)
+		add_child(n)
+
 
 ## The Esc menu and the panels it opens (Settings, Key bindings, How to Play, the journal, the photo
 ## album, the save slots): the game waits while one is up (Game.paused).
@@ -3437,9 +3479,16 @@ func tree_menu(mpos: Vector2) -> bool:
 	if tree == null:
 		return false
 	var row: Dictionary = forage.fell_row(tree)
-	hud.show_menu(mpos, "Tree", [_act("fell", str(row["label"]), bool(row["enabled"]))], func(id):
+	var rows: Array = [_act("fell", str(row["label"]), bool(row["enabled"]))]
+	for cb in extra_tree_rows:
+		rows.append_array((cb as Callable).call(tree))
+	hud.show_menu(mpos, "Tree", rows, func(id):
 		if id == "fell" and Game.count("axe") > 0 and not tree.cut:
-			_fell(tree))
+			_fell(tree)
+			return
+		for cb in extra_tree_actions:
+			if bool((cb as Callable).call(id, tree)):
+				return)
 	return true
 
 
