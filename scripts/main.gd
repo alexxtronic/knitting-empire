@@ -2182,8 +2182,44 @@ func warmth_target() -> float:
 	return clampf(t, 0.0, 100.0)
 
 
+## Spend the sun's shadow map on what's on screen (the graphics review of 2026-12-09, A4). From above,
+## the nearest ground on screen is about 18 m from the camera and the farthest about 31 m (23 m back at
+## 48 degrees), but the shadow reached 63 m and its first split ended at 4.4 m: half the map held nothing
+## on screen and the rest was spread over 60 m. Now it reaches the far edge of the screen's ground (the
+## top edge's ray, which meets the ground at one depth across the screen) with a margin, and the splits
+## start where the screen does: each split shows about twice the detail. Story close-ups (a low camera)
+## and a far-off one keep the old reach and splits.
+const SHADOW_FIT_MARGIN := 1.15
+
+
+func _fit_sun_shadow() -> void:
+	var half := deg_to_rad(cam.fov * 0.5)
+	var th := deg_to_rad(cam_pitch)
+	var up := th - half # the top edge of the screen, below the horizon
+	var fitted := cam_pitch >= 35.0 and up > deg_to_rad(12.0)
+	var reach := cam_dist * 2.4 + 8.0
+	if fitted:
+		reach = cam_dist * sin(th) * cos(half) / sin(up) * SHADOW_FIT_MARGIN
+	sun.directional_shadow_max_distance = clampf(reach, 20.0, SUN_SHADOW_REACH[gfx])
+	_sun_splits(fitted)
+
+
+## The sun's splits: fitted to the overhead camera's screen (nothing nearer than about half the reach is
+## on screen), or the near-first ones first person and the photo camera want.
+func _sun_splits(fitted: bool) -> void:
+	if fitted:
+		sun.directional_shadow_split_1 = 0.6 if sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS else 0.45
+		sun.directional_shadow_split_2 = 0.6
+		sun.directional_shadow_split_3 = 0.78
+	else:
+		sun.directional_shadow_split_1 = 0.08
+		sun.directional_shadow_split_2 = 0.2
+		sun.directional_shadow_split_3 = 0.45
+
+
 func _update_camera(delta: float) -> void:
 	if cinema.active or fps.active:
+		_sun_splits(false) # they set the shadow's reach themselves; the splits go back to near-first
 		return # cinematic.gd flies the camera; first_person.gd puts it at her eyes
 	if not _photo_dof.is_empty():
 		_apply_photo_dof()
@@ -2191,8 +2227,7 @@ func _update_camera(delta: float) -> void:
 	var near := cam_dist < 9.0 and _photo_dof.is_empty()
 	if _photo_dof.is_empty():
 		cam_attr.dof_blur_far_enabled = near
-	# spend the shadow map on what's on screen: sharper shadows the closer the camera is
-	sun.directional_shadow_max_distance = clampf(cam_dist * 2.4 + 8.0, 20.0, SUN_SHADOW_REACH[gfx])
+	_fit_sun_shadow()
 	if near and _photo_dof.is_empty():
 		cam_attr.dof_blur_far_distance = cam_dist + 2.5
 		cam_attr.dof_blur_far_transition = 6.0
