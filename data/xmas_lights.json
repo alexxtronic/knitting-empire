@@ -1,0 +1,36 @@
+{
+	"_about": "Christmas lights (scripts/xmas_lights.gd, 2026-12-11). Every price and line is a draft. 'buildings' is by Town.built kind (the town's shops and the market stall); 'default_price' covers any other building. Bulbs: 'spacing' metres apart along the eaves, 'hook' metres between hooks (each span sags 'sag'), 'tree_bulbs' round a crown in 'tree_turns' turns. Lights are packed away outside Winter.",
+	"buildings": {
+		"building_shop": {"name": "the Yarn Barn", "price": 150},
+		"building_bakery": {"name": "the Heart Bakery", "price": 150},
+		"building_homegoods": {"name": "Builder's Delight", "price": 150},
+		"building_office": {"name": "Willow Homes", "price": 150},
+		"building_cafe": {"name": "the Cappuccino Cafe", "price": 220},
+		"building_mayor": {"name": "the Mayor's Office", "price": 200},
+		"market_stall": {"name": "the market stall", "price": 60}
+	},
+	"default_price": 150,
+	"company_price": 150,
+	"tree_price": 40,
+	"tree_max": 60,
+	"reach": 8.0,
+	"view": 80.0,
+	"rep": 0.5,
+	"spacing": 0.45,
+	"hook": 2.4,
+	"sag": 0.22,
+	"tree_bulbs": 70,
+	"tree_turns": 5.0,
+	"colors": ["#e8372c", "#2fae4a", "#ffc83a", "#fff1d6"],
+	"glow_day": 1.2,
+	"glow_night": 3.6,
+	"lines": {
+		"building_row": "String Christmas lights on %s  (%dc)",
+		"tree_row": "String Christmas lights on this tree  (%dc)",
+		"short": "Need %dc more",
+		"full": "You have lit %d trees already",
+		"done_building": "%s glows with Christmas lights.",
+		"done_tree": "A tree twinkles with Christmas lights.",
+		"poor": "Not enough coins for the lights."
+	}
+}

@@ -8,6 +8,7 @@
   "people": {
     "rosa": {
       "past": [
+        [0, "This town used to be so full in July you'd queue for a postcard. Then the cold came down off the mountains and the summers went grey. We've been waiting for the sun ever since."],
         [0, "I came to Maple Grove as a bride. Walter had the farm out past Lars's. We kept forty sheep and one very rude goose."],
         [1, "My daughter Mina runs a textile studio in the city. She sends me fabric swatches I don't understand and I put every one in the window."],
         [1, "Walter proposed to me over a skein of yarn. Said the colour matched my eyes. It was mustard. My eyes are brown. I said yes anyway."],
@@ -30,6 +31,7 @@
     },
     "gary": {
       "past": [
+        [0, "I sold a beach cottage every week one summer. Every week! Then the cold crept down off the mountains and the buyers stopped. I still wear the tie. Somebody has to look like it's coming back."],
         [0, "I've sold this valley twice already. It keeps being resold. It's like a very expensive boomerang."],
         [1, "My mother phones every day at noon. 'Gary, are you eating?' I'm forty-one. I'm eating. I'm eating a salad at my desk like a man in a commercial."],
         [1, "I was married. Briefly. She said I loved listings more than people. I said listings are people, with stairs. She didn't laugh."],
@@ -51,6 +53,7 @@
     },
     "giorgio": {
       "past": [
+        [0, "Every summer I baked three hundred rolls before breakfast. The beach was full, the boardwalk was full. Now, thirty. I still bake three hundred and give the rest to the gulls. Someone has to believe in the summer."],
         [0, "I learned from my nonna, in a kitchen the size of your wardrobe. Four generations of women, one oven, no recipes. Only 'you will know.'"],
         [1, "My brother Paolo phones on Sundays. He says come home. I say the bread is here. We both pretend the other one is joking."],
         [1, "Before this I had a big restaurant in the city. Forty tables. Two stars in the paper. I don't talk about why I left. I talk about the bread."],
@@ -70,6 +73,7 @@
     },
     "sabrina": {
       "past": [
+        [0, "I was fourteen the last summer it was properly busy. Ice cream queue past the fountain. Now the ice cream stand is boarded up and somebody's drawn a sad face on the boards. Not me. ...Okay, me."],
         [0, "I'm nineteen. Everyone here says that like it's a diagnosis."],
         [1, "My mum works nights at a hospital in the city. I have a little brother, Eli, who thinks I live at a coffee shop. I sort of do."],
         [1, "I draw on the napkins. Don't. Don't look. It's mostly hands. I can't do faces. Faces feel too much like asking."],
@@ -90,6 +94,7 @@
     },
     "steve": {
       "past": [
+        [0, "Used to have the boardwalk repairs every spring. Whole crew. Now nobody asks. Planks rot. I watch them."],
         [0, "My dad built this shop. Counter's older than the town hall. Don't lean on it. It leans back."],
         [1, "Brother's in Alaska. Fishing. Calls at Christmas. Says he's coming back. Says it every year."],
         [1, "I whittle. Little birds mostly. Don't ask. They're in the drawer. There's about two hundred."],
@@ -109,6 +114,7 @@
     },
     "rowan": {
       "past": [
+        [0, "The cold comes down off the hill more every year. Sheep grow thicker coats. People just grow quieter."],
         [0, "My dad herded this hill. And his dad before. I'd say the sheep know me but they've never agreed to anything in their lives."],
         [1, "My sister Cora's in the city. Lawyer. Tells me I'm wasting my brain. I tell her I'm wasting it on something that doesn't send me a bill."],
         [1, "Mum left when I was nine. She sent a postcard from the coast every year for a bit. Then she stopped. I kept every one. Don't ask where."],
@@ -127,6 +133,7 @@
     },
     "wren": {
       "past": [
+        [0, "I know what the town looks like. Don't tell me. I walk past the broken fountain every day. I'm handling it. I've been handling it a long time."],
         [0, "My mother was mayor before me. Twenty-two years. She said it was the best job in the world. She meant it. She also never took a day off."],
         [1, "My brother Tobias left for the city at eighteen. Writes once a year. I keep the letters in the top drawer, under the by-laws."],
         [1, "I wanted to be a cartographer. Draw the world, not run a bit of it. There's a map of Maple Grove in my office. Mine. Not the town's. It has a dragon on it."],
@@ -145,6 +152,7 @@
     },
     "barbara": {
       "past": [
+        [0, "Forty years of post and I've watched the doors close one by one. Half the town's shuttered. Yours is the first new chimney smoke I've seen in years."],
         [0, "Forty years I've carried the post. Seven bags, one bicycle, and then a van that smells like pickles. Don't ask."],
         [1, "My husband Frank grows tomatoes the size of your head. Retired off the railways. He thinks the post is a hobby. It's my whole life."],
         [1, "My boy's in the navy. Writes every Thursday. I read every one out loud to the cat. She's very proud."],
@@ -157,13 +165,14 @@
           [1, "There's a nuthatch carved on my windowsill. A little wooden one. I don't know where it came from. I do know where it came from."],
           [2, "Forty years married to Frank and I've never felt silly about a wooden bird. That's the real secret, love. It's not who gives you the bird."]
         ],
-        "hank": [[0, "Hank gets a letter from his daughter Ruth every second Tuesday. He waits at the gate for it. I'm never late on a Tuesday."]],
+        "hank": [[0, "Hank hadn't been in town a day before a letter from his daughter Ruth caught up with him. He waited at the gate for it. I'm never late on a Tuesday."]],
         "gary": [[0, "Gary gets forty pieces of post a week and half of them are from his mother. I'm not allowed to say that. I'm saying it."]],
         "giorgio": [[1, "Giorgio sends post to his brother in Naples every Monday. Big envelopes. Recipes, I'd say. Or apologies. Same weight."]]
       }
     },
     "lars": {
       "past": [
+        [0, "Used to sell eggs to the holiday houses every summer. Not many holiday houses left open. The sheep don't mind. I mind a bit."],
         [0, "My dad Gus built that barn. Left me the radio too. It's tuned to the farming report. I'm not allowed to change it."],
         [1, "My sister Hannah has a vineyard out west. Calls me a hermit. I told her hermits don't have sheep."],
         [1, "Mum passed when I was twenty. Dad never really talked about her. I found her recipe box in the loft last winter. Cried at a recipe for scones. Made them. They were awful."],
@@ -182,6 +191,7 @@
     },
     "rebecca": {
       "past": [
+        [0, "Used to be I'd spend July telling tourists where the beach was. Now I tell the gulls. They don't ask."],
         [0, "Grew up in Maple Grove. Left at eighteen for the city police. Came back at thirty. A person only runs so far."],
         [1, "My mum still lives on Alder Lane. Thinks I'm too thin. Feeds me whether I'm hungry or not. It's an arrangement."],
         [1, "I have a dog. Waffles. Possibly the thief of the great pie incident. I've been unable to prove it. I've also been unable to stay mad."],
@@ -195,17 +205,17 @@
           [2, "I'd ask her to dinner. Then I remember she's the mayor, and I'm the law, and we'd have to disclose it to a committee."]
         ],
         "barbara": [[0, "Barbara knows everything before I do. I've asked her to join the force. She said she'd rather keep her bicycle."]],
-        "hank": [[0, "Hank reports a missing button every spring. I file it. We both know it's a ritual."]]
+        "hank": [[0, "Hank reported a missing button the day he got off the bus. I filed it. We both know it's a ritual already."]]
       }
     },
     "tf_theo": {
       "past": [
-        [0, "I'm between things at the moment. Careers. Hobbies. Marriages. Mostly marriages."],
-        [1, "My wife Carol's mad at me. I forgot our anniversary. Again. I've been buying flowers. They keep dying before I get home."],
-        [2, "Truth is, I left a job I hated and haven't told her. I walk round town all day pretending I'm going to work. Don't tell Carol. Please."]
+        [0, "I came for the boardwalk. Best skate run on the coast, the magazines said. I got off the bus and it was under a foot of snow."],
+        [1, "My mates think I'm in Spain. I told them Spain. I didn't want to explain a town with a fountain and one bakery."],
+        [2, "I'm meant to go home after Christmas. I keep not booking the bus. Don't tell anyone. Mostly don't tell me."]
       ],
       "about": {
-        "dev": [[0, "Dev told me about the oven he left on in 1998. I think about it every night. I think we've all left something on."]],
+        "dev": [[0, "Dev's mum works all day at the guesthouse. He follows me round asking for tricks. I've taught him to fall over properly. It's the most important one."]],
         "marcus": [[1, "Marcus has three kids and a baby. He looks like a man who's seen the end of the world and it was a nappy."]]
       }
     },
@@ -224,7 +234,7 @@
       "past": [
         [0, "Three kids, one baby, one dog and a house with a very strange basement. We are not a quiet family."],
         [1, "My wife Priya's a nurse. Nights. We pass each other in the hall like ships. Sleepy ships. With sippy cups."],
-        [2, "We're hoping to move across the circle. Bigger house. More room. I keep waking up at three a.m. to do the sums."]
+        [2, "We have a holiday house in Bretton Oaks. We came for the beach. We got snow. I keep waking up at three a.m. to do the heating sums."]
       ],
       "about": {
         "gary": [[0, "Gary sold us the house. He said 'charming.' I looked up 'charming' later. It means 'damp.'"]],
@@ -255,13 +265,13 @@
     },
     "tf_dev": {
       "past": [
-        [0, "I work nights at the depot. Sorting parcels. I'm the only person you'll ever meet who's glad to see rain on a Monday."],
-        [1, "I came from the city for a quieter life. Then I found out quiet is loud when you listen. I hear every sheep on the hill."],
-        [2, "The oven thing is true. I did leave it on in 1998. The flat flooded in 1999. I think those two facts are related. I've never found out."]
+        [0, "My mum's working. She said the holiday's for me. There's snow and a fountain and Theo. Theo's the best bit."],
+        [1, "At home there aren't any sheep. Here there's loads. I counted forty-one. Then they moved and I had to start again."],
+        [2, "Mum works all the time. She said Christmas would be different. It is a bit. She came out to see the snow."]
       ],
       "about": {
-        "theo": [[0, "Theo's convinced his wife knows about the job thing. I think she does. I think she's waiting for him to say."]],
-        "sabrina": [[1, "Sabrina's the only café person who remembers I don't take milk. I tip big. She thinks it's a mistake. It isn't."]]
+        "theo": [[0, "Theo says he can do a kickflip. I haven't seen it. He says the snow's in the way."]],
+        "sabrina": [[1, "Sabrina gives me hot chocolate and says don't tell Mum. I didn't tell Mum. I told Theo."]]
       }
     },
     "tf_hank": {
@@ -271,7 +281,7 @@
         [2, "My wife Edith had a button box. Every button from every coat she ever owned. I lost one of them last spring. I'm not looking for a button. I'm looking for her."]
       ],
       "about": {
-        "barbara": [[0, "Barbara's never late on a Tuesday. Not once in forty years. That's real love. I don't mean for me. I mean for the post."]],
+        "barbara": [[0, "Barbara's never late on a Tuesday. Not once since I got here. That's real love. I don't mean for me. I mean for the post."]],
         "jake": [[0, "That boy sits on my bench with his feet up. I've told him. He moves them. Then he doesn't. It's a dance."]]
       }
     }
@@ -290,16 +300,18 @@
     {"a": "lars", "b": "gary", "lines": ["Lars, buddy. The field.", "No.", "Not even for executive homes?", "Gary. They'd be executive. They'd also be on my hay."]},
     {"a": "tf_hank", "b": "tf_pip", "lines": ["You there, small one. Have you seen a button?", "What colour?", "Brown. Four holes. About so big.", "I'll look. I'm invisible, so I'll be very thorough."]},
     {"a": "tf_jake", "b": "tf_lily", "lines": ["Lily. Go home.", "No. I'm following you.", "That's the whole problem.", "You like it though."]},
-    {"a": "tf_theo", "b": "tf_dev", "lines": ["Dev, did you ever tell anyone about the oven?", "Only you. Why?", "I think I left a lot of things on.", "That's the most honest thing you've said all week."]},
-    {"a": "tf_marcus", "b": "tf_dev", "lines": ["I haven't slept since March.", "I haven't slept at night since 2014. You get used to it.", "That's not comforting.", "It wasn't meant to be. It was meant to be accurate."]},
+    {"a": "tf_theo", "b": "tf_dev", "lines": ["Dev. Watch. This is how you fall.", "That's just falling.", "It's falling on purpose. Big difference.", "Can I have a go?"]},
+    {"a": "tf_marcus", "b": "tf_dev", "lines": ["Where's your mum, little man?", "Working. She's always working.", "Mine's on nights. Want to help me shovel the drive?", "Is it a job? Do I get paid?"]},
     {"a": "tf_marcus", "b": "gary", "lines": ["Gary. The basement floods.", "That's 'character,' Marcus.", "It has fish in it.", "Then it's an aquarium. Extra square footage. You're welcome."]},
     {"a": "tf_hank", "b": "barbara", "lines": ["Anything from Portland, Barbara?", "It's Tuesday, Hank. It's always something from Portland.", "I wanted to hear you say it.", "Here you go, love. She says she's coming at Christmas."]},
-    {"a": "tf_hank", "b": "rebecca", "lines": ["Officer. I've lost a button.", "Brown? Four holes?", "You've been looking.", "Every spring, Hank. I've got a file. It's a nice file."]},
+    {"a": "tf_hank", "b": "rebecca", "lines": ["Officer. I've lost a button.", "Brown? Four holes?", "You've been looking.", "Every day, Hank. I've started a file. It's a nice file."]},
     {"a": "tf_jake", "b": "rebecca", "lines": ["Officer Rebecca, I wasn't skateboarding.", "You're holding a skateboard.", "It's a very long shoe.", "Church. Further than the square. Go."]},
     {"a": "tf_theo", "b": "sabrina", "lines": ["A flat white. And, um, whatever helps with marriages.", "We have espresso.", "That'll do.", "Don't tell her I said. Just stir in some luck."]},
     {"a": "tf_dev", "b": "sabrina", "lines": ["Black, please. No milk.", "I know. It's been two years.", "I like to say it. In case you've changed.", "I haven't. Neither have you. It's comforting."]},
     {"a": "tf_pip", "b": "giorgio", "lines": ["Mr Giorgio, is the end of the loaf rubbish?", "Terrible. Dreadful. Take it.", "Thank you.", "Don't tell the others. They'll all want rubbish."]},
-    {"a": "tf_lily", "b": "tf_pip", "lines": ["Are you invisible today?", "Yes.", "Who am I talking to, then?", "A very good ghost."]}
+    {"a": "tf_lily", "b": "tf_pip", "lines": ["Are you invisible today?", "Yes.", "Who am I talking to, then?", "A very good ghost."]},
+    {"a": "sabrina", "b": "giorgio", "lines": ["Do you remember when this queue went out the door?", "Round the fountain, cara. Twice.", "Now I count customers on one hand.", "One hand is still a hand. Eat."]},
+    {"a": "rosa", "b": "gary", "lines": ["Gary, the shop window. Still cracked.", "Characterful.", "It lets the cold in.", "Also characterful. Also, I'll fix it. Someday."]}
   ],
   "small": [
     ["Did you hear the sheep were out on the lane again?", "I heard. I also heard they were let out.", "By whom?", "By themselves. They're organised."],
@@ -307,8 +319,11 @@
     ["Have you tried the cinnamon roll at Giorgio's?", "Every day of my life.", "Is it good?", "Don't ask me questions I can't answer without crying."],
     ["Somebody's got a new sweater.", "Everybody's got a new sweater.", "Ellie's granddaughter, I heard.", "Best thing that's happened to the wool trade since sheep."],
     ["I saw the mayor running to a meeting.", "Again?", "She was holding a sandwich like a baton.", "That's dedication."],
-    ["Quiet today.", "Don't say that.", "Why not?", "Last time you said it, a goose got into the café."],
+    ["Quiet today.", "It's always quiet today.", "It wasn't, once.", "No. Once you couldn't move on the front for deckchairs."],
     ["Do you ever feel like the fountain's listening?", "All the time.", "Good. I thought it was only me.", "It's only the two of us. And the fountain."],
-    ["I'm going to retire soon.", "You said that last year.", "I meant it last year.", "You mean it more this year."]
+    ["I'm going to retire soon.", "You said that last year.", "I meant it last year.", "You mean it more this year."],
+    ["Remember the summers?", "The beach shoulder to shoulder.", "Ice cream down your arm.", "Now the gulls have it to themselves."],
+    ["Another plank gone from the boardwalk.", "That's three this month.", "Someone should fix it.", "Somebody keeps saying that."],
+    ["Did you see the new girl's chimney?", "Smoke every evening.", "Odd. Hopeful, almost.", "Don't say that out loud. You'll jinx it."]
   ]
 }

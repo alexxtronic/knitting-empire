@@ -31,8 +31,8 @@ const TEXT := Color(0.97, 0.93, 0.85)
 const SHOWN := 3 # goals on screen at once
 const SEEN_RANGE := 15.0
 const CARD_SECS := 14.0
-const CHANNELS := ["face", "stall", "rosa", "mailbox", "mail", "store", "request"]
-const CHANNEL_NAMES := {"face": "Face to face", "stall": "Market stall", "rosa": "Rosa", "mailbox": "The mailbox", "mail": "Mail orders",
+const CHANNELS := ["face", "stall", "cafe", "rosa", "mailbox", "mail", "store", "request"]
+const CHANNEL_NAMES := {"face": "Face to face", "stall": "Market stall", "cafe": "In the café (the first snow)", "rosa": "Rosa", "mailbox": "The mailbox", "mail": "Mail orders",
 	"store": "Online store", "request": "Requests"} # drafts
 ## Stats the goals count, kept in Game.flags["empire_stats"].
 const STATS := ["caught", "combed", "fibre_knits", "face_sales"]
@@ -55,6 +55,7 @@ var all_defs: Array = [] # every act's
 ## Long goals that stay on the list beside the three (a goal's "pin": true in the data; the computer
 ## she saves up for, Alex 2026-11-29), in every act until they're done. They don't hold up "ready".
 var pins: Array = []
+var _mods := -1 # the town revival's modules as sync_act() last saw them (main.module_on's hash)
 var _act := 0 # the act `defs` was taken for
 var guide: FieldGuide
 var lookbook: Lookbook
@@ -156,7 +157,7 @@ static func took(channel: String, coins: int) -> void:
 		m[channel] = int(m.get(channel, 0)) + coins
 		d[part] = m
 	d["best"] = maxi(int(d.get("best", 0)), sum(d["today"]))
-	if channel == "face" or channel == "stall": # over the stall's counter is face to face too (market_stall.gd)
+	if channel in ["face", "stall", "cafe"]: # over the stall's counter and in the café at the first snow are face to face too
 		note("face_sales")
 	if after_took.is_valid():
 		after_took.call(channel, coins)
@@ -295,11 +296,24 @@ func _mark_seen() -> void:
 
 ## Takes the current act's goals into `defs` when the act has changed (the skip, a load).
 func sync_act() -> void:
-	if _act == Game.act:
+	var mods := 0 if main == null else (main.get("module_on") as Dictionary).hash()
+	if _act == Game.act and _mods == mods:
 		return
 	_act = Game.act
-	defs = all_defs.filter(func(g): return int(g.get("act", 1)) == Game.act)
+	_mods = mods
+	defs = all_defs.filter(func(g): return int(g.get("act", 1)) == Game.act and module_ok(g))
 	_shown = ""
+
+
+## A goal with "module" (the town revival's: "revival", "first_snow", "town_vote"...) counts only while
+## that module is in the game and on, so the checks that run with it off still finish their acts.
+func module_ok(g: Dictionary) -> bool:
+	var key := str(g.get("module", ""))
+	if key == "":
+		return true
+	if main == null:
+		return false
+	return main.get(key) != null and bool((main.get("module_on") as Dictionary).get(key, false))
 
 
 func state() -> Dictionary:

@@ -1,0 +1,33 @@
+{
+  "_about": "Act 2's first snow and the cafe (scripts/first_snow.gd, data/scenes/first_snow.scene; docs/TOWN_REVIVAL.md part 4). Every line and number is a DRAFT. 'hiders' are the villagers who run into the cafe (Barbara and Lars don't: the post and the animals); anyone already in a sweater of hers stays out, with their 'warm' line. 'from_hour' to 'to_hour' is when it may start. 'stand_gap' is the least distance between two people standing in the cafe. 'thanks' is said when she gives them a sweater.",
+  "hiders": ["rosa", "giorgio", "sabrina", "steve", "gary", "wren", "rowan", "rebecca"],
+  "from_hour": 9.0,
+  "to_hour": 16.0,
+  "stand_gap": 1.3,
+  "give_row": "Give {name} a sweater  ({price}c)",
+  "give_none": "Give {name} a sweater: knit one at the rocking chair first",
+  "objective": "Warm the town: a sweater each for the people in the cafe ({n} of {total})",
+  "toast_hiding": "Everyone has run into the Cappuccino Cafe out of the snow. They'll stay until each has a sweater.",
+  "toast_done": "Everyone is warm, and out in the snow again. Maple Grove has a story to tell now.",
+  "toast_none": "No sweater in your bag: knit one at the rocking chair first.",
+  "thanks": {
+    "rosa": "Oh, it's lovely. It's lovely, Nora, and warm right through. Thank you. Right, my tomatoes won't save themselves.",
+    "giorgio": "Cara, this fits like an apology. I am warm. I am saved. I must bake something for you at once.",
+    "sabrina": "I'll wear it behind the counter all winter. Coffee's on me, whenever you like.",
+    "steve": "Well, now. That's proper work. I'll go and see what the snow's done to my shop.",
+    "gary": "It's... actually rather nice. Don't tell anyone I said so. Right. Back to the office.",
+    "wren": "Thank you, Nora. I was going to say something grand, and I find I can only say: it's warm. Thank you.",
+    "rowan": "Best thing I've worn since my first coat. The sheep will be jealous. Thank you.",
+    "rebecca": "Officially, I can't accept gifts. Unofficially, I'm never taking this off. Thank you."
+  },
+  "warm": {
+    "rosa": "Rosa waves from her door, snug in your sweater: 'I'm warm as toast! See to the others.'",
+    "giorgio": "Giorgio calls out, in your sweater, that he's warm and will bake for everyone.",
+    "sabrina": "Sabrina holds up her cup from the cafe door, in your sweater: 'I'm fine. Look after the rest.'",
+    "steve": "Steve nods at you from his doorway, in your sweater: 'Go on. Warm the rest of them.'",
+    "gary": "Gary shouts from his office door, in your sweater, that he is perfectly warm, thank you.",
+    "wren": "Wren stays out on the square in your sweater, handing round hot tea: 'Go on, Nora. The others need you.'",
+    "rowan": "Rowan stays out with his flock, in your sweater: 'I'm warm. Mind the others.'",
+    "rebecca": "Rebecca keeps her post in your sweater: 'Warm enough, Nora. Go and help the others.'"
+  }
+}

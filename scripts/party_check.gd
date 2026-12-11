@@ -310,9 +310,11 @@ func run(m: Node) -> void:
 	m.player.position = Vector3(8.0, 0, 12.0) # home on the farm
 	m.story.scene_started.emit("party_check")
 	var back: Array = _as_was(m, was)
-	var at_post: bool = m.villagers.all(func(v): return v.position.distance_to(v.home) < 0.6)
+	# a post inside something solid on the grid (Barbara's beside a lamp post) is stood at from the nearest open cell
+	var post_ok := func(v) -> bool: return v.position.distance_to(v.home) < (0.6 if m._walkable(m._cell(v.home)) else 1.1)
+	var at_post: bool = m.villagers.all(post_ok)
 	for v in m.villagers:
-		if v.position.distance_to(v.home) >= 0.6:
+		if not post_ok.call(v):
 			print("PARTY off post: %s %.2f m (at %s, home %s)" % [v.vid, v.position.distance_to(v.home), str(v.position), str(v.home)])
 	m.story.scene_finished.emit("party_check")
 	tf._last_now = tf.now_h()

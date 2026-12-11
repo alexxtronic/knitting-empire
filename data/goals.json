@@ -11,6 +11,7 @@
 		{"id": "knit_fibre", "line": "Knit a sweater with wild fibre", "check": "fibre_knits", "reward": 40},
 		{"id": "fell", "line": "Fell a tree for wood (Steve sells an axe)", "check": "trees_felled", "reward": 25},
 		{"id": "sell_face", "line": "Sell a sweater to someone face to face", "check": "face_sales", "reward": 30},
+		{"id": "fixup", "line": "Fix up a building in Maple Grove and invest in it", "check": "flag", "flag": "revival_first", "reward": 60, "module": "revival", "draft": true},
 		{"id": "lantern", "line": "Buy a lantern from Steve, for exploring after dark", "check": "lantern", "reward": 20},
 		{"id": "steel", "line": "Buy Rosa's steel needles", "check": "needles", "needles": "steel", "reward": 40},
 		{"id": "mail_order", "line": "Sell a sweater through a mail order (read the post in your mailbox, then post one back)", "check": "mail_coins", "reward": 50},

@@ -149,6 +149,14 @@ static func next_spell(day: int, hour: float, season: String) -> Array:
 	return best
 
 
+## Act 2's first snow is a cutscene (first_snow.gd, the town revival): while that module is on and it
+## hasn't played, no snow falls or lies on the town, whatever the season says.
+func first_snow_waits() -> bool:
+	if main == null or not bool(main.module_on.get("first_snow", false)) or Game.act != 2:
+		return false
+	return Game.flag("first_snow_seen") != true and not Game.flags.has("winter_storm_seen")
+
+
 ## Whether the script is driving the flag now.
 func running() -> bool:
 	if not on or main == null or hold != "":
@@ -169,12 +177,14 @@ func _process(delta: float) -> void:
 				Game.set_flag("weather", hold)
 		elif running():
 			var want := at(Game.day, Game.hour, Game.season_name())
+			if want == "snow" and first_snow_waits():
+				want = "clear"
 			if str(Game.flag("weather", "clear")) != want:
 				Game.set_flag("weather", want)
 		_water_beds()
 	var now := str(Game.flag("weather", "clear"))
 	snowfall = move_toward(snowfall, 1.0 if now == "snow" and not main.title_on else 0.0, delta * 0.5)
-	var lie := hold_cover if hold_cover >= 0.0 else (1.0 if winter() and not main.title_on else 0.0)
+	var lie := hold_cover if hold_cover >= 0.0 else (1.0 if winter() and not main.title_on and not first_snow_waits() else 0.0)
 	var secs := maxf(0.1, float(data.get("cover_secs", 5.0)))
 	cover = move_toward(cover, lie, delta / secs)
 	RenderingServer.global_shader_parameter_set("snow_cover", cover)
@@ -195,7 +205,7 @@ func _process(delta: float) -> void:
 
 ## Puts the snow straight to where the season has it (a load, a new game, a check).
 func snap() -> void:
-	cover = hold_cover if hold_cover >= 0.0 else (1.0 if winter() else 0.0)
+	cover = hold_cover if hold_cover >= 0.0 else (1.0 if winter() and not first_snow_waits() else 0.0)
 	snowfall = 1.0 if str(Game.flag("weather", "clear")) == "snow" else 0.0
 	RenderingServer.global_shader_parameter_set("snow_cover", cover)
 	_tag_t = 0.0

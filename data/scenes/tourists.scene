@@ -1,0 +1,44 @@
+# The four tourists (scripts/tourists.gd, docs/TOWN_REVIVAL.md part 6): Theo, Hank, Dev and Marcus come to
+# Maple Grove after the first snow, upset at the cold, and want a sweater. Each scene plays the first time
+# she talks to them (tourists.gd plays it; no @trigger). They have no portraits: the box names them and
+# shows a plain face. Every line is a DRAFT for Alex.
+
+== tourist_theo
+@requires tourist_theo
+@once
+Theo (sad): Hey. You're the one who knits, right? The baker said so.
+Theo (neutral): I came up from the city for the beach. The beach! There is a snowdrift where the beach is.
+Theo (sad): I skate. Skateboards and ice do not get along. Neither do my arms and this wind.
+Theo (warm): If you've a sweater to spare, I'll pay what's fair. I just don't want to give up on this town. It's kind of beautiful.
+@set tourist_met_theo
+@toast Theo, the skater, wants a sweater. Look for the red pin.
+
+== tourist_hank
+@requires tourist_hank
+@once
+Hank (neutral): Ah. A fellow soul with a warm look about her.
+Hank (sad): I used to come here every summer in the old van. Sand, music, a bonfire. Now there's frost on the van.
+Hank (wry): I packed a tie-dye and a banjo. Neither is any use against this.
+Hank (warm): A sweater, friend. Something woolly. I'll tell everyone back home that Maple Grove still has heart.
+@set tourist_met_hank
+@toast Hank, the old hippie, wants a sweater. Look for the red pin.
+
+== tourist_dev
+@requires tourist_dev
+@once
+Dev (sad): Excuse me. Are you the sweater lady? Mum said to ask.
+Dev (neutral): We came for a beach holiday. I brought my bucket and spade. They're frozen to the car.
+Dev (sad): My ears are going numb. It's snowing on the sea.
+Dev (warm): Mum says we can pay. Please can I have a sweater?
+@set tourist_met_dev
+@toast Dev wants a sweater. Look for the red pin.
+
+== tourist_marcus
+@requires tourist_marcus
+@once
+Marcus (neutral): There you are. They said a knitter had come to put the town back together.
+Marcus (sad): I've a holiday home over in Bretton Oaks. We come every summer. It has been empty since the snow came.
+Marcus (wry): I came to check the pipes. I should have brought a coat. A sweater, even.
+Marcus (warm): Knit me one, any one, and I'll tell you about the house. I'd sell it to someone who'll love it.
+@set tourist_met_marcus
+@toast Marcus wants a sweater. He owns a holiday home in Bretton Oaks.

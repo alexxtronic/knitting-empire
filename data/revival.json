@@ -1,0 +1,33 @@
+{
+  "_about": "The run-down town and investing in it (scripts/revival.gd, docs/TOWN_REVIVAL.md). Each building looks run-down until Nora pays 'price' coins to fix it up; from the next morning it pays her 'share' coins a day (times tourism(), 1.0 and up), straight into her coins, on the morning card. Price over share is about 14 days at tourism 1.0. 'kind' is the building's kind in Town.built; 'keeper' the villager whose menu has the row (none for the fountain and the stall: the ground ring near them). The Mayor's Office is restored free when she becomes mayor (a3_mayor). Every name, line and number is a DRAFT.",
+  "order": ["yarn", "bakery", "homegoods", "office", "cafe", "stall", "fountain", "mayor"],
+  "buildings": {
+    "yarn": {"name": "the Yarn Barn", "short": "Yarn Barn", "kind": "building_shop", "keeper": "rosa", "price": 1200, "share": 85, "rep": 3,
+      "line": "Paint on the shutters, the sign straight, the boards gone. I'd forgotten it could look like this. Thank you, Nora. It'll pay you back, I promise."},
+    "bakery": {"name": "Heart Bakery", "short": "Heart Bakery", "kind": "building_bakery", "keeper": "giorgio", "price": 900, "share": 65, "rep": 3,
+      "line": "Look at that window! I can see my own bread from the street. You're a partner now, Nora. Partners eat free."},
+    "homegoods": {"name": "Builder's Delight", "short": "Builder's Delight", "kind": "building_homegoods", "keeper": "steve", "price": 1500, "share": 105, "rep": 3,
+      "line": "New boards, honest nails. Now it looks like a shop that sells hammers on purpose. You're in on it, Nora."},
+    "office": {"name": "Willow Homes", "short": "Willow Homes", "kind": "building_office", "keeper": "gary", "price": 1800, "share": 120, "rep": 3,
+      "line": "Curb appeal! I've been saying it for years. Look at the place. I could sell this building to myself."},
+    "cafe": {"name": "the Cappuccino Cafe", "short": "the Cafe", "kind": "building_cafe", "keeper": "sabrina", "price": 2000, "share": 160, "rep": 4,
+      "line": "The windows are clean. I can see the square from my own counter again. Half of this is yours, you know. The good half."},
+    "stall": {"name": "the market stall", "short": "Market stall", "kind": "market_stall", "keeper": "", "price": 400, "share": 30, "rep": 2,
+      "line": "The market stall has a new awning, a swept floor and not one weed. It's ready for a crowd again."},
+    "fountain": {"name": "the fountain", "short": "Fountain", "kind": "fountain", "keeper": "", "price": 600, "share": 40, "rep": 3,
+      "line": "The fountain runs clear, and somebody has already thrown a coin in it. The square feels like a square again."},
+    "mayor": {"name": "the Mayor's Office", "short": "Mayor's Office", "kind": "building_mayor", "keeper": "", "price": 0, "share": 0, "rep": 0,
+      "line": "The Mayor's Office has its shutters straight and its brass polished. It's yours now."}
+  },
+  "pitch": {"after_flag": "act1_market"},
+  "rundown_until": 4,
+  "grime": {"tint": [0.66, 0.68, 0.56], "desat": 0.3, "plank": [0.42, 0.33, 0.22], "bag": [0.07, 0.07, 0.09], "weed": [0.38, 0.42, 0.18], "straw": [0.6, 0.55, 0.3]},
+  "tourism": {"base": 1.0, "per_tourist": 0.1, "per_light": 0.01, "light_cap": 0.3, "eased": 0.2, "per_level": 0.04, "cap": 2.0, "tourists": ["theo", "hank", "dev", "marcus"]},
+  "card": {"title": "Your fixed-up buildings (the town's visitors: x%.1f)"},
+  "toast": "You fixed up %s. You'll share in its takings: about %dc a day.",
+  "row": "Fix up %s and invest  (%sc)",
+  "row_short": "Fix up %s and invest  (%sc: need %sc more)",
+  "row_info": "Your share of %s: about %dc a day",
+  "mayor_toast": "The Mayor's Office is yours to look after now. It has been tidied up.",
+  "objective": "Fix up %s  (%sc)"
+}

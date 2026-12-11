@@ -231,8 +231,31 @@ static func _star_image() -> Image:
 
 # --- every frame -----------------------------------------------------------------------------------
 
+## The meter and the litter run once Act 1 is done; with the town revival on (revival.gd), from her
+## arrival (act1_toured): the town starts littered and she can start clearing it at once.
+func _live() -> bool:
+	if Game.flag("act1_done") == true:
+		return true
+	return _rv() and Game.flag("act1_toured") == true
+
+
+func _rv() -> bool:
+	return main != null and main.get("revival") != null and main.revival.active()
+
+
+## The starting backlog of litter (revival on, and not an older game whose town was already fixed).
+func _backlog_n() -> int:
+	if not _rv() or main.revival.is_legacy():
+		return 0
+	return int(L("backlog", 24))
+
+
+func _cap() -> int:
+	return int(L("cap", 16)) + _backlog_n()
+
+
 func _shown() -> bool:
-	return on and main != null and Game.flag("act1_done") == true and not main.title_on and not main.story.is_playing() \
+	return on and main != null and _live() and not main.title_on and not main.story.is_playing() \
 		and not main.cinema.active and not main.sleeping
 
 
@@ -253,7 +276,7 @@ func _process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.5
-	if not on or Game.flag("act1_done") != true:
+	if not on or not _live():
 		_show_litter(false)
 		return
 	if _built_day != Game.day:
@@ -431,6 +454,26 @@ func dropped(d: int) -> Array:
 	return out
 
 
+## The litter the town starts with (revival on): [[key "bl:i", pos, kind, turn]], the same every time,
+## cleared only by picking it up. The square and the streets of Maple Grove.
+func backlog() -> Array:
+	var n := _backlog_n()
+	var out: Array = []
+	if n <= 0:
+		return out
+	var a := Town.TOWN.grow(-1.0)
+	for i in n:
+		# Each piece has its own stream, so its place never depends on whether another piece's tries were accepted.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash("litter/backlog/%d" % i)
+		for _try in 20:
+			var p := Vector3(a.position.x + rng.randf() * a.size.x, 0.0, a.position.y + rng.randf() * a.size.y)
+			if ok_spot(p):
+				out.append(["bl:%d" % i, p, rng.randi() % 4, rng.randf() * TAU])
+				break
+	return out
+
+
 ## Lying now: the last keep_days days' drops less what she picked, newest first, up to the cap.
 func lying() -> Array:
 	var gone: Dictionary = st()["gone"]
@@ -439,7 +482,10 @@ func lying() -> Array:
 		for e in dropped(Game.day - back):
 			if not gone.has(e[0]):
 				out.append(e)
-	return out.slice(0, int(L("cap", 16)))
+	for e in backlog():
+		if not gone.has(e[0]):
+			out.append(e)
+	return out.slice(0, _cap())
 
 
 func _new_day() -> void:
@@ -448,7 +494,7 @@ func _new_day() -> void:
 	_built_day = Game.day
 	var gone: Dictionary = s["gone"]
 	for k in gone.keys(): # forget picks older than anything still lying
-		if int(str(k).split(":")[0]) < Game.day - int(L("keep_days", 3)):
+		if not str(k).begins_with("bl:") and int(str(k).split(":")[0]) < Game.day - int(L("keep_days", 3)):
 			gone.erase(k)
 	if int(s["clean_day"]) != Game.day:
 		var was_clean := pieces.size() == 0 and int(s["clean_day"]) == Game.day - 1 and not first
@@ -480,7 +526,7 @@ func rebuild_litter() -> void:
 
 
 func clean_now() -> float:
-	return clampf(1.0 - float(pieces.size()) / float(L("cap", 16)), 0.0, 1.0)
+	return clampf(1.0 - float(pieces.size()) / float(_cap()), 0.0, 1.0)
 
 
 func clean() -> float:
@@ -623,7 +669,7 @@ func _events_check() -> void:
 # --- rows: the grabber at Steve's, jobs for the townsfolk -------------------------------------------
 
 func _rows(v) -> Array:
-	if not on or Game.flag("act1_done") != true:
+	if not on or not _live():
 		return []
 	var out: Array = []
 	if v.vid == "steve":
@@ -725,7 +771,7 @@ func sales_lift(f) -> float:
 # --- objectives --------------------------------------------------------------------------------------
 
 func _objectives() -> Array:
-	if not on or Game.flag("act1_done") != true:
+	if not on or not _live():
 		return []
 	var out: Array = []
 	if pieces.size() >= int(L("heavy", 8)) and main.player != null:

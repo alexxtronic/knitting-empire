@@ -9,12 +9,13 @@
 # a3_children_petition, a3_children_payoff_due, a3_feast_due.
 # Thistle and the Spirit speak as "Witch" and "Winter" so their portraits show (keepers aren't villagers:
 # their scenes are played from rows on their menus, never by a talk trigger).
-# Lily, Pip and Marcus have no portraits: they speak in narration.
+# Lily, Pip and his mum June have no portraits: they speak in narration.
 
 # ============================================================================ the mayoralty
 
 == a3_wren_asks
 @trigger talk wren
+@requires !vote_won
 @requires a3_open
 @requires !a3_mayor_asked
 @once
@@ -53,6 +54,7 @@ Wren (wry): Spoken like a mayor already. An election it is. Bunting, speeches, t
 
 == a3_handover
 @trigger talk wren
+@requires !vote_won
 @requires a3_open
 @requires a3_handover
 @requires !a3_mayor
@@ -74,6 +76,7 @@ Wren (happy): Mayor Nora. Oh, that sounds right.
 
 == a3_gary_runs
 @trigger talk gary
+@requires !vote_won
 @requires a3_open
 @requires a3_election_called
 @requires !a3_mayor
@@ -95,6 +98,7 @@ Gary (happy): Debate you on the fountain steps. Thursday. Bring your own podium.
 
 == a3_endorse_rosa
 @trigger talk rosa
+@requires !vote_won
 @requires a3_open
 @requires a3_election_called
 @requires !a3_election_done
@@ -111,6 +115,7 @@ Rosa (wry): That's knitting politics. Older than voting.
 
 == a3_endorse_giorgio
 @trigger talk giorgio
+@requires !vote_won
 @requires a3_open
 @requires a3_election_called
 @requires !a3_election_done
@@ -127,6 +132,7 @@ Giorgio (neutral): I am a baker. In this town that is the same thing.
 
 == a3_election
 @trigger talk wren
+@requires !vote_won
 @requires a3_open
 @requires a3_election_day
 @requires !a3_election_done
@@ -179,6 +185,7 @@ Wren (happy): Mayor Nora. Oh, that sounds right.
 
 == a3_gary_resigns
 @trigger talk gary
+@requires !vote_won
 @requires a3_open
 @requires a3_gary_quits_due
 @requires !a3_mayor
@@ -291,9 +298,9 @@ Wren (sad): I've never let them. I couldn't bear it. That's not a reason, it's a
 @face rebecca nora
 @face nora rebecca
 @camera between rebecca nora 5
-Rebecca (neutral): Marcus came to see me. Not as an officer. Just as someone who's got old in this town and might know.
-Rebecca (worried): He's frightened. If Pip grows, Pip leaves one day. Goes to a city. Doesn't write. Marcus has had a nine-year-old for a hundred years and he's never once had to wave him off.
-Rebecca (sad): And then he said the other thing. That he's tired of reading the same bedtime story. That Pip knows it by heart and pretends he doesn't, for his sake.
+Rebecca (neutral): June came to see me. Not as an officer. Just as someone who's got old in this town and might know.
+Rebecca (worried): She's frightened. If Pip grows, Pip leaves one day. Goes to a city. Doesn't write. June has had a nine-year-old for a hundred years and she's never once had to wave him off.
+Rebecca (sad): And then she said the other thing. That she's tired of reading the same bedtime story. That Pip knows it by heart and pretends he doesn't, for her sake.
 Nora (sad): What would you do?
 Rebecca (wry): I'd do what I did. I grew up, I got creaky, I've got a knee that tells the weather. I wouldn't swap it. But I chose it. Nobody chose for me.
 
@@ -315,7 +322,7 @@ Wren (sad): They know what it costs. I've told them. They told me I tell them ev
 - Not yet. Stay as you are, and ask me again when you're sure. -> stay | set a3_children_choice stay; set a3_children_stay
 @label grow
 > Lily lets out a breath she has apparently held for a century. Pip asks if he can go and be taller now. Wren laughs and cries at the same time, which takes practice.
-Wren (warm): I'll tell Marcus. He'll be glad and sad, the way you are when you're a parent. Most parents get that for twenty years. He's waited a hundred.
+Wren (warm): I'll tell June. She'll be glad and sad, the way you are when you're a parent. Most parents get that for twenty years. She's waited a hundred.
 @set a3_children_decided
 @end
 @label stay
@@ -337,7 +344,7 @@ Wren (neutral): Lily left a list on your desk. "Questions To Ask The Mayor Every
 Wren (warm): Pip has taken his frog to Rowan's hill to show it the sheep. They're happy, Nora. Perhaps that's the trouble. They'd be happy either way.
 @end
 @label grow
-Wren (happy): Pip's grown a quarter of an inch. A quarter! Marcus measured him on the kitchen door and put the date beside it and then had to go and sit in the garden for a while.
+Wren (happy): Pip's grown a quarter of an inch. A quarter! His mum, June, measured him on the kitchen door and put the date beside it and then had to go and sit in the garden for a while.
 Wren (warm): Lily's asked if she can have a job at the Yarn Barn when she's twelve. Rosa said yes before she'd finished asking. I think it's the first future anyone in this town has planned in a hundred years.
 
 # ============================================================================ Thistle and the Spirit of Winter

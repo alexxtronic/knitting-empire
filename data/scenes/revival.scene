@@ -1,0 +1,173 @@
+# The town revival (docs/TOWN_REVIVAL.md, 2026-12-11). Maple Grove is a run-down beach town; as Nora earns from
+# her sweaters, each keeper offers a share of their takings if she fixes up their place. Loads after act1.scene.
+# revival.gd sets revival_pitch (she can afford the cheapest fix, or Act 1 is done) and revival_<key> when a
+# building is restored (keys: yarn, bakery, homegoods, office, cafe). Wren's two scenes follow the count.
+# Every line is a draft for Alex.
+
+== revival_pitch_yarn
+@trigger talk rosa
+@requires revival_pitch
+@requires !revival_yarn
+@once
+@face rosa nora
+@camera between rosa nora 6 low
+Rosa (warm): Nora, love. Come here. I've been watching your sweaters go out of this town. You're earning, aren't you?
+Nora (surprised): A little. Why?
+Rosa (wry): Because the Yarn Barn is freezing, the sign hangs by one nail, and I've kept the lamb wool good out of pure stubbornness.
+Rosa (neutral): Paint, a new window, a proper stove, a sign that doesn't swing. It wouldn't take much. More than I've got, mind.
+Rosa (happy): If you paid for it, I'd give you a share of the takings. Every morning. People would come back for a warm shop. They would!
+Rosa (warm): Click on me and choose to fix it up, when you're ready. No pressure. Well. A little pressure.
+@set revival_pitched_yarn
+@camera player
+
+== revival_thanks_yarn
+@trigger talk rosa
+@requires revival_yarn
+@requires !revival_legacy
+@once
+@face rosa nora
+@camera between rosa nora 6 low
+Rosa (happy): Look at it, Nora. LOOK. The window shines. The stove works. I cried when the painter left.
+Rosa (warm): There was a customer yesterday. A real one. She stayed twenty minutes and bought a skein for a hat she's not going to knit.
+Rosa (warm): Your gran would be so proud. And you'll get your share of the takings, as promised, every morning.
+@camera player
+
+== revival_pitch_bakery
+@trigger talk giorgio
+@requires revival_pitch
+@requires !revival_bakery
+@once
+@face giorgio nora
+@camera between giorgio nora 6
+Giorgio (warm): Cara. Sit, sit. I hear the knitting does well.
+Giorgio (neutral): I will tell you a secret. The oven is cracked, the front window is boarded, and the sign has lost its second 'a'.
+Giorgio (sad): I bake for the whole town every morning. Then I carry it home in a bag.
+Giorgio (warm): If you paid to mend the bakery, I'd give you a share of the takings. Every morning, cara. And all the corners you want.
+Giorgio (happy): Fix the place, and the beach people come back for the smell alone. I promise.
+@set revival_pitched_bakery
+@camera player
+
+== revival_thanks_bakery
+@trigger talk giorgio
+@requires revival_bakery
+@requires !revival_legacy
+@once
+@face giorgio nora
+@camera between giorgio nora 6
+Giorgio (happy): Cara! You see the window? The oven? Smell that!
+Giorgio (warm): Two people today, before nine. TWO. I nearly kissed them.
+Giorgio (warm): You'll have your share of the takings. It's the least I can do. The least. The most, I cannot say, my English runs out.
+@camera player
+
+== revival_pitch_homegoods
+@trigger talk steve
+@requires revival_pitch
+@requires !revival_homegoods
+@once
+@face steve nora
+@camera between steve nora 6
+Steve (neutral): Heard you're earning.
+Nora (wry): That's the whole opening?
+Steve (neutral): Roof leaks. Door sticks. Sign's gone. Shop of a man who fixes things, falling apart.
+Steve (sad): Never got round to it. Always somebody else's roof.
+Steve (neutral): You pay for the repairs, I split the takings. Fair.
+Steve (neutral): Click on me. Say fix it. That's all.
+@set revival_pitched_homegoods
+@camera player
+
+== revival_thanks_homegoods
+@trigger talk steve
+@requires revival_homegoods
+@requires !revival_legacy
+@once
+@face steve nora
+@camera between steve nora 6
+Steve (neutral): Roof's dry.
+Steve (warm): First time in nine years.
+Steve (neutral): Your share's on the till every morning. Thanks. ...That's three.
+@camera player
+
+== revival_pitch_office
+@trigger talk gary
+@requires revival_pitch
+@requires !revival_office
+@once
+@face gary nora
+@camera between gary nora 6
+Gary (happy): Nora! Just the investor I was hoping to meet. I heard you've started earning. A sound business woman. Sit.
+Gary (wry): Willow Homes needs a little work. A coat of paint. A window with glass in it. A sign that spells my name.
+Gary (neutral): Now, I know what you're thinking. 'Gary, nobody's buying houses.' Correct. But nobody buys a house in a town that looks like this.
+Gary (warm): You fix the office, you fix the street outside, I take a share of the takings and I send you every cent of yours. I'm told that's called an honest deal. I've never tried one.
+@set revival_pitched_office
+@camera player
+
+== revival_thanks_office
+@trigger talk gary
+@requires revival_office
+@requires !revival_legacy
+@once
+@face gary nora
+@camera between gary nora 6
+Gary (happy): Look at that! Gleaming! I almost sold a house today. A viewing! A real viewing! He didn't buy. He looked at a window.
+Gary (wry): I'll send your share round every morning. In coins. I've been practising.
+@camera player
+
+== revival_pitch_cafe
+@trigger talk sabrina
+@requires revival_pitch
+@requires !revival_cafe
+@once
+@face sabrina nora
+@camera between sabrina nora 6
+Sabrina (neutral): You've been getting a lot of sweater money, I hear.
+Sabrina (neutral): Don't make that face. I'm not asking for a handout. Okay, I am. A bit.
+Sabrina (sad): The cafe's peeling. The terrace is cracked. The roof lets in rain and the pigeons. I close at five because it's too cold to stay open.
+Sabrina (neutral): If you paid to fix it up, you'd get a share of the takings. Every morning. It'd be your cafe too.
+Sabrina (wry): It used to be the best cafe on the front. I'd like it to be the best cafe on the front again.
+@set revival_pitched_cafe
+@camera player
+
+== revival_thanks_cafe
+@trigger talk sabrina
+@requires revival_cafe
+@requires !revival_legacy
+@once
+@face sabrina nora
+@camera between sabrina nora 6
+Sabrina (surprised): It's... it's really nice in here now. It's warm. Someone's even sitting down.
+Sabrina (warm): ...Thanks. You'll get your share. I counted the till twice to be sure. Nobody's ever been honest with me about a till.
+@camera player
+
+# --- Wren: proud, prickly, and tired (a newcomer fixing what she let go)
+== revival_wren_first
+@trigger talk wren
+@requires revival_first
+@requires !revival_legacy
+@once
+@face wren nora
+@camera between wren nora 6
+Wren (neutral): I hear you paid for a window.
+Nora (worried): Is that a problem?
+Wren (neutral): No. It's a window. Windows are good.
+Wren (wry): The town doesn't need saving, Nora. Maple Grove has a mayor, a council and a very long list.
+Nora (neutral): I know. I just thought...
+Wren (sad): I know what you thought. That someone should have done this years ago.
+Wren (neutral): Someone should have. I should have. I didn't have the money, or the time, or... whatever else it takes.
+Wren (worried): Don't misunderstand me. It looks better. It looks better, and I hate that I'm the one who couldn't.
+Wren (neutral): Right. That was more than I meant to say. Meeting.
+@camera player
+
+== revival_wren_three
+@trigger talk wren
+@requires revival_three
+@requires revival_first
+@requires !revival_legacy
+@once
+@face wren nora
+@camera between wren nora 6
+Wren (neutral): Three businesses. People are walking the front again. Barbara says the doors are open.
+Wren (wry): I walked past the bakery this morning and joined the queue. I was a customer. In my own town.
+Wren (worried): I'm not good at this part. Being thanked, or thanking. Let me say it badly.
+Wren (neutral): ...Thank you. Grudgingly. With reservations. And thank you.
+Wren (sad): I'm tired, Nora. You wouldn't know how tired. Keep doing what you're doing. Just... don't ask me to like how easy it looks.
+@camera player

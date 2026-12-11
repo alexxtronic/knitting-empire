@@ -68,50 +68,50 @@ Nora (sad): It'll stop. It has to stop eventually.
 @face nora by welcome_sign 0 0
 @camera by welcome_sign 0 0.6 6
 @wait 1.2
-> WELCOME TO MAPLE GROVE. Someone keeps the paint fresh.
+> WELCOME TO MAPLE GROVE. The paint was fresh once. It has peeled in long curls, and a gull sits on the "E".
 @weather clear
 @music arrival
-> And as she reads it, the rain stops. Just like that, like somebody turned off a tap.
+> And as she reads it, the rain stops. Just like that, like somebody turned off a tap. The light that comes after is thin and cold, even for the season.
 @camera 50 -2 19
 @wait 2.5
-> Woodsmoke. Wet cobbles drying in the sun. Somewhere, bread.
+> Woodsmoke. Wet cobbles drying in a pale sun. Paper cups in the gutters, a bench with a plank missing, shutters nailed over a window or two. Somewhere, still, bread.
 @camera giorgio 7 yaw -45
 @wait 1.0
-> Giorgio the baker is selling the morning's loaves from his stall, still warm enough to steam.
+> Giorgio the baker is selling the morning's loaves from his stall, still warm enough to steam. Nobody is queuing. He sets the loaves out anyway, one by one, as if they might.
 @camera barbara 7
 @wait 1.0
-> Barbara the postwoman is on her round: a letter for every door, and a kind word for everyone who opens one.
+> Barbara the postwoman is on her round: a letter for every door, and a kind word for whoever opens one. Fewer doors open than they used to.
 @face nora by welcome_sign 0.8 5.8
 @camera nora 3 low yaw 45
 @wait 1.0
-Nora (warm): I think I'm going to like it here.
+Nora (warm): It's seen better days. But I think I could like it here. I think it could be fixed.
 @walk wren by welcome_sign 0.4 3.8
 @face nora wren
 @face wren nora
 @camera between wren nora 7
-Wren (neutral): Nora. Ellie's granddaughter. Good, you're here. Wren, mayor. Sorry, I'm already late for something.
+Wren (neutral): Nora. Ellie's granddaughter. Good, you're here. Wren, mayor. Sorry about the state of the place. I'm already late for something.
 Nora (surprised): You know who I am?
 Wren (neutral): Everyone does. Your gran told the whole town you'd come home one day. Every Sunday.
 Nora (sad): Did she.
-Wren (worried): I can't stop, so here's Maple Grove in one breath.
+Wren (worried): I can't stop, so here's Maple Grove in one breath. It used to be a beach town, you know. Every summer, wall to wall. Then the cold crept down from the mountains, the summers went grey, and the visitors stopped coming.
 @set act1_arrived
 @home barbara off
 # the overview points at each building wherever the world editor puts it ("by <building>")
 @camera by building_shop 0 3 13 yaw building_shop
-Wren (neutral): The Yarn Barn. Rosa sells the lamb wool, and she'll buy whatever you knit.
+Wren (neutral): The Yarn Barn. Rosa sells the lamb wool, and she'll buy whatever you knit. The wool's still the best around. The shop's freezing, and so are the customers, what few there are.
 @camera by building_bakery 0 3 13 yaw building_bakery
-Wren (neutral): Heart Bakery. Giorgio. Don't try to pay for your first loaf.
+Wren (neutral): Heart Bakery. Giorgio. He still bakes for a whole town every morning, and a few of us come. Don't try to pay for your first loaf.
 @camera by building_homegoods 0 3 13 yaw building_homegoods
-Wren (neutral): Builder's Delight. Steve has tools, seeds and wood. No small talk.
+Wren (neutral): Builder's Delight. Steve has tools, seeds and wood. No small talk. The roof leaks, and he'd tell you he fixes everyone's but his own.
 @camera by building_office 0 3 13 yaw building_office
-Wren (wry): Willow Homes. That's Gary. Don't worry, he'll find you.
+Wren (wry): Willow Homes. That's Gary. Nobody's bought a house in years and he's still in a tie. Don't worry, he'll find you.
 @camera by building_cafe 0 4 20 yaw building_cafe
-Wren (neutral): And Sabrina's Cappuccino Cafe. Closes at five. She means it.
+Wren (neutral): And Sabrina's Cappuccino Cafe. Closes at five. She means it. After five there's nobody to open for.
 @camera between wren nora 7
-Wren (neutral): Say hello whenever you like. Your gran's house is down the lane to the west, the one with the roses.
+Wren (neutral): Say hello whenever you like. They've all been waiting for something to happen. Your gran's house is down the lane to the west, the one with the roses.
 Wren (neutral): Front door sticks: lift it and shove. She left something for you inside.
 Nora (warm): Thank you, Wren.
-Wren (worried): ...Welcome home, Nora. Really. Sorry. Meeting.
+Wren (worried): ...Welcome home, Nora. Really. It isn't much to come home to right now. I'm handling it. Sorry. Meeting.
 @walk wren 46 4.4 nowait
 @wait 1.2
 @home wren off
@@ -131,7 +131,7 @@ Wren (worried): ...Welcome home, Nora. Really. Sorry. Meeting.
 @face rosa nora
 @camera between rosa nora 6 low
 Rosa (happy): Ellie's girl! Oh, you've got her chin. I'm Rosa. Yarn, needles, and I'll buy anything you knit!
-Rosa (wry): Your gran was my best customer for thirty years. And my worst payer.
+Rosa (wry): Your gran was my best customer for thirty years. And my worst payer. Used to be I couldn't hear myself think in here, summers. Now listen to it. Wool's good as ever. Just cold in here, and quiet. Someone ought to fix it up. Not that anyone has the coin.
 @set met_rosa
 @camera player
 
@@ -141,11 +141,11 @@ Rosa (wry): Your gran was my best customer for thirty years. And my worst payer.
 @once
 @face giorgio nora
 @camera between giorgio nora 6
-Giorgio (warm): New face. Here, this one's on the house. Don't argue, cara, I've already buttered it.
+Giorgio (warm): New face! There aren't many these days. Here, this one's on the house. Don't argue, cara, I've already buttered it.
 Nora (warm): Thank you. It smells incredible.
 @give pastry 1
 @tip A pastry from Giorgio is in your bag. Click it in the hotbar to eat it when you're hungry.
-Giorgio (warm): Eat. You've come a long way, I can see it. Whatever it was, it's a long way behind you now.
+Giorgio (warm): Eat. You've come a long way, I can see it. Whatever it was, it's a long way behind you now. I used to sell out by nine, you know, when the beach was full. Now I bake for the gulls. If this place were mended, ah. People would come back.
 @set met_giorgio
 @camera player
 
@@ -155,8 +155,8 @@ Giorgio (warm): Eat. You've come a long way, I can see it. Whatever it was, it's
 @once
 @face gary nora
 @camera between gary nora 6
-Gary (wry): Gary, Willow Homes. Property, land, prospects. You must be Ellie's girl, minding Birchfield. Brave.
-Gary (happy): Don't worry, everyone starts somewhere. I'll drop by and show you where people end up.
+Gary (wry): Gary, Willow Homes. Property, land, prospects. You must be Ellie's girl, minding Birchfield. Brave. Don't mind the peeling paint. It's a feature.
+Gary (happy): Don't worry, everyone starts somewhere. I'll drop by and show you where people end up. Nobody's buying right now, between us. This town used to sell itself. Somebody ought to fix it. I'd do it myself, but I'm a salesman.
 @set met_gary
 @camera player
 
@@ -167,7 +167,7 @@ Gary (happy): Don't worry, everyone starts somewhere. I'll drop by and show you 
 @face steve nora
 @camera between steve nora 6
 Steve (neutral): ...Welcome.
-Steve (neutral): Tools. Seeds. Furniture. Hoes are cheap.
+Steve (neutral): Tools. Seeds. Furniture. Hoes are cheap. Roof needs doing. Whole town does. Used to be busy.
 Nora (wry): Is that the whole speech?
 Steve (neutral): That's two.
 @set met_steve
@@ -179,9 +179,9 @@ Steve (neutral): That's two.
 @once
 @face sabrina nora
 @camera between sabrina nora 6
-Sabrina (neutral): Hi. Coffee's six coins. We close at five.
+Sabrina (neutral): Hi. Coffee's six coins. We close at five. Nobody comes after, so why stay open.
 Nora (warm): I'm Nora. Ellie's granddaughter.
-Sabrina (neutral): I know. Everyone knows. Coffee's still six coins.
+Sabrina (neutral): I know. Everyone knows. Coffee's still six coins. It used to be a queue out the door, summers. Now it's me and the pigeons. Someone should fix this place. Not that anyone will.
 @set met_sabrina
 @camera player
 
@@ -191,7 +191,7 @@ Sabrina (neutral): I know. Everyone knows. Coffee's still six coins.
 @once
 @goal
 @camera 3.6 2.6 9
-> Dust on everything. The clock on the mantel stopped at twenty past four.
+> Dust on everything. The clock on the mantel stopped at twenty past four. Even Gran's house has the look of the town: loved once, and waiting.
 Nora (sad): Hi, Gran.
 > It still smells like her. Lanolin and woodsmoke and the lemon drops she kept in her apron.
 @walk nora 4.0 3.9
@@ -201,7 +201,7 @@ Nora (sad): Hi, Gran.
 Nora (surprised): "For my Nora."
 @farm note
 > "My darling Nora. By the time you read this I'll be in Florida at your great-aunt Dot's, feet up, complaining about the heat. The doctor says my chest can't take another winter in this valley."
-> "So the house is yours to look after while I'm gone. Keep it warm for me. Put a little in the tin each week. Not because the house needs the money. Because a home you pay into is a home you stay in."
+> "So the house is yours to look after while I'm gone. Keep it warm for me. Put a little in the tin each week. Not because the house needs the money. Because a home you pay into is a home you stay in. And love, be kind to Maple Grove. I loved it in the summers, when the beach was full and the whole town smelled of sun lotion and Giorgio's bread. It's tired now. A town like that only needs someone to believe in it."
 > "My needles are in the basket by the rocking chair, with the last three skeins off our own sheep. Make something with your hands. It always helped me. It will help you."
 > "Whatever happened out there, love, it stays out there. In here it's just you and the kettle. I'll write: Barbara brings the post at nine. All my love, always. Gran."
 Nora (sad): ...Okay. Okay, Gran.

@@ -22,8 +22,9 @@
   "mult_step": 0.07,
   "speaker": "wren",
   "litter": {
-    "_about": "Pieces lie for 'keep_days' days unless picked up. Each morning base + per_company + per_newcomer (+event_extra on a party day), up to cap. clean = 1 - lying/cap, smoothed by 'smooth' each morning.",
+    "_about": "Pieces lie for 'keep_days' days unless picked up. Each morning base + per_company + per_newcomer (+event_extra on a party day), up to cap. clean = 1 - lying/cap, smoothed by 'smooth' each morning. 'backlog' (the town revival, revival.gd): with it on, this many pieces already lie about from her arrival; they never expire, only picking up clears them, and they raise the cap by as many.",
     "cap": 16,
+    "backlog": 24,
     "base": 3,
     "per_company": 1,
     "per_newcomer": 0.5,

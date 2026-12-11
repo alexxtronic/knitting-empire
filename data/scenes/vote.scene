@@ -1,0 +1,59 @@
+# The town's monthly vote (scripts/town_vote.gd, data/town_vote.json, docs/TOWN_REVIVAL.md part 3).
+# The format is at the top of scripts/story.gd. Every line here is a DRAFT for Alex.
+#
+# Neither scene has a trigger: town_vote.gd plays them. {votes_n}, {votes_w}, {votes_need}, {votes_total},
+# {votes_next} and {votes_parts} are filled in from the count before the scene plays; vote_result_win says
+# which way it went. The module (not the scene) then sets the Act 3 flags on a win, so a scene that is
+# skipped or interrupted can never leave her half-elected.
+# Lily, Pip and the townsfolk have no portraits: they speak in narration.
+
+== vote_charter
+@requires !vote_won
+@face barbara nora
+@face nora barbara
+@camera between barbara nora 5
+> Barbara has stopped on the way to the post box. She is holding a mouldy roll of paper tied with string, and she looks like someone who has found money in an old coat.
+Barbara (happy): Nora! Stop. Don't move. I've been going through the cellar under the Mayor's Office, which I'm not supposed to do, and I found this.
+Barbara (warm): The town charter. Every month, the people of Maple Grove vote on who keeps the chain. Every month! It's in writing. Nobody's done it since before the lamp-post debate.
+Nora (surprised): Wren has been mayor the whole time.
+Barbara (wry): Wren has been mayor because nobody ever asked to see the charter. I have asked. So has Rebecca. So has most of the square, as of this morning.
+> Down the lane a few of the townsfolk are watching, the way people watch a kettle they hope will boil. Somebody is holding a little hand-painted sign. It says NORA, with a very small heart.
+Rebecca (neutral): You've scraped the litter off our square and dragged the shops back from the dead. People noticed. I'd like it said that I don't make speeches, so this will be short. Stand, Nora.
+Nora (worried): And Wren?
+Rebecca (sad): Wren is going to be hurt. She is also going to be proud, and she'll hide both behind the umbrella stand. That's Wren.
+? Will you let your name go forward?
+- I'll stand. If the town wants a vote, it gets a fair one. | set vote_charter_yes; trust barbara +1
+- Let me think. I'd hate to take something she loves. | set vote_charter_think; familiarity wren +1
+Barbara (happy): The first count is in a week, and then once a month after that, on the nail. Make friends. Mend a shop or two. Bring the bakery a hat.
+@toast The old town charter is back: Maple Grove votes for its mayor every month.
+
+== vote_count
+@face barbara nora
+@face nora barbara
+@camera between barbara wren 7
+@title The Count
+@fade in 0.5
+> The whole square has come to the fountain. Barbara has the charter on a lectern that is really an upturned bucket. A hatbox with a slot cut in the lid stands beside it, as it has every month since the charter turned up.
+Barbara (happy): Citizens! I have counted twice and the fountain has counted once, and we all agree. Nora: {votes_n}. Wren: {votes_w}. Thirteen of the twenty-five carries the chain.
+> Barbara glances at her notes. {votes_parts}
+@if vote_result_win -> won
+@label lost
+Barbara (warm): That is Wren, again. By a short head. Wren, the chain stays where it is.
+Wren (neutral): Thank you, Barbara. I shan't make a speech.
+Wren (wry): I'll say only that I counted my own as well, and that Nora's total is a great deal bigger than it was.
+Nora (warm): It is. I'll keep going.
+Wren (sad): I know you will. That's rather what I'm afraid of, and rather what I'm proud of. Go on. Mend the Yarn Barn.
+Barbara (wry): The next vote is in {votes_next} days. Bring your own bucket.
+@end
+@label won
+> A sound goes through the square, not quite a cheer. More the sound of a lot of people letting go of a breath they didn't know they had.
+Barbara (happy): It's Nora! By a handsome margin, and I'd say how handsome, but I've just forgotten.
+Wren (surprised): Oh. Well. There it is.
+> Wren stands very straight. For a moment nobody knows what she'll do. Then she lifts the old chain over her head, and it catches in her hair, the way it has every morning for three hundred years.
+Wren (neutral): I've dreaded this day and wished for it, and I never once pictured how quiet it would be.
+Wren (warm): You asked me, once, why I never let anyone fix the town. I couldn't bear to be shown it could be mended. It was easier to be the only one who minded.
+Wren (happy): Mayor Nora. Oh, that sounds right. Let me be your deputy. Someone has to know where the minutes from 1790 are.
+Nora (warm): I'd be lost without you, Wren. I'd be lost in a week.
+Wren (wry): A day, dear. Now sit down, you look like a girl at her own wedding. There's a great deal of paperwork and it's all been waiting for you.
+> She settles the chain round Nora's neck. It is heavier than it looks, the way true things are.
+@toast You are the mayor of Maple Grove.

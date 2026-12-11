@@ -1,0 +1,17 @@
+{
+	"_about": "The four tourists (scripts/tourists.gd, docs/TOWN_REVIVAL.md part 6): Theo the skater, Hank the old hippie, Dev and Marcus arrive one by one after the first snow, in 'order', one every 'every' days (the first 'first_delay' days after the snow is done), between 'from_hour' and 'to_hour'. They walk in from the town's way in (townsfolk.gd), and want a sweater (tf_want_<vid> each day) until they have one of hers. Every name and line is a draft.",
+	"order": ["theo", "hank", "dev", "marcus"],
+	"every": 2,
+	"first_delay": 1,
+	"from_hour": 9.0,
+	"to_hour": 17.0,
+	"people": {
+		"theo": {"vid": "tf_theo", "name": "Theo", "blurb": "a skater from the city"},
+		"hank": {"vid": "tf_hank", "name": "Hank", "blurb": "an old hippie who used to come every summer"},
+		"dev": {"vid": "tf_dev", "name": "Dev", "blurb": "here on a beach holiday with his mum"},
+		"marcus": {"vid": "tf_marcus", "name": "Marcus", "blurb": "who owns a holiday home in Bretton Oaks"}
+	},
+	"toast": "A tourist has come to Maple Grove: {name}, {blurb}.",
+	"want_objective": "{name} is cold and wants a sweater: knit one and offer it",
+	"settled_line": "{name} says they'll stay for Christmas."
+}

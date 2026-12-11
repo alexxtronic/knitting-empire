@@ -193,7 +193,7 @@ func party_hours() -> Vector2:
 ## True if `id` (a villager or one of the townsfolk) is at the party or on the way: other routines
 ## leave them where they are.
 func holds(id: String) -> bool:
-	return guests.has(id)
+	return guests.has(id) or (main != null and main.get("first_snow") != null and main.first_snow.holds(id)) # or in the café out of the snow (first_snow.gd)
 
 
 ## What a gift to `vid` counts for today: more on their birthday.
@@ -1133,6 +1133,8 @@ func _free_to_come(id: String, v) -> bool:
 	if not v.visible or v.anim_override != "" or v.process_mode == Node.PROCESS_MODE_DISABLED:
 		return false
 	if Game.flag("home_" + id, null) != null or main.visitors.has(id):
+		return false
+	if main.first_snow != null and main.first_snow.holds(id): # in the café out of the snow (first_snow.gd)
 		return false
 	if main.cafe_visits and main.cafe_visits.visits.has(id):
 		return false

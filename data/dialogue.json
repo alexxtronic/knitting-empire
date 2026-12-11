@@ -1,13 +1,13 @@
 {
   "_about": "Everything villagers say (all drafts for Alex). 'gift_lines' are what they say to a gift they don't love (by villager, then item); anything missing gets a polite thank-you. {sweater} = Rosa's sweater price today, {cottage} = cottage price, {rent} = cottage rent. 'lines' has three tiers per villager: 0-1 hearts, 2-3 hearts, 4-5 hearts.",
   "intro": {
-    "rosa": "Oh, a new face! I'm Rosa. The Yarn Barn's mine, and some mornings you'll find me on the market stall instead. Lamb wool, yarn, the odd sheep, and I buy sweaters: {sweater}c each today.",
-    "gary": "Gary. Willow Homes. Property, prospects, and frankly the best hair in the valley. You're Ellie's granddaughter? Lovely. Starter farm. We all start somewhere.",
-    "giorgio": "Come in, come in, out of the cold. Giorgio. Everything in that case I made before the sun was up. Sit down. You look like someone who forgot to eat.",
-    "sabrina": "Hi. Welcome to Cappuccino Cafe. Yes, that's the actual name. No, I didn't pick it. What do you want?",
+    "rosa": "Oh, a new face! It's been a while. I'm Rosa. The Yarn Barn's mine, and some mornings you'll find me on the market stall instead. Lamb wool, yarn, the odd sheep, and I buy sweaters: {sweater}c each today.",
+    "gary": "Gary. Willow Homes. Property, prospects, and frankly the best hair in the valley. You're Ellie's granddaughter? Lovely. Starter farm. We all start somewhere. Nobody's buying at the moment, but I'm an optimist.",
+    "giorgio": "Come in, come in, out of the cold. Giorgio. Everything in that case I made before the sun was up, whether anyone comes or not. Sit down. You look like someone who forgot to eat.",
+    "sabrina": "Hi. Welcome to Cappuccino Cafe. Yes, that's the actual name. No, I didn't pick it. What do you want? Nobody else is in, so you have my full attention. Sorry.",
     "steve": "Steve. Builder's Delight. Wood, nails, hinges. Ask.",
     "rowan": "Rowan. I keep the flock on the hill past your place. If you hear bleating at dawn, that's mine. Probably.",
-    "wren": "Wren. Mayor. Sorry, I've got four minutes. If something's broken, tell me. If it's on fire, tell me faster.",
+    "wren": "Wren. Mayor. Sorry, I've got four minutes. If something's broken, tell me. There's a list. It's long. If it's on fire, tell me faster.",
     "barbara": "Hello, sweetheart. Barbara, with the post. Nine o'clock, every door, rain or shine. Yours too, now. That's how you know you live somewhere.",
     "lars": "Hey, neighbour! I'm Lars, from next door. That's my barn, and the loft up top is home. Ellie's sheep always slept in my stalls, and yours can too, for a little rent each month. No rush on anything.",
     "rebecca": "Officer Rebecca. I walk the square, mostly. If anything worries you out at Birchfield, come and find me. That's what I'm for."
@@ -21,7 +21,7 @@
       ],
       [
         "You're becoming my favourite supplier! I pay you a little extra now: {sweater}c a sweater today.",
-        "I put one of your sweaters in the Yarn Barn window. Three people asked who made it!",
+        "I put one of your sweaters in the Yarn Barn window. Three people stopped to look, and in this town that's a crowd!",
         "Stall in the morning, shop in the afternoon. My feet hate me. My till loves me."
       ],
       [
@@ -32,7 +32,7 @@
     ],
     "gary": [
       [
-        "Real estate is simple: location, location, and me.",
+        "Real estate is simple: location, location, and a town people want to visit. We have the first one.",
         "Every piece of furniture in a rental raises the rent. People pay for cozy. I pay for nothing. That's the trick.",
         "Your farm has character. That's what we say when a place has damp."
       ],
@@ -51,7 +51,7 @@
       [
         "Cold butter, warm kitchen, up at four. That's the whole secret. Mostly the up-at-four part.",
         "Eat first. Whatever it is, it looks smaller after a croissant.",
-        "I came here for the quiet. The quiet stayed. So did I."
+        "I came here for the quiet. Lately there's too much of it. I stayed anyway."
       ],
       [
         "I've started saving you the corner pieces. Don't tell anyone or they'll all want corners.",
@@ -66,7 +66,7 @@
     ],
     "sabrina": [
       [
-        "If you're going to stand there, at least order something.",
+        "If you're going to stand there, at least order something. It's been a slow week. Okay, a slow few years.",
         "No, we don't do oat milk. We do milk. From a cow. Welcome to Maple Grove.",
         "My manager says I have to smile at customers. This is me smiling."
       ],
@@ -83,7 +83,7 @@
     ],
     "steve": [
       [
-        "Measure twice. Cut once.",
+        "Shutters want doing. Roof wants doing. Town wants doing. Measure twice, cut once.",
         "Sheep lean. On everything.",
         "Your gran's broom. Bought it here. Every five years."
       ],
@@ -119,7 +119,7 @@
       [
         "Fountain's leaking. It's on the list. Everything's on the list.",
         "Can't stop. Meeting. Probably about the bench.",
-        "Your gran ran the harvest fair. Nobody's dared take it over. Not my problem today."
+        "Your gran ran the harvest fair. Nobody's had the heart since the summers stopped. Not my problem today."
       ],
       [
         "You're settling in. Good. One less thing.",
@@ -127,7 +127,7 @@
         "If you need a hand at the farm, say so. Quickly. I'm due somewhere."
       ],
       [
-        "You're good for this town. I don't say that. I'm saying it. Okay, I have to go.",
+        "You're good for this town. I don't say that. I'm saying it. Don't make me regret it. Okay, I have to go.",
         "Some mornings I walk past your farm just to see the chimney smoke. Then I'm late. Worth it.",
         "There's something I've been meaning to tell someone. Not today. Soon, maybe."
       ]
@@ -136,7 +136,7 @@
       [
         "Nothing in the bag for you today, sweetheart. No news is often the kindest news.",
         "Walk slowly in a new town. You'll see more, and you'll be seen.",
-        "Rain or shine, the post gets through. Mostly shine round here, thank goodness."
+        "Rain or shine, the post gets through. Mostly grey lately, but it gets through."
       ],
       [
         "Your gran left a biscuit on the gatepost for me every morning. I'm only mentioning it.",
@@ -168,7 +168,7 @@
     ],
     "rebecca": [
       [
-        "Quiet day. I like a quiet day.",
+        "Quiet day. They're all quiet now. I used to like that.",
         "Shut your gate at night. Not for people. For your sheep. They wander.",
         "Maple Grove's last crime was a missing pie. It was a dog."
       ],

@@ -99,6 +99,7 @@ func update() -> void:
 		var e: Variant = alog.get("3", null)
 		s["start"] = int((e as Dictionary).get("day", Game.day)) if e is Dictionary else Game.day
 	Game.flags["a3_open"] = true
+	_adopt_vote_win()
 	if not f("a2_truth_told"): # Act 2's story skipped (an old save): nothing here may wait on it
 		Game.flags["a2_truth_told"] = true
 	var d := Game.day - int(s["start"])
@@ -156,6 +157,22 @@ func update() -> void:
 	if f("a3_reconciled"):
 		_settle_cauldron()
 	Game.flags["saga3"] = s
+
+
+## She won the town's monthly vote in Act 2 (town_vote.gd): she is mayor already, so Wren's ask, the quiet
+## hand-over, Gary's run and the election never play (their scenes also require !vote_won) and the act goes
+## on to Wren as deputy and the mayor's desk, as after an election win. Idempotent, and it never touches a
+## road to the chain that Act 3 itself took.
+func _adopt_vote_win() -> void:
+	if not f("vote_won"):
+		return
+	if not f("a3_mayor"):
+		Game.flags["a3_mayor"] = true
+	for k in ["a3_mayor_asked", "a3_election_done", "a3_win_any"]:
+		Game.flags[k] = true
+	if not Game.flags.has("a3_mayor_route"):
+		Game.flags["a3_mayor_route"] = "elected"
+	Game.flags["deed_became_mayor"] = true
 
 
 func _partner() -> String:

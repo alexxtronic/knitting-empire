@@ -42,7 +42,7 @@ var card: Control
 var card_open := false
 var hold_card := false # the check holds the card for its picture
 var _card_rows: VBoxContainer
-var _tmpl := {} # scene id -> the ops as written, before the numbers were filled in
+static var _tmpl := {} # scene id -> the ops as written, before the numbers were filled in (static: Story.scenes() is a static cache that outlives a reload, so a second Finale would copy filled-in ops)
 var _t := 0.0
 var _story_hooked := false
 var _knitting := false

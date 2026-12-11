@@ -86,7 +86,19 @@ func apply() -> void:
 # --- Marcus's menu ------------------------------------------------------------------------------------
 
 func _ready_for_task() -> bool:
+	if _tourist_gate():
+		return false
 	return Game.flag("act1_done") == true or Game.flag("story_farm") != true
+
+
+## The town revival (docs/TOWN_REVIVAL.md part 6): while the tourists module is on, Marcus is a tourist
+## who owns a holiday home in Bretton Oaks, so his favour and the sale wait until he has arrived.
+func _tourist_on() -> bool:
+	return main != null and main.get("tourists") != null and bool(main.module_on.get("tourists", false))
+
+
+func _tourist_gate() -> bool:
+	return _tourist_on() and Game.flag("tourist_marcus") != true
 
 
 ## True while Marcus is waiting on a sweater for his task (townsfolk.gd shows the red pin).
@@ -134,7 +146,10 @@ func ask(p = null) -> void:
 	if task() != "":
 		return
 	Game.set_flag("marcus_task", "asked")
-	_say(p, "Favour to ask. Four kids, three bedrooms: we're moving to the bigger place across the circle. My wife wants something hand-knit for the new house. Any sweater. You'd be saving my marriage.")
+	if _tourist_on():
+		_say(p, "I'm only up for Christmas, and I'm freezing. Any sweater at all would do. I've a holiday home over in Bretton Oaks, empty since the snow came, and I'd like it to go to someone who'll love it. Knit for me and we'll talk.")
+	else:
+		_say(p, "Favour to ask. Four kids, three bedrooms: we're moving to the bigger place across the circle. My wife wants something hand-knit for the new house. Any sweater. You'd be saving my marriage.")
 	if main:
 		main.hud.show_toast("Marcus's task: bring him a sweater. Any one will do.")
 
@@ -154,7 +169,10 @@ func give(p = null) -> bool:
 		Game.remove_sweater(best)
 		Game.coins += pay
 	Game.set_flag("marcus_task", "done")
-	_say(p, "She'll love it. Here.\nListen: the old house goes up for sale when we move. Split level, basement, the lot. %s coins and it's yours, before Gary gets his hands on it. Think about it." % _thousands(price()))
+	if _tourist_on():
+		_say(p, "Oh, that is warm. Thank you.\nAbout the holiday home: split level, basement, the lot, and nobody in it since the snow. %s coins and it's yours, before Gary gets his hands on it. Think about it." % _thousands(price()))
+	else:
+		_say(p, "She'll love it. Here.\nListen: the old house goes up for sale when we move. Split level, basement, the lot. %s coins and it's yours, before Gary gets his hands on it. Think about it." % _thousands(price()))
 	return true
 
 

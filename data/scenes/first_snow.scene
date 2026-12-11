@@ -1,0 +1,51 @@
+# Act 2's first snow (scripts/first_snow.gd, data/first_snow.json; docs/TOWN_REVIVAL.md part 4). Snow has never
+# fallen on Maple Grove. Everyone is upset, and they all hurry into the Cappuccino Cafe; then Nora has to knit
+# each of them a sweater before they come out. first_snow.gd plays it itself, on Act 2's first free morning.
+# The format is described at the top of scripts/story.gd. Every line here is a draft for Alex.
+
+== first_snow
+@camera by building_cafe 0 10 17 yaw building_cafe
+@place nora by building_cafe 4 14 200
+@place wren by building_cafe -2 10 180
+@place rosa by building_cafe 2.5 9 180
+@place giorgio by building_cafe -5 9 180
+@place steve by building_cafe 5.5 11 180
+@place sabrina by building_cafe 0 7.5 180
+@place gary by building_cafe -4 12.5 180
+@place rowan by building_cafe 7.5 10 180
+@place rebecca by building_cafe -7 11.5 180
+@place barbara by building_cafe 2.5 13 180
+> Mid-morning in the square. The paint is peeling, the fountain has been dry a good while, and the whole town is going about its day as if nothing were wrong.
+Nora (neutral): It's cold for... well. It's cold.
+> Something small and pale drifts past the lamp post. Then another. Then a great many.
+@weather snow
+@set first_snow_seen
+@wait 1.5
+@shake 0.25
+Rosa (surprised): ...Is that snow?
+Giorgio (surprised): Snow? In Maple Grove? Cara, it does not snow in Maple Grove.
+Steve (worried): Forty years I've kept this shop. Not once. Not one flake. This never happens here.
+Sabrina (worried): The summer people always said this was the one beach town the winter never found.
+Rosa (worried): My tomatoes! They're out on the stall!
+Gary (angry): It's in my collar. It's in my collar! Somebody should be told about this!
+Rebecca (neutral): Everyone stay calm. Calm. Does anybody know where the town keeps its snow shovels? Anybody? Right.
+Rowan (wry): The sheep have never seen it either, and neither have I. Lovely.
+Barbara (warm): Post goes through, snow or no snow! ...Though I'd feel better if it didn't.
+Wren (worried): Please! One thing at a time. Nobody panic. It will blow over. It will have to blow over.
+Nora (worried): Wren, half the town's in shirtsleeves. They're shivering.
+Wren (worried): Then inside, all of you, quickly. The cafe has a fire and room for everyone.
+Sabrina (warm): Kettle's on! Everybody in, everybody in!
+@walk sabrina by building_cafe 0 4 nowait
+@walk rosa by building_cafe 1 4.5 nowait
+@walk giorgio by building_cafe -1 5 nowait
+@walk steve by building_cafe 2 5 nowait
+@walk gary by building_cafe -2 5.5 nowait
+@walk wren by building_cafe 0.5 6 nowait
+@walk rowan by building_cafe 2.5 6.5 nowait
+@walk rebecca by building_cafe -2.5 6.5 nowait
+@camera between nora sabrina 9
+@wait 2.5
+Rosa (worried): Nora! You've your needles. A sweater each, and nobody will feel a thing.
+Nora (neutral): A sweater each. Eight of them. All right.
+@camera player
+@toast Everyone has run into the Cappuccino Cafe out of the snow. Knit each of them a sweater at the rocking chair, then give it to them in the cafe.

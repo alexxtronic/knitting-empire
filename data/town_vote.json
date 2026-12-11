@@ -1,0 +1,32 @@
+{
+	"_about": "The town's monthly vote for mayor (scripts/town_vote.gd, data/scenes/vote.scene, docs/TOWN_REVIVAL.md part 3). 25 votes in all, 13 to win. Nora's count is the sum of four parts, each capped (caps), and Wren gets the rest. friends: villagers other than Wren (voters) with at least heart_need hearts (0 to 5). restored: buildings restored through revival.gd (0 when it is absent). reputation: main.reputation.level() (0 to 5). helpers: hired grannies and kids together. Schedule: charter_wait days from the charter being called to the first vote, month_days after each vote, early_gap days between an early vote called at Barbara's, hours the daytime window a due vote is held in. Every line and number is a DRAFT for Alex.",
+	"total": 25,
+	"need": 13,
+	"charter_wait": 7,
+	"month_days": 28,
+	"early_gap": 7,
+	"hours": [8.0, 18.0],
+	"heart_need": 4,
+	"voters": ["rowan", "rosa", "giorgio", "sabrina", "steve", "barbara", "lars", "gary", "rebecca"],
+	"caps": {"friends": 9, "restored": 7, "reputation": 5, "helpers": 4},
+	"labels": {
+		"friends": "Friends who'd vote for you",
+		"restored": "Businesses you've fixed up",
+		"reputation": "The town's good opinion",
+		"helpers": "Grannies and kids you've given work"
+	},
+	"lines": {
+		"obj_next": "Town vote %s: you'd get %d of %d (%d to win)",
+		"obj_early": "Call a vote now: ask Barbara (you'd get %d of %d, %d to win)",
+		"row_early": "Call a vote now (the charter allows it)",
+		"row_early_why": "Call a vote now  (%s)",
+		"why_count": "You'd have %d of %d: you need %d",
+		"why_gap": "Wait %d more days since the last vote",
+		"toast_charter": "The old town charter is back: Maple Grove votes for its mayor every month.",
+		"toast_early_wait": "Barbara will call the town together between 8 and 6.",
+		"toast_count": "The count: Nora %d, Wren %d (%d to win).",
+		"toast_won": "You are the mayor of Maple Grove.",
+		"toast_lost": "Not this time. The next vote is %s.",
+		"panel_head": "You'd get %d of %d (%d to win)"
+	}
+}

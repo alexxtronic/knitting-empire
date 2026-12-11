@@ -190,8 +190,14 @@ A save the module has never seen (no state of its own) is judged on its first ti
   - the lead: `scripts/main.gd`, `AGENTS.md`, `docs/`, the goals JSON files, `data/economy.json`.
 - **Scenes:** change spoken lines only. Keep every `@set`, `@trigger`, `@requires`, `@if`, event name and
   `@goal` line exactly: Act 1's checks read the goal lines. New scenes go in new files or at the end.
-- **`revival_pitch`:** revival.gd sets it once `act1_market` is set and she has held at least the
-  cheapest restoration's price, or at once when `act1_done` is set.
+- **`revival_pitch`:** revival.gd sets it once `act1_done` is set (Act 1's guided days need her coins for
+  seed, yarn, the pen and rent; the rest of Act 1, about twenty days, is when she starts investing). The
+  fix-up rows are hidden before it.
+- **Old saves and scenes:** a town restored for an old save (`revival_legacy`) sets `revival_<id>` and the
+  counts for goals and the vote, and revival.scene's thanks and Wren's reactions require
+  `!revival_legacy`, so nobody thanks her for work she never paid for.
+- **Counting:** `count()`, `revival_n`, `revival_three` and `town_rundown` count the businesses she paid
+  for, never the Mayor's Office (restored free when she becomes mayor).
 - **Income:** a restoration pays back in about 14 days at tourism 1.0 and never more than twice that;
   every restoration together stays well under Act 3's shares in the same shops (960 to 1,920c a day
   each). Prices are hundreds to about 2,000c. It goes straight into coins (not `EmpireGoals.took()`), on a

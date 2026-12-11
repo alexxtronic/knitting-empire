@@ -1,7 +1,7 @@
 # The town asks Nora to talk the Spirit of Winter round (scripts/winter_spirit.gd, data/winter_spirit.json).
 # The format is described at the top of scripts/story.gd. Every line here is a draft for Alex.
 #
-# The first snowstorm of Act 2 sets winter_storm_seen. Wren, Rosa and Giorgio then each wear the gold star;
+# Act 2's first snow (first_snow.gd, a cutscene on the square) ends with everyone out of the cafe, and then winter_storm_seen is set. Wren, Rosa and Giorgio then each wear the gold star;
 # whoever Nora talks to first asks her, and winter_asked keeps the others from asking again. The Spirit's
 # own rows and the Objectives list take it from there.
 
@@ -13,10 +13,9 @@
 @face wren nora
 @face nora wren
 @camera between wren nora 6
-Wren (worried): Nora. Thank goodness. The plough's buried, the bakery's out of flour, and Barbara walked her round on snowshoes this morning.
-Wren (neutral): The old folk say these storms come down from Rimefall, up behind the foothills, where the Spirit of Winter sits on his throne and blows them at us. I used to think that was a story for children.
+Wren (worried): Nora. Thank goodness. Snow in the square, for the first time in anyone's memory, and it hasn't let up since. The old folk say it's the Spirit of Winter, up in Rimefall behind the foothills, sulking on his throne. I used to think that was a story for children.
 Nora (worried): And now?
-Wren (wry): Now I've shovelled my own steps four times since Tuesday. The town council voted. You're the only one of us who goes out into the wilds. Would you go up and ask him, nicely, to go easier on us?
+Wren (wry): Now I think he's angry about something, and we're the ones getting his blizzards. Would you go up and ask him, nicely, to stop them? A gentle snow at Christmas, I could live with. Not this.
 ? The town wants you to talk to the Spirit of Winter.
 - I'll go. Somebody has to. | trust wren +2
 - A spirit on a throne? Fine. I'll take a scarf. | familiarity wren +1
@@ -31,8 +30,8 @@ Wren (happy): Take two scarves. And tell him the mayor says please.
 @face rosa nora
 @face nora rosa
 @camera between rosa nora 6
-Rosa (worried): Nora! Nobody's buying yarn, they can't get to the shop. Half the street's snowed in.
-Rosa (neutral): My nonna always said it's the Spirit of Winter, up in Rimefall past the foothills, sulking on his throne. Wren and the others were saying someone should go and ask him to stop.
+Rosa (worried): Nora! Snow, here! My nonna always said it's the Spirit of Winter, up in Rimefall past the foothills, sulking on his throne, and that he's angry when it gets this bad.
+Rosa (neutral): Wren and the others say someone should ask him to stop the blizzards. Leave us a gentle bit of snow for Christmas, if he must, and let the rest of the year be summer again.
 Rosa (warm): And you're the one who walks out into the wilds with that dog. Would you? For the town?
 ? Rosa wants you to talk to the Spirit of Winter.
 - I'll go and ask him. | trust rosa +2
@@ -48,8 +47,8 @@ Rosa (happy): Bring him a sweater. Nobody stays grumpy in a good sweater.
 @face giorgio nora
 @face nora giorgio
 @camera between giorgio nora 6
-Giorgio (worried): Cara, the flour cart hasn't come in three days. The road's a wall of snow.
-Giorgio (neutral): The mayor says it's the Spirit of Winter, up in Rimefall behind the foothills, on a big wooden throne. In my country we'd say he needs a good meal and a talking to.
+Giorgio (worried): Cara, snow in Maple Grove! The flour cart can't get through, and my pastries are cold before they leave the oven.
+Giorgio (neutral): The mayor says it's the Spirit of Winter, up in Rimefall behind the foothills, on a big wooden throne, and he is angry. In my country we'd say he needs a good meal and a talking to. Ask him to stop the blizzards. A soft Christmas snow, that I would allow.
 ? Giorgio wants someone to talk to the Spirit of Winter.
 - I'll go up and talk to him. | trust giorgio +2
 - I'll go, if you save me a pastry. | familiarity giorgio +1

@@ -65,6 +65,8 @@ func build() -> void:
 		var p = Townsperson.new()
 		p.town = self
 		p.tags = d.get("tags", [])
+		if d.has("from_flag"):
+			p.set_meta("from_flag", str(d["from_flag"])) # a tourist: not about until that flag is set (tourists.gd)
 		p.walk_speed = float(d.get("walk_speed", p.WALK_SPEED))
 		p.setup(str(d["id"]), str(d["name"]), "", "", Vector3(Town.TOWN_ARRIVE), {"model": str(d["id"]), "scale": float(d.get("scale", 1.0))})
 		p.roam = Vector2.ZERO
@@ -118,12 +120,33 @@ func day_hours(p) -> Vector2:
 func should_be_out(p) -> bool:
 	if Game.flag("tf_off") == true:
 		return false
+	if not arrived(p):
+		return false
 	var hrs := day_hours(p)
 	if Game.hour < hrs.x or Game.hour >= hrs.y:
 		return false
-	var order := people.duplicate()
+	var order := people.filter(func(q): return arrived(q))
 	order.sort_custom(func(x, y): return roll(x.vid, "order") < roll(y.vid, "order"))
 	return order.find(p) < int(_cfg("max_out", 6))
+
+
+## Whether `p` is in Maple Grove yet: everyone, but a tourist (townsfolk.json "from_flag") before the day
+## they arrive. Honoured only while the tourists module is on, so the town is as it was without it.
+func arrived(p) -> bool:
+	if not p.has_meta("from_flag"):
+		return true
+	if main.get("tourists") == null or not bool(main.module_on.get("tourists", false)):
+		return true
+	return Game.flag(str(p.get_meta("from_flag"))) == true
+
+
+## Whether she has sold `vid` a sweater (the buyback record, or the one they wear).
+static func has_her_sweater(vid: String) -> bool:
+	var info: Variant = Game.flags.get("npc_sweater_info", {})
+	if info is Dictionary and (info as Dictionary).has(vid):
+		return true
+	var worn: Variant = Game.flags.get("npc_sweaters", {})
+	return worn is Dictionary and (worn as Dictionary).has(vid)
 
 
 ## Where they go at the end of their day. For now a way out of town ("exits"), each person always the
@@ -485,12 +508,23 @@ func _on_scene_finished(_id: String) -> void:
 ## A short line for `p`: one of the lines anyone may say or that fits who they are, a new one each talk.
 func line_for(p) -> String:
 	var ok := []
+	var own := [] # a tourist's own lines, when they have any (they say these and nothing else)
 	for l in _cfg("lines", []):
 		var who: Array = l.get("who", [])
 		if l.has("flag") and Game.flag(str(l["flag"])) != true:
 			continue # a line for later in the game ("flag": town_growth_talk, from Act 2)
+		if l.has("unless_flag") and Game.flag(str(l["unless_flag"])) == true:
+			continue # a line for before something happened ("unless_flag": revival_three)
+		if l.has("vid") and str(l["vid"]) != str(p.vid):
+			continue
+		if l.has("dressed") and bool(l["dressed"]) != has_her_sweater(str(p.vid)):
+			continue
 		if who.all(func(t): return t in p.tags):
 			ok.append(str(l["text"]))
+			if l.has("vid"):
+				own.append(str(l["text"]))
+	if not own.is_empty():
+		ok = own
 	if ok.is_empty():
 		return "..."
 	p.talks += 1

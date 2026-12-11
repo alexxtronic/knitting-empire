@@ -190,12 +190,18 @@ func _process(delta: float) -> void:
 	if _t > 0.0 or main == null:
 		return
 	_t = 1.0
-	if on and Game.act >= int(data.get("from_act", 2)) and not Game.flags.has("winter_storm_seen") \
+	if on and Game.act >= int(data.get("from_act", 2)) and not Game.flags.has("winter_storm_seen") and not _waits_for_first_snow() \
 			and str(Game.flag("weather", "clear")) == "snow" and not main.title_on:
 		storm_seen()
 	if Game.flag("winter_asked") == true and stage() == "":
 		_set_stage("asked") # the town has asked her (winter.scene)
 	refresh()
+
+
+## The town revival (first_snow.gd) plays Act 2's first snow as a cutscene and sets winter_storm_seen itself
+## when everyone is out of the café: until then the first storm waits.
+func _waits_for_first_snow() -> bool:
+	return main != null and bool(main.module_on.get("first_snow", false)) and Game.act == 2 and Game.flag("first_snow_done") != true
 
 
 ## The first storm of the act: the town will ask her to talk to him (winter.scene).

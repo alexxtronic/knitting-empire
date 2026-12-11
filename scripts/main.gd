@@ -14506,6 +14506,8 @@ func _update_gary_visit() -> void:
 		return
 	if homestead.story_farm() and not Game.flag("act1_note"):
 		return
+	if events != null and events.holds("gary"):
+		return
 	var id := Story.find_trigger("event", "gary_visit")
 	if id == "":
 		return
@@ -14608,6 +14610,8 @@ func _update_rosa() -> void:
 	var v := _villager("rosa")
 	var d := _villager_def("rosa")
 	if v == null or not d.has("stall") or Game.flag("home_rosa", null) != null:
+		return
+	if events != null and events.holds("rosa"): # at a party, or hiding in the café from the first snow (first_snow.gd)
 		return
 	var hours: Array = d["stall"]["hours"]
 	var want: bool = Game.hour >= float(hours[0]) and Game.hour < float(hours[1])

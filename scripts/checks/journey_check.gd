@@ -116,8 +116,10 @@ func _stage(name: String) -> void:
 	print("JOURNEY story main %s: at %d of %d mains (%s)" % [name, story_at, mains.size(), str(mains[story_at]["text"]) if story_at >= 0 else "-"])
 	if story_at >= 0:
 		m._check("journey %s: the act's story step leads the main objectives (at %d)" % [name, story_at], story_at == 0)
-	m._check("journey %s: a first main objective ('%s'); %d side lines, %d of them other than the 'talk to' list (at most 4; quests %d, reputation %d, each at most 1)" % [name, str(mains[0]["text"]) if not mains.is_empty() else "", sides.size(), sides.size() - tn, qn, rn],
-		not mains.is_empty() and sides.size() - tn <= 4 and qn <= 1 and rn <= 1)
+	# after Act 4's ending nothing is left to lead (the coach and the pinned goals go quiet, e6aa7f1)
+	var main_ok: bool = not mains.is_empty() or Game.flag("a4_ended") == true
+	m._check("journey %s: a first main objective ('%s', or none after the ending); %d side lines, %d of them other than the 'talk to' list (at most 4; quests %d, reputation %d, each at most 1)" % [name, str(mains[0]["text"]) if not mains.is_empty() else "", sides.size(), sides.size() - tn, qn, rn],
+		main_ok and sides.size() - tn <= 4 and qn <= 1 and rn <= 1)
 	# toasts in the last few seconds
 	var recent: Array = toasts.filter(func(x): return Time.get_ticks_msec() - int(x[0]) < 4000)
 	if recent.size() > 1:
