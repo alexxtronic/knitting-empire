@@ -340,6 +340,8 @@ func window() -> Array:
 
 ## The pinned goals still to do (shown under the three once the list runs).
 func pinned() -> Array:
+	if Game.act >= 3 or Game.flag("a4_ended") == true: # a rich old Nora isn't saving up for a computer
+		return []
 	return pins.filter(func(g): return not is_done(str(g["id"])))
 
 

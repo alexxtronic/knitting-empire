@@ -57,7 +57,7 @@ func _ready() -> void:
 	_craft_list = VBoxContainer.new()
 	_craft_list.add_theme_constant_override("separation", 8)
 	cv.add_child(_craft_list)
-	cv.add_child(hud._button("Close (G)", func(): _craft.visible = false))
+	cv.add_child(hud._button("Close", func(): _craft.visible = false))
 	root.add_child(_craft)
 	hud._place(_craft, 0.5, 0.5, Vector2.ZERO)
 	_craft.custom_minimum_size = Vector2(360, 0)
@@ -132,7 +132,7 @@ func refresh() -> void:
 		return
 	var hud = home.main.hud
 	_bar.visible = home.building
-	_bar_text.text = "Wood: %d   (a panel %d, a gate %d · T: fence, gate, take up)" % [Game.count("wood"), home.econ("fence_wood", 1), home.econ("gate_wood", 2)]
+	_bar_text.text = "Wood %d (panel %d, gate %d) · Click: lay · T: fence/gate/take up · Right-click: take up · F: done" % [Game.count("wood"), home.econ("fence_wood", 1), home.econ("gate_wood", 2)]
 	_takeup_btn.modulate = Color.WHITE if home.takeup else Color(1, 1, 1, 0.55)
 	_fence_btn.modulate = Color.WHITE if home.tool == "fence" and not home.takeup else Color(1, 1, 1, 0.55)
 	_gate_btn.modulate = Color.WHITE if home.tool == "gate" and not home.takeup else Color(1, 1, 1, 0.55)

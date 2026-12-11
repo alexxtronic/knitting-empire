@@ -281,7 +281,7 @@ func _place_chip() -> void:
 
 func _update_chip() -> void:
 	var lv := level()
-	chip_name.text = level_name(lv)
+	chip_name.text = "Town: " + level_name(lv)
 	var lvls: Array = cfg["levels"]
 	var lo := float(lvls[lv]["at"])
 	var hi := float(lvls[lv + 1]["at"]) if lv + 1 < lvls.size() else 100.0
@@ -298,12 +298,22 @@ func toggle_panel() -> void:
 		_place_chip()
 
 
+func shops_line() -> String:
+	var pct := roundi((mult() - 1.0) * 100.0)
+	if pct > 0:
+		return "Shops pay you %d%% more" % pct
+	if pct < 0:
+		return "Shops pay you %d%% less" % -pct
+	return "Shops pay you the usual"
+
+
 func panel_body() -> String:
 	var lines: Array = []
-	lines.append("%s  ·  %d of 100  ·  trade x%.2f" % [level_name(), int(score()), mult()])
+	lines.append("%s  ·  %d of 100" % [level_name(), int(score())])
+	lines.append(shops_line())
 	lines.append("")
 	for r in breakdown():
-		lines.append("%s:  %.1f of %d" % [r["name"], r["pts"], int(r["cap"])])
+		lines.append("%s:  %d of %d" % [r["name"], roundi(float(r["pts"])), int(r["cap"])])
 	var s := st()
 	lines.append("")
 	lines.append("Litter lying about: %d   ·   picked up: %d   ·   in the bins: %d" % [pieces.size(), int(s["picked"]), int(s["binned"])])

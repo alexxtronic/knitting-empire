@@ -43,10 +43,11 @@ var _panel: PanelContainer
 var _cards: GridContainer
 var _slot_box: HBoxContainer
 var _meter: Control
-var _stars_lbl: Label
 var _note: Label
 var _auto_btn: Button
 var _play_btn: Button
+var _auto_lbl: Label
+var _play_lbl: Label
 var card_btns: Array = [] # [{"button", "id", "stars"}] (the checks press them)
 var slot_btns: Array = []
 
@@ -264,29 +265,36 @@ func setup(m: Node) -> void:
 	_meter.custom_minimum_size = Vector2(740, 120)
 	_meter.draw.connect(_draw_meter)
 	v.add_child(_meter)
-	var sr := HBoxContainer.new()
-	v.add_child(sr)
-	_stars_lbl = _label("", 18, GOLD)
-	_stars_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sr.add_child(_stars_lbl)
 	_note = _label("", 14, DIM)
-	sr.add_child(_note)
-	var btns := HBoxContainer.new()
-	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_theme_constant_override("separation", 16)
-	v.add_child(btns)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_note)
+	var cols := HBoxContainer.new()
+	cols.alignment = BoxContainer.ALIGNMENT_CENTER
+	cols.add_theme_constant_override("separation", 16)
+	v.add_child(cols)
 	_auto_btn = Button.new()
 	_auto_btn.text = "Knit on autopilot"
 	_auto_btn.focus_mode = Control.FOCUS_NONE
-	_auto_btn.custom_minimum_size = Vector2(300, 48)
+	_auto_btn.custom_minimum_size = Vector2(340, 48)
 	_auto_btn.pressed.connect(confirm.bind(false))
-	btns.add_child(_auto_btn)
 	_play_btn = Button.new()
 	_play_btn.text = "Play the knitting game"
 	_play_btn.focus_mode = Control.FOCUS_NONE
-	_play_btn.custom_minimum_size = Vector2(300, 48)
+	_play_btn.custom_minimum_size = Vector2(340, 48)
 	_play_btn.pressed.connect(confirm.bind(true))
-	btns.add_child(_play_btn)
+	_auto_lbl = _label("", 16, GOLD)
+	_play_lbl = _label("", 16, GOLD)
+	for pair in [[_auto_btn, _auto_lbl], [_play_btn, _play_lbl]]:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 6)
+		col.add_child(pair[0])
+		var lb: Label = pair[1]
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.custom_minimum_size = Vector2(340, 44)
+		lb.add_theme_font_size_override("font_size", 15)
+		col.add_child(lb)
+		cols.add_child(col)
 
 
 func _label(t: String, size: int, col: Color) -> Label:
@@ -507,12 +515,15 @@ func refresh() -> void:
 	_auto_btn.disabled = not full
 	_play_btn.disabled = not full
 	var cum := current_odds()
-	_stars_lbl.text = ""
+	_auto_lbl.text = ""
+	_play_lbl.text = ""
 	if enough:
 		var pen: int = main.knit_penalty_for(scarf)
 		var auto := final_stars(units(), 0, pen)
 		var lo := final_stars(units(), 1, pen)
-		_stars_lbl.text = "Autopilot %s  ·  Knitting game %s to %s (level %d of 6)" % [Stars.text(auto), Stars.text(lo), Stars.text(final_stars(units(), 5, pen)), main.knit_level(units())]
+		var secs: float = main.knit_skip_seconds(KnitCraft.likely(current_odds()))
+		_auto_lbl.text = "Autopilot: %s, about %d s" % [Stars.text(auto), int(round(secs))]
+		_play_lbl.text = "Play: %s to %s, harder with rare yarn" % [Stars.text(lo), Stars.text(final_stars(units(), 5, pen))]
 	var fib := top_fibre(units())
 	_note.text = ("%s %s" % [main.wildlife.item_name(fib), kind_noun()]) if fib != "" else ""
 	if not enough:

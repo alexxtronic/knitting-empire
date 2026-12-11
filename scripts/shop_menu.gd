@@ -14,6 +14,7 @@ extends PanelContainer
 
 const Data = preload("res://scripts/data.gd")
 const SHIFT_BUY := 5
+const NAME_SIZE := 15 # card text, in canvas units (0.8 on screen at 1280 x 800); every line is at least the 13 the price lines need
 const REACH := 6.0 # metres from the seller before it closes by itself
 
 var hud
@@ -47,13 +48,13 @@ func setup(h, m) -> void:
 	_tabs = HFlowContainer.new()
 	_tabs.add_theme_constant_override("h_separation", 4)
 	_tabs.add_theme_constant_override("v_separation", 4)
-	_tabs.custom_minimum_size = Vector2(408, 0)
+	_tabs.custom_minimum_size = Vector2(424, 0)
 	vb.add_child(_tabs)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(408, 420)
+	scroll.custom_minimum_size = Vector2(424, 420)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_grid = GridContainer.new()
-	_grid.columns = 3
+	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 6)
 	_grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(_grid)
@@ -288,12 +289,12 @@ func _card(a: Dictionary) -> Button:
 	var b := Button.new()
 	b.text = "\n".join(lines)
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(128, 168)
+	b.custom_minimum_size = Vector2(206, 176)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.expand_icon = true
 	b.add_theme_constant_override("icon_max_width", 64)
-	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_font_size_override("font_size", NAME_SIZE)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.clip_text = true
 	b.tooltip_text = str(a.get("label", ""))

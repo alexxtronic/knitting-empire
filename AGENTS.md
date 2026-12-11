@@ -981,6 +981,20 @@ Alex, 2026-12-08: "Flesh out act 2, 3 and 4 with rich dialogue, story arcs for a
   - `--only=tutorial` now also runs `_new_lessons()`: each module switched on for its part and off again, each lesson started by its condition, each step by the real action (Steve's row, Rowan's rows, `ring()`, picking and binning), each card once with its speaker, the lesson yielding to a fake story step and leading again, the closing card waiting behind the hunt's line, each veteran skip, the town cards from a real company and hall on Eastfield Acres. Saves `99_tutorial_card_tidy.png`, `99_tutorial_tidy_done.png`, `99_tutorial_card_bell.png`, `99_tutorial_bell_done.png`, `99_tutorial_card_wind.png`, `99_tutorial_card_town.png`.
   - Not built: a lesson card replayable from the Objectives list; the minigames other than Rosa's (Lars's counting is named in her card); a lesson for jobs found for townsfolk (the tidy outro names it).
 
+## UI polish from the review of 2026-12-09 (2026-12-11)
+
+Ten small fixes from `docs/review_2026-12-09/ui.md`, each checked with its own `--only=`. Every line is a draft.
+- **Toasts** (`hud.gd` `show_toast()`): a toast holds `clamp(2.0 + 0.06 x characters, 2.6, 12)` seconds before its fade, 2.6 s with a progress bar; the `announce()` queue waits for the toast showing's own read time (`_toast_hold_ms`). `--only=hud`.
+- **Objectives**: pinned goals (the computer, the horse) stop listing from Act 3 and after Act 4's ending (`EmpireGoals.pinned()`), and the coach's Next line says nothing after the ending. The top banner still repeats the box's first line, as Alex designed it on 2026-11-30 (the review asked to hide it; not done). `--only=objectives`, `goals`, `coach`.
+- **Reputation**: the chip reads "Town: <level>"; the panel shows whole numbers and "Shops pay you N% more" (`Reputation.shops_line()`) for "trade x1.10". `--only=reputation`.
+- **Shop menu** (`shop_menu.gd`): cards two to a row, 206 x 176, every line at `NAME_SIZE` 15; `--only=shopmenu` checks the panel is on screen and the cards' size.
+- **The minimap's Map button** (`minimap.gd`): bottom right of its frame, opens the world map as M does (`main.world_map.toggle()`), its tooltip the bound key. The click itself isn't checked.
+- **The knit menu** (`knit_craft.gd`): two labelled lines under its buttons, "Autopilot: ★★★, about N s" and "Play: ★★ to ★★★★★, harder with rare yarn" (the low end the game's floor: a risk). `--only=knit`.
+- **The haggle panel** (`sweater_sale.gd`): the sweaters of the fibre the buyer wants carry an orange "Wanted" tag, not a star, so ★ only means stars. `--only=sale`.
+- **The pen builder's bar** (`play_ui.gd`): its keys on the bar ("Click: lay · T: fence/gate/take up · Right-click: take up · F: done"); the crafting panel's "Close (G)" is "Close" (G rides).
+- **Build & Buy's names** (`BuildPlus.nice_name()`): "Fir tree", "Red maple tree", "<X> cactus", "<X> rock" and so on for the generated `w_` cards; names in "build_prices" "names" and god mode's TITLES still win.
+- **Catch and pen toasts** (`wildlife.gd`): one short line each, "Following! 2 of 3 caught today", "Penned: rabbit. 3 of 5 places taken". `--only=empire`.
+
 ## Saves, requests and the bed: three fixes from the review of 2026-12-09 (`--only=redflags`)
 
 - **Safe saves** (`main.write_save()`, `read_save()`): a save is written to `<save>.tmp`, read back, and only then renamed into place; the save it replaces is kept as `.prev`, and the first save of each game day keeps the one before it as `.day1` (then `.day2`, `.day3`). A save that can't be written or read back leaves the old one untouched (a toast says so). Loading: a missing save is a new game (its backups are never loaded on their own); a save that exists but won't parse loads the newest readable of `.prev`, `.day1`..`.day3`, and every unreadable file is copied beside itself as `.broken`; with none readable it's a new farm. Either way a note says so (`_load_note`, a tip once the game is up). New Game ("lose this farm") deletes the backups with the save. Anything else that writes the save must go through `write_save()`.

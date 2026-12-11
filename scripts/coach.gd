@@ -33,7 +33,7 @@ static func leads(id: String) -> bool:
 
 ## [id, text]: the id is what the checks read; "" when there's nothing to say.
 static func next_step(main: Node) -> Array:
-	if main == null or Game.flag("act1_done") != true:
+	if main == null or Game.flag("act1_done") != true or Game.flag("a4_ended") == true:
 		return ["", ""]
 	var wl = main.wildlife
 	var dog_key: String = Keys.key_name(Keys.bound("dog"))

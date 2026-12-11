@@ -1832,12 +1832,13 @@ var toast_queue_on := false
 var _toast_queue: Array = []
 var _toast_at := -100000
 const TOAST_READ_MS := 2200
+var _toast_hold_ms := TOAST_READ_MS
 
 
 ## An announcement (a level gained, a town's rank, a morning's news): it waits its turn behind a toast still
 ## being read. Feedback for something she just did uses show_toast(), which is always at once.
 func announce(text: String) -> void:
-	if toast_queue_on and toast_panel.visible and text != toast_label.text and Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
+	if toast_queue_on and toast_panel.visible and text != toast_label.text and Time.get_ticks_msec() - _toast_at < _toast_hold_ms:
 		if _toast_queue.size() < 6 and not _toast_queue.has(text):
 			_toast_queue.append(text)
 		return
@@ -1845,7 +1846,7 @@ func announce(text: String) -> void:
 
 
 func _next_toast() -> void:
-	if _toast_queue.is_empty() or Time.get_ticks_msec() - _toast_at < TOAST_READ_MS:
+	if _toast_queue.is_empty() or Time.get_ticks_msec() - _toast_at < _toast_hold_ms:
 		return
 	var t: String = _toast_queue.pop_front()
 	show_toast(t)
@@ -1856,6 +1857,8 @@ func show_toast(text: String, progress := -1.0) -> void:
 		_held_toast = text
 		return
 	_toast_at = Time.get_ticks_msec()
+	var hold := 2.6 if progress >= 0.0 else clampf(2.0 + 0.06 * text.length(), 2.6, 12.0)
+	_toast_hold_ms = int(hold * 1000.0) - 400
 	toast_label.text = text
 	# wrap a long one so it stays between the need bars and the minimap
 	var room := get_viewport().get_visible_rect().size.x - 2.0 * (Minimap.SIZE + 40.0)
@@ -1875,7 +1878,7 @@ func show_toast(text: String, progress := -1.0) -> void:
 	if toast_tween:
 		toast_tween.kill()
 	toast_tween = create_tween()
-	toast_tween.tween_interval(2.6)
+	toast_tween.tween_interval(hold)
 	toast_tween.tween_property(toast_panel, "modulate:a", 0.0, 0.6)
 
 

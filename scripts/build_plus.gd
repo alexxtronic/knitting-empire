@@ -73,6 +73,25 @@ var _rect := Rect2()
 var _last := Vector3.ZERO
 
 
+## "tree_maple_red" -> "Red maple tree", "cactus_barrel" -> "Barrel cactus": display names only.
+static func nice_name(model: String) -> String:
+	var parts: PackedStringArray = model.split("_")
+	if parts.size() < 2:
+		return model.capitalize()
+	var head: String = parts[0]
+	var words: Array = []
+	for i in range(1, parts.size()):
+		words.append(parts[i])
+	var noun := {"tree": "tree", "cactus": "cactus", "rock": "rock", "bush": "bush", "flowers": "flowers"}
+	if not noun.has(head):
+		return model.capitalize()
+	var rest: Array = words.duplicate()
+	if head == "tree" and rest.size() == 2 and rest[1] in ["red", "green", "autumn", "yellow", "gold"]:
+		rest = [rest[1], rest[0]] # "maple red" -> "red maple"
+	var txt := " ".join(PackedStringArray(rest))
+	var full: String = "%s %s" % [txt, noun[head]]
+	return full.substr(0, 1).to_upper() + full.substr(1)
+
 static func econ() -> Dictionary:
 	if _econ.is_empty():
 		_econ = Data.economy().get("build_prices", {})
@@ -175,7 +194,9 @@ func register() -> void:
 		if names.has(model):
 			nm = str(names[model]) # a friendlier card name ("names" in build_prices; drafts)
 		elif land != "":
-			nm = "%s (%s)" % [GodMode.TITLES.get(model, model.capitalize()), land.capitalize()]
+			nm = "%s (%s)" % [GodMode.TITLES.get(model, nice_name(model)), land.capitalize()]
+		elif not GodMode.TITLES.has(model):
+			nm = nice_name(model)
 		var price := price_for(model)
 		var e := {"id": id, "name": nm, "price": maxi(1, roundi(price * (float(econ().get("small", 0.5)) if small else 1.0))),
 			"size": Vector2.ONE, "height": 1.0, "where": "out", "shop": "yard", "cat": NATURE_TAB if natural else OUTDOOR_TAB,

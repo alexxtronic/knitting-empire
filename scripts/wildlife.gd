@@ -530,8 +530,7 @@ func frightened(a: Node3D) -> void:
 	a.fright = 0.0
 	a._show_meter()
 	Game.add_need("happiness", 6.0)
-	var n := following().size()
-	main.hud.show_toast("The %s gives in and falls in behind the dog. Lead it home to a pen.  (%d of %d; %d of %d caught today)" % [str(a.info.get("name", a.species)).to_lower(), n, max_herd(), caught_today(), catch_limit()])
+	main.hud.show_toast("Following! %d of %d caught today" % [caught_today(), catch_limit()])
 
 
 ## Twice a second: an animal following the dog moves in once he has brought it to a pen, and the
@@ -647,9 +646,8 @@ func pen_it(a: Node3D, pen_index := -1) -> void:
 	a.habitats = []
 	_assign_pens() # puts it in the pen it was brought to, else the first with a free place
 	Game.add_need("happiness", 12.0)
-	var fname := item_name(a.fibre())
-	main.hud.show_toast("%s%s is in your pen! Shear it for %s whenever its coat has grown back.  (%d of %d places taken)" % [
-		str(a.info.get("name", a.species)), ("  " + Stars.text(a.stars)) if Stars.on else "", fname, _pen_total() - pen_room(), _pen_total()])
+	main.hud.show_toast("Penned: %s%s. %d of %d places taken" % [
+		str(a.info.get("name", a.species)).to_lower(), (" " + Stars.text(a.stars)) if Stars.on else "", _pen_total() - pen_room(), _pen_total()])
 	main.story.trigger("event", "animal_penned")
 
 

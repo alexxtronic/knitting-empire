@@ -665,12 +665,25 @@ func _refresh() -> void:
 		var d := Sweaters.design(str(e[2]))
 		var dname := str(d.get("name", "Sweater"))
 		var wanted: bool = after and not is_guided and keen(str(v.vid), str(e[3]))
-		var b: Button = hud._button("%s%s\n%s · %s" % ["★ " if wanted else "", dname, Game.sweater_label(int(e[0])), fibre_name(str(e[3]))], pick.bind(int(e[0])))
+		var b: Button = hud._button("%s%s\n%s · %s" % ["\n" if wanted else "", dname, Game.sweater_label(int(e[0])), fibre_name(str(e[3]))], pick.bind(int(e[0])))
 		b.custom_minimum_size = Vector2(118, 56)
 		b.add_theme_font_size_override("font_size", 12)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if int(e[0]) == choice:
 			b.modulate = Color(1.15, 1.05, 0.8)
+		if wanted:
+			# a text tag, so the star only ever means a sweater's stars
+			var tag := Label.new()
+			tag.text = "Wanted"
+			tag.add_theme_font_size_override("font_size", 10)
+			tag.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
+			tag.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03))
+			tag.add_theme_constant_override("outline_size", 4)
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tag.set_anchors_preset(Control.PRESET_TOP_WIDE)
+			tag.offset_top = 3.0
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_child(tag)
 		_picks.add_child(b)
 	if choice < 0 or choice >= Game.sweaters.size():
 		return

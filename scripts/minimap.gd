@@ -13,6 +13,7 @@ const SPANS := [40.0, 70.0, 110.0, 160.0] # metres across, nearest to farthest
 const HEIGHT := 150.0 # the map camera's height above the ground
 const EVERY := 0.25 # s between renders while nothing turns
 
+const Keys = preload("res://scripts/keybinds.gd")
 var main: Node # main.gd
 var zoom := 1 # index into SPANS
 var target = null # Vector3 she was sent to from the map (a ring until she's there), or null
@@ -66,6 +67,19 @@ func _ready() -> void:
 		b.position = Vector2(6 + i * 32, SIZE - 34)
 		b.pressed.connect(set_zoom.bind(-1 if i == 0 else 1))
 		add_child(b)
+	var mb := Button.new() # the big map (M): players didn't find the key
+	mb.text = "Map"
+	mb.focus_mode = Control.FOCUS_NONE
+	mb.add_theme_font_size_override("font_size", 14)
+	mb.custom_minimum_size = Vector2(44, 28)
+	mb.size = Vector2(44, 28)
+	mb.position = Vector2(SIZE - 50, SIZE - 34)
+	mb.mouse_entered.connect(func() -> void: mb.tooltip_text = "The map (%s)" % Keys.key_name(Keys.bound("map")))
+	mb.tooltip_text = "The map (%s)" % Keys.key_name(Keys.bound("map"))
+	mb.pressed.connect(func() -> void:
+		if main != null and main.world_map != null:
+			main.world_map.toggle())
+	add_child(mb)
 
 
 func set_zoom(step: int) -> void:

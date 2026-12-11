@@ -54,6 +54,10 @@ func run(main: Node) -> void:
 	m._check("the Tools tab has a card each with a picture (%d)" % sm.cards().size(),
 		sm.cards().size() >= 3 and sm.cards().values().all(func(b): return b.icon != null))
 	await m._shot("97_shop_steve.png")
+	var vr: Rect2 = Rect2(Vector2.ZERO, sm.get_viewport().get_visible_rect().size)
+	var gr: Rect2 = sm.get_global_rect()
+	m._check("the shop panel is wholly on screen (%s in %s)" % [str(gr), str(vr)], vr.grow(0.5).encloses(gr))
+	m._check("cards are at least 15 in font and two to a row", sm.NAME_SIZE >= 15 and sm._grid.columns == 2 and sm.card_list().all(func(b): return b.get_theme_font_size("font_size") >= 15))
 	sm.show_tab("Seeds")
 	await m._wait(0.3)
 	await m._shot("97_shop_steve_seeds.png")
@@ -141,7 +145,7 @@ func run(main: Node) -> void:
 	var worst := ""
 	for b in ncards:
 		var font: Font = b.get_theme_font("font")
-		var th: float = font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, b.custom_minimum_size.x - 16.0, 12).y # wrapped at the card's inner width
+		var th: float = font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, b.custom_minimum_size.x - 16.0, b.get_theme_font_size("font_size")).y # wrapped at the card's inner width
 		if th + 64.0 + 12.0 > b.custom_minimum_size.y: # the icon (64) and the button's own padding
 			fits = false
 			worst = "%s = %.0f px of text" % [b.text.replace("\n", " / "), th]
